@@ -18,10 +18,10 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 
 ## v0.2 — Shared world
 
-- [ ] WebSocket networking, server-authoritative fixed-step simulation.
-- [ ] One shared seed/version, player join/leave, movement and state synchronization.
-- [ ] Browser interpolation, reconnect, unique player identity and simple avatar representation.
-- [ ] Test two concurrent clients without duplicated/reset world state.
+- [x] WebSocket networking, server-authoritative fixed-step simulation.
+- [x] One shared seed/version, player join/leave, movement and state synchronization.
+- [x] Browser interpolation, reconnect, unique player identity and simple avatar representation.
+- [x] Test two concurrent clients without duplicated/reset world state.
 
 ## v0.3 — Chat and persistence
 

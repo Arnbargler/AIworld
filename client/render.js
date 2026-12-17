@@ -1,8 +1,9 @@
+import { explorer } from './assets/people/explorer.js'
 import * as T from 'three'
 import { FXAAShader } from './FXAAShader.js'
 import { scenery } from './assets/models.js'
 import { waterSurface } from './water.js'
-import { terrainBuffers } from './ground.js'
+import { terrainBuffers, edge, ground } from './ground.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true})
@@ -88,14 +89,44 @@ export function landscape(world) {
   scene.add(land,water)
 
   scene.add(scenery(world.props))
+  const human = explorer()
+  const visitors = new Map()
+  function disposeObject(obj) {
+    obj.geometry?.dispose()
+    obj.material?.dispose()
+    obj.dispose?.()
+  }
+  function showVisitors(poses,overhead) {
+    for (const [id,model] of visitors) {
+      if (poses.some(p=>p.id===id)) continue
+      scene.remove(model.root)
+      model.root.traverse(disposeObject)
+      visitors.delete(id)
+    }
+    for (const pose of poses) {
+      if (!visitors.has(pose.id)) {
+        const model = explorer()
+        scene.add(model.root)
+        visitors.set(pose.id,model)
+      }
+      const model = visitors.get(pose.id)
+      model.root.visible = !overhead
+      model.pose(pose,false,terrain,performance.now()/1000)
+    }
+  }
+  const clamp = v=>Math.max(-edge,Math.min(edge,v))
+  const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
+  scene.add(human.root)
   const marker = new T.Mesh(new T.ConeGeometry(12,36,3),new T.MeshBasicMaterial({color:0xff452a}))
   scene.add(marker)
 
   return {
-    draw(renderer,p,overhead,options) {
+    draw(renderer,p,overhead,options,mode,poses) {
+      showVisitors(poses,overhead)
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
       marker.visible = overhead
+      human.root.visible = !overhead
       sun.castShadow = !overhead && options.shadows>0
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
@@ -123,8 +154,23 @@ export function landscape(world) {
         water.material.uniforms.hazeDensity.value = mist.density
         eye.aspect = aspect
         eye.updateProjectionMatrix()
-        eye.position.set(p.x,p.y+1.7,p.z)
-        eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
+        human.pose(p,mode.view===0,terrain,performance.now()/1000)
+        if (mode.view===0) {
+          // Lean forward when looking down so the chest doesn't fill the view.
+          const reach = .09+.15*Math.max(0,-p.pitch)
+          eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+1.7,p.z-reach*Math.cos(p.yaw))
+          eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
+        } else {
+          const front = mode.view===2
+          const angle = p.yaw+(front ? Math.PI+mode.angle : 0)
+          const tilt = front ? mode.tilt : Math.max(-.24,Math.min(1.2,.2-p.pitch))
+          const distance = front ? mode.distance : 3.3
+          const offset = Math.cos(tilt)*distance
+          const x = p.x+Math.sin(angle)*offset, z = p.z+Math.cos(angle)*offset
+          const surface = terrain(x,z)
+          eye.position.set(x,Math.max(surface+.25,world.water+.15,p.y+1+Math.sin(tilt)*distance),z)
+          eye.lookAt(p.x,p.y+1,p.z)
+        }
       }
       water.material.uniforms.time.value = performance.now()/1000
       water.material.uniforms.overhead.value = overhead
@@ -140,11 +186,7 @@ export function landscape(world) {
     },
     dispose() {
       filter?.dispose()
-      scene.traverse(obj=>{
-        obj.geometry?.dispose()
-        obj.material?.dispose()
-        obj.dispose?.()
-      })
+      scene.traverse(disposeObject)
       sun.shadow.dispose()
     }
   }

@@ -28,7 +28,8 @@
     <button type="button">Reset graphics</button>
   </section>
 </details>
-<form>
+<span id="session">Connecting…</span>
+<form hidden>
   <label>Seed <input id="seed" maxlength="64" required value="Meadow"></label>
   <details name="panels"><summary>Terrain</summary>
     <section><strong>Island settings</strong><div id="controls"></div>
@@ -39,7 +40,7 @@
 </form>
 </div>
 <div id="hint" role="status">Building terrain…</div>
-<footer>WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 Esc &nbsp; Release</footer>
+<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 Esc &nbsp; Release</footer>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <script type="module" src="/main.js"></script>
 </html>

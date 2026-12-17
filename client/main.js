@@ -1,8 +1,10 @@
+import { locomotion } from './avatar.js'
+import { session, remotePlayers } from './shared.js'
 import { cameraMotion } from './camera.js'
 import { graphics, frameMeter } from './graphics.js'
 import { controls } from './settings.js'
 import { createRenderer, landscape } from './render.js'
-import { player, step, tick } from './movement.js'
+
 
 const $ = selector => document.querySelector(selector)
 const canvas = $('canvas'), hint = $('#hint'), input = $('#seed')
@@ -18,8 +20,9 @@ $('form').onreset = () => {
     field.nextElementSibling.value = field.defaultValue
   input.defaultValue = input.value
 }
-let renderer, world, view, p, overhead = false, loading = false
-let jump = false, lag = 0, last = 0
+let renderer, view, p, overhead = false, gait, others, send
+let last = 0, received = 0, host = false, seed
+const cameraMode = {view:0, angle:0, tilt:.13, distance:2.65}
 const motion = cameraMotion()
 const meter = frameMeter()
 const options = graphics(resize)
@@ -31,51 +34,72 @@ function resize() {
   canvas.style.height = innerHeight+'px'
 }
 const keys = new Set()
+function transmit(jump=false) {
+  if (p) send({type:'input',keys:[...keys],jump,yaw:p.yaw,pitch:p.pitch})
+}
 function reset() {
-  lag = 0
   last = 0
   if (p) motion.reset(p)
   keys.clear()
-  jump = false
+  transmit()
 }
 function instructions() {
+  if (!p) return
   hint.textContent = overhead ? 'North up · M to return' : 'Click the landscape to explore'
 }
-async function load(seed) {
-  if (loading || !seed) return
-  loading = true
+function enter(world,initial) {
+  const nextView = landscape(world)
+  view?.dispose()
+  view = nextView
+  p = {...initial}
+  gait = locomotion()
+  others = remotePlayers()
+  seed = world.seed
+  input.value = seed
+  for (const [key,value] of Object.entries(world.config)) {
+    const field = $('form').elements.namedItem(key)
+    field.value = value
+    field.nextElementSibling.value = value
+  }
+  document.querySelectorAll('details').forEach(panel=>panel.open=false)
   reset()
-  hint.textContent = 'Building terrain…'
-  try {
-    const params = new URLSearchParams(new FormData($('form')))
-    params.set('seed',seed)
-    document.querySelectorAll('details').forEach(panel=>panel.open=false)
-    const response = await fetch('/world?'+params)
-    if (!response.ok) throw Error('World request failed')
-    const next = await response.json()
-    const nextView = landscape(next)
-    view?.dispose()
-    world = next
-    view = nextView
-    p = player(world)
-    reset()
-    input.value = seed
+  instructions()
+}
+function update(snapshot,id) {
+  host = snapshot.host===id
+  $('form').hidden = !host
+  const count = snapshot.players.length
+  document.body.classList.toggle('together',count>1)
+  const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
+  if ($('#session').textContent!==label) $('#session').textContent = label
+  const {x,y,z,grounded} = snapshot.players.find(person=>person.id===id)
+  motion.remember(p)
+  Object.assign(p,{x,y,z,grounded})
+  others.update(snapshot.players,id)
+  received = performance.now()
+}
+function offline(full) {
+  p = null
+  host = false
+  document.exitPointerLock()
+  $('form').hidden = true
+  $('#session').textContent = 'Offline'
+  hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
+}
+function generate(value) {
+  if (!host || !value) return
+  if (confirm('Replace the island for everyone and return all players to spawn?')) {
+    send({type:'generate',seed:value,config:Object.fromEntries(new FormData($('form')))})
     input.blur()
-    instructions()
-  } catch (error) {
-    console.error(error)
-    hint.textContent = 'Could not load terrain · Try Generate again'
-  } finally {
-    loading = false
   }
 }
-$('form').onsubmit = event => {
+$('form').onsubmit = event=>{
   event.preventDefault()
-  load(input.value.trim())
+  generate(input.value.trim())
 }
-$('#random').onclick = () => load(String(crypto.getRandomValues(new Uint32Array(1))[0]))
+$('#random').onclick = ()=>generate(String(crypto.getRandomValues(new Uint32Array(1))[0]))
 canvas.onclick = () => {
-  if (p && !loading && !overhead) {
+  if (p && !overhead) {
     document.querySelectorAll('details').forEach(panel=>panel.open=false)
     document.activeElement.blur()
     canvas.requestPointerLock()
@@ -89,12 +113,13 @@ document.onpointerlockchange = () => {
 document.onpointerlockerror = () => hint.textContent = 'Mouse capture failed · Click again to retry'
 window.onblur = reset
 document.onmousemove = event => {
-  if (!document.pointerLockElement || overhead) return
+  if (!p || !document.pointerLockElement || overhead) return
   p.yaw -= event.movementX*options.sensitivity*.00002
   p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
 document.onkeydown = event => {
-  if (!p || loading || event.target===input || event.repeat) return
+  if (!p || event.target===input || event.repeat) return
+  if (event.code==='KeyV' && !overhead) cameraMode.view = (cameraMode.view+1)%3
   if (event.code==='KeyI') {
     $('#interpolate').click()
     if (!options.graph) $('#graph').click()
@@ -107,37 +132,36 @@ document.onkeydown = event => {
     instructions()
     reset()
   }
-  if (!document.pointerLockElement || overhead) return
-  keys.add(event.code)
-  if (event.code==='Space') jump = true
+  if (!p || !document.pointerLockElement || overhead) return
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) {
+    keys.add(event.code)
+    transmit()
+  }
+  if (event.code==='Space') transmit(true)
 }
-document.onkeyup = event => keys.delete(event.code)
+document.onkeyup = event => {
+  if (keys.delete(event.code)) transmit()
+}
 
 function frame(now) {
   requestAnimationFrame(frame)
   const ms = last ? now-last : 0
   last = now
-  if (!view) return
+  if (!p) return
   meter(ms,options.graph)
-  const active = document.pointerLockElement && !overhead
-  if (active) {
-    lag += Math.min(.1,ms/1000)
-    while (lag >= tick) {
-      motion.remember(p)
-      step(p,world,keys,jump)
-      lag -= tick
-      jump = false
-    }
-  }
-  const camera = active ? motion.sample(p,lag/tick,ms/1000,options) : p
-  view.draw(renderer,camera,overhead,options)
-  $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+p[k].toFixed(1)).join('   ')+' m'
+  const dt = Math.min(.1,ms/1000)
+  const alpha = Math.min(1,Math.max(0,(performance.now()-received)*.03))
+  const camera = motion.sample(p,alpha,dt,options)
+  const avatar = gait(camera,p.grounded,dt)
+  view.draw(renderer,avatar,overhead,options,cameraMode,others.sample(alpha,dt))
+  $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'
 }
 try {
   renderer = createRenderer(canvas)
   window.onresize = resize
   window.onresize()
-  load(input.value)
+  send = session({enter,update,offline})
+  setInterval(()=>{ if (document.pointerLockElement) transmit() },1000/30)
   requestAnimationFrame(frame)
 } catch (error) {
   hint.textContent = 'WebGL 2 unavailable · Check browser graphics settings'

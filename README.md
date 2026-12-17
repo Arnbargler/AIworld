@@ -14,11 +14,11 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 - Local llama.cpp inference for eventual interactive AI inhabitants.
 - Minimal dependencies. Prefer modular, comprehensible code over frameworks and abstractions introduced before they are needed.
 
-## v0.1 terrain explorer
+## Shared terrain explorer
 
 Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. Click the landscape again to resume.
 
-Enter a seed and press Generate to restart at spawn, or choose Random for a new world. Each request is independent. Refreshing returns to Meadow. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. The host can enter a seed and press Generate or choose Random. Confirming replaces the island and moves everyone to spawn. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
 ## Run on Colossus
 
@@ -30,7 +30,7 @@ npm test
 npm start
 ```
 
-The default URL is http://127.0.0.1:8090. Installation needs registry access or a populated npm cache. Once installed, the server and browser need no internet connection. The only dependency is [Three.js](https://github.com/mrdoob/three.js/tree/r180) 0.180.0 (MIT, see node_modules/three/LICENSE). All meshes and colours are generated locally.
+The default URL is http://127.0.0.1:8090. Installation needs registry access or a populated npm cache. Once installed, the server and browser need no internet connection. The browser uses [Three.js](https://github.com/mrdoob/three.js/tree/r180) 0.180.0 (MIT, see node_modules/three/LICENSE). Node uses ws 8.23.3 (MIT) for WebSocket connections. All meshes and colours are generated locally.
 
 For LAN testing stop the foreground server with Ctrl+C. Check the interface and port, then enter the private IPv4 address of Colossus when prompted. Choose another free port if needed.
 
@@ -46,11 +46,15 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 ## Implementation
 
-Node serves an explicit file list and generates JSON at `/world?seed=Meadow` using world.js. The 251 × 251 or 501 × 501 grid and prop descriptions are plain data. client/ground.js defines the mesh split and sampling math. client/movement.js runs fixed 120 Hz local steps. client/render.js builds Three.js views and instanced scenery. client/main.js connects input, loading and the HUD. There is no shared state, persistence or AI in this prototype.
+Node generates the island once per revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
+
+## Player body
+
+Look down to see your body. Press **V** to cycle between first-person, chase and front views. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
 
 ## Camera and graphics
 
-Press Esc and open **Graphics**. Settings apply immediately and last until reload. Reset graphics restores the defaults without moving the player. The default camera interpolates between the last two 120 Hz simulation positions, adding up to one simulation tick of delay. Mouse look is immediate unless you choose 15 or 30 ms smoothing. You can also change sensitivity and vertical field of view.
+Press Esc and open **Graphics**. Settings apply immediately and last until reload. Reset graphics restores the defaults without moving the player. The default camera interpolates between the last two server snapshots, adding about one snapshot interval of delay. Mouse look is immediate unless you choose 15 or 30 ms smoothing. You can also change sensitivity and vertical field of view.
 
 - Press **G** for the last 120 browser frame intervals. The white line is 16.7 ms, orange bars exceed 25 ms and bars stop at 50 ms. Mean and maximum are calculated over roughly half a second. These timings describe browser animation callbacks and cannot detect tearing during display scanout.
 - Strafe around a streetlight while pressing **I** to compare interpolated and direct positioning. The graph shows the current mode. Test mouse smoothing separately with a fixed render scale.
@@ -58,9 +62,9 @@ Press Esc and open **Graphics**. Settings apply immediately and last until reloa
 
 ## Island settings
 
-Release the mouse with Esc and open **Terrain**. Adjust the sliders and choose **Generate** to reuse the seed, or **Random** to apply the same settings to a fresh seed. Defaults resets the sliders. Reloading resets the seed and controls.
+As host, release the mouse with Esc and open **Terrain**. Adjust the sliders and choose **Generate** to reuse the seed, or **Random** to apply the same settings to a fresh seed. Defaults resets the sliders. Reloading keeps the current island.
 
-Generator v4 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 4 m for 125,000 triangles and a smaller download. The server validates the query parameters defined in `client/settings.js`. For example, `/world?seed=Meadow&spacing=2&rivers=4&lakes=2` returns JSON.
+Generator v4 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - Peak height controls added relief. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
 - Lake basins includes the central lake. Outer basins can open into bays. Waterways adds up to four winding channels, alternating wider rivers and narrower streams. Their beds and descending water profiles are generated together. The shader animates downstream flow without simulating fluid dynamics.

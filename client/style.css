@@ -17,10 +17,10 @@ footer,#hint { left:50%; transform:translateX(-50%); bottom:18px; pointer-events
 #hint { bottom:82px; font-size:17px }
 body.locked .toolbar, body.locked #hint { display:none }
 body.locked::after { content:""; position:fixed; left:50%; top:50%; width:4px; height:4px; background:white; border-radius:50%; box-shadow:0 0 3px black }
-@media(max-width:930px) { .toolbar { top:82px } footer { font-size:11px } }
+@media(max-width:1080px) { .toolbar { top:82px } footer { font-size:11px } }
 .map footer { display:none }
 .map #hint { bottom:18px }
-@media(max-width:930px) { .map .toolbar { display:none } }
+@media(max-width:1080px) { .map .toolbar { display:none } }
 
 summary { cursor:pointer }
 section { position:absolute; right:0; top:62px; padding:18px; border-radius:12px; background:#11282cf5;
@@ -30,7 +30,7 @@ section { position:absolute; right:0; top:62px; padding:18px; border-radius:12px
 output { text-align:right }
 input[type=range] { accent-color:#c4f5ac; padding:0 }
 .toolbar { z-index:1 }
-@media(max-width:930px) { section { max-height:calc(100vh - 195px) } }
+@media(max-width:1080px) { section { max-height:calc(100vh - 195px) } }
 
 #graphics label { display:flex; gap:10px; align-items:center; justify-content:space-between; margin:9px 0 }
 #graphics section { width:304px }
@@ -41,4 +41,12 @@ input[type=range] { accent-color:#c4f5ac; padding:0 }
 #timings { position:fixed; left:16px; top:80px; padding:12px; background:#11282cee;
   border-radius:12px; pointer-events:none; font-variant-numeric:tabular-nums }
 #timings canvas { margin:6px 0 }
-@media(max-width:930px) { body:not(.locked) #timings { top:145px } }
+@media(max-width:1080px) { body:not(.locked) #timings { top:145px } }
+
+form[hidden] { display:none }
+#session { color:#c4f5ac }
+@media(max-width:720px) { .toolbar { flex-wrap:wrap; left:16px } }
+#session { max-width:155px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+.together:not(.map) #hint { left:16px; transform:none; bottom:14px; font-size:13px }
+.together:not(.locked) footer { display:none }
