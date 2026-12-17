@@ -1,15 +1,54 @@
-import * as T from './three.module.js'
-import { terrainBuffers, edge } from './ground.js'
+import * as T from 'three'
+import { FXAAShader } from './FXAAShader.js'
+import { scenery } from './assets/models.js'
+import { waterSurface } from './water.js'
+import { terrainBuffers } from './ground.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true})
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+
   return renderer
 }
 
+// Render FXAA from a single-sample target. The default path draws straight
+// to the multisampled canvas and needs no extra full-resolution buffer.
+function fxaaPass() {
+  const target = new T.WebGLRenderTarget(1,1)
+  const material = new T.ShaderMaterial({
+    ...FXAAShader,
+    uniforms:T.UniformsUtils.clone(FXAAShader.uniforms),
+    fragmentShader:FXAAShader.fragmentShader.replace('void main()', 'void filterImage()')+`
+      void main() {
+        filterImage();
+        #include <colorspace_fragment>
+      }`
+  })
+  material.uniforms.tDiffuse.value = target.texture
+  const quad = new T.Mesh(new T.PlaneGeometry(2,2),material)
+  const camera = new T.OrthographicCamera(-1,1,1,-1,0,2)
+  camera.position.z = 1
+  return {
+    draw(renderer,scene,view) {
+      const {width,height} = renderer.domElement
+      target.setSize(width,height)
+      material.uniforms.resolution.value.set(1/width,1/height)
+      renderer.setRenderTarget(target)
+      renderer.render(scene,view)
+      renderer.setRenderTarget(null)
+      renderer.render(quad,camera)
+    },
+    dispose() {
+      target.dispose()
+      material.dispose()
+      quad.geometry.dispose()
+    }
+  }
+}
+
 export function landscape(world) {
+  let filter
   const scene = new T.Scene()
   scene.background = new T.Color(0x9bd5f4)
   const mist = new T.FogExp2(0xd8edee,0.0026)
@@ -32,57 +71,38 @@ export function landscape(world) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setIndex(indices)
-  const colors = []
-  for (const y of world.heights) {
-    const color = new T.Color(0xe3ce94)
-      .lerp(new T.Color(0x90b858),T.MathUtils.smoothstep(y,0.4,2.4))
-      .lerp(new T.Color(0x528658),T.MathUtils.smoothstep(y,6,32))
-    colors.push(...color.toArray())
+  const palette = {
+    beach:0xe6cb91, wetland:0x829948, meadow:0x9cbb5c, forest:0x54854b,
+    rock:0x847e76, highland:0x868c66, water:0xc5b882
   }
+  const colors = new Float32Array(world.heights.length*3)
+  const color = new T.Color()
+  world.biomes.forEach((biome,i)=>{
+    color.setHex(palette[biome]).multiplyScalar(.92+.08*Math.sin(world.heights[i]*.5))
+    color.toArray(colors,3*i)
+  })
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const land = new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}))
   land.receiveShadow = true
-  const lake = new T.Mesh(new T.PlaneGeometry(edge*2,edge*2),
-    new T.MeshPhongMaterial({color:0x218fba,transparent:true,opacity:0.83,shininess:60}))
-  lake.rotation.x = -Math.PI/2
-  lake.position.y = world.water
-  scene.add(land,lake)
+  const water = waterSurface(world)
+  scene.add(land,water)
 
-  const trees = world.props.filter(p=>p.type==='tree')
-  const rocks = world.props.filter(p=>p.type==='rock')
-  function batch(list,shape,palette,width,height,offset) {
-    const mesh = new T.InstancedMesh(shape,new T.MeshStandardMaterial({flatShading:true}),list.length)
-    const dummy = new T.Object3D()
-    list.forEach(({x,y,z,size,angle},i)=>{
-      dummy.position.set(x,y+offset*size,z)
-      dummy.rotation.y = angle
-      dummy.scale.set(width*size,height*size,width*size)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i,dummy.matrix)
-      mesh.setColorAt(i,new T.Color(palette[Math.floor(angle*10)%palette.length]))
-    })
-    mesh.castShadow = mesh.receiveShadow = true
-    scene.add(mesh)
-  }
-  batch(trees,new T.CylinderGeometry(0.65,1,1,7),[0x674530],0.045,0.68,0.24)
-  batch(trees,new T.ConeGeometry(1,1,8),[0x205d46,0x386940,0x457e43],0.23,0.56,0.53)
-  batch(trees,new T.ConeGeometry(1,1,8),[0x307854,0x528547,0x659745],0.17,0.54,0.73)
-  const stone = new T.DodecahedronGeometry(1)
-  const vertices = stone.attributes.position
-  for (let i=0;i<vertices.count;i++) {
-    const v = new T.Vector3().fromBufferAttribute(vertices,i)
-    v.multiplyScalar(0.87+0.13*Math.sin(4*v.x+7*v.y-2*v.z)).toArray(vertices.array,i*3)
-  }
-  batch(rocks,stone,[0x857f75,0x797d81,0xa89c87],1,0.85,0.16)
+  scene.add(scenery(world.props))
   const marker = new T.Mesh(new T.ConeGeometry(12,36,3),new T.MeshBasicMaterial({color:0xff452a}))
   scene.add(marker)
 
   return {
-    draw(renderer,p,overhead) {
+    draw(renderer,p,overhead,options) {
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
       marker.visible = overhead
-      sun.castShadow = !overhead
+      sun.castShadow = !overhead && options.shadows>0
+      if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
+        sun.shadow.map?.dispose()
+        sun.shadow.map = null
+        sun.shadow.mapSize.setScalar(options.shadows)
+        sun.shadow.needsUpdate = true
+      }
       if (sun.target.position.distanceTo(p) > 15) {
         sun.target.position.set(p.x,p.y,p.z)
         sun.position.copy(sun.target.position).add(new T.Vector3(65,110,45))
@@ -94,17 +114,32 @@ export function landscape(world) {
         map.left = -map.right
         map.bottom = -map.top
         map.updateProjectionMatrix()
-        marker.position.set(p.x,70,p.z)
+        marker.position.set(p.x,200,p.z)
         marker.rotation.set(-Math.PI/2,p.yaw,0,'YXZ')
       } else {
+        eye.fov = options.fov
+        eye.far = options.distance
+        mist.density = Math.max(.0026,2.25/eye.far)
+        water.material.uniforms.hazeDensity.value = mist.density
         eye.aspect = aspect
         eye.updateProjectionMatrix()
         eye.position.set(p.x,p.y+1.7,p.z)
         eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
       }
-      renderer.render(scene,overhead?map:eye)
+      water.material.uniforms.time.value = performance.now()/1000
+      water.material.uniforms.overhead.value = overhead
+      const camera = overhead ? map : eye
+      if (options.aa==='FXAA') {
+        filter ??= fxaaPass()
+        filter.draw(renderer,scene,camera)
+      } else {
+        filter?.dispose()
+        filter = null
+        renderer.render(scene,camera)
+      }
     },
     dispose() {
+      filter?.dispose()
       scene.traverse(obj=>{
         obj.geometry?.dispose()
         obj.material?.dispose()

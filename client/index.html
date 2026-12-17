@@ -7,11 +7,39 @@
 <link rel="icon" href="data:,">
 <canvas aria-label="Terrain explorer"></canvas>
 <header><strong>▲ AIworld</strong><span id="fps">— FPS</span><span id="coords"></span></header>
+<aside id="timings" hidden><span>Frame times</span> <small id="mode"></small>
+  <canvas width="240" height="60" aria-label="Last 120 frame intervals"></canvas>
+  <small>White line · 16.7 ms (60 FPS)</small>
+</aside>
+<div class="toolbar">
+<details id="graphics" name="panels"><summary>Graphics</summary>
+  <section>
+    <strong>Camera</strong>
+    <label>Interpolate position (I) <input id="interpolate" type="checkbox" checked></label>
+    <label>Look smoothing <select id="smoothing"><option value="0">Off</option><option value="15">15 ms</option><option value="30">30 ms</option></select></label>
+    <label>Mouse speed (%) <input id="sensitivity" type="range" min="25" max="200" step="5" value="100"><output></output></label>
+    <label>Vertical FOV (°) <input id="fov" type="range" min="50" max="100" value="72"><output></output></label>
+    <strong>Rendering</strong>
+    <label>Render scale <select id="scale"><option value="100">100% · Native</option><option value="75">75%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label>
+    <label>Anti-aliasing <select id="aa"><option>MSAA</option><option>FXAA</option></select></label>
+    <label>Shadows <select id="shadows"><option value="2048">High</option><option value="1024">Medium</option><option value="0">Off</option></select></label>
+    <label>View distance <select id="distance"><option value="1800">1,800 m</option><option value="900">900 m</option><option value="500">500 m</option></select></label>
+    <label>Frame graph (G) <input id="graph" type="checkbox"></label>
+    <button type="button">Reset graphics</button>
+  </section>
+</details>
 <form>
-  <label>Seed <input maxlength="64" required value="Meadow"></label>
+  <label>Seed <input id="seed" maxlength="64" required value="Meadow"></label>
+  <details name="panels"><summary>Terrain</summary>
+    <section><strong>Island settings</strong><div id="controls"></div>
+      <button type="reset">Defaults</button> <button>Generate</button>
+    </section>
+  </details>
   <button>Generate</button><button type="button" id="random">Random</button>
 </form>
+</div>
 <div id="hint" role="status">Building terrain…</div>
 <footer>WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 Esc &nbsp; Release</footer>
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <script type="module" src="/main.js"></script>
 </html>

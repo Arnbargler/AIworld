@@ -1,8 +1,12 @@
-export const edge = 500, spacing = 4, cells = 2 * edge / spacing
-const stride = cells + 1
+export const edge = 500
+export function grid(heights) {
+  const stride = Math.sqrt(heights.length)
+  return { stride, cells:stride-1, spacing:2*edge/(stride-1) }
+}
 
 // Split each quad along the northeast to southwest diagonal.
 export function ground(heights, x, z) {
+  const {stride,cells,spacing} = grid(heights)
   const u = (x + edge) / spacing, v = (z + edge) / spacing
   const i = Math.min(cells - 1, Math.floor(u))
   const j = Math.min(cells - 1, Math.floor(v))
@@ -14,6 +18,7 @@ export function ground(heights, x, z) {
 }
 
 export function terrainBuffers(heights) {
+  const {stride,cells,spacing} = grid(heights)
   const positions = [], indices = []
   heights.forEach((y, a) => {
     const i = a % stride, j = Math.floor(a / stride)

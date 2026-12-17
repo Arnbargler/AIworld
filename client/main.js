@@ -1,12 +1,40 @@
+import { cameraMotion } from './camera.js'
+import { graphics, frameMeter } from './graphics.js'
+import { controls } from './settings.js'
 import { createRenderer, landscape } from './render.js'
 import { player, step, tick } from './movement.js'
 
 const $ = selector => document.querySelector(selector)
-const canvas = $('canvas'), hint = $('#hint'), input = $('input')
+const canvas = $('canvas'), hint = $('#hint'), input = $('#seed')
+for (const [key,[label,min,max,value,step]] of Object.entries(controls)) {
+  const row = document.createElement('label')
+  row.innerHTML = label+'<input type="range" name="'+key+'" min="'+min+'" max="'+max+
+    '" step="'+step+'" value="'+value+'"><output>'+value+'</output>'
+  row.querySelector('input').oninput = event => row.querySelector('output').value = event.target.value
+  $('#controls').append(row)
+}
+$('form').onreset = () => {
+  for (const field of document.querySelectorAll('#controls input[type=range]'))
+    field.nextElementSibling.value = field.defaultValue
+  input.defaultValue = input.value
+}
 let renderer, world, view, p, overhead = false, loading = false
-let jump = false, lag = 0, last = performance.now(), since = last, frames = 0
+let jump = false, lag = 0, last = 0
+const motion = cameraMotion()
+const meter = frameMeter()
+const options = graphics(resize)
+function resize() {
+  const ratio = devicePixelRatio*options.scale/100
+  const limit = renderer.capabilities.maxTextureSize
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(ratio,limit/innerWidth,limit/innerHeight))
+  canvas.style.width = innerWidth+'px'
+  canvas.style.height = innerHeight+'px'
+}
 const keys = new Set()
 function reset() {
+  lag = 0
+  last = 0
+  if (p) motion.reset(p)
   keys.clear()
   jump = false
 }
@@ -19,7 +47,10 @@ async function load(seed) {
   reset()
   hint.textContent = 'Building terrain…'
   try {
-    const response = await fetch('/world?seed='+encodeURIComponent(seed))
+    const params = new URLSearchParams(new FormData($('form')))
+    params.set('seed',seed)
+    document.querySelectorAll('details').forEach(panel=>panel.open=false)
+    const response = await fetch('/world?'+params)
     if (!response.ok) throw Error('World request failed')
     const next = await response.json()
     const nextView = landscape(next)
@@ -27,6 +58,7 @@ async function load(seed) {
     world = next
     view = nextView
     p = player(world)
+    reset()
     input.value = seed
     input.blur()
     instructions()
@@ -44,6 +76,7 @@ $('form').onsubmit = event => {
 $('#random').onclick = () => load(String(crypto.getRandomValues(new Uint32Array(1))[0]))
 canvas.onclick = () => {
   if (p && !loading && !overhead) {
+    document.querySelectorAll('details').forEach(panel=>panel.open=false)
     document.activeElement.blur()
     canvas.requestPointerLock()
   }
@@ -57,11 +90,16 @@ document.onpointerlockerror = () => hint.textContent = 'Mouse capture failed · 
 window.onblur = reset
 document.onmousemove = event => {
   if (!document.pointerLockElement || overhead) return
-  p.yaw -= event.movementX*0.002
-  p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*0.002))
+  p.yaw -= event.movementX*options.sensitivity*.00002
+  p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
 document.onkeydown = event => {
   if (!p || loading || event.target===input || event.repeat) return
+  if (event.code==='KeyI') {
+    $('#interpolate').click()
+    if (!options.graph) $('#graph').click()
+  }
+  if (event.code==='KeyG') $('#graph').click()
   if (event.code==='KeyM') {
     overhead = !overhead
     document.body.classList.toggle("map",overhead)
@@ -77,26 +115,27 @@ document.onkeyup = event => keys.delete(event.code)
 
 function frame(now) {
   requestAnimationFrame(frame)
-  lag += Math.min(0.1,(now-last)/1000)
+  const ms = last ? now-last : 0
   last = now
-  if (!view) { lag = 0; return }
-  while (lag >= tick) {
-    if (document.pointerLockElement && !overhead) step(p,world,keys,jump)
-    lag -= tick
-    jump = false
+  if (!view) return
+  meter(ms,options.graph)
+  const active = document.pointerLockElement && !overhead
+  if (active) {
+    lag += Math.min(.1,ms/1000)
+    while (lag >= tick) {
+      motion.remember(p)
+      step(p,world,keys,jump)
+      lag -= tick
+      jump = false
+    }
   }
-  view.draw(renderer,p,overhead)
-  frames++
-  if (now-since >= 500) {
-    $('#fps').textContent = Math.round(frames*1000/(now-since))+' FPS'
-    frames = 0
-    since = now
-  }
+  const camera = active ? motion.sample(p,lag/tick,ms/1000,options) : p
+  view.draw(renderer,camera,overhead,options)
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+p[k].toFixed(1)).join('   ')+' m'
 }
 try {
   renderer = createRenderer(canvas)
-  window.onresize = () => renderer.setSize(innerWidth,innerHeight)
+  window.onresize = resize
   window.onresize()
   load(input.value)
   requestAnimationFrame(frame)

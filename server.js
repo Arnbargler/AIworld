@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { isIPv4 } from 'node:net'
 import { generate } from './world.js'
 
@@ -8,8 +8,11 @@ if (!isIPv4(host) || !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
   throw Error('HOST must be a private or loopback IPv4 address')
 
 const files = new Map()
-for (const file of ['index.html','style.css','main.js','ground.js','movement.js','render.js',
-  'three.module.js','three.core.js']) {
+files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
+  './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
+const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
+for (const file of ['index.html','style.css','main.js','camera.js','graphics.js','ground.js','movement.js','render.js','water.js','settings.js',
+  'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
   files.set(file==='index.html'?'/':'/'+file, ['text/'+mime, await readFile(new URL('./'+dir+'/'+file,import.meta.url))])
@@ -24,7 +27,12 @@ createServer((req,res) => {
   if (url.pathname === '/world') {
     const seed = url.searchParams.get('seed') ?? 'Meadow'
     if (!seed.trim() || seed.length > 64) return res.writeHead(400).end()
-    asset = ['application/json', JSON.stringify(generate(seed))]
+    try {
+      asset = ['application/json', JSON.stringify(generate(seed,Object.fromEntries(url.searchParams)))]
+    } catch (error) {
+      if (error instanceof RangeError) return res.writeHead(400).end(error.message)
+      throw error
+    }
   }
   if (!asset) return res.writeHead(404).end()
   res.writeHead(200, {'Content-Type':asset[0]+'; charset=utf-8','Cache-Control':'no-store'}).end(asset[1])
