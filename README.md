@@ -14,22 +14,39 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 - Local llama.cpp inference for eventual interactive AI inhabitants.
 - Minimal dependencies. Prefer modular, comprehensible code over frameworks and abstractions introduced before they are needed.
 
-## Status
+## v0.1 terrain explorer
 
-Project inception. Architecture and roadmap are established; no runnable application or deployment configuration is implemented yet.
+Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. Click the landscape again to resume.
 
-## Start developing on Colossus
+Enter a seed and press Generate to restart at spawn, or choose Random for a new world. Each request is independent. Refreshing returns to Meadow. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+
+## Run on Colossus
+
+Use Node.js 22 LTS (tested on 22.22.1) with npm. From the repository root run
 
 ```sh
-ssh arn@colossus.local
-git clone https://github.com/Arnbargler/AIworld.git
-cd AIworld
-node --version
-npm --version
-git --version
+npm ci
+npm test
+npm start
 ```
 
-Use a supported Node.js LTS release. Open Codex from the repository root when ready to implement the first milestone. The proposed first prototype will be served directly by Node.js for testing; Nginx and systemd deployment can follow after it works. An eventual local URL could be `http://colossus.local:8090` (port provisional, check availability).
+The default URL is http://127.0.0.1:8090. Installation needs registry access or a populated npm cache. Once installed, the server and browser need no internet connection. The only dependency is [Three.js](https://github.com/mrdoob/three.js/tree/r180) 0.180.0 (MIT, see node_modules/three/LICENSE). All meshes and colours are generated locally.
+
+For LAN testing stop the foreground server with Ctrl+C. Check the interface and port, then enter the private IPv4 address of Colossus when prompted. Choose another free port if needed.
+
+```sh
+ip -4 addr
+ss -ltn
+read -r -p "LAN IPv4 address " LAN_IP
+tmux new-session -d -s aiworld-v01 "HOST=$LAN_IP PORT=8090 node server.js"
+curl -fsS "http://$LAN_IP:8090/" | head
+```
+
+Open the same URL on Thinker. Check mouse capture and release, sprint and jump near a tree, cross a shoreline, toggle M, and compare FPS in both views. The server has no authentication. Keep it on a trusted LAN without port forwarding. The tmux session survives SSH disconnects but does not start on reboot. Stop it with `tmux kill-session -t aiworld-v01`. Restart after edits because the server reads its asset list at startup.
+
+## Implementation
+
+Node serves an explicit file list and generates JSON at `/world?seed=Meadow` using world.js. The 251 × 251 grid and prop descriptions are plain data. client/ground.js defines the mesh split and sampling math. client/movement.js runs fixed 120 Hz local steps. client/render.js builds Three.js views and instanced scenery. client/main.js connects input, loading and the HUD. There is no shared state, persistence or AI in this prototype.
 
 ## Documentation
 

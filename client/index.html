@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIworld · Terrain explorer</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+<canvas aria-label="Terrain explorer"></canvas>
+<header><strong>▲ AIworld</strong><span id="fps">— FPS</span><span id="coords"></span></header>
+<form>
+  <label>Seed <input maxlength="64" required value="Meadow"></label>
+  <button>Generate</button><button type="button" id="random">Random</button>
+</form>
+<div id="hint" role="status">Building terrain…</div>
+<footer>WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 Esc &nbsp; Release</footer>
+<script type="module" src="/main.js"></script>
+</html>

@@ -1,0 +1,22 @@
+body { margin:0; background:#19363d; font:14px system-ui; color:white }
+canvas { display:block; cursor:crosshair }
+header,form,footer,#hint {
+  position:fixed; background:#11282cde; padding:12px 16px; border-radius:12px;
+  box-shadow:0 3px 14px #132d3324; font-variant-numeric:tabular-nums
+}
+header,form { top:16px; display:flex; align-items:center; gap:12px }
+header { left:16px; pointer-events:none; height:30px }
+strong { color:#c4f5ac; font-size:18px }
+form { right:16px }
+input,button { font:inherit; border:none; border-radius:6px; padding:5px 9px }
+input { width:105px; margin-left:6px }
+button { background:#c4f5ac; color:#123535; cursor:pointer }
+button:hover { background:white }
+footer,#hint { left:50%; transform:translateX(-50%); bottom:18px; pointer-events:none; white-space:nowrap }
+#hint { bottom:82px; font-size:17px }
+body.locked form, body.locked #hint { display:none }
+body.locked::after { content:""; position:fixed; left:50%; top:50%; width:4px; height:4px; background:white; border-radius:50%; box-shadow:0 0 3px black }
+@media(max-width:850px) { form { top:82px } footer { font-size:11px } }
+.map footer { display:none }
+.map #hint { bottom:18px }
+@media(max-width:850px) { .map form { display:none } }

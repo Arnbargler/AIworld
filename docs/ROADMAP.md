@@ -4,15 +4,15 @@ Each milestone should result in a runnable, testable increment. No speculative f
 
 ## v0.1 — Browser terrain explorer
 
-- [ ] Initialize a small Node.js project with pinned Three.js dependency and lockfile.
-- [ ] Serve the client and required assets locally on a configurable LAN port.
-- [ ] Generate a deterministic 1 x 1 km heightmap on the server.
-- [ ] Render flat-shaded terrain, sky, lake, low-poly trees and irregular rocks.
-- [ ] First-person controls, ground collision, walkable slopes, finite bounds, jump/sprint.
-- [ ] Overhead map camera, seed selection/regeneration in prototype mode, FPS and coordinates HUD.
-- [ ] Native tests for same/different seeds, bounds, spawn, height interpolation and prop placement.
+- [x] Initialize a small Node.js project with pinned Three.js dependency and lockfile.
+- [x] Serve the client and required assets locally on a configurable LAN port.
+- [x] Generate a deterministic 1 x 1 km heightmap on the server.
+- [x] Render flat-shaded terrain, sky, lake, low-poly trees and irregular rocks.
+- [x] First-person controls, ground collision, walkable slopes, finite bounds, jump/sprint.
+- [x] Overhead map camera, seed selection/regeneration in prototype mode, FPS and coordinates HUD.
+- [x] Native tests for same/different seeds, bounds, spawn, height interpolation and prop placement.
 - [ ] Verify the browser client on Thinker over Wi-Fi/LAN; test rendering quality and FPS.
-- [ ] Document the development workflow and how to run the server without external internet services.
+- [x] Document the development workflow and how to run the server without external internet services.
 
 Acceptance: a user on the LAN opens a URL with a modern browser and can explore the entire finite 3D landscape, with no need to install a game or engine.
 
