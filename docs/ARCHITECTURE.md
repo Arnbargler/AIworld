@@ -1,0 +1,75 @@
+# AIworld architecture
+
+## Decisions
+
+| Topic | Direction |
+| --- | --- |
+| Target | Browser-first, desktop keyboard and mouse initially |
+| Visual style | Low-poly, coherent palette |
+| Terrain | Procedural heightmap, not voxels |
+| Extent | Finite 1,000 × 1,000 metres |
+| Geography | Mixed natural, rural and modern urban environments |
+| Renderer | Three.js with WebGL 2 |
+| Client | Vanilla JavaScript (ES modules), HTML and CSS |
+| Server | Node.js, hosted on Colossus |
+| Multiplayer | Server-authoritative, WebSocket transport |
+| Persistence | SQLite, introduced when needed |
+| Local AI | Existing llama.cpp service, asynchronous HTTP/JSON |
+| Deployment | Native Node service eventually managed by systemd, Nginx if useful |
+| Network scope | LAN only initially; no public exposure |
+
+These decisions are design directions, not claims that features already exist. Choose and pin actual dependency versions at implementation time, using a supported Node LTS release. Start with native APIs and Three.js. Add a small WebSocket server library such as ws when multiplayer is introduced. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
+
+## Boundaries
+
+```
+Browser (Three.js, UI, input, local visual interpolation)
+        | HTTP and later WebSocket
+Colossus: Node.js server
+        | authoritative simulation and world data
+        +-- SQLite (later: persistence)
+        +-- Local llama.cpp API (later: character intelligence)
+```
+
+The server owns the world and eventually player positions, identities, NPCs, time, shared objects and changes. Clients load the game from the server and render their own viewpoints. Do not run graphics on Colossus or stream rendered video.
+
+Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. For the first prototype, 4 m height samples (251 x 251) and static spatial tiles are a reasonable starting point; no streaming.
+
+## World generation and consistency
+
+- Generate deterministic height samples, biome/environment suitability, water, spawn and scenery placement from seed, settings and generator version.
+- The server publishes the world definition. Clients either receive canonical generated data or reconstruct from an identical versioned generator and verify consistency before entering. Start with server-generated terrain and prop data; avoid unnecessary duplicated simulation.
+- Keep terrain height queries consistent with the actual mesh triangles.
+- Keep data generation independent of rendering, networking, and player state.
+- Later select settlement sites, plan roads, reserve lots and generate building placements before final detail scattering.
+- Use stable IDs for locations, objects and characters. Never use transient array order or local mesh IDs as durable identity.
+- In a shared game, regeneration is a privileged server operation, not a client key that resets the world for everyone.
+
+## Rendering and controls
+
+Use Three.js WebGLRenderer, native ES modules, locally served dependencies, mesh batching/instancing for scenery, simple materials, and a limited number of shadow-casting lights. Use pointer lock, WASD, sprint, jump, an overhead camera and a compact debug HUD. Handle release and recapture gracefully. Native HTML/CSS UI for chat and settings.
+
+Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
+
+## Assets
+
+Begin with primitive/generated low-poly assets (including irregular boulders rather than cubes). Add curated, stylistically consistent glTF/GLB models when the geometry and asset conventions are established. Record origin and license for every imported asset. Use a semantic asset catalogue with dimensions, pivot, orientation, collider representation, variations, and connection points. Do not purchase or import asset packs automatically.
+
+## Networking and persistence (later)
+
+- WebSocket messages carry input, authoritative state, chat and events. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
+- Use reliable world initialization, bounded snapshots, interpolation, reconnect handling and version negotiation. Start with a small LAN test (~2–8 players, not a capacity guarantee).
+- Run simulation at a fixed configurable tick rate, separate from browser rendering, and measure before optimizing.
+- Start with server-side state and versioned storage; introduce SQLite when player IDs, world edits and memories actually need durability. Keep initial storage implementation small. Define recovery/restart tests and backup policy.
+- Prefer hybrid persistence: time and inexpensive routines can continue when no players are connected; expensive AI calls can pause or reduce frequency.
+- LAN-only initially. Do not hard-code machine credentials, secrets or private IP addresses. Bind intentionally, verify port availability and introduce session/authentication before broader access. Use HTTPS/WSS if needed for secure login/voice; do not forward router ports by default. Keep chat retention and AI memory rules explicit.
+
+## AI inhabitants (later)
+
+Start with one character, then expand. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
+
+Godot is not part of this project. AI decisions will not control animation or each simulation tick. Failure or outage must not freeze the game. Text chat first, optional voice later using the existing Whisper.cpp/Piper approach. Do not add a separate AI framework or vector database until justified.
+
+## Deployment
+
+During the prototype, serve the application with a single Node process, directly on a chosen free LAN port, with no CDN dependency. Check the existing services on Colossus before binding a port. Use a systemd service and optional Nginx reverse proxy once requirements are established. Serve static assets with correct MIME types and no directory traversal. Do not claim a deployment is active before testing it from another LAN machine.
