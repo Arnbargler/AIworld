@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Profiles run from bottom to top. Each ring gives height, half-width,
 // half-depth and optional fore/aft offset. Local forward is negative Z.
-function profile(rows,n=12) {
+function profile(rows,n=6) {
   const points = [], triangles = []
   for (const [y,w,d,z=0] of rows) {
     const start = points.length/3
@@ -37,8 +37,8 @@ function piece(parent,color,shape,x=0,y=0,z=0) {
   return m
 }
 
-function oval(parent,color,x,y,z,w,h,d) {
-  const shape = new T.SphereGeometry(1,10,7)
+function oval(parent,color,x,y,z,w,h,d,segments=6,rings=4) {
+  const shape = new T.SphereGeometry(1,segments,rings)
   return piece(parent,color,shape.scale(w,h,d),x,y,z)
 }
 
@@ -55,21 +55,17 @@ function face(parent) {
     [0,.061,.066,-.043],[.038,.103,.11,-.025],[.116,.129,.138],
     [.195,.13,.136],[.253,.102,.109],[.278,.062,.072]
   ],16))
-  oval(head,hair,0,.227,.021,.148,.11,.148)
-  oval(head,hair,0,.151,.088,.128,.118,.076)
-  oval(head,hair,-.039,.251,-.071,.119,.078,.097).rotation.z=.22
-  oval(head,hair,.074,.232,-.077,.083,.052,.079).rotation.z=-.37
+  oval(head,hair,0,.227,.021,.148,.11,.148,10,5)
+  oval(head,hair,0,.151,.088,.128,.118,.076,8,5)
+  oval(head,hair,-.039,.251,-.071,.119,.078,.097,10,5).rotation.z=.22
   oval(head,skin,0,.091,-.136,.023,.028,.024)
-  oval(head,0x783d35,0,.053,-.134,.032,.005,.005)
+  oval(head,0x783d35,0,.053,-.134,.032,.005,.005,6,3)
   for (const side of [-1,1]) {
-    oval(head,skin,side*.129,.107,.008,.024,.037,.027)
-    oval(head,hair,side*.118,.174,-.022,.023,.054,.062)
-    const eye = joint(head,side*.052,.128,-.125)
-    eye.rotation.y = -side*.39
-    oval(eye,cream,0,0,0,.025,.017,.007)
-    oval(eye,ink,0,0,-.006,.012,.015,.005)
-    oval(eye,0xffffff,-.004,.006,-.011,.003,.003,.002)
-    oval(eye,hair,0,.034,.001,.032,.007,.008).rotation.z=side*.1
+    const eye = joint(head,side*.052,.128,-.124)
+    eye.rotation.y = -side*Math.PI/8
+    oval(eye,cream,0,0,0,.025,.017,.007,6,3)
+    oval(eye,ink,0,0,-.006,.012,.015,.005,6,3)
+    oval(eye,hair,0,.034,.001,.032,.007,.008,6,3).rotation.z=side*.1
   }
   return head
 }
@@ -83,9 +79,8 @@ function limb(body,chest,s) {
   piece(knee,pants,profile([[-.406,.059,.065],[-.23,.072,.079,.01],[-.12,.084,.091,.01],[0,.076,.078]]))
   piece(knee,ink,profile([[-.405,.064,.07],[-.36,.066,.071]]))
   const foot = joint(knee,0,-.405)
-  piece(foot,boot,profile([[-.077,.077,.15,-.05],[-.039,.079,.149,-.05],[.012,.069,.097,-.006],[.047,.061,.072]]))
-  piece(foot,cream,profile([[-.101,.075,.148,-.05],[-.074,.08,.154,-.05]]))
-  for (let i=0;i<3;i++) strip(foot,gold,0,.008-.01*i,-.097-.017*i,.081,.009,.012)
+  piece(foot,boot,profile([[-.077,.077,.15,-.05],[-.039,.079,.149,-.05],[.012,.069,.097,-.006],[.047,.061,.072]],8))
+  piece(foot,cream,profile([[-.101,.075,.148,-.05],[-.074,.08,.154,-.05]],8))
 
   const shoulder = joint(chest,s*.235,.466)
   oval(shoulder,jacket,0,0,0,.095,.089,.105)
@@ -96,7 +91,6 @@ function limb(body,chest,s) {
   piece(elbow,jacket,profile([[-.24,.056,.062],[-.09,.078,.081],[0,.077,.078]]))
   piece(elbow,trim,profile([[-.266,.058,.06],[-.224,.063,.067]]))
   oval(elbow,skin,0,-.326,0,.047,.087,.059)
-  oval(elbow,skin,-s*.035,-.308,-.041,.022,.046,.026)
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
@@ -106,26 +100,16 @@ export function explorer() {
   const chest = joint(body,0,0)
   oval(body,pants,0,.012,0,.203,.126,.14)
   piece(chest,jacket,profile([[.025,.209,.146],[.14,.194,.134],[.37,.241,.152],
-    [.474,.25,.146],[.53,.204,.116],[.565,.116,.098]],16))
+    [.474,.25,.146],[.53,.204,.116],[.565,.116,.098]],10))
   piece(chest,trim,profile([[.01,.208,.146],[.063,.214,.152]]))
   piece(chest,skin,profile([[.5,.082,.082],[.69,.076,.076]]))
-  oval(chest,trim,0,.514,.092,.19,.098,.117)
   piece(chest,gold,profile([[.528,.129,.126],[.58,.131,.12],[.6,.111,.103]]))
   strip(chest,trim,0,.289,-.145,.018,.48,.017)
   strip(chest,gold,0,.464,-.159,.023,.047,.012)
   strip(chest,cream,.129,.395,-.126,.079,.04,.017).rotation.y=-.5
-  // Canvas daypack, front pouch and webbing
-  oval(chest,ink,0,.304,.164,.181,.244,.113)
-  oval(chest,0xcb582b,0,.315,.19,.174,.226,.108)
-  oval(chest,0xee8035,0,.246,.256,.155,.121,.064)
-  strip(chest,ink,0,.287,.315,.224,.017,.012)
-  strip(chest,cream,0,.406,.29,.069,.044,.013)
   const head = face(chest)
   head.name = "head"
-  const limbs = [-1,1].map(s=>{
-    strip(chest,ink,s*.15,.402,-.12,.042,.27,.03).rotation.z=-s*.16
-    return limb(body,chest,s)
-  })
+  const limbs = [-1,1].map(s=>limb(body,chest,s))
   const shadow = new T.Mesh(new T.CircleGeometry(.29,20),
     new T.MeshBasicMaterial({color:0x14222a,transparent:true,opacity:.32,depthWrite:false}))
   shadow.geometry.rotateX(-Math.PI/2)
@@ -133,6 +117,7 @@ export function explorer() {
   root.add(shadow)
 
   function pose(p,firstPerson,terrain,time) {
+    shadow.visible = true
     const {phase,forward,side,air} = p
     const speed = Math.hypot(forward,side)
     const run = T.MathUtils.clamp((speed-5)/5,0,1)
@@ -169,5 +154,22 @@ export function explorer() {
       elbow.rotation.x = .21+.28*weight+.63*run+air*.42
     }
   }
-  return {root,pose}
+  function sit(p,pilot) {
+    root.position.set(0,0,0)
+    root.rotation.y = 0
+    shadow.visible = false
+    head.visible = true
+    head.rotation.x = p.pitch*.35
+    body.position.y = 0
+    chest.position.y = 0
+    chest.rotation.set(pilot ? -.08 : .03,0,0)
+    for (const {hip,knee,foot,shoulder,elbow} of limbs) {
+      hip.rotation.set(Math.PI/2,0,0)
+      knee.rotation.x = -Math.PI/2
+      foot.rotation.x = 0
+      shoulder.rotation.set(pilot ? .45 : .24,0,0)
+      elbow.rotation.x = pilot ? 1.15 : .95
+    }
+  }
+  return {root,pose,sit,shadow}
 }

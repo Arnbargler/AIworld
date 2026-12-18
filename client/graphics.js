@@ -33,7 +33,7 @@ export function frameMeter() {
   const label = document.querySelector('#timings span')
   const samples = new Float32Array(120)
   let cursor = 0, count = 0, elapsed = 0, peak = 0
-  return (ms,visible) => {
+  return (ms,visible,uncapped) => {
     if (ms<=0) return
     samples[cursor] = ms
     cursor = (cursor+1)%samples.length
@@ -41,7 +41,7 @@ export function frameMeter() {
     elapsed += ms
     peak = Math.max(peak,ms)
     if (elapsed>=500) {
-      document.querySelector('#fps').textContent = Math.round(1000*count/elapsed)+' FPS'
+      document.querySelector('#fps').textContent = Math.round(1000*count/elapsed)+(uncapped?' render FPS':' FPS')
       label.textContent = (elapsed/count).toFixed(1)+' ms avg · '+peak.toFixed(1)+' ms max'
       count = elapsed = peak = 0
     }

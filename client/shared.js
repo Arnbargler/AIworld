@@ -1,7 +1,8 @@
 import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
 
-export function session({enter,update,offline}) {
+export function session({enter,update,offline,traffic}) {
+  let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
   async function load(version,connection) {
     requested = version
@@ -22,8 +23,19 @@ export function session({enter,update,offline}) {
     const connection = new WebSocket('ws://'+location.host+'/play')
     socket = connection
     connection.onmessage = event=>{
+      // Snapshots contain ASCII numeric fields. Count WS payload, excluding framing.
+      down += event.data.length
+      const now = performance.now()
+      if (now-last>=1000) {
+        const scale = 1000/1024/(now-last)
+        traffic.down = down*scale
+        traffic.up = up*scale
+        down = up = 0
+        last = now
+      }
       latest = JSON.parse(event.data)
       if (latest.id) id = latest.id
+      if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
       else if (requested!==latest.revision) load(latest.revision,connection)
     }
@@ -35,8 +47,11 @@ export function session({enter,update,offline}) {
   }
   open()
   return message=>{
-    if (revision && socket?.readyState===WebSocket.OPEN && socket.bufferedAmount<8192)
-      socket.send(JSON.stringify({...message,revision}))
+    if (revision!=null && socket?.readyState===WebSocket.OPEN && socket.bufferedAmount<8192) {
+      const data = JSON.stringify({...message,revision})
+      up += message.type==='generate' ? new TextEncoder().encode(data).length : data.length
+      socket.send(data)
+    }
   }
 }
 

@@ -18,27 +18,38 @@ export function waterSurface({heights,water,levels,rivers}) {
       }
     }
   }
-  const positions = [], depths = [], indices = []
+  const vertices = (cells+3)**2
+  const positions = new Float32Array(vertices*3)
+  const depths = new Float32Array(vertices)
+  const indices = new Uint32Array((cells+2)**2*6)
+  let count = 0
   const coord = n => n<0 ? -6000 : n>cells ? 6000 : n*spacing-edge
   for (let j=-1; j<=cells+1; j++) {
     for (let i=-1; i<=cells+1; i++) {
       const outer = i<0 || j<0 || i>cells || j>cells
-      const a = depths.length
+      const a = (j+1)*(cells+3)+i+1
       const index = j*(cells+1)+i
       const level = outer ? water : levels[index]
-      positions.push(coord(i),level,coord(j))
-      depths.push(outer ? 7 : level-heights[index])
+      positions[3*a] = coord(i)
+      positions[3*a+1] = level
+      positions[3*a+2] = coord(j)
+      depths[a] = outer ? 7 : level-heights[index]
       if (i>=0 && j>=0 && Math.max(depths[a],depths[a-1],depths[a-cells-3],depths[a-cells-4])>=0) {
         const nw = a-cells-4
-        indices.push(nw,a-1,nw+1,a,nw+1,a-1)
+        indices[count++] = nw
+        indices[count++] = a-1
+        indices[count++] = nw+1
+        indices[count++] = a
+        indices[count++] = nw+1
+        indices[count++] = a-1
       }
     }
   }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('flow',new T.BufferAttribute(directions,2))
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('depthBelow',new T.Float32BufferAttribute(depths,1))
-  geometry.setIndex(indices)
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+  geometry.setAttribute('depthBelow',new T.BufferAttribute(depths,1))
+  geometry.setIndex(new T.BufferAttribute(indices.subarray(0,count),1))
   const material = new T.ShaderMaterial({
     uniforms:{hazeDensity:{value:.0026}, time:{value:0}, overhead:{value:false}},
     vertexShader:`

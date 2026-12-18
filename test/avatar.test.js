@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { locomotion } from '../client/avatar.js'
 import { explorer } from '../client/assets/people/explorer.js'
+import { gyro } from '../client/assets/vehicles/gyro.js'
 
 const start = {x:0,y:0,z:0,pitch:0,yaw:0}
 
@@ -24,6 +25,14 @@ test('stride tracks actual motion, strafing, sprint, stopping and jumping',()=>{
   assert.ok(gait(right,true,.5).air<.01)
 })
 
+test('shared player and walker model stays within 1800 triangles',()=>{
+  let triangles = 0
+  explorer().root.traverse(({geometry})=>{
+    if (geometry) triangles += (geometry.index ?? geometry.attributes.position).count/3
+  })
+  assert.ok(triangles<=1800, `Explorer uses ${triangles} triangles`)
+})
+
 test('explorer stands at ground level with an articulated, finite pose',()=>{
   const model = explorer()
   const gait = locomotion()
@@ -40,4 +49,24 @@ test('explorer stands at ground level with an articulated, finite pose',()=>{
   assert.notEqual(previous,knee.rotation.x)
   assert.equal(head.visible,false)
   model.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)))
+})
+
+test('open gyro seats hold visible riders and restore walking poses on exit',()=>{
+  const craft = gyro()
+  let triangles = 0
+  craft.root.traverse(obj=>{ if (obj.isMesh) triangles += obj.geometry.index.count/3 })
+  assert.ok(triangles<500)
+  for (const [role,seat] of Object.entries(craft.seats)) {
+    const model = explorer()
+    seat.add(model.root)
+    model.sit(start,role==='pilot')
+    assert.ok(model.root.getObjectByName('head').visible)
+    const knee = model.root.getObjectByName('leftKnee')
+    const position = knee.getWorldPosition(new T.Vector3())
+    assert.ok(position.y>.9 && position.z<-.4)
+    assert.equal(Math.sign(position.x),role==='pilot' ? -1 : 1)
+    model.root.removeFromParent()
+    model.pose(locomotion()(start,true,0),false,()=>0,0)
+    assert.ok(knee.getWorldPosition(position).y<.6)
+  }
 })

@@ -1,23 +1,22 @@
+import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
 
-const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'])
+const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'])
 
 export class Island {
   members = new Map()
   revision = 0
   nextId = 1
 
-  constructor() {
-    this.build('Meadow',{})
-  }
-
   get host() { return this.members.keys().next().value }
 
   build(seed,config) {
     const world = generate(seed,config)
+    this.walkerStart = performance.now()
     this.world = world
+    this.fleet = new Fleet(world)
     this.revision++
     this.json = JSON.stringify({...world,revision:this.revision})
     const ids = [...this.members.keys()]
@@ -27,7 +26,8 @@ export class Island {
 
   join() {
     const id = this.nextId++
-    this.spawn(id)
+    if (this.world) this.spawn(id)
+    else this.members.set(id,{})
     return id
   }
 
@@ -45,6 +45,7 @@ export class Island {
           if (Math.max(Math.abs(x),Math.abs(z))>edge-1) continue
           const y = ground(this.world.heights,x,z)
           if (y<=ground(this.world.levels,x,z) || Math.abs(y-base.y)>2) continue
+          if (this.fleet.overlaps(x,y,z)) continue
           if (others.some(o=>Math.hypot(o.x-x,o.z-z)<1.5)) continue
           if (this.world.props.some(o=>o.radius && Math.hypot(o.x-x,o.z-z)<o.radius+(o.halfLength??0)+.6)) continue
           Object.assign(p,{x,y,z,yaw:angle+Math.PI,pitch:Math.atan2(base.y-y,radius)-.12})
@@ -64,8 +65,9 @@ export class Island {
       this.build(msg.seed.trim(),msg.config)
       return
     }
-    if (msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
-      || !Array.isArray(msg.keys) || msg.keys.length>6 || !msg.keys.every(k=>codes.has(k))) return
+    if (this.world && msg.type==='interact') return this.fleet.interact(id,member)
+    if (!this.world || msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
+      || !Array.isArray(msg.keys) || msg.keys.length>codes.size || !msg.keys.every(k=>codes.has(k))) return
     member.keys = new Set(msg.keys)
     member.jump ||= msg.jump===true
     member.p.yaw = msg.yaw%(2*Math.PI)
@@ -74,19 +76,33 @@ export class Island {
   }
 
   advance() {
+    if (!this.world) return
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
-      step(m.p,this.world,m.keys,m.jump)
+      if (!m.p.vehicleId) {
+        const {x,z} = m.p
+        step(m.p,this.world,m.keys,m.jump)
+        if (this.fleet.overlaps(m.p.x,m.p.y,m.p.z) && !this.fleet.overlaps(x,m.p.y,z)) {
+          Object.assign(m.p,{x,z})
+          if (m.p.grounded) m.p.y = ground(this.world.heights,x,z)
+        }
+      }
       m.jump = false
     }
+    this.fleet.advance(this.members)
   }
 
   snapshot() {
     const players = []
     for (const [id,{p}] of this.members) {
+      if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
-      players.push({id,x,y,z,yaw,pitch,grounded})
+      const nearby = !p.vehicleId && this.fleet.nearby(p)
+      const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
+      players.push({id,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs})
     }
-    return {revision:this.revision,host:this.host,players}
+    return {revision:this.revision,host:this.host,players,
+      ...(this.world?.walkers.length && {walkerTime:(performance.now()-this.walkerStart)/1000}),
+      ...(this.fleet && {vehicles:this.fleet.vehicles})}
   }
 }

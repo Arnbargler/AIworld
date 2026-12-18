@@ -1,8 +1,12 @@
 import { edge, grid } from './client/ground.js'
 
-export function relief({spacing,mountains,roughness,island,coast,lakes},random) {
+export function relief({spacing,mountains,hills,roughness,island,coast},random) {
   const [a,b,c,d] = Array.from({length:4}, () => random()*6.28)
-  const basins = [[0,-100,110,95], [-290,220,75+random()*45,95], [300,160,90,65]].slice(0,lakes)
+  function coastline(t) {
+    const variation = 48*Math.sin(3*t+a) + 32*Math.sin(5*t+b)
+      + 20*Math.cos(8*t+c) + 12*Math.sin(13*t+d) + 6*Math.cos(23*t+a+b)
+    return island + Math.min(78,478-island)*Math.tanh(variation/68)*coast/100
+  }
   const peaks = Array.from({length:5},(_,i)=>{
     const angle = a+i*1.26+random()*.65
     const r = 182+random()*83
@@ -12,9 +16,7 @@ export function relief({spacing,mountains,roughness,island,coast,lakes},random) 
   for (let z=-edge; z<=edge; z+=spacing) {
     for (let x=-edge; x<=edge; x+=spacing) {
       const t = Math.atan2(z,x)
-      const variation = 48*Math.sin(3*t+a) + 32*Math.sin(5*t+b)
-        + 20*Math.cos(8*t+c) + 12*Math.sin(13*t+d) + 6*Math.cos(23*t+a+b)
-      const radius = island + Math.min(78,478-island)*Math.tanh(variation/68)*coast/100
+      const radius = coastline(t)
       const inland = radius - Math.hypot(x,z)
       const cliffs = Math.max(0,Math.sin(t*4+d)+.35*Math.cos(t*9+a))
       const shore = inland*(.18+cliffs*1.15) + .004*Math.max(0,inland-42)**2 + coast/100*(1.5*Math.sin(x/17+b)*Math.cos(z/21+c)
@@ -26,78 +28,141 @@ export function relief({spacing,mountains,roughness,island,coast,lakes},random) 
       }
       const detail = 2.5*Math.sin(x/28+d)*Math.cos(z/23+a) + 1.3*Math.cos(z/16+b+x/31)
         + .55*Math.sin(x/9+c)*Math.sin(z/7+d)
-      let h = 24 + 13*Math.sin(x/91+a)*Math.cos(z/80+b) + 8*Math.cos((x+z)/68+c)
-        + ridge*mountains + Math.min(1,Math.max(0,70-inland)/40)*cliffs*12
-      for (const [cx,cz,rx,rz] of basins) {
-        const r = Math.hypot((x-cx)/rx,(z-cz)/rz)
-        h = Math.min(h, (r-1)*24 + Math.max(0,r-1)**2*16)
-      }
+      let h = 24 + hills/50*(13*Math.sin(x/91+a)*Math.cos(z/80+b) + 8*Math.cos((x+z)/68+c))
+        + ridge*mountains*.8 + Math.min(1,Math.max(0,70-inland)/40)*cliffs*12
       h += detail*roughness/55*(1+ridge*2)
-      heights.push(Math.fround(Math.max(-7,Math.min(shore,Math.max(-1,h)))))
+      h = Math.max(h,3-Math.hypot(x,z-32)*.15)
+      heights.push(Math.fround(Math.max(-7,Math.min(shore,Math.max(1,h)))))
     }
+  }
+  // Level the parking spot and blend its edges into the spawn clearing.
+  const stride = 2*edge/spacing+1
+  const pad = heights[(edge+28)/spacing*stride+edge/spacing]
+  for (let x=-12;x<=12;x+=spacing) for (let z=16;z<=40;z+=spacing) {
+    const i = (z+edge)/spacing*stride+(x+edge)/spacing
+    const blend = Math.min(1,Math.max(0,(12-Math.hypot(x,z-28))/6))
+    heights[i] = Math.fround(heights[i]+blend*(pad-heights[i]))
   }
   return {heights,b,c}
 }
 
-// Follow winding transects towards the central lake and the coast. Stop at
-// the first submerged sample. Each cross-section has a single water level.
-export function carve(heights,count,random) {
+// Reserve separate drainage directions. Compare low sites on the same
+// 4 m lattice at every resolution so changing grid detail keeps the lakes.
+function lakeSites(heights,{island,lakes,lakeSize},random) {
   const {stride,spacing} = grid(heights)
-  const levels = new Array(heights.length).fill(0)
-  const rivers = []
-  // Along-axis start, direction, transverse offset, axis swap.
-  const routes = [[-292,1,-24,true],[120,1,0,true],[284,-1,-108,false],[-148,-1,56,false]]
-  for (const [start,sign,offset,swap] of routes.slice(0,count)) {
-    const phase = random()*6.28
-    const path = []
-    const width = rivers.length%2 ? 4 : 7
-    for (let u=start;Math.abs(u)<=edge;u+=sign*spacing) {
-      const v = offset+19*Math.sin(u/42+phase)+5*Math.sin(u/16+phase)
-      const [x,z] = swap ? [v,u] : [u,v]
-      const index = Math.round((z+edge)/spacing)*stride + Math.round((x+edge)/spacing)
-      // A small island may put the proposed spring offshore.
-      if (!path.length && heights[index]<=0) continue
-      path.push({index,v})
-      if (heights[index]<=0) break
-    }
-    // Start at the highest sample in the headwaters. Bound the gradient
-    // from downstream first to avoid a sudden step at the lake.
-    let spring = 0
-    for (let i=1;i<Math.min(48/spacing,path.length/3);i++) {
-      if (heights[path[i].index]>heights[path[spring].index]) spring = i
-    }
-    path.splice(0,spring)
-    let limit = 0
-    for (let i=path.length-1;i>=0;i--) {
-      path[i].level = Math.min(limit,Math.max(0,heights[path[i].index]*.88))
-      limit = path[i].level+spacing*.34
-    }
-    let level = path[0].level+spacing*.018
-    for (const [i,sample] of path.entries()) {
-      const {index,v} = sample
-      const remaining = path.length-1-i
-      const fall = Math.min(spacing*.018,level/(remaining+1))
-      level = Math.min(level-fall,sample.level)
-      sample.level = Math.fround(level)
-      const across = swap ? 1 : stride
-      const center = ((swap ? index%stride : Math.floor(index/stride))*spacing-edge)
-      for (let j=-32/spacing;j<=32/spacing;j++) {
-        const k = index+j*across
-        const distance = Math.abs(center+j*spacing-v)
-        if (distance>32) continue
-        const bed = level + .85*((distance/width)**2-1)
-        const valley = Math.min(bed,level+Math.max(0,distance-width)*.64)
-        const blend = Math.min(1,(32-distance)/15, .3+i*spacing/16)
-        const original = heights[k]
-        const target = distance<=width+spacing ? bed : Math.min(original,valley)
-        const carved = original+(target-original)*blend
-        heights[k] = Math.fround(distance<=width ? Math.min(bed,carved) : carved)
-        if (distance<=width+spacing) levels[k] = sample.level
+  const directions = [[0,-1],[1,0],[0,1],[-1,0]]
+  const sites = []
+  for (let n=0;n<lakes;n++) {
+    const [[dx,dz]] = directions.splice(Math.floor(random()*directions.length),1)
+    // The five caps roughly scale lake area, not diameter.
+    const cap = [60,84,104,120,136][lakeSize-1]
+    const requested = 40+4*Math.floor(random()*(1+(cap-40)/4))
+    const aspect = 1+random()*.32
+    const phase = random()*Math.PI*2
+    let site
+    // Shrink oversized lakes until they fit. The original 40–60 m range
+    // always fits inside the guaranteed dry core, even on small islands.
+    for (let radius=requested;!site;radius-=4) {
+      const reach = radius*1.12
+      const large = radius>60
+      const limit = (large ? island : island-90)-40-reach
+      // Keep neighbouring drainage sectors apart, including their banks.
+      const margin = Math.max(132,Math.SQRT2*(reach+16))
+      const min = Math.max(140,4*Math.ceil(margin/4))
+      if (limit<min) continue
+      let best = Infinity
+      for (let i=0;i<16;i++) {
+        const center = min+4*Math.floor(random()*(limit-min)/4)
+        const span = Math.min(center-margin,Math.sqrt(limit**2-center**2))
+        const offset = 4*Math.trunc((random()*2-1)*span/4)
+        const x = dx ? dx*center : offset
+        const z = dz ? dz*center : offset
+        const score = heights[(z+edge)/spacing*stride+(x+edge)/spacing]+random()*12
+        if (score>=best) continue
+        if (large && !drySite(x,z,reach+44)) continue
+        best = score
+        site = {dx,dz,center,offset,radius,aspect,phase}
       }
     }
-    rivers.push({width,path,dx:swap?0:sign,dz:swap?sign:0})
+    sites.push(site)
   }
+  return sites
+
+  // Sample the uncarved terrain on the common 4 m grid, including a
+  // one-cell allowance around the 40 m coastal buffer.
+  function drySite(x,z,r) {
+    const extent = 4*Math.floor(r/4)
+    for (let j=-extent;j<=extent;j+=4) {
+      const half = 4*Math.floor(Math.sqrt(r*r-j*j)/4)
+      const row = (z+j+edge)/spacing*stride
+      for (let i=-half;i<=half;i+=4) {
+        if (heights[row+(x+i+edge)/spacing]<=0) return false
+      }
+    }
+    return true
+  }
+}
+
+export function carve(heights,config,random) {
+  const levels = new Array(heights.length).fill(0)
+  const rivers = lakeSites(heights,config,random).map(site=>basinOutlet(heights,levels,site))
   return {levels,rivers}
+}
+
+// Build a shallow lake with a continuous dry rim, then cut one spillway
+// through its seaward bank. u runs downstream and v runs across the channel.
+function basinOutlet(heights,levels,{dx,dz,center,offset,radius,aspect,phase}) {
+  const {stride,spacing} = grid(heights)
+  const index = (u,v) => {
+    const x = dx ? dx*u : v
+    const z = dz ? dz*u : v
+    return (z+edge)/spacing*stride+(edge+x)/spacing
+  }
+  const elevation = 7, width = 7
+  const extent = Math.ceil((radius*1.12+52)/spacing)*spacing
+  const start = center+radius-spacing
+  for (let u=center-extent;u<=center+extent;u+=spacing) {
+    for (let z=offset-extent;z<=offset+extent;z+=spacing) {
+      const i = index(u,z)
+      const across = (z-offset)*aspect
+      const angle = Math.atan2(across,u-center)
+      // Keep the zero-angle shoreline anchored at the spillway.
+      const lobe = .08*Math.sin(3*angle)*Math.cos(phase)+.04*Math.sin(5*angle)
+      const bank = Math.hypot(u-center,across)-radius*(1+lobe)
+      const blend = Math.min(1,Math.max(0,(52-bank)/44))
+      const bed = elevation+Math.max(-.9,bank*.26)
+      heights[i] = Math.fround(heights[i]+blend*(bed-heights[i]))
+      if (bank<=8) levels[i] = elevation
+    }
+  }
+
+  // Search from open ocean so inland depressions cannot end the river.
+  const bend = u => offset+12*Math.sin((u-start)/32+phase)*Math.min(1,(u-start)/48)
+  const snap = u => Math.round(bend(u)/spacing)*spacing
+  let mouth = edge
+  while (mouth>start+32) {
+    const u = mouth-spacing, z = snap(u)
+    // Adjacent cross-sections can shift by one row on a bend.
+    if ([-spacing,0,spacing].some(dz=>heights[index(u,z+dz)]>=0)) break
+    mouth = u
+  }
+  const path = []
+  for (let u=start;u<=mouth;u+=spacing) {
+    const level = Math.fround(elevation*(mouth-u)/(mouth-start))
+    const v = bend(u), z = snap(u)
+    path.push({index:index(u,z),v,level})
+    for (let j=-32;j<=32;j+=spacing) {
+      const i = index(u,z+j)
+      const distance = Math.abs(z+j-v)
+      const bed = level+.85*((distance/width)**2-1)
+      const bank = level+Math.max(0,distance-width)*.48
+      const blend = Math.min(1,Math.max(0,(32-distance)/20))
+      const target = distance<=width+spacing ? bed : Math.min(bank,Math.max(level+1,heights[i]))
+      heights[i] = Math.fround(heights[i]+blend*(target-heights[i]))
+      if (distance<=width+spacing) levels[i] = level
+    }
+  }
+  return {width,path,dx,dz,basin:index(center,offset)}
 }
 
 export function habitats(heights,levels,b,c) {

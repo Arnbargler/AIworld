@@ -5,6 +5,7 @@ import { remotePlayers } from '../client/shared.js'
 
 test('joins reuse terrain, preserve existing players and spawn apart',()=>{
   const island = new Island()
+  island.build('Meadow',{})
   const a = island.join()
   const terrain = island.world
   const input = {revision:1,type:'input',yaw:0,pitch:0,keys:['KeyW'],x:500}
@@ -28,6 +29,7 @@ test('joins reuse terrain, preserve existing players and spawn apart',()=>{
 
 test('host handoff, regeneration for everyone and stale input rejection',()=>{
   const island = new Island()
+  island.build('Meadow',{})
   const a = island.join(), b = island.join()
   const change = {revision:1,type:'generate',seed:'Together',config:{spacing:4}}
   island.command(b,change)
@@ -57,4 +59,153 @@ test('remote avatars exclude self, interpolate and disappear on leave',()=>{
   assert.equal(poses[0].x,.5)
   tracks.update([self],1)
   assert.deepEqual(tracks.sample(1,.016),[])
+})
+
+test('empty session waits for the current host before spawning anyone',()=>{
+  const island = new Island()
+  const first = island.join(), second = island.join()
+  const create = {revision:0,type:'generate',seed:'First',config:{spacing:4,oak:0}}
+  island.command(second,create)
+  island.command(first,{revision:0,type:'input',keys:[],yaw:0,pitch:0})
+  island.advance()
+  assert.deepEqual(island.snapshot(),{revision:0,host:first,players:[]})
+  island.members.delete(first)
+  const third = island.join()
+  island.command(second,create)
+  assert.equal(island.world.config.oak,0)
+  assert.deepEqual(island.snapshot().players.map(p=>p.id),[second,third])
+  island.command(second,create)
+  assert.equal(island.revision,1)
+})
+
+test('one pilot controls flight, exits on land and releases the seat on disconnect',()=>{
+  const island = new Island()
+  island.build('Meadow',{spacing:4})
+  const a = island.join(), b = island.join()
+  const interact = id=>island.command(id,{type:'interact',revision:1})
+  const advance = (keys,steps,yaw=0)=>{
+    for (let i=0;i<steps;i++) {
+      if (i%30===0) island.command(a,{type:'input',keys,yaw,pitch:0,revision:1})
+      island.advance()
+    }
+  }
+  const v = island.fleet.vehicles[0]
+  const start = {...v}
+  interact(a)
+  interact(b)
+  assert.equal(v.pilot,a)
+  assert.equal(island.snapshot().players[0].vehicleId,v.id)
+  advance(['Space'],180)
+  assert.ok(v.y>start.y+10)
+  interact(a)
+  assert.equal(v.pilot,a)
+  advance(['ShiftLeft'],300)
+  assert.ok(v.grounded)
+  interact(a)
+  assert.equal(v.pilot,null)
+  assert.equal(island.members.get(a).p.vehicleId,null)
+  interact(a)
+  advance(['Space'],300)
+  advance(['KeyW'],120,Math.PI/2)
+  assert.ok(v.x<start.x-15)
+  assert.equal(island.members.get(a).p.x,v.x)
+  island.members.delete(a)
+  island.advance()
+  assert.deepEqual(v,{...start,passenger:b})
+  assert.equal(island.members.get(b).p.y,start.y)
+  interact(b)
+  assert.equal(v.passenger,null)
+  island.build('Next',{spacing:4})
+  assert.equal(island.fleet.vehicles[0].pilot,null)
+})
+
+test('flight stays within bounds, hovers over water and rejects distant boarding',()=>{
+  const island = new Island()
+  island.build('Coast',{spacing:4})
+  const id = island.join()
+  const {p} = island.members.get(id)
+  const v = island.fleet.vehicles[0]
+  const toggle = ()=>island.command(id,{revision:1,type:'interact'})
+  p.x = 50
+  toggle()
+  assert.equal(v.pilot,null)
+  p.x = 0
+  toggle()
+  for (let i=0;i<180;i++) {
+    island.command(id,{revision:1,type:'input',keys:['Space'],yaw:0,pitch:0})
+    for (let j=0;j<30;j++) island.advance()
+  }
+  assert.equal(v.y,250)
+  for (const keys of [['KeyW'],['ShiftLeft']]) {
+    for (let i=0;i<110;i++) {
+      island.command(id,{revision:1,type:'input',keys,yaw:0,pitch:0})
+      for (let j=0;j<30;j++) island.advance()
+    }
+  }
+  assert.ok(v.z>=-500 && v.z<-490)
+  assert.ok(v.y>0 && !v.grounded)
+  toggle()
+  assert.equal(v.pilot,id)
+})
+
+test('passenger rides without steering, a third player stays outside, and seats reopen',()=>{
+  const island = new Island()
+  island.build('Pair',{spacing:4})
+  const [a,b,c] = [island.join(),island.join(),island.join()]
+  const v = island.fleet.vehicles[0]
+  const toggle = id=>island.command(id,{revision:1,type:'interact'})
+  const state = id=>island.snapshot().players.find(p=>p.id===id)
+  for (const member of island.members.values()) Object.assign(member.p,island.world.spawn)
+  assert.equal(state(a).boardAs,'pilot')
+  toggle(a)
+  assert.equal(state(b).boardAs,'passenger')
+  toggle(b)
+  assert.equal(state(c).boardAs,null)
+  toggle(c)
+  assert.equal(state(c).vehicleId,null)
+  assert.equal(v.pilot,a)
+  assert.equal(v.passenger,b)
+  island.command(b,{revision:1,type:'input',yaw:2,pitch:1,keys:['Space','KeyW']})
+  island.advance()
+  assert.ok(v.grounded)
+  assert.equal(v.yaw,0)
+  island.command(a,{revision:1,type:'input',yaw:.4,pitch:0,keys:['Space','KeyW']})
+  for (let i=0;i<60;i++) island.advance()
+  assert.equal(v.yaw,.4)
+  assert.ok(!v.grounded)
+  for (const axis of ['x','y','z']) assert.equal(state(b)[axis],v[axis])
+  toggle(b)
+  assert.equal(v.passenger,b)
+  island.members.delete(b)
+  island.advance()
+  assert.equal(v.passenger,null)
+  assert.equal(v.pilot,a)
+  island.command(a,{revision:1,type:'input',yaw:.4,pitch:0,keys:['ShiftLeft']})
+  for (let i=0;i<60;i++) island.advance()
+  assert.equal(v.passenger,null)
+})
+
+test('late joins and host changes reuse generated scenery and running walkers',()=>{
+  const island = new Island()
+  const host = island.join()
+  const config = {spacing:4,walkers:100,houses:1000,cars:100}
+  island.command(host,{type:'generate',revision:0,seed:'Shared',config})
+  const {world,json} = island
+  const first = island.snapshot()
+  const guest = island.join()
+  island.command(guest,{type:'generate',revision:1,seed:'Other',config:{}})
+  island.members.delete(host)
+  island.join()
+  assert.equal(island.world,world)
+  assert.equal(island.json,json)
+  assert.equal(island.revision,1)
+  const data = JSON.parse(json)
+  assert.equal(data.props.filter(p=>p.type==='house').length,1000)
+  assert.equal(data.props.filter(p=>p.type==='car').length,100)
+  assert.equal(data.walkers.length,100)
+  assert.ok(island.snapshot().walkerTime>=first.walkerTime)
+  island.build('Shared',{spacing:4})
+  assert.deepEqual(island.world.walkers,[])
+  assert.ok(!island.world.props.some(p=>['house','car'].includes(p.type)))
+  assert.equal(island.snapshot().walkerTime,undefined)
 })

@@ -33,7 +33,7 @@ Colossus: Node.js server
 
 The server owns the world and eventually player positions, identities, NPCs, time, shared objects and changes. Clients load the game from the server and render their own viewpoints. Do not run graphics on Colossus or stream rendered video.
 
-Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. The prototype defaults to 2 m height samples (501 × 501), with a 4 m option (251 × 251). The entire grid loads at once.
+Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. The prototype defaults to 2 m height samples (501 × 501), with 1 m (1001 × 1001) and 4 m (251 × 251) options. The entire grid loads at once.
 
 ## World generation and consistency
 

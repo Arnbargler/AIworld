@@ -19,12 +19,22 @@ export function ground(heights, x, z) {
 
 export function terrainBuffers(heights) {
   const {stride,cells,spacing} = grid(heights)
-  const positions = [], indices = []
+  const positions = new Float32Array(heights.length*3)
+  const indices = new Uint32Array(cells*cells*6)
+  let k = 0
   heights.forEach((y, a) => {
     const i = a % stride, j = Math.floor(a / stride)
-    positions.push(i * spacing - edge, y, j * spacing - edge)
+    positions[3*a] = i*spacing-edge
+    positions[3*a+1] = y
+    positions[3*a+2] = j*spacing-edge
     const b = a + stride
-    if (i < cells && j < cells) indices.push(a,b,a+1, b+1,a+1,b)
+    if (i===cells || j===cells) return
+    indices[k++] = a
+    indices[k++] = b
+    indices[k++] = a+1
+    indices[k++] = b+1
+    indices[k++] = a+1
+    indices[k++] = b
   })
   return { positions, indices }
 }

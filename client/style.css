@@ -7,7 +7,6 @@ header,.toolbar,footer,#hint {
 header,.toolbar { top:16px; display:flex; align-items:center; gap:12px }
 header { left:16px; pointer-events:none; height:30px }
 strong { color:#c4f5ac; font-size:18px }
-form { display:flex; align-items:center; gap:12px }
 .toolbar { right:16px }
 input,button { font:inherit; border:none; border-radius:6px; padding:5px 9px }
 input { width:105px; margin-left:6px }
@@ -25,8 +24,6 @@ body.locked::after { content:""; position:fixed; left:50%; top:50%; width:4px; h
 summary { cursor:pointer }
 section { position:absolute; right:0; top:62px; padding:18px; border-radius:12px; background:#11282cf5;
   max-height:calc(100vh - 135px); overflow:auto }
-#controls { margin:12px 0 }
-#controls label { display:grid; grid-template-columns:146px 120px 32px; align-items:center; padding:5px 0 }
 output { text-align:right }
 input[type=range] { accent-color:#c4f5ac; padding:0 }
 .toolbar { z-index:1 }
@@ -43,10 +40,54 @@ input[type=range] { accent-color:#c4f5ac; padding:0 }
 #timings canvas { margin:6px 0 }
 @media(max-width:1080px) { body:not(.locked) #timings { top:145px } }
 
-form[hidden] { display:none }
 #session { color:#c4f5ac }
 @media(max-width:720px) { .toolbar { flex-wrap:wrap; left:16px } }
 #session { max-width:155px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 
 .together:not(.map) #hint { left:16px; transform:none; bottom:14px; font-size:13px }
 .together:not(.locked) footer { display:none }
+
+dialog { color:white; background:#11282c; border:1px solid #426267; border-radius:18px;
+  width:min(760px,90vw); max-height:90vh; padding:0; box-shadow:0 20px 70px #05141688 }
+dialog::backdrop { background:#071e2480; backdrop-filter:blur(5px) }
+dialog form { padding:24px }
+dialog h1 { margin:0; font-size:24px }
+#notice { color:#bcd4d5; margin:6px 0 18px }
+dialog fieldset { border:0; margin:0; padding:0; min-width:0 }
+dialog fieldset:disabled { opacity:.55 }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+dialog button, #seed { padding:8px 12px }
+dialog button[type=button] { background:#28474c; color:white }
+dialog button[type=button]:hover { background:#396168 }
+#defaults { margin-right:auto }
+#controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+  gap:18px 30px; margin:20px 0; font-variant-numeric:tabular-nums }
+#controls strong { display:block; font-size:16px; border-bottom:1px solid #345158; padding-bottom:6px }
+#controls label { display:grid; grid-template-columns:136px 1fr 36px; align-items:center; margin-top:10px }
+#controls input { width:100%; min-width:0; margin:0 }
+
+#flight { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); padding:10px 16px;
+  border-radius:10px; color:#c4f5ac; background:#11282ced; width:max-content; max-width:90vw;
+  pointer-events:none; font-weight:600 }
+body:not(.locked) #flight, .map #flight, .flying footer { display:none }
+.flying #flight { bottom:18px }
+.flying.locked::after { display:none }
+
+#perf { position:fixed; z-index:2; right:16px; top:80px; width:min(300px,calc(100vw - 68px));
+  max-height:calc(100vh - 132px); overflow:auto; background:#0c242af5; border:1px solid #416064;
+  padding:14px 16px; border-radius:14px; font:13px system-ui; font-variant-numeric:tabular-nums }
+#perf .bar,#perf label,#stats div { display:flex; align-items:center; justify-content:space-between; gap:6px }
+#perf .bar { margin:10px 0 6px; padding-top:10px; border-top:1px solid #396067 }
+#perf>.bar { margin-top:0; padding-top:0; border:0 }
+#perf button { font-size:12px; font-weight:600 }
+#perf canvas { width:100%; cursor:default; margin:7px 0; background:#061a20 }
+#perf small { display:block; color:#c1d9dc; margin-top:7px; font-size:12px }
+#perf label { margin:5px 0 }
+#perf select { width:94px; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
+#perf input { width:17px; height:17px; accent-color:#c4f5ac }
+#stats span,#rate,#comparison { color:#c4f5ac }
+#stats div { line-height:1.5 }
+#comparison { font-size:12px }
+.locked #perf { pointer-events:none; top:16px; opacity:.93 }
+.locked #bench { display:none }
+@media(max-width:1080px) { body:not(.locked) #perf { top:145px; max-height:calc(100vh - 192px) } }

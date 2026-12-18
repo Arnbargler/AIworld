@@ -27,9 +27,9 @@ function primitive(shape, variant) {
 }
 
 // Bake all coloured parts into one triangle buffer per model variant.
-export function model(type,variant) {
+export function model(type,variant,parts=catalogue[type].parts) {
   const positions = [], colors = []
-  for (const {shape,color,scale,position,tilt} of catalogue[type].parts) {
+  for (const {shape,color,scale,position,tilt} of parts) {
     const geometry = primitive(shape,variant)
     geometry.scale(...scale).rotateZ(tilt).translate(...position)
     const points = geometry.attributes.position
@@ -62,7 +62,8 @@ export function scenery(props) {
       const tint = .84+.16*Math.sin(x+z)
       mesh.setColorAt(i,new T.Color(tint,tint*.97+.04,tint))
     })
-    mesh.castShadow = radius>0
+    mesh.name = type
+    mesh.castShadow = radius>0 || type==='house' || type==='car'
     mesh.receiveShadow = true
     group.add(mesh)
   }

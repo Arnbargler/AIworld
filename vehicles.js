@@ -1,0 +1,115 @@
+import { edge, ground } from './client/ground.js'
+import { tick } from './client/movement.js'
+
+function gyro(world,id) {
+  const x = 1, z = 28
+  return {id,type:'gyro',x,z,y:ground(world.heights,x,z),yaw:-1.2,
+    grounded:true,vx:0,vy:0,vz:0,pilot:null,passenger:null}
+}
+
+function blocked(p,x,y,z,radius) {
+  const cell = Math.floor(x/10)*1000+Math.floor(z/10)
+  for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+    for (const o of p.nearby.get(cell+i*1000+j) ?? []) {
+      const dx = Math.max(0,Math.abs(x-o.x)-(o.halfLength??0))
+      if (y<o.y+(o.type==='streetlight' ? 5 : o.size+1) && Math.hypot(dx,z-o.z)<radius+o.radius) return true
+    }
+  }
+  return false
+}
+
+function fly(v,world,{p,keys}) {
+  v.yaw = p.yaw
+  const forward = keys.has('KeyW')-keys.has('KeyS')
+  const side = keys.has('KeyD')-keys.has('KeyA')
+  const climb = keys.has('Space')-Number(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+  const speed = v.grounded ? 0 : 32/Math.max(1,Math.hypot(forward,side))
+  const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw)
+  const approach = (a,b)=>a+(b-a)*tick*4
+  v.vx = approach(v.vx,speed*(side*cos-forward*sin))
+  v.vz = approach(v.vz,-speed*(forward*cos+side*sin))
+  v.vy = approach(v.vy,climb*10)
+  const bound = n=>Math.max(4-edge,Math.min(edge-4,n))
+  const x = bound(v.x+v.vx*tick), z = bound(v.z+v.vz*tick)
+  if (!blocked(p,x,v.y,z,1.6)) {
+    v.x = x
+    v.z = z
+  } else v.vx = v.vz = 0
+  const floor = ground(world.heights,v.x,v.z)
+  const water = ground(world.levels,v.x,v.z)
+  const dry = floor>water
+  const minimum = dry ? floor : water+1
+  const next = Math.min(250,v.y+v.vy*tick)
+  v.y = Math.max(minimum,next)
+  if (blocked(p,v.x,v.y,v.z,1.6)) v.y = Math.max(v.y,p.y)
+  v.grounded = dry && v.y===floor
+  if (v.grounded) v.vx = v.vz = 0
+  if (v.y!==next || v.y===250) v.vy = 0
+}
+
+// Vehicle types own their motion. Seat assignment and safe exits are shared.
+const types = {gyro:{create:gyro,step:fly}}
+
+export class Fleet {
+  constructor(world) {
+    this.world = world
+    this.vehicles = [types.gyro.create(world,1)]
+  }
+
+  overlaps(x,y,z) {
+    return this.vehicles.some(v=>Math.abs(y-v.y)<2 && Math.hypot(x-v.x,z-v.z)<1.3)
+  }
+
+  nearby(p) {
+    return this.vehicles.find(v=>(!v.pilot || !v.passenger) && v.grounded && p.grounded &&
+      Math.hypot(v.x-p.x,v.z-p.z)<=5 && Math.abs(v.y-p.y)<4)
+  }
+
+  interact(id,member) {
+    const {p} = member
+    const v = this.vehicles.find(v=>v.id===p.vehicleId)
+    if (v) {
+      if (!v.grounded) return
+      const role = v.pilot===id ? 'pilot' : 'passenger'
+      for (let i=0;i<12;i++) {
+        const angle = v.yaw+(role==='pilot' ? Math.PI : 0)+i*Math.PI/6
+        const x = v.x+2.5*Math.cos(angle), z = v.z-2.5*Math.sin(angle)
+        const y = ground(this.world.heights,x,z)
+        if (y<=ground(this.world.levels,x,z) || Math.abs(y-v.y)>1.5 || blocked(p,x,y,z,.4)) continue
+        v[role] = null
+        Object.assign(p,{x,y,z,vehicleId:null,grounded:true,vy:0})
+        break
+      }
+    } else {
+      const seat = this.nearby(p)
+      if (!seat) return
+      if (seat.pilot) seat.passenger = id
+      else seat.pilot = id
+      p.vehicleId = seat.id
+      this.sync(p,seat)
+    }
+    member.keys.clear()
+    member.jump = false
+  }
+
+  sync(p,v) {
+    Object.assign(p,{x:v.x,y:v.y,z:v.z,grounded:v.grounded,vy:0})
+  }
+
+  advance(members) {
+    for (const v of this.vehicles) {
+      const pilot = members.get(v.pilot)
+      const passenger = members.get(v.passenger)
+      if (!passenger) v.passenger = null
+      if (pilot) {
+        types[v.type].step(v,this.world,pilot)
+        this.sync(pilot.p,v)
+      } else if (v.pilot) {
+        // Return a stranded passenger with the aircraft on pilot disconnect.
+        if (!v.grounded) Object.assign(v,types[v.type].create(this.world,v.id),{passenger:v.passenger})
+        v.pilot = null
+      }
+      if (passenger) this.sync(passenger.p,v)
+    }
+  }
+}

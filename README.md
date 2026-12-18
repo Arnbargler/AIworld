@@ -18,7 +18,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 
 Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. Click the landscape again to resume.
 
-Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. The host can enter a seed and press Generate or choose Random. Confirming replaces the island and moves everyone to spawn. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming replaces the island and moves everyone to spawn. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
 ## Run on Colossus
 
@@ -46,11 +46,21 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 ## Implementation
 
-Node generates the island once per revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
+Node starts without an island, generates one on the first host request and once per subsequent revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 
 ## Player body
 
 Look down to see your body. Press **V** to cycle between first-person, chase and front views. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
+
+## Flying the gyrocopter
+
+Click the landscape and press **F** within five metres of the orange gyrocopter in the spawn clearing. The open cage has two seats. The first player boards as pilot. Press **F** near the grounded aircraft while someone is piloting to ride as passenger. Passengers can look around independently with the mouse. Both players can exit with **F** after landing. It flies like a helicopter with simplified hover controls.
+
+- Hold **Space** to lift off. Use **W/S** for forward and reverse, **A/D** for sideways flight. Move the mouse horizontally to steer and vertically to adjust the camera.
+- Release movement keys to slow to a hover. Hold **Shift** to descend. Land on clear, dry ground and press **F** to step out. The aircraft stays where you parked it. If the pilot disconnects in flight, it returns to spawn with the passenger still seated.
+- **M** toggles the map. Esc releases the mouse. Click again to resume.
+
+The server owns vehicle positions and seats in `vehicles.js`. The browser draws the model in `client/assets/vehicles/gyro.js`. Collision uses simplified body clearance. Rotor tips and the tail can clip scenery.
 
 ## Camera and graphics
 
@@ -60,22 +70,37 @@ Press Esc and open **Graphics**. Settings apply immediately and last until reloa
 - Strafe around a streetlight while pressing **I** to compare interpolated and direct positioning. The graph shows the current mode. Test mouse smoothing separately with a fixed render scale.
 - Native scale follows the browser device pixel ratio. Higher scales supersample the scene. At 150% the renderer shades 2.25 times as many pixels. MSAA requests browser multisampling. FXAA uses the bundled Three.js FXAAShader on a separate render target. Shadow quality and first-person view distance are adjustable. The overhead map keeps the whole island visible.
 
+## Performance and stress testing
+
+Press **F3** in play or release the mouse with Esc and click **Perf**. The compact monitor remains visible while moving. The graph shows the last 150 frame intervals with a white 33.3 ms line (30 FPS). Average and 95th percentile frame times update about once per second. Lower is better.
+
+The GPU row samples elapsed WebGL time for the scene and any shadow or FXAA passes while Perf is open. It shows average and 95th percentile milliseconds per sampled frame, with the sample count in parentheses. Results arrive asynchronously. Unavailable means the browser did not expose the WebGL 2 timer extension. Compare against 16.67 ms for 60 Hz or 8.33 ms for 120 Hz. GPU timing excludes display presentation and cannot establish visible FPS by itself.
+
+1. Stand still or hover and wait for loading to settle. Click **Record baseline** and toggle one setting at a time. Compare average and p95 frame times alongside triangles and draw calls.
+2. **Extra trees (local test)** adds temporary pines in this tab only. Select Off to remove them. Closing the panel keeps the test running.
+3. **Uncapped render FPS** submits frames independently of display refresh while the tab is visible. Both counters then measure render submissions per second. The browser or GPU may still throttle rendering, and the screen can only show frames at its refresh rate. Turn this off after benchmarking to reduce GPU load.
+4. **Scenery LOD** simplifies pine, oak and birch beyond 180 m and hides small vegetation beyond 100 m. Batches refresh every 10 m. **Terrain culling** lets the camera skip roughly 125 m ground tiles outside its view. Both start off. Tiles preserve mesh triangles and can increase draw calls. Their buffers remain allocated until the next island loads.
+5. To compare 1, 2 and 4 m grids, use Generate with the same seed and other settings. This host operation replaces the shared island. The baseline stays in this tab across generation. Reapply any extra test trees and use the same viewpoint.
+
+Triangles and calls sample the latest rendered frame including extra passes. Frustum counts include entire visible batches, even offscreen instances. Geometry memory counts unique backing buffers in the scene. Shadow memory estimates eight bytes per map pixel. Neither measures total GPU memory. Simulation time is a smoothed server step duration. WebSocket rates count payload bytes, excluding framing and the HTTP world download.
+
 ## Island settings
 
-As host, release the mouse with Esc and open **Terrain**. Adjust the sliders and choose **Generate** to reuse the seed, or **Random** to apply the same settings to a fresh seed. Defaults resets the sliders. Reloading keeps the current island.
+As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. Defaults resets only the sliders. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v4 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v11 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
-- Peak height controls added relief. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
-- Lake basins includes the central lake. Outer basins can open into bays. Waterways adds up to four winding channels, alternating wider rivers and narrower streams. Their beds and descending water profiles are generated together. The shader animates downstream flow without simulating fluid dynamics.
-- Forest density changes tree placement. Elevation, slope, water depth and seeded moisture patterns determine the ground palette and where trees, rock, grass and reeds grow.
+- **Shared island** sets the number of houses (0–1,000), parked cars (0–100) and walkers (0–100). All default to zero. The server saves their seeded placements with the island in memory. Joining downloads this same island without regenerating it. Walkers follow circular routes near spawn using the island clock. Houses, cars and walkers are decorative and have no collision or AI.
+- Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
+- Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Each lake sits above sea level and drains through exactly one river to the ocean. Zero lakes also removes all rivers. The shader animates downstream flow without simulating fluid dynamics.
+- All trees sets overall density. Pine, oak, birch and dead trees each have a separate percentage multiplier. Rocks and ground cover also scale independently. Zero disables that group. Elevation, slope, water depth and seeded moisture patterns determine the ground palette and where trees, rock, grass and reeds grow.
 - The ocean extends beyond the playable grid. The deep-water boundary is 1.15 m below sea level. Rivers and lakes can be crossed on foot.
 
 `geography.js` builds the relief, channels and habitats. `world.js` adds scenery and spawn. The shader in `client/water.js` uses the same grid diagonals as the terrain for shorelines and sloping water.
 
 ## Adding scenery
 
-At spawn, two short fences and daytime streetlight models frame the lake. Their lamps do not emit light. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
+At spawn, two short fences and daytime streetlight models frame the clearing. Their lamps do not emit light. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
 
 1. Add a plain JavaScript model under `client/assets/trees`, `rocks`, `vegetation` or `structures`. Use `shapes.js` to describe coloured parts relative to a ground-level origin. The catalogue size range scales the whole model. A positive radius defines a solid circle at unit scale. Only X-aligned fence sections use a half-length.
 2. Register the model in `client/assets/catalogue.js`. Keep definitions serializable and independent of Three.js. The server picks up nested asset modules on restart.

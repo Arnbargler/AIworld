@@ -1,0 +1,100 @@
+import { gpuTimer } from './gpu-timer.js'
+
+const byId = id=>document.getElementById(id)
+const number = n=>Math.round(n).toLocaleString()
+
+export function performancePanel(apply,gl) {
+  const panel = byId('perf'), toggle = byId('devToggle')
+  const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
+  let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
+  const history = []
+  const options = {lod:false,chunks:false,uncapped:false}
+  function resetSamples() {
+    options.gpu?.reset()
+    options.gpu = panel.hidden ? null : gpuTimer(gl)
+    byId('gpuRate').textContent = 'GPU · Sampling…'
+    samples = []
+    elapsed = 0
+    latest = null
+    byId('baseline').disabled = true
+  }
+  gl.canvas.addEventListener('webglcontextrestored',resetSamples)
+  toggle.onclick = ()=>{
+    panel.hidden = !panel.hidden
+    byId('graphics').open = false
+    byId('devShadows').checked = shadow.value!=='0'
+    resetSamples()
+  }
+  byId('closePerf').onclick = toggle.onclick
+  byId('graphics').addEventListener('toggle',()=>{ if (byId('graphics').open && !panel.hidden) { panel.hidden = true; resetSamples() } })
+  const shadow = byId('shadows')
+  byId('devShadows').onchange = event=>{
+    if (shadow.value!=='0') shadows = shadow.value
+    shadow.value = event.target.checked ? shadows : '0'
+    shadow.dispatchEvent(new Event('input',{bubbles:true}))
+    resetSamples()
+  }
+  for (const key of ['lod','chunks','uncapped']) byId(key).onchange = event=>{
+    options[key] = event.target.checked
+    resetSamples()
+  }
+  byId('extraTrees').onchange = event=>{
+    apply(Number(event.target.value))
+    resetSamples()
+  }
+  byId('baseline').onclick = ()=>{ baseline = latest }
+  return {
+    options,
+    toggle:()=>toggle.click(),
+    enter(w) {
+      world = w
+      toggle.hidden = false
+      history.length = 0
+      byId('comparison').textContent = ''
+      byId('extraTrees').value = '0'
+      resetSamples()
+    },
+    offline() { panel.hidden = toggle.hidden = true; resetSamples() },
+    snapshot(s) { info = s },
+    frame(ms,renderer,view,traffic) {
+      if (panel.hidden || ms<=0 || !info) return
+      history.push(ms)
+      if (history.length>150) history.shift()
+      elapsed += ms
+      samples.push(ms)
+      if (elapsed<1000) return
+      const avg = elapsed/samples.length
+      samples.sort((a,b)=>a-b)
+      const p95 = samples[Math.ceil(samples.length*.95)-1]
+      const stats = view.stats()
+      const {triangles,calls} = renderer.info.render
+      latest = {avg,triangles,calls,spacing:world.config.spacing}
+      byId('baseline').disabled = false
+      byId('devShadows').checked = shadow.value!=='0'
+      byId('rate').textContent = number(1000/avg)+(options.uncapped?' render FPS · ':' FPS · ')+avg.toFixed(1)+' ms avg · '+p95.toFixed(1)+' ms p95'
+      byId('gpuRate').textContent = 'GPU · '+options.gpu.read()
+      byId('stats').innerHTML = [
+        ['Triangles / calls',number(triangles)+' / '+number(calls)],
+        ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
+        ['Geometry buffers',(stats.bytes/1048576).toFixed(1)+' MiB'],
+        ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
+        ['Players / vehicles',info.players.length+' / '+info.vehicles.length],
+        ['Simulation step',(info.stepMs??0).toFixed(3)+' ms'],
+        ['WS ↓ / ↑ KiB/s',traffic.down.toFixed(1)+' / '+traffic.up.toFixed(1)],
+        ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
+      ].map(([label,value])=>'<div>'+label+'<span>'+value+'</span></div>').join('')
+      if (baseline) byId('comparison').textContent = 'Base ('+baseline.spacing+' m) '+baseline.avg.toFixed(1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+(avg-baseline.avg).toFixed(1)+' ms'
+      ctx.clearRect(0,0,300,54)
+      const scale = 54/Math.max(54,...history)
+      history.forEach((v,i)=>{
+        ctx.fillStyle = v>33.33 ? '#ff9469' : '#96db9d'
+        ctx.fillRect(300-2*(history.length-i),54,2,-v*scale)
+      })
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0,Math.round(54-33.33*scale),300,1)
+      byId('comparison').title = 'Lower frame times are faster'
+      elapsed = 0
+      samples = []
+    }
+  }
+}

@@ -1,3 +1,7 @@
+import { terrainTiles, sceneryDetail } from './detail.js'
+import { walkers } from './walkers.js'
+import { extraTrees } from './stress.js'
+import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
 import * as T from 'three'
 import { FXAAShader } from './FXAAShader.js'
@@ -7,6 +11,7 @@ import { terrainBuffers, edge, ground } from './ground.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true})
+  renderer.info.autoReset = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
 
@@ -70,8 +75,8 @@ export function landscape(world) {
 
   const {positions,indices} = terrainBuffers(world.heights)
   const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setIndex(indices)
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+  geometry.setIndex(new T.BufferAttribute(indices,1))
   const palette = {
     beach:0xe6cb91, wetland:0x829948, meadow:0x9cbb5c, forest:0x54854b,
     rock:0x847e76, highland:0x868c66, water:0xc5b882
@@ -88,18 +93,44 @@ export function landscape(world) {
   const water = waterSurface(world)
   scene.add(land,water)
 
-  scene.add(scenery(world.props))
+  const props = scenery(world.props)
+  scene.add(props)
+  const crowd = world.walkers.length ? walkers(world) : null
+  if (crowd) scene.add(crowd.root)
+  let walkerStart = Infinity
+  let tiles, detail, load, stressDetail, activeCamera
   const human = explorer()
-  const visitors = new Map()
+  const visitors = new Map(), vehicles = new Map()
+  const models = {gyro}
+  function showVehicles(states,poses,p,dt) {
+    for (const v of states) {
+      if (!vehicles.has(v.id)) {
+        const model = models[v.type]()
+        scene.add(model.root)
+        vehicles.set(v.id,model)
+      }
+      const pilot = p.id===v.pilot ? p : poses.find(other=>other.id===v.pilot)
+      vehicles.get(v.id).update(v,pilot??v,dt)
+    }
+  }
   function disposeObject(obj) {
     obj.geometry?.dispose()
     obj.material?.dispose()
     obj.dispose?.()
   }
-  function showVisitors(poses,overhead) {
+  function posePlayer(model,pose,states,firstPerson,overhead) {
+    const ride = states.find(v=>v.pilot===pose.id || v.passenger===pose.id)
+    const pilot = ride?.pilot===pose.id
+    const parent = ride ? vehicles.get(ride.id).seats[pilot ? 'pilot' : 'passenger'] : scene
+    if (model.root.parent!==parent) parent.add(model.root)
+    model.root.visible = !overhead
+    if (ride) model.sit(pose,pilot)
+    else model.pose(pose,firstPerson,terrain,performance.now()/1000)
+  }
+  function showVisitors(poses,overhead,states) {
     for (const [id,model] of visitors) {
       if (poses.some(p=>p.id===id)) continue
-      scene.remove(model.root)
+      model.root.removeFromParent()
       model.root.traverse(disposeObject)
       visitors.delete(id)
     }
@@ -110,8 +141,7 @@ export function landscape(world) {
         visitors.set(pose.id,model)
       }
       const model = visitors.get(pose.id)
-      model.root.visible = !overhead
-      model.pose(pose,false,terrain,performance.now()/1000)
+      posePlayer(model,pose,states,false,overhead)
     }
   }
   const clamp = v=>Math.max(-edge,Math.min(edge,v))
@@ -121,12 +151,66 @@ export function landscape(world) {
   scene.add(marker)
 
   return {
-    draw(renderer,p,overhead,options,mode,poses) {
-      showVisitors(poses,overhead)
+    syncWalkers(time) {
+      // Use the least delayed snapshot to recover from slow island downloads.
+      if (crowd) walkerStart = Math.min(walkerStart,performance.now()/1000-time)
+    },
+    stress(count) {
+      if (load) {
+        scene.remove(load)
+        load.traverse(disposeObject)
+      }
+      load = count ? extraTrees(world,count) : null
+      stressDetail = null
+      if (load) scene.add(load)
+      sun.shadow.needsUpdate = true
+    },
+    stats() {
+      const frustum = new T.Frustum().setFromProjectionMatrix(
+        new T.Matrix4().multiplyMatrices(activeCamera.projectionMatrix,activeCamera.matrixWorldInverse))
+      let meshes = 0, instances = 0, bytes = 0
+      const buffers = new Set()
+      function count(attr) {
+        if (!attr || buffers.has(attr.array.buffer)) return
+        buffers.add(attr.array.buffer)
+        bytes += attr.array.buffer.byteLength
+      }
+      scene.traverse(obj=>{
+        if (!obj.geometry) return
+        for (const attr of Object.values(obj.geometry.attributes)) count(attr)
+        count(obj.geometry.index)
+        count(obj.instanceMatrix)
+        count(obj.instanceColor)
+      })
+      scene.traverseVisible(obj=>{
+        if (!obj.isMesh || (obj.frustumCulled && !frustum.intersectsObject(obj))) return
+        meshes++
+        if (obj.isInstancedMesh) instances += obj.count
+      })
+      const size = sun.shadow.mapSize
+      const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
+      return {meshes,instances,bytes,shadow}
+    },
+    draw(renderer,p,overhead,options,mode,poses,states,dt,dev) {
+      renderer.info.reset()
+      if (dev.chunks && !tiles) {
+        tiles = terrainTiles(land,world.heights)
+        scene.add(tiles)
+      }
+      land.visible = !dev.chunks
+      if (tiles) tiles.visible = dev.chunks
+      if (dev.lod) {
+        detail ??= sceneryDetail(props)
+        if (load) stressDetail ??= sceneryDetail(load)
+      }
+      if (detail?.(p,dev.lod)) sun.shadow.needsUpdate = true
+      if (stressDetail?.(p,dev.lod)) sun.shadow.needsUpdate = true
+      showVehicles(states,poses,p,dt)
+      showVisitors(poses,overhead,states)
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
       marker.visible = overhead
-      human.root.visible = !overhead
+      posePlayer(human,p,states,mode.view===0,overhead)
       sun.castShadow = !overhead && options.shadows>0
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
@@ -154,8 +238,14 @@ export function landscape(world) {
         water.material.uniforms.hazeDensity.value = mist.density
         eye.aspect = aspect
         eye.updateProjectionMatrix()
-        human.pose(p,mode.view===0,terrain,performance.now()/1000)
-        if (mode.view===0) {
+        if (p.vehicleId) {
+          const tilt = Math.max(-.18,Math.min(1.32,.25-p.pitch))
+          const offset = 11*Math.cos(tilt)
+          const x = p.x+Math.sin(p.yaw)*offset, z = p.z+Math.cos(p.yaw)*offset
+          eye.position.set(x,Math.max(terrain(x,z)+1,p.y+2+11*Math.sin(tilt)),z)
+          eye.lookAt(p.x,p.y+1.6,p.z)
+          mist.density = Math.max(.0014,1.6/eye.far)
+        } else if (mode.view===0) {
           // Lean forward when looking down so the chest doesn't fill the view.
           const reach = .09+.15*Math.max(0,-p.pitch)
           eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+1.7,p.z-reach*Math.cos(p.yaw))
@@ -175,13 +265,20 @@ export function landscape(world) {
       water.material.uniforms.time.value = performance.now()/1000
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
-      if (options.aa==='FXAA') {
-        filter ??= fxaaPass()
-        filter.draw(renderer,scene,camera)
-      } else {
-        filter?.dispose()
-        filter = null
-        renderer.render(scene,camera)
+      activeCamera = camera
+      crowd?.update(performance.now()/1000-walkerStart,camera)
+      const timing = dev.gpu?.begin(performance.now())
+      try {
+        if (options.aa==='FXAA') {
+          filter ??= fxaaPass()
+          filter.draw(renderer,scene,camera)
+        } else {
+          filter?.dispose()
+          filter = null
+          renderer.render(scene,camera)
+        }
+      } finally {
+        if (timing) dev.gpu.end()
       }
     },
     dispose() {

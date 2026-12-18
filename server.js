@@ -12,7 +12,7 @@ const files = new Map()
 files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
   './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
 const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
-for (const file of ['index.html','style.css','main.js','shared.js','avatar.js','camera.js','graphics.js','ground.js','movement.js','render.js','water.js','settings.js',
+for (const file of ['index.html','style.css','main.js','generation.js','shared.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','walkers.js','detail.js','ground.js','movement.js','render.js','water.js','settings.js',
   'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
@@ -26,7 +26,7 @@ const server = createServer((req,res) => {
   catch { return res.writeHead(400).end() }
   if (req.method !== 'GET') return res.writeHead(405).end()
   let asset = files.get(url.pathname)
-  if (url.pathname === '/world') asset = ['application/json',island.json]
+  if (url.pathname === '/world' && island.json) asset = ['application/json',island.json]
   if (!asset) return res.writeHead(404).end()
   res.writeHead(200, {'Content-Type':asset[0]+'; charset=utf-8','Cache-Control':'no-store'}).end(asset[1])
 })

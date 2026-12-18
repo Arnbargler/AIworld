@@ -25,16 +25,20 @@ export function connect(server,island) {
   })
 
   let last = performance.now(), lag = 0
+  let stepMs = 0
   const clock = setInterval(()=>{
     const now = performance.now()
     lag += Math.min(.1,(now-last)/1000)
     last = now
+    let steps = 0
     while (lag>=tick) {
+      steps++
       island.advance()
       lag -= tick
     }
     if (!island.members.size) return
-    const data = JSON.stringify(island.snapshot())
+    if (steps) stepMs = .9*stepMs+.1*(performance.now()-now)/steps
+    const data = JSON.stringify({...island.snapshot(),stepMs:Number(stepMs.toFixed(4))})
     for (const socket of sockets.clients) send(socket,data)
   },1000/30)
   const heartbeat = setInterval(()=>{

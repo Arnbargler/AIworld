@@ -1,3 +1,4 @@
+import { settings } from '../client/settings.js'
 import { catalogue } from '../client/assets/catalogue.js'
 import { waterSurface } from '../client/water.js'
 import { scenery } from '../client/assets/models.js'
@@ -16,7 +17,7 @@ test('seed reproduces serializable world and changes geography',()=>{
 
 test('kilometre bounds, dry clear spawn, lakes and valid scenery',()=>{
   for (const seed of ['Meadow','123','🍁','hill']) {
-    const {spawn,heights,props,water} = generate(seed)
+    const {spawn,heights,props,water} = generate(seed,{houses:1,cars:1})
     assert.equal(heights.length,501**2)
     assert.ok(heights.every(Number.isFinite))
     assert.ok(heights.some(h=>h<water))
@@ -31,12 +32,12 @@ test('kilometre bounds, dry clear spawn, lakes and valid scenery',()=>{
   }
 })
 
-for (const spacing of [2,4]) test('ground matches ray hits on both triangles at '+spacing+' m',()=>{
+for (const spacing of [1,2,4]) test('ground matches ray hits on both triangles at '+spacing+' m',()=>{
   const {heights} = generate('Meadow',{spacing})
   const {positions,indices} = terrainBuffers(heights)
   const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setIndex(indices)
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+  geometry.setIndex(new T.BufferAttribute(indices,1))
   const mesh = new T.Mesh(geometry)
   geometry.computeBoundingBox()
   assert.equal(geometry.boundingBox.min.x,-500)
@@ -142,10 +143,17 @@ test('walking into the ocean stops in the shallows and permits returning',()=>{
   assert.ok(p.z>coast+9)
 })
 
+test('generation accepts slider strings and rejects malformed settings safely',()=>{
+  assert.deepEqual(settings({walkers:'100',houses:'0',cars:'25'}),settings({walkers:100,houses:0,cars:25}))
+  for (const value of [null,false,'',[],[10],{toString:null},101,-1,1.5])
+    assert.throws(()=>settings({walkers:value}),RangeError)
+  assert.throws(()=>settings([]),RangeError)
+})
+
 test('settings constrain grid size and can disable trees and rivers',()=>{
-  for (const invalid of [{spacing:1},{spacing:3},{rivers:9},{mountains:NaN}])
+  for (const invalid of [{spacing:0},{spacing:3},{lakes:4},{mountains:NaN}])
     assert.throws(()=>generate('Meadow',invalid),RangeError)
-  const open = generate('Meadow',{forest:0,rivers:0})
+  const open = generate('Meadow',{forest:0,lakes:0})
   assert.equal(open.rivers.length,0)
   assert.ok(open.levels.every(y=>y===0))
   assert.ok(!open.props.some(p=>['pine','oak','birch','dead-tree'].includes(p.type)))
@@ -154,12 +162,12 @@ test('settings constrain grid size and can disable trees and rivers',()=>{
   assert.ok(world.heights.reduce((a,b)=>Math.max(a,b))>low.heights.reduce((a,b)=>Math.max(a,b)))
 })
 
-test('both grids carry descending channels from springs to sea level',()=>{
-  for (const spacing of [2,4]) {
-    const options = {spacing,rivers:4,roughness:100,island:350,coast:100}
+test('all grids carry descending channels from springs to sea level',()=>{
+  for (const spacing of [1,2,4]) {
+    const options = {spacing,roughness:100,island:350,coast:100}
     const w = generate('seed2',options)
     assert.equal(w.heights.length,(1000/spacing+1)**2)
-    assert.equal(w.rivers.length,4)
+    assert.equal(w.rivers.length,3)
     assert.deepEqual(w.rivers,generate('seed2',options).rivers)
     for (const {path} of w.rivers) {
       assert.ok(path.length>5)
@@ -192,4 +200,103 @@ test('rendered ocean covers the outer ring and channels match generated levels',
   }
   mesh.geometry.dispose()
   mesh.material.dispose()
+})
+
+test('independent scenery controls and summit height',()=>{
+  const config = {spacing:4,mountains:65}
+  const trees = ['pine','oak','birch','dead-tree']
+  const base = generate('Meadow',config)
+  assert.equal(base.heights.reduce((a,b)=>Math.max(a,b)),65)
+  for (const key of trees) {
+    const changed = generate('Meadow',{...config,[key]:0})
+    assert.ok(base.props.some(p=>p.type===key))
+    assert.deepEqual(changed.props.map(p=>p.type),base.props.filter(p=>p.type!==key).map(p=>p.type))
+  }
+  const sparse = generate('Meadow',{...config,rocks:0,plants:0})
+  assert.ok(sparse.props.every(p=>[...trees,'streetlight','fence'].includes(p.type)))
+})
+
+test('hills change inland elevations',()=>{
+  const config = {spacing:4,lakes:1,hills:0,roughness:0}
+  const flat = generate('Meadow',config)
+  const hilly = generate('Meadow',{...config,hills:100})
+  assert.notEqual(ground(hilly.heights,0,80),ground(flat.heights,0,80))
+})
+
+test('each selected lake has exactly one outlet to open ocean',()=>{
+  for (const spacing of [1,2,4]) for (const lakes of [0,1,2,3]) {
+    const w = generate('Outlets',{spacing,lakes,island:350,coast:100,roughness:100})
+    const {stride} = grid(w.heights)
+    assert.equal(w.rivers.length,lakes)
+    assert.equal(new Set(w.rivers.map(r=>r.basin)).size,lakes)
+    for (const {basin,path,dx,dz} of w.rivers) {
+      const surface = w.levels[basin]
+      assert.ok(surface>w.water)
+      assert.equal(path[0].level,surface)
+      assert.equal(path.at(-1).level,w.water)
+      const step = dx+dz*stride
+      const length = (path[0].index-basin)/step
+      assert.ok(length>0 && length<stride)
+      for (let j=0;j<=length;j++) {
+        const i = basin+j*step
+        assert.equal(w.levels[i],surface)
+        assert.ok(w.heights[i]<surface)
+      }
+      let previous = Infinity
+      for (const {index,level} of path) {
+        assert.ok(level<previous)
+        assert.equal(w.levels[index],level)
+        assert.ok(w.heights[index]<level)
+        previous = level
+      }
+      const mouth = path.at(-1).index
+      assert.ok(w.heights[mouth+step]<w.water)
+    }
+  }
+})
+
+test('seeded lake sites stay inland and stable across grid resolutions',()=>{
+  function sites(seed,spacing) {
+    const w = generate(seed,{spacing,island:350,coast:100})
+    const {stride} = grid(w.heights)
+    return w.rivers.map(({basin,path,dx,dz})=>{
+      const x = basin%stride*spacing-edge, z = Math.floor(basin/stride)*spacing-edge
+      const radius = (path[0].index-basin)/(dx+dz*stride)*spacing+spacing
+      assert.ok(Math.hypot(x,z)+radius*1.12+40<=350-90)
+      assert.ok(w.levels[basin]>0 && w.heights[basin]<w.levels[basin])
+      return [x,z,radius]
+    })
+  }
+  const sitesA = sites('Meadow',4)
+  assert.deepEqual(sites('Meadow',1),sitesA)
+  assert.notDeepEqual(sites('Other',4),sitesA)
+})
+
+test('lake size caps allow larger lakes while preserving dry banks and outlets',()=>{
+  for (const lakeSize of [0,6,1.5]) assert.throws(()=>generate('Meadow',{lakeSize}),RangeError)
+  const original = generate('Meadow',{spacing:4})
+  assert.equal(original.config.lakeSize,1)
+  assert.ok(!('rivers' in original.config))
+  const sizes = []
+  for (const lakeSize of [1,2,3,4,5]) {
+    const w = generate('Meadow',{spacing:4,lakeSize})
+    assert.equal(w.rivers.length,3)
+    const {stride,spacing} = grid(w.heights)
+    for (const {basin,path,dx,dz} of w.rivers) {
+      const radius = spacing*(1+(path[0].index-basin)/(dx+dz*stride))
+      assert.ok(radius<=[60,84,104,120,136][lakeSize-1])
+      assert.ok(w.levels[basin]>0)
+      assert.equal(path[0].level,w.levels[basin])
+      assert.equal(path.at(-1).level,0)
+      for (let i=1;i<path.length;i++) assert.ok(path[i].level<path[i-1].level)
+      for (let d=0;d<360;d+=5) {
+        const r = radius*1.12+24
+        const x = basin%stride*spacing-edge+r*Math.cos(d*Math.PI/180)
+        const z = Math.floor(basin/stride)*spacing-edge+r*Math.sin(d*Math.PI/180)
+        assert.ok(ground(w.heights,x,z)>0)
+      }
+    }
+    sizes.push(w.levels.filter((h,i)=>h>0 && h>w.heights[i]).length)
+  }
+  assert.ok(sizes.at(-1)>sizes[0])
 })
