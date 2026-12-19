@@ -150,7 +150,7 @@ test('six home-based residents follow world-clock outings, switches and overnigh
   // Movement and interaction ticks are never accelerated.
   const end=(cycleSeconds+daySeconds+350-daySeconds)*1000
   while(now<end) {
-    if(actors.every(a=>a.action==='waitUntil'||(a.action==='doWork'&&!a.opportunities[0].bindings.station?.round)||!a.activity)) now+=1000
+    if(actors.every(a=>a.action==='waitUntil'||(a.action==='doWork'&&!a.opportunities[0].bindings.station?.rounds)||!a.activity)) now+=1000
     update()
   }
   assert.ok(actors.every(a=>visited.has(a.id+':2')),actors.map(a=>a.state).join(', '))

@@ -210,7 +210,10 @@ export const npcActions = {
     run(context) {
       const {island,actor,step,bindings,memory}=context,station=bound(bindings,step.station)
       if(!actor.work) return 'failed'
-      const expired=step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)
+      const until=bound(bindings,step.until),minute=scheduleClock(island.worldTime()).absolute
+      // A short handover grace period covers a delayed relief commute. Don't
+      // keep a sole employee on duty forever if the other shift is unfilled.
+      const expired=step.until&&minute>=until&&!island.waitForHospitalRelief?.(actor,minute,until)
       const face=anchor=>{
         actor.p.yaw=Math.atan2(actor.p.x-anchor[0],actor.p.z-anchor[2])
         actor.p.pitch=0
@@ -224,28 +227,34 @@ export const npcActions = {
             return delay(actor,memory,'Waiting for work position')
         } else face(station.anchor)
         memory.phase='base'
-        memory.pause=secondsToTicks(8)
+        memory.pause=secondsToTicks(5)
+        memory.leg=0
       }
       if(memory.phase==='base') {
         status('At assigned workplace')
+        actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
-        if(!station.round||--memory.pause>0) return 'running'
-        memory.phase='out';memory.walk={}
+        if(!station.rounds?.length||--memory.pause>0) return 'running'
+        memory.phase='round';memory.walk={}
       }
-      if(memory.phase==='out'||memory.phase==='back') {
-        const outgoing=memory.phase==='out'
+      if(memory.phase==='round'||memory.phase==='return') {
+        const leg=station.rounds[memory.leg],returning=memory.phase==='return'
         status('Making rounds')
-        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:outgoing?1:-1,label:'Making rounds'},
-          bindings:{round:station.round},memory:memory.walk})
+        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:1,label:'Making rounds'},
+          bindings:{round:returning?leg.back:leg.route},memory:memory.walk})
         if(result!=='done') return result
-        face(outgoing?station.roundAnchor:station.anchor)
-        memory.phase=outgoing?'ward':'base'
-        memory.pause=secondsToTicks(8)
+        face(returning?station.anchor:leg.anchor)
+        actor.next=null
+        if(returning||leg.base) {
+          memory.phase='base';memory.leg=0
+        } else memory.phase='ward'
+        memory.pause=secondsToTicks(5)
         return 'running'
       }
       if(memory.phase==='ward') {
         status('Checking ward')
-        if(expired||--memory.pause<=0) {memory.phase='back';memory.walk={}}
+        if(expired) {memory.phase='return';memory.walk={}}
+        else if(--memory.pause<=0) {memory.phase='round';memory.leg++;memory.walk={}}
       }
       return 'running'
     }

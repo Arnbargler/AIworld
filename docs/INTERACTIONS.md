@@ -229,9 +229,11 @@ when appropriate. For standing jobs add a distinct slot with an aimable
 `anchor`, collision-clear `approaches`, normalized `facing` and
 `pose:'standing'`. Coordinates are local metres; the anchor is what the player
 aims at, the approach is where the actor stands. For beds use the foot exit.
-An optional `roundTo` points to another installed object's local ID (e.g.
-the second ward's medical cart); navigation resolves its approach as a
-rounds destination. For new building types add any portal/stair connectors
+An optional `roundTo` is an ordered array of installed-object local IDs (or
+a single ID for a one-stop route). Navigation resolves clear approaches and
+plans each leg plus a return to the base. The hospital circuits visit all three
+ward floors and the ground exam rooms. Day/night team bases are distinct to
+permit overlapping shifts. For new building types add any portal/stair connectors
 required by `workplaceRoute` and verify the commute in both directions.
 
 NPCs reserve the slot before walking to it; players can aim at a free slot and

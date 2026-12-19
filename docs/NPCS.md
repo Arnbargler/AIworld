@@ -19,8 +19,9 @@ not contribute to capacity. Deterministic assignment uses the current world seed
 and roster, not avatar model keys.
 
 `residentHomes(world)` resolves every owned slot to its foot approach and lying
-pose. The server starts up to six selected active residents standing at their
-own bed feet with individually scheduled departures, and publishes the others as dormant
+pose. The server starts up to six ordinary active residents plus assigned reachable
+hospital staff at their own bed feet, except the on-duty night team starts at
+work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
 does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
 are removed from this static list and their poses appear in shared snapshots;

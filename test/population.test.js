@@ -61,7 +61,7 @@ test('per-village quotas and regular jobs are reserved before assigning students
       tally[job.role] = (tally[job.role]??0)+1
     }
   }
-  assert.deepEqual(tally,{'Guard':8,'Counter worker':4,'Teacher':4,'Student':8})
+  assert.deepEqual(tally,{'Guard':8,'Counter worker':4,'Cook':4,'Teacher':4,'Student':4})
   const serialized = island.json
   island.join()
   island.join()
@@ -100,7 +100,7 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
   assert.ok(Math.abs(player.y-site.y-.0625)<1e-6)
 })
 
-test('patients and students are assigned only after ordinary jobs in the same village',()=>{
+test('hospital shift staff are assigned first, then ordinary jobs, then patients and students',()=>{
   const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,smallVillages:1,
     smallHouses:6,schools:1,hospitals:1})
   const countRoles=({jobs,npcs})=>{
@@ -109,7 +109,7 @@ test('patients and students are assigned only after ordinary jobs in the same vi
       .map(([role,people])=>[role,people.length]))
   }
   const people=w.population.npcs.filter(n=>n.species==='human')
-  const staff={Teacher:2,Doctor:1,Nurse:2,Receptionist:1}
-  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),staff)
-  assert.deepEqual(countRoles(w.population),{...staff,Student:3,Patient:3})
+  const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2}
+  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),{Doctor:2,Nurse:2,Receptionist:2})
+  assert.deepEqual(countRoles(w.population),{...staff,Student:1,Patient:1})
 })

@@ -10,7 +10,7 @@ import { tick } from '../client/movement.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 
 const config={spacing:4,lakes:0,bungalows:0,population:0,hospitals:1,policeStations:1,
-  schools:1,pubs:1,burgerWorlds:1,prisons:1}
+  schools:1,pubs:1,burgerWorlds:1,prisons:1,furnitureStores:1}
 function at(slot,point=slot.approaches[0]) {
   const [x,y,z]=point,[ax,ay,az]=slot.anchor
   const p={x,y,z,yaw:Math.atan2(x-ax,z-az),pitch:0,grounded:true}
@@ -32,7 +32,7 @@ function walk(island,actor,route,direction) {
 test('every job capacity has a unique clickable station and a collision-tested out-and-back route',()=>{
   const island=new Island();island.build('Meadow',config);island.join()
   const groups=[island.world.hospitals,island.world.policeStations,island.world.schools,
-    island.world.pubs,island.world.burgerWorlds,island.world.prisons]
+    island.world.pubs,island.world.burgerWorlds,island.world.prisons,island.world.furnitureStores]
   let total=0,rounds=0
   for(const list of groups) {
     assert.equal(list.length,1)
@@ -63,11 +63,17 @@ test('every job capacity has a unique clickable station and a collision-tested o
       bindings.until=0
       assert.equal(work(),'done')
       assert.ok(!a.work&&!a.p.seated&&!a.p.lying)
-      if(station.round) {
+      if(station.rounds) {
         rounds++
         assert.ok(station.entry.some(p=>p.stair))
-        assert.ok(station.round.filter(p=>p.door!==undefined).length>=2)
-        walk(island,a,station.round,1);walk(island,a,station.round,-1)
+        const floors=new Set()
+        assert.equal(station.rounds.length,9)
+        for(const leg of station.rounds) {
+          walk(island,a,leg.route,1)
+          floors.add(Math.round((a.p.y-site.y-.0625)/3.4))
+          if(leg.back) {walk(island,a,leg.back,1);walk(island,a,leg.back,-1)}
+        }
+        assert.deepEqual([...floors].sort(),[0,1,2,3])
       }
       walk(island,a,station.entry,-1)
       island.npcActors.delete(a.id)
@@ -77,7 +83,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
     }
     assert.equal(stationKeys.size,0)
   }
-  assert.equal(total,32);assert.equal(rounds,3)
+  assert.equal(total,38);assert.equal(rounds,6)
 })
 
 test('players and NPCs share reservations, job poses and hospital rounds; cancellation and disconnect free them',()=>{
@@ -98,14 +104,16 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
   island.npcActors.set(npc.id,npc)
   assert.equal(island.reserveWork(npc,doctor.station),false)
   let reachedWard=false,returned=false
-  for(let n=0;n<120*180;n++) {
+  const floors=new Set()
+  for(let n=0;n<120*360;n++) {
     island.advance()
     const state=island.snapshot().players.find(p=>p.id===a).work
     assert.equal(state.role,'Doctor')
-    if(state.state==='Checking ward') reachedWard=true
+    if(state.state==='Checking ward') {reachedWard=true;floors.add(Math.round((member.p.y-hospital.y-.0625)/3.4))}
     if(reachedWard&&state.state==='At assigned workplace') {returned=true;break}
   }
   assert.ok(reachedWard&&returned,member.work.state)
+  assert.deepEqual([...floors].sort(),[0,1,2,3])
   island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
   assert.ok(!member.work)
   assert.ok(island.reserveWork(npc,doctor.station))
@@ -117,6 +125,15 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
   assert.ok(island.seatOccupied(officer.object.id,officer.slot.id))
   island.command(a,{type:'input',revision:island.revision,keys:['KeyW'],yaw:member.p.yaw,pitch:0})
   assert.ok(!member.work&&!member.p.seated)
+  for(const [site,role] of [[island.world.burgerWorlds[0],'Cook'],[island.world.furnitureStores[0],'Salesman']]) {
+    const job=target(site,role)
+    Object.assign(member.p,at(job.slot));click(a,job)
+    for(let i=0;i<120;i++) island.advance()
+    assert.equal(member.work?.role,role)
+    assert.equal(member.work.state,'At assigned workplace')
+    island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
+    assert.ok(!member.work)
+  }
   const patient=target(hospital,'Patient')
   Object.assign(member.p,at(patient.slot));click(a,patient)
   for(let i=0;i<120;i++) island.advance()
@@ -125,42 +142,40 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
   assert.ok(!island.seatOccupied(patient.object.id,patient.slot.id))
 })
 
-test('several scheduled hospital residents commute from homes to different jobs, then leave the ward at shift end',()=>{
+test('hospital shift teams cover midnight, dawn and evening relief while ordinary actors remain capped',()=>{
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,population:20})
+  island.build('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,population:24})
   island.join()
-  const workers=[...island.npcActors.values()].filter(a=>a.opportunities[0].activity==='workShift')
-  assert.ok(workers.length>=3)
-  const doctor=workers.find(a=>a.opportunities[0].bindings.station.role==='Doctor')
-  assert.ok(doctor)
-  const step=()=>{now+=tick*1000;island.advance()}
-  // The next morning, after all ordinary workers' departure windows open.
-  now=(cycleSeconds-daySeconds+(540-360)*daySeconds/840)*1000
-  let checkedWard=false
-  for(let n=0;n<120*240;n++) {
-    step()
-    if(doctor.state==='Checking ward') checkedWard=true
-    if(checkedWard&&workers.every(a=>a.action==='doWork'&&a.work&&a.actionState.phase)) break
+  const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
+  assert.equal(staff.length,8)
+  assert.ok(island.npcActors.size-staff.length<=6)
+  const day=staff.filter(a=>a.record.job.shift==='day'),night=staff.filter(a=>a.record.job.shift==='night')
+  assert.equal(day.length,4);assert.equal(night.length,4)
+  const working=a=>a.action==='doWork'&&a.work
+  const coverage=()=>{
+    const roles=staff.filter(working).map(a=>a.opportunities[0].bindings.station.role)
+    assert.ok(roles.includes('Doctor')&&roles.filter(r=>r==='Nurse').length>=2&&roles.includes('Receptionist'),
+      staff.map(a=>a.record.job.shift+':'+a.record.job.id+':'+a.state).join(', '))
+    assert.equal(new Set(staff.filter(a=>a.work).map(a=>a.work.target+'/'+a.work.slot)).size,staff.filter(a=>a.work).length)
   }
-  assert.ok(checkedWard,doctor.state)
-  assert.ok(workers.every(a=>a.action==='doWork'&&a.work&&a.actionState.phase),workers.map(a=>a.state).join(', '))
-  const positions=new Set(),slots=new Set()
-  for(const a of workers) {
-    const station=a.opportunities[0].bindings.station
-    assert.equal(a.work.target,station.target)
-    assert.equal(a.work.slot,station.slot)
-    assert.ok(!slots.has(a.work.target+'/'+a.work.slot));slots.add(a.work.target+'/'+a.work.slot)
-    const point=[a.p.x,a.p.y,a.p.z].map(v=>v.toFixed(2)).join(',')
-    assert.ok(!positions.has(point));positions.add(point)
-    if(station.role==='Patient') assert.equal(a.p.lying?.target,station.target)
+  assert.ok(night.every(working));coverage()
+  const visited=new Map(staff.filter(a=>a.opportunities[0].bindings.station.rounds).map(a=>[a.id,new Set()]))
+  const slept=new Set()
+  const step=()=>{
+    now+=tick*1000;island.advance();coverage()
+    for(const a of staff) {
+      if(a.action==='doWork'&&a.state==='Checking ward'&&visited.has(a.id))
+        visited.get(a.id).add(Math.round((a.p.y-island.world.hospitals[0].y-.0625)/3.4))
+      if(a.p.lying&&a.activityId==='sleepAtHome') slept.add(a.id)
+    }
   }
-  now=(cycleSeconds-daySeconds+(1080-360)*daySeconds/840)*1000
-  for(let n=0;n<120*300&&!workers.every(a=>a.cycles>=1);n++) step()
-  for(const a of workers) {
-    assert.equal(a.cycles,1,a.state)
-    assert.ok(!a.work&&!a.p.lying&&!a.p.seated)
-    const home=a.opportunities[0].bindings.homePoint
-    assert.ok(Math.hypot(a.p.x-home.x,a.p.z-home.z)<.03)
-  }
+  // Simulate an entire real-time world-clock cycle, starting at dusk, not
+  // skipping a single commute, ward round, sleep, or shift change.
+  while(now<cycleSeconds*1000) step()
+  assert.ok(night.every(working),'night team returned')
+  assert.ok(day.every(a=>!a.work),'day team handed over')
+  for(const [id,floors] of visited) assert.deepEqual([...floors].sort(),[0,1,2,3],id+' visited all floors')
+  assert.equal(slept.size,staff.length)
+  assert.ok(staff.every(a=>a.record.schedule.work.depart<a.record.schedule.work.end))
 })

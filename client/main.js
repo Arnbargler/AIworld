@@ -277,6 +277,15 @@ function frame() {
       n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
     const timetable=currentWorld.population?.npcs.find(r=>r.id===demo?.id)?.schedule
     const outing=timetable&&(demo.activity==='visitPub'?timetable.pub:demo.activity==='workShift'?timetable.work:timetable.walk)
+    const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.hospitalStaff).map(n=>n.id))
+    const staff=activeNpcStates.filter(n=>staffIds.has(n.id))
+    const others=activeNpcStates.filter(n=>n.id!==demo?.id)
+    const describe=n=>{
+      const person=currentWorld.population.npcs.find(r=>r.id===n.id)
+      const plan=currentWorld.npcActive?.find(r=>r.id===n.id)
+      const role=plan?.role?' · '+plan.role+(plan.shift?' ('+plan.shift+')':''):''
+      return (person?.name??n.id)+role+' · '+n.state+timing(n)
+    }
     const label=demo ? [
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
       npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
@@ -285,7 +294,9 @@ function frame() {
       'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
       'Active residents: '+activeNpcStates.length+' · Resting at home: '+dormantOccupied.size,
-      ...activeNpcStates.filter(n=>n.id!==demo.id).map(n=>(currentWorld.population.npcs.find(r=>r.id===n.id)?.name??n.id)+' · '+n.state+timing(n)),
+      staff.length?'Hospital staff: '+staff.filter(n=>n.action==='doWork').length+' on duty / '+staff.length+' active':'',
+      ...others.slice(0,13).map(describe),
+      others.length>13?'+ '+(others.length-13)+' other active residents':'',
       'Cyan route · white next point · M map · N hide'
     ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label

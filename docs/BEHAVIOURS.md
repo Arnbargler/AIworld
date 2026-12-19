@@ -52,8 +52,8 @@ allowed to finish. The game's day counter changes at dawn, so
 `scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
 This makes absolute minutes increase monotonically across both midnight and dawn.
 
-Only the active actors (up to six, one per residential building) execute
-their timetables. The other residents have the same schedule data but are
+Only the active actors (up to six ordinary residents, one per residential
+building, plus reachable hospital shift staff) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
@@ -196,7 +196,8 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-Up to six selected residents have active actors, with one per residential building.
+Up to six ordinary selected residents have active actors, plus both hospital
+shift teams where assigned residents have validated routes.
 Other housed residents occupy their beds as dormant static sleepers (the client
 renders them nearby); residents without an assigned bed remain roster records.
 Expanding toward a fully active town requires additional opportunity providers,
@@ -232,5 +233,27 @@ once per second; it does not commute to the entrance and queue there.
 The player uses the same `doWork` action and reservation; omitting the deadline
 lets a player role-play until cancelling. A work state includes target, slot, role
 and current status. No special actor-specific AI or job animations are required.
-Keep actual medical treatment, payroll, general crowd navigation and a larger
-active population out of this slice.
+Keep actual medical treatment, payroll, general crowd navigation and general
+full-population activation out of this slice.
+
+
+### Essential-services shifts and multi-stop rounds
+
+Hospital job definitions carry `shiftTeams:2`. Even job slot indices use the
+day shift, odd indices the night shift; the generated job assignment carries
+`shift`. Both teams get distinct work stations, and are exempt from the ordinary
+active cap. Hospital staff start their shift with a real commute, except the
+initial on-duty team seeded at its stations at world initialization. Work and
+sleep use `recurringWindow` on absolute civil minutes: `end` can exceed 1440
+for an overnight window, and the occurrence ID is the civil departure day.
+Departure/finish windows overlap. When a valid counterpart is late, the current
+shift can run up to 120 game minutes beyond its deadline, checked by
+`waitForHospitalRelief`. This does not fabricate a replacement if staffing is
+insufficient.
+
+The station provider can supply `rounds`, a sequence of legs, each with a
+collision-validated `route`, facing `anchor` and (between stops) a validated
+`back` route to the base. One final leg has `base:true`. `doWork` visits each
+stop, pauses, and loops. At a shift deadline it completes the current leg then
+uses that stop's return route instead of finishing the entire circuit. Keep
+movement and door actions in the shared walker, never teleport between floors.

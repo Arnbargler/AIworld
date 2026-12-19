@@ -429,17 +429,33 @@ export function workplaceStation(site,role,index) {
     const point=workPoint(site,approach),path=workplaceRoute(site,inside,point)
     if(!path) continue
     const entry=[outside,before,{...inside,door:doorId(site,0)},...path.slice(1)]
-    let round,roundAnchor
+    let rounds
     if(slot.roundTo) {
-      const target=objects.find(o=>o.id===site.type+'/'+site.id+'/'+slot.roundTo)
-      for(const p of target?.slots[0].approaches??[]) {
-        const route=workplaceRoute(site,point,workPoint(site,p))
-        if(route&&route.length>1) {round=route;roundAnchor=target.slots[0].anchor;break}
+      const ids=Array.isArray(slot.roundTo)?slot.roundTo:[slot.roundTo]
+      rounds=[]
+      let at=point
+      for(const id of ids) {
+        const target=objects.find(o=>o.id===site.type+'/'+site.id+'/'+id)
+        const contact=target?.slots[0]
+        // Prefer the more distant cart approach for visiting staff, leaving the
+        // primary contact for whoever owns that workstation.
+        const approaches=contact?[...contact.approaches]:[]
+        if(target?.model==='medicalCart') approaches.reverse()
+        let leg
+        for(const p of approaches) {
+          const dest=workPoint(site,p),route=workplaceRoute(site,at,dest)
+          if(!route||route.length<2) continue
+          const back=workplaceRoute(site,dest,point)
+          if(back?.length>1) {leg={route,anchor:contact.anchor,back};at=dest;break}
+        }
+        if(!leg) break
+        rounds.push(leg)
       }
-      if(!round) continue
+      if(rounds.length!==ids.length) continue
+      rounds.push({route:rounds.at(-1).back,anchor:slot.anchor,base:true})
     }
     const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,
-      anchor:slot.anchor,facing:slot.facing,entry,...(round?{round,roundAnchor}:{})}
+      anchor:slot.anchor,facing:slot.facing,entry,...(rounds?{rounds}:{})}
     cache.set(key,station);return station
   }
   cache.set(key,null)
@@ -447,27 +463,43 @@ export function workplaceStation(site,role,index) {
 export const activeResidentLimit=6
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],used=new Set(),buildings=new Set()
-  const add=(plan,resident)=>{if(plan){plans.push(plan);used.add(plan.id);buildings.add(resident.home.building)}}
-  const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
-  if(demo) add(demo,residents.find(r=>r.record.id===demo.id))
+  let generalCount=0
+  const add=(plan,resident,staff=false)=>{if(plan){
+    plans.push(plan);used.add(plan.id);buildings.add(resident.home.building)
+    if(!staff) generalCount++
+  }}
   const jobs=new Map(world.population.jobs.map(job=>[job.id,job]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
-  const candidates=residents.filter(r=>!used.has(r.record.id)).sort((a,b)=>
+  const assignment=resident=>jobs.get(resident.record.job?.id)
+  function commute(resident,exit,staff=false) {
+    const job=assignment(resident),work=job&&sites.get(job.building)
+    if(!work||(!staff&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)>=160)) return
+    const station=workplaceStation(work,job.role,resident.record.job.slot),entry=station?.entry
+    const same=resident.site.village!==undefined&&resident.site.village===work.village
+    const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
+    if(outside) return planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',
+      {role:job.role,station,...(staff?{hospitalStaff:true,shift:resident.record.job.shift}:{})})
+  }
+  const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
+  if(demo) add(demo,residents.find(r=>r.record.id===demo.id))
+  // Both hospital teams are active, including during their off-duty time.
+  // Staff are exempt from the six-person demonstration cap and one-per-home
+  // selection, but must still have a real home and a validated commute.
+  for(const resident of residents.filter(r=>assignment(r)?.shiftTeams)) {
+    const exit=homeExit(resident)
+    if(exit) add(commute(resident,exit,true),resident,true)
+  }
+  const candidates=residents.filter(r=>!used.has(r.record.id)&&!assignment(r)?.shiftTeams).sort((a,b)=>
     Number(!!b.record.job)-Number(!!a.record.job))
   let attempts=0
   for(const resident of candidates) {
-    if(plans.length>=activeResidentLimit||attempts>=36) break
+    if(generalCount>=activeResidentLimit||attempts>=36) break
     if(buildings.has(resident.home.building)) continue
     attempts++
     const exit=homeExit(resident)
     if(!exit) continue
-    const job=jobs.get(resident.record.job?.id),work=job&&sites.get(job.building)
-    if(work&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)<160) {
-      const station=workplaceStation(work,job.role,resident.record.job.slot),entry=station?.entry
-      const same=resident.site.village!==undefined&&resident.site.village===work.village
-      const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
-      if(outside) {add(planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',{role:job.role,station}),resident);continue}
-    }
+    const work=commute(resident,exit)
+    if(work) {add(work,resident);continue}
     const start=exit.at(-1),{check}=outdoorQueries(world)
     let walk
     for(const [dx,dz] of [[0,10],[10,0],[0,-10],[-10,0],[7,7],[-7,7]]) {

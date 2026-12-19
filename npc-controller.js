@@ -2,7 +2,7 @@ import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
-import { scheduleClock,scheduleWindow } from './npc-schedule.js'
+import { scheduleClock,scheduleWindow,recurringWindow } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
 // the controller. Opportunities are supplied by world-specific providers.
@@ -47,6 +47,29 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
 export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,actions=npcActions) {
   const schedule=actor.record.schedule,{day,local,base}=scheduleClock(seconds)
   const due=[],future=[]
+  if(schedule.shift) {
+    // Hospital staff use repeating civil windows rather than the ordinary
+    // dawn-based daytime timetable. A night shift crosses midnight and dawn.
+    const {absolute}=scheduleClock(seconds)
+    const work=recurringWindow(schedule.work,absolute)
+    const sleep=recurringWindow({depart:schedule.bed,end:schedule.wake+1440},absolute)
+    const outing=actor.opportunities.find(option=>option.activity==='workShift')
+    const bed=actor.opportunities.find(option=>option.activity==='sleepAtHome')
+    let option,until
+    if(work.active&&actor.scheduledDays.workShift!==work.day&&outing) {option=outing;until=work.end}
+    else if(sleep.active&&bed) {option=bed;until=sleep.end}
+    if(option) {
+      const activity=catalogue[option.activity],bindings={...option.bindings,untilMinute:until}
+      if(activity?.steps?.every(step=>validAction(step,bindings,actions))) {
+        if(option.activity==='workShift') actor.scheduledDays.workShift=work.day
+        actor.scheduleNext=null
+        return {option,activity,bindings}
+      }
+    }
+    actor.scheduleNext=[{minute:work.next,label:'Attend assigned job'},{minute:sleep.next,label:'Bedtime'}]
+      .sort((a,b)=>a.minute-b.minute)[0]
+    return null
+  }
   const sleeping=local<schedule.wake||local>=schedule.bed
   const sleep=actor.opportunities.find(option=>option.activity==='sleepAtHome')
   const bind=(option,untilMinute)=>({...option,bindings:{...option.bindings,untilMinute}})
@@ -99,6 +122,26 @@ function finish(actor,success) {
   actor.actionState={}
   actor.next=null
   actor.remaining=undefined
+}
+
+// Only at world generation: seed currently on-duty hospital shift workers at
+// their actual station, with the normal controller already at its work step.
+export function beginOnDuty(island,actor,seconds) {
+  const schedule=actor.record.schedule
+  if(!schedule?.shift||!recurringWindow(schedule.work,scheduleClock(seconds).absolute).active) return false
+  const selected=chooseScheduledActivity(actor,seconds)
+  const station=selected?.bindings.station
+  if(selected?.option.activity!=='workShift'||!station||!island.reserveWork(actor,station)) return false
+  const p=station.entry.at(-1)
+  Object.assign(actor.p,{x:p.x,y:p.y,z:p.z,supportY:p.y,
+    yaw:Math.atan2(p.x-station.anchor[0],p.z-station.anchor[2])})
+  actor.activity=selected
+  actor.activityId=selected.option.activity
+  actor.activityLabel=selected.activity.label
+  actor.stepIndex=selected.activity.steps.findIndex(step=>step.action==='doWork')
+  beginStep(actor)
+  actor.work.state='At assigned workplace'
+  return true
 }
 
 export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {

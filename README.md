@@ -80,7 +80,8 @@ workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Unemployed leisure trips have their own
 daytime walk and evening pub windows.
 
-Up to six residents (one per residential building) execute the timetable using
+Up to six ordinary residents (one per residential building), plus assigned and
+reachable hospital staff, execute the timetable using
 the authoritative shared clock. They wait at home until an outing is due, walk
 to a reachable assigned workplace or leisure destination and return after the
 scheduled end. At bedtime they turn off their home lights via a reachable
@@ -90,10 +91,16 @@ and a full pub is abandoned at the end of the visit window. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
 Workers reserve distinct furniture interaction slots before commuting. Receptionists,
-bartenders, counter workers, teachers and guards stand at their stations; officers
+bartenders, counter workers, cooks, furniture salesmen, teachers and guards stand at their stations; officers
 and students sit at their desks, patients lie in their assigned hospital beds.
-Doctors and nurses repeatedly walk between the two ward crash carts on their
-assigned floor, opening doors as needed. Other housed residents
+Doctors and nurses make rounds of all six upper wards and the three ground-floor
+examination rooms, climbing stairs and opening doors as needed. Each hospital
+has a day and night team (one Doctor, two Nurses, one Receptionist each).
+Their scheduled departures and finishes overlap to allow a real commute and
+handover. Hospital jobs are filled first; teams are exempt from the six-actor
+cap and the one-per-house limit. At initial dusk generation the night team starts
+at its designated work stations; all subsequent commutes are walked. Round-the-clock
+staffing requires enough housed residents with valid routes. Other housed residents
 have timetables but remain dormant sleepers for now.
 
 Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
@@ -168,7 +175,7 @@ Generator v50 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Medium Houses** includes Medium House 1, the two-storey home, and Medium House 2, the single-storey bungalow. The first has two upstairs bedrooms. The second has a covered porch and two bedrooms behind an open living and kitchen area.
 - **Small Apartments** uses Apartments 1, a five-storey building with two units per floor. Press **F** at the entrance, individual unit doors and sliding balcony doors. Use the switchback stairs to reach the upper floors. Each unit has its own light switch inside the entry door; the common-area lighting is always on.
 - **Restaurants** selects Burger World or Pub. Burger World has booths and a service counter, with a passage to its kitchen. Pub has a stepped flat roof, a geometric PUB sign, two booths and a bar with a staff aisle.
-- **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (24), with 24 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. Furniture purchases, jobs and NPC shopping are not implemented yet.
+- **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (24), with 24 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. One Salesman job uses the existing reception counter; furniture purchases and NPC shopping are not implemented yet.
 - **Police Station** places a single-storey cream and charcoal station with a shed roof, new recessed ribbon windows, a two-bay asphalt forecourt and one barred holding room. Press **F** at the entry, staff door and cell door. Its Urban and Rural sliders each accept 0–5.
 - **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception, two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
 - **School** places single-storey schools with two classrooms. Each has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
@@ -186,7 +193,7 @@ After generation the server builds a roster of 20 people and two animals. Each r
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one counter job, each Pub offers two Bartender jobs, each hospital offers one Doctor, two Nurse, one Receptionist and six Patient slots, each police station offers one Receptionist and two Officer jobs, prisons offer four Guard jobs, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The NPCs stand at spawn while their assignments are stored in the island data.
+Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers one Receptionist and two Officer jobs, prisons offer four Guard jobs, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 

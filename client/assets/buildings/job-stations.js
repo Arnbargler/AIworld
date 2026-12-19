@@ -23,12 +23,18 @@ export function attachJobStations(type,objects) {
     if(role==='Student') slot.approaches=slot.approaches.map(([x,y,z])=>[x,y,z+.12])
   }
   if(type==='hospital') {
-    standing('ground/reception/receptionCounter','Receptionist',0,null,[-7.6,0,2.515])
-    for(let level=1;level<=3;level++) {
-      const prefix='floor-'+level+'/ward-',y=.0625+3.4*level
-      standing(prefix+'1-cart/medicalCart',level===1?'Doctor':'Nurse',level===1?0:level-2,
-        null,[3.15,y,-4.92],prefix+'2-cart/medicalCart')
-      for(let ward=1;ward<=2;ward++) rest(prefix+ward+'-bed/bed','Patient',(level-1)*2+ward-1)
+    for(const [index,x] of [-9.04,-6.16].entries())
+      standing('ground/reception/receptionCounter','Receptionist',index,[x,1.11,3.45],[x,0,2.515])
+    const carts=Array.from({length:3},(_,i)=>[1,2].map(ward=>'floor-'+(i+1)+'/ward-'+ward+'-cart/medicalCart')).flat()
+    // Rotate a common hospital-wide circuit from each staff member's own cart.
+    // Both teams have distinct bases, so incoming staff can arrive before handover.
+    const circuit=['ground/exam-1/examBed','ground/exam-2/examBed','ground/exam-3/examBed',...carts]
+    for(let level=1;level<=3;level++) for(let ward=1;ward<=2;ward++) {
+      const prefix='floor-'+level+'/ward-',y=.0625+3.4*level,id=prefix+ward+'-cart/medicalCart'
+      const offset=circuit.indexOf(id),round=[...circuit.slice(offset+1),...circuit.slice(0,offset)]
+      standing(id,level===1?'Doctor':'Nurse',level===1?ward-1:(level-2)*2+ward-1,
+        null,[ward===1?3.15:8.8,y,-4.92],round)
+      rest(prefix+ward+'-bed/bed','Patient',(level-1)*2+ward-1)
     }
   }
   if(type==='policeStation') {
@@ -37,7 +43,12 @@ export function attachJobStations(type,objects) {
   }
   if(type==='pub') for(const [i,x] of [-2.742,.842].entries())
     standing('bar-front/serviceCounter','Bartender',i,[x,1.11,-1.35],[x,0,-2.25647])
-  if(type==='burgerWorld') standing('register-2/cashRegister','Counter worker',0,null,[1.55,0,-1.9375])
+  if(type==='burgerWorld') {
+    standing('register-2/cashRegister','Counter worker',0,null,[1.55,0,-1.9375])
+    standing('cooktop-3/cooktop','Cook',0,null,[-2,0,-4.46])
+  }
+  if(type==='furnitureStore')
+    standing('display-receptionCounter/item/receptionCounter','Salesman',0,null,[-8.5,0,6.765])
   if(type==='school') for(const [i,s] of [-1,1].entries()) {
     standing(i?'board-right/chalkboard':'board-left/chalkboard','Teacher',i,null,[s*4.65,0,-5.2])
     for(let j=1;j<=5;j++) rest('student-'+s+'-'+j+'/chair/chair','Student',i*5+j-1)
