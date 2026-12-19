@@ -49,9 +49,10 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 
 - [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
-- [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit and walk/sleep loops use the catalogue.
+- [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.
-- [ ] Clock-based scheduled obligations, needs, homeless shelter and more executable activities.
+- [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.
+- [ ] Full-population activation, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [ ] Validated actions, navigation and simple routines.

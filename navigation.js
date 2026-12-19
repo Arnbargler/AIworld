@@ -359,7 +359,7 @@ export const activeResidentLimit=6
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],used=new Set(),buildings=new Set()
   const add=(plan,resident)=>{if(plan){plans.push(plan);used.add(plan.id);buildings.add(resident.home.building)}}
-  const demo=world.pubs.length?planPubTrip(world,residents):null
+  const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
   if(demo) add(demo,residents.find(r=>r.record.id===demo.id))
   const jobs=new Map(world.population.jobs.map(job=>[job.id,job]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))

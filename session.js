@@ -1,7 +1,7 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { planResidentRoutines } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots } from './npc-controller.js'
-import { routineOpportunity } from './npc-activities.js'
+import { residentOpportunities } from './npc-activities.js'
 import { residentHomes } from './resident-homes.js'
 import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
@@ -47,12 +47,11 @@ export class Island {
     world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
       destinationAddress:plan.destinationAddress,role:plan.role}))
     if(plans.length) world.npcDemo=plans[0]
-    for(const [i,plan] of plans.entries()) {
+    for(const plan of plans) {
       const record=world.population.npcs.find(n=>n.id===plan.id)
       const [start,next]=plan.route
       const yaw=Math.atan2(start.x-next.x,start.z-next.z)
-      const actor=createNpcActor(record,{...start,yaw},[routineOpportunity(plan)],world.seed)
-      actor.cooldown=i*180 // Stagger departures without changing their homes.
+      const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
       this.npcActors.set(record.id,actor)
     }
     world.spawnNpcs=world.spawnNpcs.filter(n=>!this.npcActors.has(n.npcId))

@@ -1,4 +1,5 @@
 import { tick } from './client/movement.js'
+import { scheduleClock } from './npc-schedule.js'
 import { nearbyDoor } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
@@ -78,8 +79,11 @@ export const npcActions = {
     }
   },
   sit:{
-    ready:(step,bindings)=>slot(bound(bindings,step.seat)),
+    ready:(step,bindings)=>slot(bound(bindings,step.seat))&&(!step.until||Number.isFinite(bound(bindings,step.until))),
     run({island,actor,step,bindings,memory}) {
+      // If closing time arrives while looking for a seat, return to the
+      // route normally instead of waiting through the night.
+      if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       if(delayed(memory)) return 'running'
       const preferred=bound(bindings,step.seat)
       const sit=seat=>island.performAction(actor.id,'sit',seat.target,seat.slot)
@@ -109,6 +113,12 @@ export const npcActions = {
       if(memory.ticks>0) memory.ticks--
       if(step.countdown) actor.remaining=Math.ceil(memory.ticks*tick)
       return memory.ticks===0?'done':'running'
+    }
+  },
+  waitUntil:{
+    ready:(step,bindings)=>Number.isFinite(bound(bindings,step.until)),
+    run({island,step,bindings}) {
+      return scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)?'done':'running'
     }
   },
   standUp:{
@@ -152,9 +162,11 @@ export const npcActions = {
   useObject:{
     // Only actions actually executable by Island.performAction are exposed.
     // New mechanics belong in the shared executor, not in a character script.
-    ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','lieDown','sleep'].includes(step.verb),
+    ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','lieDown','sleep'].includes(step.verb)&&
+      (!step.until||Number.isFinite(bound(bindings,step.until))),
     run({island,actor,step,bindings,memory}) {
       if(delayed(memory)) return 'running'
+      if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       const target=bound(bindings,step.target)
       if(island.performAction(actor.id,step.verb,target.target,target.slot)) return 'done'
       return step.retry?delay(actor,memory,'Waiting for bed'):'failed'

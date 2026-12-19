@@ -11,6 +11,14 @@ import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildi
 
 const village={spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2}
 const rural={spacing:4,lakes:0,apartments1:1,pubs:1,bungalows:0}
+// Simulate real elapsed time alongside the authoritative fixed movement ticks.
+function clockIsland() {
+  let now=0
+  const island=new Island(()=>now)
+  const advance=island.advance.bind(island)
+  island.advance=()=>{now+=tick*1000;advance()}
+  return island
+}
 const demoActor=island=>island.npcActors.get(island.world.npcDemo?.id)??null
 
 test('every generated building has a unique repeatable address and unit addresses match residence IDs',()=>{
@@ -35,7 +43,7 @@ test('A* walks around a partition without cutting the corner and rejects an impo
 })
 
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('NPC completes a full apartment ↔ pub trip on '+name,()=>{
-  const island=new Island()
+  const island=clockIsland()
   island.build('Meadow',config)
   const plan=island.world.npcDemo,actor=demoActor(island)
   assert.ok(plan&&actor)
@@ -85,7 +93,8 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
     }
   }
   assert.ok(everSeated)
-  assert.ok(seatedTicks>=30/tick&&seatedTicks<=30/tick+1)
+  assert.ok(seatedTicks>0)
+  assert.ok(island.worldTime()>=3000+actor.record.schedule.pub.end-1200,'visit ends at the scheduled time')
   assert.equal(actor.cycles,1,actor.state+' at '+actor.index)
   assert.equal(actor.state,'At home')
   assert.ok(minY<initial.y-10)
@@ -97,7 +106,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 })
 
 test('a player can sit opposite the pub NPC without breaking shared snapshots',()=>{
-  const island=new Island()
+  const island=clockIsland()
   island.build('Meadow',village)
   const id=island.join(),p=island.members.get(id).p,actor=demoActor(island)
   for(let i=0;i<120*300&&!actor.p.seated;i++) island.advance()
@@ -176,7 +185,7 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
   assert.fail('Timed out: '+demoActor(island).state)
 }
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied preferred pub slot selects the other position on its bench on '+name,()=>{
-  const island=new Island()
+  const island=clockIsland()
   island.build('Meadow',config)
   const actor=demoActor(island),plan=island.world.npcDemo
   const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
@@ -194,7 +203,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 })
 
 test('NPC waits at a full pub, reselects a stolen alternative and walks safely back home',()=>{
-  const island=new Island()
+  const island=clockIsland()
   island.build('Meadow',village)
   const actor=demoActor(island),plan=island.world.npcDemo
   const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
@@ -217,7 +226,7 @@ test('NPC waits at a full pub, reselects a stolen alternative and walks safely b
   assert.equal(actor.p.seated.target,other.booth.id)
   assert.equal(actor.p.seated.slot,other.slot.id)
   assert.equal(island.members.get(chosen.id).p.seated.slot,chosen.slot.id)
-  advanceUntil(island,()=>actor.state==='Returning to route'&&!!actor.next,120*40)
+  advanceUntil(island,()=>actor.state==='Returning to route'&&!!actor.next,120*180)
   assert.ok(island.snapshot().npcs[0].next)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(actor.p.seated,null)
@@ -241,7 +250,7 @@ test('nearby seat query excludes other storeys and respects occupancy and search
 })
 
 test('worlds without a pub still support daily walks, and regeneration resets the routes',()=>{
-  const island=new Island()
+  const island=clockIsland()
   island.build('Meadow',village);island.join()
   assert.ok(demoActor(island))
   island.advance()
@@ -253,4 +262,17 @@ test('worlds without a pub still support daily walks, and regeneration resets th
   island.build('Meadow',village)
   assert.equal(demoActor(island).index,0)
   assert.equal(demoActor(island).cycles,0)
+})
+
+test('a full pub is abandoned at the scheduled end rather than blocking sleep indefinitely',()=>{
+  const island=clockIsland()
+  island.build('Meadow',village)
+  const actor=demoActor(island),plan=island.world.npcDemo
+  const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
+  for(const booth of booths) for(const slot of booth.slots) takeSeat(island,booth,slot)
+  advanceUntil(island,()=>actor.state==='Waiting for seat')
+  advanceUntil(island,()=>actor.cycles===1,120*300)
+  assert.ok(!actor.p.seated)
+  assert.ok(island.worldTime()>=3000+actor.record.schedule.pub.end-1200)
+  assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
 })

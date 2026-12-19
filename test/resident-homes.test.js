@@ -8,6 +8,8 @@ import { populationFor } from '../population.js'
 import { requestedResidentialBeds } from '../client/settings.js'
 import { siteInteractions } from '../client/buildings.js'
 import { tick } from '../client/movement.js'
+import { scheduleClock,residentSchedule } from '../npc-schedule.js'
+import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 
 const settings={spacing:4,lakes:0,bungalows:1,mediumHouses1:2,houses:1,houses2:1,
   apartments1:1,pubs:1,population:100}
@@ -49,46 +51,150 @@ test('homes assign actual single and double bed slots once, with mixed-gender sh
   assert.equal(new Set(singleGender.map(n=>n.home.bed.target)).size,17)
 })
 
-test('six home-based residents complete reusable pub, work, walk and sleep routines with switch use',()=>{
-  const island=new Island()
+test('all humans have stable, varied, ordered timetables and the overnight clock is monotonic',()=>{
+  const world=generate('Meadow',{...settings,population:100})
+  const people=world.population.npcs.filter(n=>n.species==='human')
+  const jobs=new Map(world.population.jobs.map(j=>[j.id,j.role]))
+  for(const n of people) {
+    const s=n.schedule
+    assert.deepEqual(s,residentSchedule(world.seed,n.id,jobs.get(n.job?.id)))
+    assert.ok(s.wake>=360&&s.wake<=440&&s.bed>=1320&&s.bed<1440)
+    assert.ok(s.walk.depart>s.wake&&s.walk.end<s.bed)
+    assert.ok(s.pub.depart<s.pub.end&&s.pub.end<=s.bed)
+    assert.equal(!!s.work,!!n.job)
+    if(s.work) assert.ok(s.wake<s.work.depart&&s.work.depart<s.work.end&&s.work.end<s.bed)
+  }
+  assert.ok(new Set(people.map(n=>n.schedule.wake)).size>30)
+  assert.ok(new Set(people.map(n=>n.schedule.bed)).size>30)
+  assert.ok(world.population.npcs.filter(n=>n.species!=='human').every(n=>!n.schedule))
+  assert.deepEqual([daySeconds,daySeconds+239,daySeconds+240,cycleSeconds-1,cycleSeconds]
+    .map(s=>scheduleClock(s).absolute),[1200,1439,1440,1799,1800])
+})
+
+test('six home-based residents follow world-clock outings, switches and overnight beds, then repeat next day',()=>{
+  let now=0
+  const island=new Island(()=>now)
   island.build('Meadow',settings)
   const residents=residentHomes(island.world),actors=[...island.npcActors.values()]
   assert.equal(actors.length,6)
   assert.equal(island.world.spawnNpcs.filter(n=>n.lying).length,residents.length-actors.length)
   assert.deepEqual(new Set(island.world.npcActive.map(n=>n.activity)),new Set(['visitPub','workShift','goForWalk']))
   const byId=new Map(residents.map(r=>[r.record.id,r]))
-  const slept=new Set(),woke=new Set()
+  const slept=new Set(),woke=new Set(),visited=new Map(),left=new Map()
+  const switches=new Map()
   for(const n of island.world.spawnNpcs.filter(n=>n.lying)) {
     assert.ok(island.seatOccupied(n.lying.target,n.lying.slot))
     assert.deepEqual(n.lying,byId.get(n.npcId).pose.lying)
   }
   for(const a of actors) {
-    const {foot,record}=byId.get(a.id)
+    const {foot,record,site}=byId.get(a.id)
+    const {bed,light}=a.opportunities[0].bindings
     assert.deepEqual([a.p.x,a.p.y,a.p.z],[foot.x,foot.y,foot.z])
-    assert.deepEqual(a.opportunities[0].bindings.bed,record.home.bed)
-    assert.ok(a.opportunities[0].bindings.light)
+    assert.deepEqual(bed,record.home.bed)
+    assert.ok(light)
+    switches.set(a.id,siteInteractions(site).find(o=>o.id===light.target).circuit)
   }
+  const window=a=>a.record.schedule[a.opportunities[0].activity==='visitPub'?'pub':
+    a.opportunities[0].activity==='workShift'?'work':'walk']
   island.join()
-  for(let n=0;n<Math.ceil(330/tick)&&!actors.every(a=>a.cycles);n++) {
-    const before=actors.map(a=>a.p.lying)
+  const update=()=>{
+    const before=actors.map(a=>({lying:a.p.lying,action:a.action,activity:a.activityId}))
+    now+=tick*1000
     island.advance()
+    const clock=scheduleClock(island.worldTime())
     for(const [j,a] of actors.entries()) {
-      const {bed,light}=a.opportunities[0].bindings
-      const {site,foot}=byId.get(a.id)
+      const s=a.record.schedule,{bed}=a.opportunities[0].bindings
+      const {foot}=byId.get(a.id)
+      if(a.activityId===a.opportunities[0].activity&&a.action==='walkRoute'&&a.stepIndex===0&&
+          before[j].activity!==a.activityId) {
+        assert.ok(clock.local>=window(a).depart&&clock.local<window(a).end)
+        const key=a.id+':'+clock.day
+        assert.ok(!visited.has(key),'no repeat in same dawn-based day')
+        visited.set(key,clock.absolute)
+      }
+      if(before[j].action==='waitUntil'&&a.action!=='waitUntil'&&before[j].activity===a.opportunities[0].activity) {
+        assert.ok(clock.local>=window(a).end)
+        left.set(a.id+':'+clock.day,clock.absolute)
+      }
       if(a.p.lying) {
         assert.deepEqual({target:a.p.lying.target,slot:a.p.lying.slot},bed)
-        if(!slept.has(a.id)) {
-          const circuit=siteInteractions(site).find(o=>o.id===light.target).circuit
-          assert.ok(island.offLights.has(circuit))
+        if(!before[j].lying) {
+          assert.ok(clock.local>=s.bed||clock.local<s.wake)
+          assert.ok(island.offLights.has(switches.get(a.id)))
           slept.add(a.id)
         }
       }
-      if(before[j]&&!a.p.lying) {
+      if(before[j].lying&&!a.p.lying) {
+        assert.ok(clock.local>=s.wake&&clock.local<s.wake+3)
         assert.ok(Math.hypot(a.p.x-foot.x,a.p.y-foot.y,a.p.z-foot.z)<.03)
         woke.add(a.id)
       }
     }
   }
-  assert.equal(slept.size,6);assert.equal(woke.size,6)
-  assert.ok(actors.every(a=>a.cycles>0),actors.map(a=>a.state).join(', '))
+  // Walk every centimetre of actual routes during the first evening.
+  for(let n=0;n<Math.ceil(450/tick)&&slept.size<6;n++) update()
+  assert.equal(slept.size,6,actors.map(a=>a.state).join(', '))
+  // Advance to after midnight without skipping a wake event.
+  now=Math.max(now,350*1000)
+  // All actors must still be sleeping when the in-world clock is after midnight.
+  update()
+  assert.ok(actors.every(a=>a.p.lying))
+  // Jump to dawn; wake times vary, so let them advance normally through morning.
+  now=(cycleSeconds-daySeconds)*1000
+  for(let n=0;n<Math.ceil(350/tick)&&woke.size<6;n++) update()
+  assert.equal(woke.size,6,actors.map(a=>a.state).join(', '))
+  for(let n=0;n<Math.ceil(40/tick);n++) update()
+  for(const a of actors) assert.ok(!island.offLights.has(switches.get(a.id)))
+  // Exercise the remainder of day two. Jump only when everyone is waiting
+  // or idle, in small real-second increments to retain schedule boundaries.
+  // Movement and interaction ticks are never accelerated.
+  const end=(cycleSeconds+daySeconds+350-daySeconds)*1000
+  while(now<end) {
+    if(actors.every(a=>a.action==='waitUntil'||!a.activity)) now+=1000
+    update()
+  }
+  assert.ok(actors.every(a=>visited.has(a.id+':2')),actors.map(a=>a.state).join(', '))
+  assert.ok(actors.every(a=>left.has(a.id+':2')),actors.map(a=>a.state).join(', '))
+  assert.ok(actors.every(a=>a.p.lying),actors.map(a=>a.state).join(', '))
+})
+
+test('a morning worker leaves only when due, holds the shift until its scheduled end, and pauses with the island',()=>{
+  let now=0
+  const island=new Island(()=>now)
+  island.build('Meadow',{spacing:4,lakes:0,bungalows:1,burgerWorlds:1,population:2})
+  const [a]=island.npcActors.values()
+  assert.equal(a.opportunities[0].activity,'workShift')
+  assert.equal(island.world.npcActive[0].role,'Counter worker')
+  const shift=a.record.schedule.work
+  a.record.preferences.workShift=0 // obligation is independent of preferences
+  const step=()=>{now+=tick*1000;island.advance()}
+  const setMinute=m=>{
+    const target=cycleSeconds+(m-360)*daySeconds/840
+    now+=(target-island.worldTime())*1000+.1
+  }
+  let player=island.join()
+  setMinute(shift.depart-1)
+  for(let n=0;n<120;n++) step()
+  assert.equal(a.state,'At home')
+  setMinute(shift.depart)
+  for(let n=0;n<120*120&&a.action!=='waitUntil';n++) step()
+  assert.equal(a.state,'At assigned workplace')
+  const entered={...a.p},atWork=island.worldTime()
+  island.leave(player)
+  now+=3600000
+  for(let n=0;n<120;n++) step()
+  assert.equal(island.worldTime(),atWork)
+  assert.deepEqual(a.p,entered)
+  player=island.join()
+  setMinute(shift.end-1)
+  for(let n=0;n<120;n++) step()
+  assert.equal(a.state,'At assigned workplace')
+  assert.deepEqual(a.p,entered)
+  setMinute(shift.end)
+  for(let n=0;n<120*120&&!a.cycles;n++) step()
+  assert.equal(a.cycles,1)
+  for(let n=0;n<240;n++) step()
+  assert.equal(a.state,'At home')
+  assert.equal(a.scheduledDays.workShift,2)
+  assert.ok(Math.hypot(a.p.x-a.opportunities[0].bindings.homePoint.x,a.p.z-a.opportunities[0].bindings.homePoint.z)<.03)
 })

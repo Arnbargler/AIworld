@@ -1,45 +1,48 @@
 // Data-only behaviour catalogue. A definition with no steps is an interest,
-// not an executable activity. Steps name actions and opportunity bindings;
-// they do not contain character-specific positions or executable code.
-const restAtHome=[
-  {action:'homeLight',verb:'turnOff',label:'Turning lights off'},
-  {action:'useObject',target:'bed',verb:'sleep',label:'Going to bed',retry:true},
-  {action:'wait',seconds:20,label:'Sleeping',countdown:true},
-  {action:'getUp',label:'Waking up'},
-  {action:'homeLight',verb:'turnOn',label:'Turning lights on'}
-]
-const outing=(label,destination,seconds)=>({label,completionLabel:'At home',cooldownSeconds:5,steps:[
+// not an executable activity. A provider supplies route and time bindings.
+const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
   {action:'walkRoute',route:'trip',direction:1,label:destination},
-  {action:'wait',seconds,label:label==='Attend assigned job'?'At assigned workplace':'Outside',countdown:true},
-  {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'},...restAtHome
+  {action:'waitUntil',until:'untilMinute',label:label==='Attend assigned job'?'At assigned workplace':'Outside'},
+  {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
 ]})
 export const npcActivities = {
   visitPub: {
-    label:'Visit pub',completionLabel:'At home',cooldownSeconds:5,
+    label:'Visit pub',completionLabel:'At home',
     steps:[
       {action:'walkRoute',route:'trip',direction:1,label:'Walking to pub'},
-      {action:'sit',seat:'pubSeat',label:'Finding a seat'},
-      {action:'wait',seconds:30,label:'At the pub',countdown:true},
+      {action:'sit',seat:'pubSeat',until:'untilMinute',label:'Finding a seat'},
+      {action:'waitUntil',until:'untilMinute',label:'At the pub'},
       {action:'standUp',label:'Leaving seat'},
       {action:'walkTo',point:'returnPoint',label:'Returning to route'},
-      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'},...restAtHome
+      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
     ]
   },
   visitRestaurant:{label:'Visit restaurant'},
-  goForWalk:outing('Go for a walk','Walking outside',12),
-  workShift:outing('Attend assigned job','Walking to work',30),
+  goForWalk:outing('Go for a walk','Walking outside'),
+  workShift:outing('Attend assigned job','Walking to work'),
+  sleepAtHome:{
+    label:'Sleep at home',completionLabel:'At home',
+    steps:[
+      {action:'homeLight',verb:'turnOff',label:'Turning lights off'},
+      {action:'useObject',target:'bed',verb:'sleep',label:'Going to bed',retry:true,until:'untilMinute'},
+      {action:'waitUntil',until:'untilMinute',label:'Sleeping'},
+      {action:'getUp',label:'Waking up'},
+      {action:'homeLight',verb:'turnOn',label:'Turning lights on'}
+    ]
+  },
   socialize:{label:'Socialize'},
   stayHome:{label:'Stay home'},
   shop:{label:'Shopping'}
 }
 
-// The existing generated demo is one opportunity, not the NPC's controller.
-// Other activity providers can supply their own paths, slots and destinations.
-export function pubOpportunity(plan) {
-  return routineOpportunity(plan)
+// The routine provider supplies the same binding data to the reusable
+// outing and sleep activities; the scheduler chooses when each is eligible.
+export function routineOpportunity(plan) {
+  return {activity:plan.activity??'visitPub',scheduled:true,bindings:{trip:plan.route,pubSeat:plan.seat,
+    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light}}
 }
 
-export function routineOpportunity(plan) {
-  return {activity:plan.activity??'visitPub',bindings:{trip:plan.route,pubSeat:plan.seat,returnPoint:plan.route.at(-1),
-    bed:plan.bed,homePoint:plan.route[0],light:plan.light}}
+export function residentOpportunities(plan) {
+  const outing=routineOpportunity(plan)
+  return [outing,{activity:'sleepAtHome',scheduled:true,bindings:outing.bindings}]
 }

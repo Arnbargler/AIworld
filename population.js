@@ -1,4 +1,5 @@
 import { npcPreferences } from './npc-personality.js'
+import { residentSchedule } from './npc-schedule.js'
 import { residentRoster } from './npc-roster.js'
 import { apartmentUnits } from './client/assets/buildings/apartments.js'
 import { siteInteractions } from './client/buildings.js'
@@ -106,5 +107,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const activity = job=>job.role==='Student' || job.role==='Patient'
   assign(jobs.filter(job=>!activity(job)))
   assign(jobs.filter(activity))
+  const roles=new Map(jobs.map(job=>[job.id,job.role]))
+  for(const npc of people) npc.schedule=residentSchedule(world.seed,npc.id,roles.get(npc.job?.id))
   return {residences,jobs,npcs}
 }

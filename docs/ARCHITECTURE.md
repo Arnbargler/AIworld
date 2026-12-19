@@ -74,7 +74,10 @@ activities combine actions, and seeded resident preferences weight eligible
 activity opportunities. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
 interpolates actor snapshots; it does not decide their actions. The current routine provider activates at most six residents (one per building),
-with no general scheduling or city-wide routing.
+with individual deterministic world-clock work/leisure/sleep schedules.
+The controller binds absolute world-minute deadlines; scheduling pauses with
+the island and requires no per-resident timers. General city-wide routing and
+full-population activation remain future work.
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
 sleepers are baked by the client. Unhoused residents have no spawn pose.

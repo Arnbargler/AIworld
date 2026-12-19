@@ -26,15 +26,40 @@ Profiles are regenerated deterministically for an identical seed and ID, not
 yet saved to a database. Animals do not have human preferences.
 
 A resident may have interests without working mechanics; entries with no steps
-cannot be chosen. The runnable home-based activities are `visitPub`, `workShift`
-(a brief visit to an assigned workplace lobby, not actual work), and
-`goForWalk`. Each uses the same reusable home-rest sequence: follow the switch
-route if available, turn off lights, sleep in the assigned bed for 20 real
-seconds, get up at its foot, switch lights back on, and wait five seconds before
-the next loop. Routes and bed/switch bindings come from `planResidentRoutines`
-and `routineOpportunity`. Up to six active actors, one per building, get a
-validated opportunity. These accelerated loops do not follow the simulation clock
-yet; true needs, shift schedules and more opportunity choices come later.
+cannot be chosen. The runnable home activities are `visitPub`, `workShift`
+(attendance at an assigned workplace lobby, not actual work), `goForWalk` and
+`sleepAtHome`. Each outing follows its route, waits until the scheduled end,
+then walks home. Sleep is a separate nightly obligation: follow the switch
+route if available, turn off lights, sleep in the assigned bed until wake-up,
+get up at the foot and turn lights back on.
+
+## Daily timetables
+
+`npc-schedule.js` supplies every human record with `schedule`:
+`{wake,bed,work,walk,pub}`. Times are civil minutes since midnight; each
+outing window is `{depart,end}`, and `work` is null for people without jobs.
+Stable salted draws vary wake, commute, end and bedtime without altering
+identities, preferences or the world seed stream. Bartenders have later shifts.
+
+`residentOpportunities(plan)` supplies the route and home-sleep opportunity
+for the bounded active group. `chooseScheduledActivity` checks the shared
+world clock when idle, chooses work and sleep regardless of preference weight,
+and uses weighted selection for eligible voluntary activities. It binds an
+absolute `untilMinute` deadline at selection. The outing is marked started
+for that day so it cannot start twice; expired outings are not replayed.
+A bedtime takes priority over a new outing, but an ongoing return trip is
+allowed to finish. The game's day counter changes at dawn, so
+`scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
+This makes absolute minutes increase monotonically across both midnight and dawn.
+
+Only the active actors (up to six, one per residential building) execute
+their timetables. The other residents have the same schedule data but are
+dormant for now. The island clock pauses when the last player leaves. Use
+**N** to see the selected resident's timetable and each actor's next due event
+or current wait deadline. Work routes are limited to the existing provider;
+no clock-based opening hours, role-specific tasks or general crowd navigation
+yet. A missing work route may yield a walk instead; a pub visitor is selected
+from unemployed residents so a reachable assigned shift isn't displaced.
 
 ## Available actions
 
@@ -44,7 +69,8 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | --- | --- | --- |
 | `walkRoute` | `route` binding, `direction:1` or `-1` | Walk a validated waypoint path forwards/backwards, using annotated door edges and collision |
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
-| `sit` | `seat` binding | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full |
+| `sit` | `seat` binding, optional `until` deadline | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full until the optional deadline |
+| `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
 | `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
 | `standUp` | none | Release the seat via the session's validated standing exit; wait if blocked |
@@ -70,6 +96,8 @@ is its established `legacyDoorId` (some older ones are numeric).
    destination, path and target bindings required by that activity. The
    definition itself stays independent of the resident and world instance.
    `routineOpportunity(plan)` binds the generated trip, bed, home point and optional switch.
+   For a scheduled outing, register its window in `scheduleWindow` and set
+   `scheduled:true` on the supplied opportunity; use `waitUntil` for the deadline.
 4. Test the sequence with at least two actors when it uses shared resources;
    verify completion, blocked/failed paths and regeneration. Do not introduce
    per-character branches in the controller.
@@ -176,7 +204,7 @@ The debug HUD (N) displays the current activity and action ID. Static interests
 and route data are sent with the world, not repeated in each simulation snapshot.
 The snapshot sends the live movement/pose, action status, activity, countdown and
 next waypoint as relevant. `cycles` counts finished activities; in the demo the
-completed activity includes an outing and the return-home sleep/wake sequence.
+completed activity is a separate outing or an overnight sleep/wake sequence.
 
 ## Verification
 

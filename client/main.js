@@ -267,14 +267,20 @@ function frame() {
   nav.hidden=!dev.options.nav
   if(dev.options.nav) {
     const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
+    const time=minutes=>String(Math.floor((minutes%1440)/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+    const timing=n=>n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
+      n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
+    const timetable=currentWorld.population?.npcs.find(r=>r.id===demo?.id)?.schedule
+    const outing=timetable&&(demo.activity==='visitPub'?timetable.pub:demo.activity==='workShift'?timetable.work:timetable.walk)
     const label=demo ? [
-      demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':''),
+      demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
       npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
+      timetable?'Wake '+time(timetable.wake)+' · '+(outing?(demo.activity==='visitPub'?'Pub ':demo.activity==='workShift'?'Work ':'Walk ')+time(outing.depart)+'–'+time(outing.end)+' · ':'')+'Bed '+time(timetable.bed):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
       'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
-      npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Trips '+npcState.cycles:'',
+      npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
       'Active residents: '+activeNpcStates.length+' · Resting at home: '+dormantOccupied.size,
-      ...activeNpcStates.filter(n=>n.id!==demo.id).map(n=>(currentWorld.population.npcs.find(r=>r.id===n.id)?.name??n.id)+' · '+n.state),
+      ...activeNpcStates.filter(n=>n.id!==demo.id).map(n=>(currentWorld.population.npcs.find(r=>r.id===n.id)?.name??n.id)+' · '+n.state+timing(n)),
       'Cyan route · white next point · M map · N hide'
     ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label

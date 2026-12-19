@@ -74,26 +74,34 @@ showroom beds are excluded. Residents own a specific residential furniture
 object and slot, with mixed male/female sharing only in double beds. Residents
 without a home remain in the roster; there is no homeless shelter yet.
 
-Up to six residents (one per residential building) take staggered, repeating
-demonstration routines: visit the pub, commute to an assigned workplace lobby,
-or go for a walk. They depart from their real bed's foot, open doors, use stairs
-and paths, return, turn off the lights when a validated switch route exists,
-sleep for 20 real seconds, get up at the foot and switch the lights back on.
-Pub visits last 30 seconds; if the preferred seat is occupied, the NPC tries
-other reachable seats within 8 m. Work visits last 30 seconds and walks pause for
-12 seconds. These are accelerated demonstration loops, not clock-based shifts
-or actual work tasks. Other housed residents are dormant sleepers, with nearby
-baked characters rendered on demand; unhoused residents do not spawn.
+Every human receives an individual seeded timetable, independent of appearance.
+Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
+workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
+have staggered afternoon/evening shifts. Unemployed leisure trips have their own
+daytime walk and evening pub windows.
+
+Up to six residents (one per residential building) execute the timetable using
+the authoritative shared clock. They wait at home until an outing is due, walk
+to a reachable assigned workplace or leisure destination and return after the
+scheduled end. At bedtime they turn off their home lights via a reachable
+switch, sleep in their own bed through midnight, wake at their individual time
+and turn the lights back on. Late arrivals still finish at the scheduled time,
+and a full pub is abandoned at the end of the visit window. A new world starts
+at 20:00, so ordinary workers wait until morning; evening activities already
+in progress time-wise may start immediately. No expired outings are replayed.
+Workplace visits are still lobby attendance, not job-specific tasks; walk and
+pub routes remain limited to the available provider. Other housed residents
+have timetables but remain dormant sleepers for now.
 
 Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
-home and destination addresses, waypoints, progress and the other active NPC
-states. **M** shows the route overhead. Addresses are repeatable instance labels,
+home/destination addresses, current timetable, next scheduled action or deadline,
+waypoints and other active NPC states. **M** shows the route overhead. Addresses are repeatable instance labels,
 e.g. `Village 1 · Apartments 1 #1 · Unit 502`, not street names.
 
 The server owns movement and interactions, using 0.35 m local A* grids,
 authored stairs and doors and an outdoor path grid. The route provider supports
 all residential designs and reachable pub/workplace entrances; general indoor
-navigation, crowd avoidance, city-wide scheduling and dynamic replanning are
+navigation, crowd avoidance, full-population activation and dynamic replanning are
 future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
@@ -133,7 +141,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per village checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v49 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v50 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - Use the village count sliders to mix sizes. A small village has one open-ended street and up to 10 buildings. A medium village has 2–5 frontage streets and up to 20 buildings. A large village has 6–10 roads and up to 30 buildings. The **Huge village** slider requests villages with 11–20 roads and up to 60 buildings each. Medium, large and huge villages have connected roads with no dead ends. Junction angles range from 45° to 90° and vary within villages, including 82.5° junctions in huge villages. Roads are 6 m wide with a sidewalk along each edge.
 - **Building density** sets the average gap. **Layout randomness** varies the gaps along a street and the distance from it. **Road to houses** sets a target from 100% to 500% of the road length needed to serve the lots. Spare road length increases the gaps and extends the street in a small village or expands the loops in larger villages. Dry land can limit how much extra road fits.

@@ -20,11 +20,12 @@ and roster, not avatar model keys.
 
 `residentHomes(world)` resolves every owned slot to its foot approach and lying
 pose. The server starts up to six selected active residents standing at their
-own bed feet with staggered departures, and publishes the others as dormant
+own bed feet with individually scheduled departures, and publishes the others as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
 does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
 are removed from this static list and their poses appear in shared snapshots;
-`world.npcActive` identifies them. There is no human lineup.
+`world.npcActive` identifies them. There is no human lineup. Every human receives a seeded daily schedule, but
+only active actors execute it; see [NPC actions and behaviours](BEHAVIOURS.md).
 
 For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation.
 
@@ -81,7 +82,8 @@ limit shared door and lighting conflicts.
 
 - Run `npm test`; `test/resident-homes.test.js` checks the live capacity formula,
   unique owned beds, mixed-gender double beds, static reservations and six complete
-  routine cycles with sleep, switches and valid wake-up points.
+  world-clock routine cycles with overnight sleep, switches, staggered wake-up
+  times and valid wake-up points.
 - Generate **Meadow** on a **4 m** grid with several residential buildings and a pub.
   Inspect homes, verify **N** shows active residents and **M** shows the primary
   route, then join from another tab and check the same names, poses and doors.

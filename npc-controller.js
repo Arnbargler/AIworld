@@ -2,6 +2,7 @@ import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
+import { scheduleClock,scheduleWindow } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
 // the controller. Opportunities are supplied by world-specific providers.
@@ -10,14 +11,14 @@ export function createNpcActor(record,pose,opportunities,seed) {
   return {id:record.id,record,seed,opportunities,
     p:{x,y,z,yaw,pitch:0,grounded:true,vy:0,supportY:y},keys:new Set(),jump:false,
     activity:null,stepIndex:0,actionState:{},state:'Idle',cycles:0,index:0,direction:1,
-    choiceCount:0,cooldown:0,activityId:null,activityLabel:null,action:null,next:null}
+    choiceCount:0,cooldown:0,activityId:null,activityLabel:null,action:null,next:null,scheduledDays:{}}
 }
 
 // Weighted choice over ready opportunities only. Future interests without
 // mechanics, unavailable destinations and malformed steps are never selected.
-export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions) {
+export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,options=actor.opportunities) {
   const eligible=new Map()
-  for(const option of actor.opportunities) {
+  for(const option of options) {
     if(!Object.hasOwn(catalogue,option.activity)) continue
     const activity=catalogue[option.activity],bindings=option.bindings??{}
     const weight=actor.record.preferences?.[option.activity]??0
@@ -38,6 +39,46 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions)
     if(draw<0) return select(group)
   }
   return select(groups.at(-1))
+}
+
+// Scheduled opportunities are separate from the generic weighted selector.
+// Once an outing starts, its deadline is absolute and cannot drift on midnight,
+// disconnects, late arrivals or a new day. Missed windows are not replayed.
+export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,actions=npcActions) {
+  const schedule=actor.record.schedule,{day,local,base}=scheduleClock(seconds)
+  const due=[],future=[]
+  const sleeping=local<schedule.wake||local>=schedule.bed
+  const sleep=actor.opportunities.find(option=>option.activity==='sleepAtHome')
+  const bind=(option,untilMinute)=>({...option,bindings:{...option.bindings,untilMinute}})
+  if(sleeping&&sleep) {
+    const wake=base+schedule.wake+(local>=schedule.bed?1440:0)
+    due.push(bind(sleep,wake))
+  } else {
+    if(sleep) future.push({minute:base+schedule.bed,label:'Bedtime'})
+    for(const option of actor.opportunities) {
+      if(option.activity==='sleepAtHome') continue
+      const window=scheduleWindow(schedule,option.activity)
+      if(!window) continue
+      const completed=actor.scheduledDays[option.activity]===day
+      if(!completed&&local>=window.depart&&local<Math.min(window.end,schedule.bed))
+        due.push(bind(option,base+window.end))
+      else if(!completed&&local<window.depart)
+        future.push({minute:base+window.depart,label:catalogue[option.activity]?.label??option.activity})
+    }
+  }
+  // Sleep and work are obligations, not optional preferences. Voluntary
+  // activities still use the weighted eligible-activity selector.
+  const mandatory=due.find(option=>['sleepAtHome','workShift'].includes(option.activity)&&
+    catalogue[option.activity]?.steps?.every(step=>validAction(step,option.bindings,actions)))
+  const chosen=mandatory?{option:mandatory,activity:catalogue[mandatory.activity],bindings:mandatory.bindings}:
+    chooseActivity(actor,catalogue,actions,due)
+  if(chosen) {
+    if(chosen.option.activity!=='sleepAtHome') actor.scheduledDays[chosen.option.activity]=day
+    actor.scheduleNext=null
+    return chosen
+  }
+  actor.scheduleNext=future.sort((a,b)=>a.minute-b.minute)[0]??null
+  return null
 }
 
 function beginStep(actor) {
@@ -64,8 +105,10 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.point&&--actor.point.ticks<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown--;return}
   if(!actor.activity) {
-    actor.activity=chooseActivity(actor,catalogue,actions)
-    if(!actor.activity) {actor.state='Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks;return}
+    const scheduled=actor.record.schedule&&actor.opportunities.some(option=>option.scheduled)
+    actor.activity=scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):
+      chooseActivity(actor,catalogue,actions)
+    if(!actor.activity) {actor.state=scheduled?'At home':'Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks;return}
     actor.activityId=actor.activity.option.activity
     actor.activityLabel=actor.activity.activity.label??actor.activityId
     actor.stepIndex=0
@@ -86,6 +129,8 @@ export function npcSnapshots(actors) {
       index:actor.index,direction:actor.direction,state:actor.state,cycles:actor.cycles,
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
+      ...(actor.scheduleNext?{scheduleNext:actor.scheduleNext}:{}),
+      ...(actor.action==='waitUntil'?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })
 }
