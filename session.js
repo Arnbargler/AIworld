@@ -113,14 +113,14 @@ export class Island {
       return
     }
     if (this.world && msg.type==='action') {
-      if (msg.action==='standUp') return this.standUp(member)
-      if(member.p.vehicleId || !member.p.grounded || member.p.seated) return
+      if (msg.action==='standUp' || msg.action==='getUp') return this.standUp(member)
+      if(member.p.vehicleId || !member.p.grounded || member.p.seated || member.p.lying) return
       const target=aimedInteraction(this.world,member.p,this.openDoors)
       if(!target || target.object.id!==msg.target || target.slot.id!==msg.slot) return
       return this.performAction(id,msg.action,msg.target,msg.slot)
     }
     if (this.world && msg.type==='interact') {
-      if(member.p.seated) return this.standUp(member)
+      if(member.p.seated || member.p.lying) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
       if (!target) return this.fleet.interact(id,member)
       return this.setDoor(target,!this.openDoors.has(target.id))
@@ -132,7 +132,7 @@ export class Island {
     member.p.yaw = msg.yaw%(2*Math.PI)
     member.p.pitch = Math.max(-1.54,Math.min(1.54,msg.pitch))
     member.age = 0
-    if(member.p.seated && (member.jump || ['KeyW','KeyA','KeyS','KeyD'].some(k=>member.keys.has(k)))) this.standUp(member)
+    if((member.p.seated || member.p.lying) && (member.jump || ['KeyW','KeyA','KeyS','KeyD'].some(k=>member.keys.has(k)))) this.standUp(member)
   }
 
   actors() { return [...this.members.values(),...this.npcActors.values()] }
@@ -156,7 +156,13 @@ export class Island {
   performAction(id,action,targetId,slotId) {
     const member=this.members.get(id)??this.npcActors.get(id)
     if(!member || !this.world) return false
-    if(action==='standUp') return this.standUp(member)
+    if(action==='standUp' || action==='getUp') return this.standUp(member)
+    // A lying actor may transition to sleeping without releasing their slot.
+    if(action==='sleep' && member.p.lying?.target===targetId && member.p.lying.slot===slotId) {
+      if(!member.seat?.canSleep) return false
+      member.p.lying.sleeping=true
+      return true
+    }
     const target=nearbyInteraction(this.world,member.p,targetId,slotId,this.openDoors)
     if(!target || !target.slot.actions.includes(action)) return false
     const {object,slot,site,approaches}=target, p=member.p
@@ -168,12 +174,19 @@ export class Island {
       member.point={target:[...slot.anchor],ticks:84}
       return true
     }
-    if(action!=='sit' || this.seatOccupied(object.id,slot.id)) return false
+    const lying=slot.pose==='lying' && (action==='lieDown'||action==='sleep')
+    if((action!=='sit'&&!lying) || this.seatOccupied(object.id,slot.id)) return false
     const [x,y,z]=slot.anchor, floor=approaches[0][1]
     const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
-    member.seat={id:object.id,slot:slot.id,site,approaches:[...approaches,...slot.approaches]}
+    const exit=lying?slot.exit:approaches[0]
+    if(!exit || !clearApproach(site,exit,this.openDoors)) return false
+    member.seat={id:object.id,slot:slot.id,site,canSleep:slot.actions.includes('sleep'),
+      approaches:lying?[exit]:[...approaches,...slot.approaches]}
+    const pose={target:object.id,slot:slot.id,height:y-floor,yaw,approach:[...exit]}
+    // Lying faces toward the headboard; body rig points its head in that
+    // direction with the actor centred on the mattress.
     Object.assign(p,{x,y:floor,z,yaw,vy:0,grounded:true,supportY:floor,
-      seated:{target:object.id,slot:slot.id,height:y-floor,yaw,approach:[...approaches[0]]}})
+      seated:lying?null:pose,lying:lying?{...pose,sleeping:action==='sleep'}:null})
     member.keys.clear()
     member.jump=false
     member.point=null
@@ -186,7 +199,7 @@ export class Island {
     const exit=seat.approaches.find(point=>clearApproach(seat.site,point,this.openDoors))
     if(!exit) return false
     const [x,y,z]=exit
-    Object.assign(p,{x,y,z,vy:0,supportY:y,grounded:true,seated:null})
+    Object.assign(p,{x,y,z,vy:0,supportY:y,grounded:true,seated:null,lying:null})
     member.seat=null
     member.jump=false
     return true
@@ -197,7 +210,7 @@ export class Island {
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
       if(m.point && --m.point.ticks<=0) m.point=null
-      if (!m.p.vehicleId && !m.p.seated) {
+      if (!m.p.vehicleId && !m.p.seated && !m.p.lying) {
         const {x,z} = m.p
         step(m.p,this.world,m.keys,m.jump,this.openDoors)
         if (this.fleet.overlaps(m.p.x,m.p.y,m.p.z) && !this.fleet.overlaps(x,m.p.y,z)) {
@@ -216,13 +229,13 @@ export class Island {
     for (const [id,{p,point}] of this.members) {
       if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
-      const nearby = !p.vehicleId && !p.seated && this.fleet.nearby(p)
+      const nearby = !p.vehicleId && !p.seated && !p.lying && this.fleet.nearby(p)
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
       // A seated player has no active door target, just like one far from a door.
-      const site = p.seated ? undefined : nearbyDoor(this.world,p)
+      const site = p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
       players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
-        ...(p.seated?{seated:p.seated}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
+        ...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),

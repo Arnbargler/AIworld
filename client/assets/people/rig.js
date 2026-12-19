@@ -20,6 +20,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     head.visible=!firstPerson
     head.rotation.set(p.pitch*.35,Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*.7,0)
     shadow.visible=false
+    body.rotation.set(0,0,0)
     body.position.y=p.seated.height+.06
     chest.position.y=0
     chest.rotation.set(.02,0,0)
@@ -29,6 +30,27 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       foot.rotation.x=0
       shoulder.rotation.set(.34,0,0)
       elbow.rotation.x=.95
+    }
+  }
+
+  // A simple supine pose: rotate the whole articulated body around its
+  // hip pivot. The head points toward the authored headboard, face up.
+  function lyingPose(p,firstPerson) {
+    root.position.set(p.x,p.y,p.z)
+    root.rotation.y=p.lying.yaw+Math.PI
+    body.position.y=p.lying.height+.12
+    body.rotation.set(Math.PI/2,0,0)
+    head.visible=!firstPerson
+    head.rotation.set(0,0,0)
+    chest.position.y=0
+    chest.rotation.set(0,0,0)
+    shadow.visible=false
+    for(const {hip,knee,foot,shoulder,elbow,s} of limbs) {
+      hip.rotation.set(0,0,0)
+      knee.rotation.set(0,0,0)
+      foot.rotation.set(0,0,0)
+      shoulder.rotation.set(0,0,s*.08)
+      elbow.rotation.set(.06,0,0)
     }
   }
 
@@ -44,6 +66,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     elbow.rotation.x*=1-gesture.weight
   }
   function pose(p,firstPerson,terrain,time=0) {
+    if(p.lying) {lyingPose(p,firstPerson);return}
     if(p.seated) {seatedPose(p,firstPerson);return}
     const {phase=0,forward=0,side=0,air=0,pitch=0} = p
     const speed = Math.hypot(forward,side)
@@ -58,6 +81,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     chest.rotation.y = .11*weight*swing
     chest.rotation.x = -.05*weight-.16*run-.09*air
     chest.position.y = .004*Math.sin(time*2.6)
+    body.rotation.set(0,0,0)
     body.position.y = hipHeight-(.11+.07*run)*weight*swing*swing+.018*run
     for (const {s,hip,knee,foot,shoulder,elbow} of limbs) {
       const stride = s*swing*weight
@@ -79,6 +103,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     shadow.visible = false
     head.visible = !firstPerson
     head.rotation.set(p.pitch*.35,0,0)
+    body.rotation.set(0,0,0)
     body.position.y = 0
     chest.position.y = 0
     chest.rotation.set(pilot ? -.08 : .03,0,0)

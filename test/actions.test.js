@@ -223,3 +223,74 @@ test('shared rigs sit and point the left arm toward a world target, then return 
   tracks.update([p],1)
   assert.deepEqual(tracks.sample(1,.016)[0].seated,p.seated)
 })
+
+test('all installed beds can be aimed at from the foot, even on a rotated upper floor',()=>{
+  for(const type of ['house','house2','house3','house4','mediumHouse1','bungalow','apartments1','hospital','furnitureStore']) {
+    const b=site(type,0,100,200,.73),world={[key(type)]:[b]}
+    for(const object of siteInteractions(b)) for(const slot of object.slots.filter(s=>s.pose==='lying')) {
+      assert.ok(slot.exit,object.id)
+      const p=at(object,slot,slot.exit)
+      const hit=aimedInteraction(world,p,new Set())
+      assert.equal(hit?.object.id,object.id,object.id)
+      assert.equal(hit?.slot.id,slot.id,object.id)
+      const q=localPoint(b,p.x,p.z)
+      assert.equal(siteBlocked(b,q.x,q.z,p.y-b.y,undefined,.3),false,object.id)
+    }
+  }
+})
+
+test('sleep and getUp share authoritative bed occupancy, movement lock and exact foot exits',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,bungalows:0,mediumHouses1:1,apartments1:1,population:0})
+  const first=island.join(),second=island.join(),site=island.world.mediumHouses1[0]
+  const object=siteInteractions(site).find(o=>o.model.startsWith('domesticDoubleBed'))
+  const [left,right]=object.slots
+  const a=island.members.get(first),b=island.members.get(second)
+  Object.assign(a.p,at(object,left,left.exit))
+  Object.assign(b.p,at(object,left,left.exit))
+  const command=(id,slot,action)=>island.command(id,{revision:island.revision,type:'action',target:object.id,slot:slot.id,action})
+  command(first,left,'sleep')
+  assert.ok(a.p.lying?.sleeping)
+  assert.equal(island.seatOccupied(object.id,left.id),true)
+  command(second,left,'sleep')
+  assert.ok(!b.p.lying)
+  Object.assign(b.p,at(object,right,right.exit))
+  command(second,right,'sleep')
+  assert.ok(b.p.lying?.sleeping)
+  const before={x:a.p.x,y:a.p.y,z:a.p.z}
+  island.advance()
+  assert.deepEqual({x:a.p.x,y:a.p.y,z:a.p.z},before)
+  assert.ok(island.snapshot().players.every(p=>p.lying?.sleeping))
+  command(first,left,'getUp')
+  assert.ok(!a.p.lying)
+  for(const [i,k] of ['x','y','z'].entries()) assert.ok(Math.abs(a.p[k]-left.exit[i])<1e-6)
+  assert.equal(island.seatOccupied(object.id,left.id),false)
+  assert.equal(island.seatOccupied(object.id,right.id),true)
+  island.command(second,{revision:island.revision,type:'input',yaw:b.p.yaw,pitch:0,keys:['KeyW']})
+  assert.ok(!b.p.lying)
+  for(const [i,k] of ['x','y','z'].entries()) assert.ok(Math.abs(b.p[k]-right.exit[i])<1e-6)
+})
+
+test('lying pose faces upward toward the headboard, synchronizes and restores the standing rig',()=>{
+  const p={id:2,x:20,y:2,z:10,yaw:.7,pitch:0,grounded:true,
+    lying:{height:.675,yaw:.7,sleeping:true,target:'test-bed',slot:'bed',approach:[20,2,11.5]}}
+  for(const model of [explorer(),createNpcModel('female1'),createNpcModel('male6')]) {
+    model.pose(p,false,()=>2)
+    model.root.updateMatrixWorld(true)
+    const head=model.root.getObjectByName('head')
+    const pos=head.getWorldPosition(new T.Vector3())
+    const face=new T.Vector3(0,0,-1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()))
+    assert.ok(face.y>.99)
+    assert.ok(Math.hypot(pos.x-p.x,pos.z-p.z)>.5)
+    assert.ok((pos.x-p.x)*-Math.sin(p.yaw)+(pos.z-p.z)*-Math.cos(p.yaw)>.5)
+    assert.equal(model.shadow.visible,false)
+    model.pose({...p,lying:null},false,()=>2)
+    model.root.updateMatrixWorld(true)
+    const upright=new T.Vector3(0,1,0).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()))
+    assert.ok(upright.y>.99)
+    assert.ok(model.shadow.visible)
+  }
+  const tracks=remotePlayers()
+  tracks.update([p],1)
+  assert.deepEqual(tracks.sample(1,.016)[0].lying,p.lying)
+})

@@ -26,10 +26,10 @@ export const furnitureStorePlan={
 const columns=[-11.25,-8.55,-5.85,-3.15,3.15,5.85,8.55,11.25]
 const row=(z,items)=>items.map(([id,category,turn=0,stand],i)=>({id,category,turn,x:columns[i],z,stand}))
 const stock=[
-  ...row(-6.2,[
-    ['domesticBed1','Bedroom',1],['domesticBed2','Bedroom',1],
-    ['domesticBed3','Bedroom',1],['domesticBed4','Bedroom',1],
-    ['bed','Medical',1],['examBed','Medical',1],
+  ...row(-6.6,[
+    ['domesticBed1','Bedroom',0],['domesticBed2','Bedroom',0],
+    ['domesticBed3','Bedroom',0],['domesticBed4','Bedroom',0],
+    ['bed','Medical',0],['examBed','Medical',0],
     ['medicalCart','Medical'],['backlessBench','Seating',1]
   ]),
   ...row(-3.85,[

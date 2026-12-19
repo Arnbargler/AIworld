@@ -112,7 +112,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 // Generated furnishings are separate instanced batches, so bed choices
 // need not duplicate the shared building shells or change door indices.
 function addResidentialBeds(root,world,lampLevel) {
-  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows]
+  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments]
     .flatMap(list=>list??[])
   const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
     ({bed})=>bed.model+'/'+bed.finish)
@@ -125,7 +125,7 @@ function addResidentialBeds(root,world,lampLevel) {
     for(const [i,{site,bed}] of items.entries()) {
       const yaw=site.yaw??(site.turn??0)*Math.PI/2
       const c=Math.cos(yaw),s=Math.sin(yaw)
-      mesh.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(
+      mesh.setMatrixAt(i,matrix.makeRotationY(yaw+(bed.turn??0)*Math.PI/2).setPosition(
         site.x+c*bed.x+s*bed.z,site.y+bed.y,site.z+c*bed.z-s*bed.x))
     }
     root.add(mesh)

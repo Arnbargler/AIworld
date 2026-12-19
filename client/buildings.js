@@ -142,7 +142,7 @@ export function siteBlocked(site,x,z,y,open,radius=.3) {
       feet<3.4 && prison.doors.some((d,i)=>doorHit(x,z,open?.has(doorId(site,i)),radius,d))
   }
   const design = lowRiseDesigns[site.type]
-  if (homeBedBlocked(site,x,z,design?.storeys?.levelAt(y)??0,radius)) return true
+  if (homeBedBlocked(site,x,z,site.type==='apartments1'?storey(y-slab):design?.storeys?.levelAt(y)??0,radius)) return true
   if (design) {
     const storeys = design.storeys
     const walls = storeys ? storeys.walls[storeys.levelAt(y)] : design.model.walls
@@ -248,14 +248,16 @@ export function siteInteractions(site) {
   for (const object of objects) for (const slot of object.slots) {
     // Endpoints must fit the same walking collision as a player on this
     // storey. This is not pathfinding or a reach/animation guarantee.
-    slot.approaches=slot.approaches.flatMap(([x,y,z])=>{
+    const clear=([x,y,z])=>{
       if(object.model!=='door' && design &&
           (!inside(x,z,design.plan) || design.storeys?.contains?.(x,z,y)===false)) return []
       if(object.model!=='door' && type==='apartments1' && (Math.abs(x)>=halfWidth || Math.abs(z)>=halfDepth)) return []
       const floor=walkingHeight(site,x,z,y+.0625)
       if(Math.abs(floor-y)>.22 || siteBlocked(site,x,z,floor,undefined,.3)) return []
       return [[x,floor,z]]
-    })
+    }
+    slot.approaches=slot.approaches.flatMap(clear)
+    if(slot.exit) slot.exit=clear(slot.exit)[0]??null
   }
   return placeInteractions(objects,{x:site.x,y:site.y,z:site.z,
     turn:site.turn??0,yaw:site.yaw,prefix:siteId}).map(o=>({...o,siteId}))

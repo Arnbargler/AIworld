@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v47 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v48 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -50,6 +50,24 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+
+## Furnished apartments and sleep actions (v48)
+
+All ten units of Apartments 1 now have a seeded single-bed style and cover colour,
+with stable unit bed IDs and matching residence IDs. The two singles in a small
+house share one randomly chosen model but have independent cover colours.
+Every bed slot (including the hospital and showroom) now has a collision-clear
+foot exit. House 2's beds turn across the bedroom, and showroom singles face the
+sales aisle, to make those approaches accessible.
+
+Players can aim at a mattress and click Sleep (or Lie down for exam beds).
+Click, F, or move to get up at the bed's foot. The authoritative session locks
+movement, reserves each lying slot independently, and synchronizes a shared
+supine character pose. `useObject` accepts `sleep` and `lieDown` for a
+nearby bed, with a separate `getUp` action for future NPC schedules. No automatic
+sleep schedule, night skipping, needs model, ownership or individual home-bed
+assignment has been introduced. The existing pub demo remains unchanged.
+Live browser pose and camera inspection remain outstanding.
 
 ## Residential beds (v47)
 

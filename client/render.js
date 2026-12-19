@@ -263,7 +263,7 @@ export function landscape(world) {
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
-      const eyeHeight=p.seated?p.seated.height+.86:1.7
+      const eyeHeight=p.lying?p.lying.height+.26:p.seated?p.seated.height+.86:1.7
       lightSky(worldTime,p,!overhead && options.shadows>0)
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
@@ -290,6 +290,8 @@ export function landscape(world) {
           if (seat) {
             // Use the rendered seat so the cockpit follows the aircraft's tilt.
             seat.localToWorld(eye.position.set(0,.78,-.12))
+          } else if(p.lying) {
+            eye.position.set(p.x-.72*Math.sin(p.lying.yaw),p.y+eyeHeight,p.z-.72*Math.cos(p.lying.yaw))
           } else {
             // Lean forward when looking down so the chest doesn't fill the view.
             const reach = .09+.15*Math.max(0,-p.pitch)
@@ -302,14 +304,15 @@ export function landscape(world) {
           const x = p.x+Math.sin(p.yaw)*offset, z = p.z+Math.cos(p.yaw)*offset
           eye.position.set(x,Math.max(terrain(x,z)+1,p.y+2+11*Math.sin(tilt)),z)
           eye.lookAt(p.x,p.y+1.6,p.z)
-        } else if(p.seated?.approach) {
+        } else if(p.lying || p.seated?.approach) {
           // View the seated avatar from its clear approach instead of
           // tracing a chase camera straight through the furniture collider.
-          const [ax,ay,az]=p.seated.approach
+          const rest=p.lying??p.seated
+          const [ax,ay,az]=rest.approach
           const angle=Math.atan2(ax-p.x,az-p.z)
           eye.position.set(ax+Math.sin(angle)*1.6,ay+1.6,az+Math.cos(angle)*1.6)
           if(homes?.limitCamera({...p,x:ax,y:ay,z:az},eye)) eye.position.set(ax,ay+1.45,az)
-          eye.lookAt(p.x,p.y+p.seated.height+.55,p.z)
+          eye.lookAt(p.x,p.y+rest.height+(p.lying ? .12 : .55),p.z)
         } else {
           const front = playerView===2
           const angle = p.yaw+(front ? Math.PI : 0)

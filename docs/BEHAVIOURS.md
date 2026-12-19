@@ -32,7 +32,7 @@ demonstration still walks from Apartments 1 Unit 502 to a Pub, sits for 30 real
 seconds, returns home, waits five seconds and repeats. The same actor could
 choose between multiple working activities when providers make them available.
 Job assignments exist independently of preferences, but work schedules, needs,
-sleeping and other planned mechanics are not yet executed.
+automatic sleep schedules and other planned routines are not yet enabled.
 
 ## Available actions
 
@@ -44,8 +44,9 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
 | `sit` | `seat` binding | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
+| `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
 | `standUp` | none | Release the seat via the session's validated standing exit; wait if blocked |
-| `useObject` | `target` binding, `verb:'turnOn'` or `'turnOff'` | Use a reachable installed light switch and emit the shared pointing gesture |
+| `useObject` | `target` binding, `verb:'turnOn'`, `'turnOff'`, `'sleep'` or `'lieDown'` | Use a reachable switch or reserve a reachable bed slot via the shared executor |
 | `setDoor` | `door` binding, `open:true` or `false` | Set a nearby door's requested state using the session's door swing/actor checks |
 
 For `walkRoute`, waypoints are objects with `x,y,z` in world metres, optionally

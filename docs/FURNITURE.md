@@ -4,7 +4,7 @@ Import `furniture` from `client/assets/buildings/furniture.js`. Each factory acc
 
 ## Interaction metadata
 
-Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; other actions are declarations for future use. The three standalone bench modules provide two independent seat slots each. A dining booth provides two per side (four total).
+Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide two independent seat slots each. A dining booth provides two per side (four total).
 
 ## Catalogue
 
@@ -57,7 +57,7 @@ For example, to place a traditional bed against a bedroom wall with a green cove
 
 All seven accept the same dimension and finish option names. The styles within each size can be exchanged without moving the bed.
 
-Generated small houses contain two independent single beds, and medium houses contain one double bed. `residential-beds.js` defines the room-local locations, floor elevation, common walking footprint and stable placement IDs. Each generated site carries a `beds` array of seeded model IDs and cover finishes; matching render batches, walking collision and interaction slots use the same layout. Inspect a site's beds with `homeBeds(site)` or query the installed sleeping slots through `siteInteractions(site)`. Both medium types have capacity two. Apartment furniture, individual bed assignments, sleeping behavior and bed animations are not implemented by this change.
+Generated small houses contain two single beds of the same seeded style with independently randomized cover colours; medium houses contain one double bed, and each apartment unit contains one randomized single. `residential-beds.js` defines the room-local locations, floor elevation, common walking footprint and stable placement IDs. Each generated site carries a `beds` array of seeded model IDs and cover finishes; matching render batches, walking collision and interaction slots use the same layout. Inspect a site's beds with `homeBeds(site)` or query the installed sleeping slots through `siteInteractions(site)`. Both medium types have capacity two. Bed slots have explicit collision-checked foot exits. Player sleep/lie-down/get-up actions work with a shared static lying pose; NPC schedules and per-resident bed ownership remain future work.
 
 ## Furniture showroom
 

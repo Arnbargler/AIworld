@@ -11,7 +11,7 @@ export function interactionObject(id,model,slots,initialState={}) {
   for (const slot of slots) {
     const vector=p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite)
     if (!slot.id || !['standing','seated','lying'].includes(slot.pose) ||
-        !vector(slot.anchor) || !vector(slot.facing) || slot.facing[1]!==0 ||
+        !vector(slot.anchor) || (slot.exit!==undefined && !vector(slot.exit)) || !vector(slot.facing) || slot.facing[1]!==0 ||
         Math.abs(Math.hypot(...slot.facing)-1)>1e-8 ||
         !slot.actions.length || slot.actions.some(a=>!interactionActions.includes(a)) ||
         !slot.approaches.length || slot.approaches.some(p=>!vector(p)))
@@ -32,7 +32,7 @@ export function placeInteractions(objects=[],{x=0,y=0,z=0,turn=0,yaw,prefix=''}=
     initialState:{...o.initialState},
     slots:o.slots.map(slot=>({...slot,actions:[...slot.actions],
       anchor:point(slot.anchor),facing:vector(slot.facing),
-      approaches:slot.approaches.map(point)}))}))
+      approaches:slot.approaches.map(point),...(slot.exit?{exit:point(slot.exit)}:{})}))}))
 }
 
 export function placementId(name,x,z,turn) {

@@ -1,14 +1,14 @@
 # Interaction metadata
 
 Interaction metadata describes **what** a human player, scripted NPC or AI boss could do
-with an object, and **where** to do it. The first executable actions are building light switches and seating. Other declared
-actions remain metadata. One demonstration NPC now navigates and uses doors and seating;
-general NPC routines, sleeping and appliance execution are future work.
+with an object, and **where** to do it. Executable actions include building light switches, seating and lying down/sleeping. Other declared
+actions remain metadata. One demonstration NPC navigates and uses doors and seating;
+automatic NPC sleep routines and appliance execution are future work.
 
-All 24 shared furniture factories provide it, and existing furniture placements inherit it
+All 27 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
 through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
-Unfurnished residences expose their doors and light switches without adding furniture.
+Generated residential beds expose stable sleeping slots; apartment beds also carry the unit number and residence ID.
 
 ## Object and slot format
 
@@ -47,6 +47,7 @@ A chair's default local slot is approximately:
   authored clear endpoint in that placement. This is an endpoint check, **not** proof of a
   reachable path, room permissions, unobstructed line of sight, arm reach or pose clearance.
   Doors may have two sides; either side can be blocked.
+- Bed slots specify an explicit `exit` at the foot, transformed and collision-checked like an approach. Sleeping is only enabled when this exit is clear; get-up rechecks it before moving the actor.
 - `initialState` describes defaults only. The live door state still comes from the existing
   session `openDoors` set. Building lighting uses `offLights`; other appliance power and open
   defaults do not yet change visible meshes.
@@ -94,7 +95,7 @@ Specify each independently usable seat or bed slot. If a new object is purely de
 does not need an interaction definition; use an ordinary component module.
 
 For a standing computer, prefer the screen/operator side and check approaches in the actual
-desk layout. For a bed, author the head direction and side approaches. For cabinetry or controls,
+desk layout. For a bed, author the head direction, side approaches and a clear foot approach/exit. For cabinetry or controls,
 specify the accessible face of the fixture. If a module's supporting furniture, wall or other
 objects obstruct all candidates, adjust the authored approaches or placement; never turn off
 collision just to make a metadata test pass.
@@ -138,6 +139,18 @@ const seats = objects.flatMap(object => object.slots
 ```
 
 ## Working player actions and future NPC reuse
+
+Aim at a mattress from a clear approach and click **Sleep** (or **Lie down**
+for medical exam beds). The server validates aim and range, reserves that
+lying slot and publishes `lying:{target,slot,height,yaw,approach,sleeping}`.
+Double beds have two independent slots. Click, F or movement wakes the
+actor and places them at the validated **foot** exit, never inside the
+adjacent wall. A blocked exit is rechecked rather than bypassed. This uses
+a simple shared supine pose, not a timed sleep simulation or clock skip.
+NPC behaviour definitions can use `useObject` with `verb:'sleep'` or
+`verb:'lieDown'`, followed by a wait and `getUp`, after routing to the
+bed. There is no automatic bedtime schedule yet.
+
 
 In first person, capture the pointer, approach a switch or seat and aim the crosshair at
 it. The prompt shows **Click · Turn lights on/off** or **Click · Sit**. Left-click sends
@@ -205,7 +218,7 @@ unified executor can use existing door state instead of creating parallel door s
 
 ## Validation
 
-Run `npm test`. The interaction tests cover all 24 factories, repeat/nested assembly,
+Run `npm test`. The interaction tests cover all 27 factories, repeat/nested assembly,
 resize and mount options, arbitrary site yaw, explicit identity, duplicate IDs, all existing
 building types, clear approach endpoints, ward floor elevation, apartment door IDs and a
 custom future switch. Action tests also cover all switch placements, aim selection of

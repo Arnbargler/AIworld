@@ -10,10 +10,10 @@ const plus=[0,0,1], minus=[0,0,-1]
 const rest=(id,x,y,z,face,approaches)=>slot(id,sit,'seated',[x,y,z],face,approaches)
 const stand=(anchor,approaches,actions=use)=>slot('use',actions,'standing',anchor,minus,approaches)
 const bedSlot=(height,w,d,actions=lie)=>slot('bed',actions,'lying',[0,height,0],minus,
-  [edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(-w/2,-d*.27,-1,0),edge(w/2,-d*.27,1,0)])
+  [edge(0,d/2,0,1,.39),edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(-w/2,-d*.27,-1,0),edge(w/2,-d*.27,1,0)])
 const doubleBedSlots=(height,w=1.65,d=2.1)=>[-1,1].map((n,i)=>
   slot('bed-'+(i+1),lie,'lying',[n*w*.24,height,0],minus,
-    [edge(n*w/2,0,n,0),edge(n*w/2,-d*.27,n,0),edge(n*w*.24,d/2,0,1)]))
+    [edge(n*w*.24,d/2,0,1,.39),edge(n*w/2,0,n,0),edge(n*w/2,-d*.27,n,0)]))
 const chairSlot=(w,h,d)=>rest('seat',0,h,0,minus,
   [edge(0,-d/2,0,-1),edge(-w/2,0,-1,0),edge(w/2,0,1,0)])
 const benchSlots=(w,h,d,face)=>[-1,1].map((n,i)=>rest('seat-'+(i+1),n*w*.25,h,0,face,
@@ -71,6 +71,8 @@ export function furnitureInteraction(name,dimensions,options) {
   const slots=definitions[name].map(({anchor:[x,y,z],approaches,...s})=>({
     ...s,actions:[...s.actions],facing:[...s.facing],
     anchor:[x*sx,y*sy+baseY,z*sz],
+    ...(s.pose==='lying'?{exit:[approaches[0].x*sx+approaches[0].dx*approaches[0].clearance,0,
+      approaches[0].z*sz+approaches[0].dz*approaches[0].clearance]}:{}),
     approaches:approaches.map(p=>[p.x*sx+p.dx*p.clearance,0,p.z*sz+p.dz*p.clearance])
   }))
   const actions=slots.flatMap(s=>s.actions)

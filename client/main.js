@@ -81,14 +81,14 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,point} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
   view.syncDoors(snapshot.openDoors)
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set([...snapshot.players,...(snapshot.npcs??[])].filter(player=>player.seated).map(player=>player.seated.target+'/'+player.seated.slot))
+  occupiedSeats=new Set([...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying).filter(Boolean).map(pose=>pose.target+'/'+pose.slot))
   npcTracks.update(snapshot.npcs??[])
   npcState=snapshot.npcs?.[0]
   view.syncNpc(npcState)
@@ -97,10 +97,12 @@ function update(snapshot,id) {
   vehicles = snapshot.vehicles
   p.id = id
   const changed = vehicleId!==p.vehicleId
-  const seatChanged=!!p.seated!==!!seated
-  Object.assign(p,{x,y,z,grounded,vehicleId,seated,point})
+  const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point})
   if(seatChanged) {
-    if(seated) p.yaw=seated.yaw
+    if(seated||lying) p.yaw=(seated??lying).yaw
+    if(lying) p.pitch=1.2
+    else if(seatChanged) p.pitch=0
     motion.reset(p)
     gait=locomotion()
   }
@@ -140,14 +142,14 @@ function offline(full) {
 canvas.onclick = () => {
   if (p && !overhead) {
     if(document.pointerLockElement) {
-      if(p.seated) {send({type:'action',action:'standUp'});return}
+      if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
       if(p.vehicleId || walkingView!==0 || menu.open) return
       const hit=aimedInteraction(currentWorld,p,openDoors)
       if(hit) {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):'sit'
+        const action=object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.actions.includes('sleep')?'sleep':slot.pose==='lying'?'lieDown':'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -230,16 +232,18 @@ function frame() {
   avatar.id = p.id
   avatar.vehicleId = p.vehicleId
   avatar.seated = p.seated
+  avatar.lying = p.lying
   avatar.point = p.point
   const prompt=$('#action-hint')
   let actionText=''
   if(document.pointerLockElement && !overhead && !p.vehicleId) {
-    if(p.seated) actionText='Click or move · Stand up'
+    if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
+    else if(p.seated) actionText='Click or move · Stand up'
     else if(walkingView===0) {
       const hit=aimedInteraction(currentWorld,p,openDoors)
       if(hit) actionText=hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
-        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?'Seat occupied':'Click · Sit')
+        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.actions.includes('sleep')?'Click · Sleep':hit.slot.pose==='lying'?'Click · Lie down':'Click · Sit')
     }
   }
   if(prompt.textContent!==actionText) prompt.textContent=actionText
