@@ -51,6 +51,10 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Browser startup fix
+
+The HTTP allowlist now includes `world-tags.js` and `showroom-tags.js`. Missing modules caused the initial Connecting screen to stall before the WebSocket opened. The HTTP smoke test follows static imports from the served HTML entry point and verifies a real WebSocket handshake. Restart Node after pulling to refresh the asset cache.
+
 ## Furniture Store (v45)
 
 The 26 × 18 m industrial showroom has three glazed sawtooth roof spans, a timber entrance, FURNITURE lettering, an open sales floor, one display of each of the 24 current catalogue modules and 24 marked compact expansion bays. Its separate 0–5 Urban/Rural category defaults to zero, and standalone placement reserves wider pads before ordinary buildings. The 5,904-triangle building (shell, stock, glazing and door) shares three instanced geometry batches. Each display has a stable catalogue ID, readable name, category and local position for future shopping. Nearby labels reuse the NPC label helper and a single set of sprites for the occupied showroom. The store has no purchasing, stock depletion, NPC shopping or employment logic yet. All 120 Node tests pass; showroom visual quality and target GPU performance await live browser testing.
