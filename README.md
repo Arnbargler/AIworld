@@ -85,6 +85,10 @@ next waypoint. Addresses are deterministic readable instance labels, e.g.
 They remain stable for the same seed and generation settings. If no reachable
 apartment/pub pair exists, the debug panel explains that instead of inventing a route.
 
+The trip is a reusable activity composed of actions; every generated human has seeded
+activity preferences. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for
+adding mechanics, behaviours and opportunities. Only this resident is active now.
+
 The route is computed once per island from design-local 0.35 m A* grids, real
 door openings, stair centre-lines and a coarser outdoor grid weighted toward the
 generated sidewalks and dirt paths. For this first milestone only Apartments 1

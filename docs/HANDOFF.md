@@ -51,6 +51,21 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Reusable NPC action and behaviour system
+
+See [NPC actions and behaviours](BEHAVIOURS.md) for the mechanic contract, activity
+catalogue, seeded preferences and step-by-step authoring examples. The original
+pub-specific controller is removed; `npc-actions.js` contains reusable mechanics,
+`npc-activities.js` describes the pub trip as data, `npc-personality.js` assigns
+seeded interests to all human residents, and `npc-controller.js` selects and
+runs available activities with independent step memory. Door, seat and light-switch
+actions share the session executor. The server maintains an ID-keyed active
+NPC map, but still activates/renders only the demo resident in production.
+The six interests include five unimplemented activity definitions; those cannot
+be selected until real mechanics and opportunities exist. The pub trip's timing
+and collision/occupancy handling remain the same. **N** now shows activity/action
+along with the navigation status.
+
 ## Nearby alternative seating
 
 Standard, waiting-room and backless benches now have two independent, evenly
@@ -87,14 +102,14 @@ not a street-naming scheme.
 portal edges open the right doors, and `switchback`/`stairStack` expose centre-line
 routes derived from their tread layout. A local coarse outdoor grid prefers
 sidewalks, frontage paths and dirt routes and rejects blocked or wet terrain.
-`npc-trip.js` advances the resident at 1.8 m/s in the existing server tick with
+The shared `walkRoute` action advances the resident at 1.8 m/s in the existing server tick with
 collision and floor-height queries; the normal session seat and door executor
 includes that actor. The selected resident actually owns Unit 502 without double
 assignments; if necessary the demo moves a resident to the vacant unit and drops
 an incompatible cross-district job. No other residents move.
 
 The static route is sent once in `world.npcDemo`; snapshots carry only the live
-actor pose/state, route index, direction and optional next detour waypoint. The browser removes the chosen resident
+actor pose/state, activity/action, route index, direction and optional next waypoint. The browser removes the chosen resident
 from the baked lineup and animates his shared humanoid rig. **N** or **F3 → Show NPC
 navigation** displays the route, home/pub addresses, coordinates and trip count;
 **M** displays the coloured markers on the island map.

@@ -4,13 +4,14 @@ import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { buildingSites } from '../addresses.js'
 import { gridRoute,planNearbySeat } from '../navigation.js'
-import { npcSpeed } from '../npc-trip.js'
+import { npcSpeed } from '../npc-actions.js'
 import { tick } from '../client/movement.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
 
 const village={spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2}
 const rural={spacing:4,lakes:0,apartments1:1,pubs:1,bungalows:0}
+const demoActor=island=>island.npcActors.get(island.world.npcDemo?.id)??null
 
 test('every generated building has a unique repeatable address and unit addresses match residence IDs',()=>{
   const a=generate('Meadow',village),b=generate('Meadow',village)
@@ -36,7 +37,7 @@ test('A* walks around a partition without cutting the corner and rejects an impo
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('NPC completes a full apartment ↔ pub trip on '+name,()=>{
   const island=new Island()
   island.build('Meadow',config)
-  const plan=island.world.npcDemo,actor=island.walker
+  const plan=island.world.npcDemo,actor=demoActor(island)
   assert.ok(plan&&actor)
   assert.match(plan.homeAddress,/Unit 502$/)
   assert.ok(plan.route.filter(p=>p.stair).length>=80)
@@ -98,7 +99,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 test('a player can sit opposite the pub NPC without breaking shared snapshots',()=>{
   const island=new Island()
   island.build('Meadow',village)
-  const id=island.join(),p=island.members.get(id).p,actor=island.walker
+  const id=island.join(),p=island.members.get(id).p,actor=demoActor(island)
   for(let i=0;i<120*300&&!actor.p.seated;i++) island.advance()
   assert.ok(actor.p.seated)
   const plan=island.world.npcDemo
@@ -159,7 +160,7 @@ function takeSeat(island,object,slot,id=island.join()) {
 function advanceUntil(island,predicate,maxTicks=120*300) {
   for(let i=0;i<maxTicks;i++) {
     if(predicate()) return
-    const actor=island.walker,p=actor.p,previous={...p}
+    const actor=demoActor(island),p=actor.p,previous={...p}
     island.advance()
     if(!p.seated&&!previous.seated) {
       assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
@@ -172,12 +173,12 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
       }
     }
   }
-  assert.fail('Timed out: '+island.walker.state)
+  assert.fail('Timed out: '+demoActor(island).state)
 }
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied preferred pub slot selects the other position on its bench on '+name,()=>{
   const island=new Island()
   island.build('Meadow',config)
-  const actor=island.walker,plan=island.world.npcDemo
+  const actor=demoActor(island),plan=island.world.npcDemo
   const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
   const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
   const adjacent=booth.slots.find(s=>s.id!==occupied.id&&s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]>.99)
@@ -195,7 +196,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 test('NPC waits at a full pub, reselects a stolen alternative and walks safely back home',()=>{
   const island=new Island()
   island.build('Meadow',village)
-  const actor=island.walker,plan=island.world.npcDemo
+  const actor=demoActor(island),plan=island.world.npcDemo
   const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
   const players=booths.flatMap(booth=>booth.slots.map(slot=>({booth,slot,id:takeSeat(island,booth,slot)})))
   advanceUntil(island,()=>actor.state==='Waiting for seat')
@@ -203,11 +204,11 @@ test('NPC waits at a full pub, reselects a stolen alternative and walks safely b
   const [first,second]=players.filter(({booth})=>booth.id!==plan.seat.target)
   for(let i=0;i<120*2;i++) island.advance()
   assert.equal(actor.state,'Waiting for seat')
-  assert.equal(actor.seatRoute,null)
+  assert.equal(actor.actionState.detour,null)
   // Release two seats, then occupy the one he initially selects while he walks there.
   for(const seat of [first,second]) assert.ok(island.standUp(island.members.get(seat.id)))
   advanceUntil(island,()=>actor.state==='Walking to another seat',120*5)
-  const chosen=[first,second].find(s=>s.slot.id===actor.seatRoute.seat.slot)
+  const chosen=[first,second].find(s=>s.slot.id===actor.actionState.detour.seat.slot)
   assert.ok(chosen)
   const other=chosen===first?second:first
   assert.ok(island.snapshot().npcs[0].next)
@@ -216,7 +217,7 @@ test('NPC waits at a full pub, reselects a stolen alternative and walks safely b
   assert.equal(actor.p.seated.target,other.booth.id)
   assert.equal(actor.p.seated.slot,other.slot.id)
   assert.equal(island.members.get(chosen.id).p.seated.slot,chosen.slot.id)
-  advanceUntil(island,()=>actor.state==='Returning to route',120*40)
+  advanceUntil(island,()=>actor.state==='Returning to route'&&!!actor.next,120*40)
   assert.ok(island.snapshot().npcs[0].next)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(actor.p.seated,null)
@@ -242,14 +243,14 @@ test('nearby seat query excludes other storeys and respects occupancy and search
 test('worlds without a pub have no duplicate moving NPC, and regeneration resets the route',()=>{
   const island=new Island()
   island.build('Meadow',village);island.join()
-  assert.ok(island.walker)
+  assert.ok(demoActor(island))
   island.advance()
   island.build('Meadow',{...village,pubs:0})
-  assert.equal(island.walker,null)
+  assert.equal(demoActor(island),null)
   assert.equal(island.world.npcDemo,undefined)
   assert.deepEqual(island.snapshot().npcs,[])
   assert.equal(island.world.spawnNpcs.length,22)
   island.build('Meadow',village)
-  assert.equal(island.walker.index,0)
-  assert.equal(island.walker.cycles,0)
+  assert.equal(demoActor(island).index,0)
+  assert.equal(demoActor(island).cycles,0)
 })

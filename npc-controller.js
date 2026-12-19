@@ -1,0 +1,91 @@
+import { tick } from './client/movement.js'
+import { npcActivities } from './npc-activities.js'
+import { npcActions,validAction,retryTicks } from './npc-actions.js'
+import { npcRandom } from './npc-personality.js'
+
+// The persistent resident record (including preferences) is never mutated by
+// the controller. Opportunities are supplied by world-specific providers.
+export function createNpcActor(record,pose,opportunities,seed) {
+  const {x,y,z,yaw=0}=pose
+  return {id:record.id,record,seed,opportunities,
+    p:{x,y,z,yaw,pitch:0,grounded:true,vy:0,supportY:y},keys:new Set(),jump:false,
+    activity:null,stepIndex:0,actionState:{},state:'Idle',cycles:0,index:0,direction:1,
+    choiceCount:0,cooldown:0,activityId:null,activityLabel:null,action:null,next:null}
+}
+
+// Weighted choice over ready opportunities only. Future interests without
+// mechanics, unavailable destinations and malformed steps are never selected.
+export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions) {
+  const eligible=new Map()
+  for(const option of actor.opportunities) {
+    if(!Object.hasOwn(catalogue,option.activity)) continue
+    const activity=catalogue[option.activity],bindings=option.bindings??{}
+    const weight=actor.record.preferences?.[option.activity]??0
+    if(!Array.isArray(activity.steps)||!activity.steps.length||
+      !Number.isFinite(weight)||weight<=0||!activity.steps.every(step=>validAction(step,bindings,actions))) continue
+    if(!eligible.has(option.activity)) eligible.set(option.activity,{weight,options:[]})
+    eligible.get(option.activity).options.push({option,activity,bindings})
+  }
+  if(!eligible.size) return null
+  // Weight each activity once, not once per location (ten pubs shouldn't
+  // automatically outweigh a favourite activity with only one destination).
+  const groups=[...eligible.values()],choice=actor.choiceCount++
+  const total=groups.reduce((sum,entry)=>sum+entry.weight,0)
+  let draw=npcRandom(actor.seed,actor.id,'activity-choice:'+choice)*total
+  const select=group=>group.options[Math.floor(npcRandom(actor.seed,actor.id,'opportunity-choice:'+choice)*group.options.length)]
+  for(const group of groups) {
+    draw-=group.weight
+    if(draw<0) return select(group)
+  }
+  return select(groups.at(-1))
+}
+
+function beginStep(actor) {
+  const step=actor.activity.activity.steps[actor.stepIndex]
+  actor.action=step.action
+  actor.actionState={}
+  actor.state=step.label??step.action
+  actor.next=null
+  actor.remaining=step.action==='wait'&&step.countdown?Math.ceil(step.seconds):undefined
+}
+function finish(actor,success) {
+  const definition=actor.activity.activity
+  if(success) actor.cycles++
+  actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
+  actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
+  actor.activity=null
+  actor.action=null
+  actor.actionState={}
+  actor.next=null
+  actor.remaining=undefined
+}
+
+export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {
+  if(actor.point&&--actor.point.ticks<=0) actor.point=null
+  if(actor.cooldown>0) {actor.cooldown--;return}
+  if(!actor.activity) {
+    actor.activity=chooseActivity(actor,catalogue,actions)
+    if(!actor.activity) {actor.state='Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks;return}
+    actor.activityId=actor.activity.option.activity
+    actor.activityLabel=actor.activity.activity.label??actor.activityId
+    actor.stepIndex=0
+    beginStep(actor)
+  }
+  const {activity,bindings}=actor.activity,step=activity.steps[actor.stepIndex]
+  const result=actions[step.action].run({island,actor,step,bindings,memory:actor.actionState})
+  if(result==='running') return
+  if(result!=='done') {finish(actor,false);return}
+  if(++actor.stepIndex===activity.steps.length) finish(actor,true)
+  else beginStep(actor)
+}
+
+export function npcSnapshots(actors) {
+  return [...actors.values()].map(actor=>{
+    const {x,y,z,yaw,pitch,grounded,seated}=actor.p
+    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(seated?{seated}:{}),
+      index:actor.index,direction:actor.direction,state:actor.state,cycles:actor.cycles,
+      activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
+      ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
+      ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
+  })
+}

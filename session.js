@@ -1,6 +1,7 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { planPubTrip } from './navigation.js'
-import { tripActor,advanceTrip,tripSnapshot } from './npc-trip.js'
+import { createNpcActor,advanceNpc,npcSnapshots } from './npc-controller.js'
+import { pubOpportunity } from './npc-activities.js'
 import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
@@ -12,6 +13,7 @@ const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Spa
 
 export class Island {
   members = new Map()
+  npcActors = new Map()
   revision = 0
   openDoors = new Set()
   offLights = new Set()
@@ -38,8 +40,14 @@ export class Island {
     this.offLights.clear()
     this.world = world
     const demo=planPubTrip(world)
-    if(demo) world.npcDemo=demo
-    this.walker=tripActor(demo)
+    this.npcActors.clear()
+    if(demo) {
+      world.npcDemo=demo
+      const record=world.population.npcs.find(n=>n.id===demo.id)
+      const [start,next]=demo.route
+      const yaw=Math.atan2(start.x-next.x,start.z-next.z)
+      this.npcActors.set(record.id,createNpcActor(record,{...start,yaw},[pubOpportunity(demo)],world.seed))
+    }
     this.fleet = new Fleet(world,this.openDoors)
     this.revision++
     this.json = JSON.stringify({...world,revision:this.revision})
@@ -127,7 +135,7 @@ export class Island {
     if(member.p.seated && (member.jump || ['KeyW','KeyA','KeyS','KeyD'].some(k=>member.keys.has(k)))) this.standUp(member)
   }
 
-  actors() { return [...this.members.values(),...(this.walker?[this.walker]:[])] }
+  actors() { return [...this.members.values(),...this.npcActors.values()] }
 
   setDoor(target,opening) {
     const {site,door}=target
@@ -146,7 +154,7 @@ export class Island {
 
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
-    const member=this.members.get(id)??(this.walker?.id===id?this.walker:null)
+    const member=this.members.get(id)??this.npcActors.get(id)
     if(!member || !this.world) return false
     if(action==='standUp') return this.standUp(member)
     const target=nearbyInteraction(this.world,member.p,targetId,slotId,this.openDoors)
@@ -200,7 +208,7 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members)
-    advanceTrip(this)
+    if(this.members.size) for(const actor of this.npcActors.values()) advanceNpc(this,actor)
   }
 
   snapshot() {
@@ -219,6 +227,6 @@ export class Island {
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:tripSnapshot(this.walker)})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors)})}
   }
 }

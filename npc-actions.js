@@ -1,0 +1,168 @@
+import { tick } from './client/movement.js'
+import { nearbyDoor } from './client/buildings.js'
+import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
+
+export const npcSpeed=1.8
+export const retryTicks=Math.ceil(1/tick)
+const secondsToTicks=seconds=>Math.ceil(seconds/tick)
+const point=value=>value&&['x','y','z'].every(key=>Number.isFinite(value[key]))
+const slot=value=>value&&typeof value.target==='string'&&typeof value.slot==='string'
+const close=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)<1e-5&&Math.abs(p.y-q.y)<.2
+const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name)?bindings[name]:undefined
+
+// Every walk, including seat detours, uses the same terrain, wall and vehicle
+// collision rules. No action is allowed to teleport a standing actor.
+function walkPoint(island,p,target) {
+  if(p.seated||p.vehicleId||!p.grounded) return 'blocked'
+  const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
+  const reached=navigationStep(island.world,p,target,npcSpeed*tick,island.openDoors)
+  if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
+    Object.assign(p,old)
+    return 'blocked'
+  }
+  return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
+}
+function doorNear(island,actor,id) {
+  const near=nearbyDoor(island.world,actor.p)
+  return near?.id===id?near:undefined
+}
+function delay(actor,memory,state) {
+  actor.state=state
+  actor.next=null
+  memory.detour=null
+  memory.retry=retryTicks
+  return 'running'
+}
+function delayed(memory) {
+  if(!(memory.retry>0)) return false
+  memory.retry--
+  return true
+}
+// Each action gets private per-step memory. Return running, done, or failed.
+// The controller executes at most one action per actor per simulation tick.
+export const npcActions = {
+  walkRoute:{
+    ready:(step,bindings)=>{
+      const route=bound(bindings,step.route)
+      return Array.isArray(route)&&route.length>=2&&route.every(point)&&[1,-1].includes(step.direction)
+    },
+    run({island,actor,step,bindings,memory}) {
+      const route=bound(bindings,step.route),direction=step.direction,p=actor.p
+      if(p.seated||p.vehicleId||!p.grounded) return 'failed'
+      if(memory.index===undefined) {
+        memory.index=direction===1?0:route.length-1
+        if(!close(p,route[memory.index])) return 'failed'
+      }
+      actor.index=memory.index
+      actor.direction=direction
+      const next=memory.index+direction,target=route[next]
+      actor.next=target
+      // Door annotation belongs to the outbound edge's destination, even
+      // when following the edge backwards.
+      const door=direction===1?target.door:route[memory.index].door
+      if(door!==undefined&&!island.openDoors.has(door)) {
+        const near=doorNear(island,actor,door)
+        if(!near||!island.setDoor(near,true)) {actor.state='Waiting for door';return 'running'}
+        memory.opened=near
+      }
+      const result=walkPoint(island,p,target)
+      if(result==='blocked') {actor.state='Route blocked';return 'running'}
+      actor.state=step.label??step.action
+      if(result!=='reached') return 'running'
+      memory.index=actor.index=next
+      if(door!==undefined&&memory.opened?.id===door) {
+        island.setDoor(memory.opened,false)
+        memory.opened=null
+      }
+      return next===(direction===1?route.length-1:0)?'done':'running'
+    }
+  },
+  sit:{
+    ready:(step,bindings)=>slot(bound(bindings,step.seat)),
+    run({island,actor,step,bindings,memory}) {
+      if(delayed(memory)) return 'running'
+      const preferred=bound(bindings,step.seat)
+      const sit=seat=>island.performAction(actor.id,'sit',seat.target,seat.slot)
+      if(actor.p.seated) return 'failed'
+      // Reconsider the alternative if someone arrived before us.
+      const seat=memory.detour?.seat
+      if(seat&&island.seatOccupied(seat.target,seat.slot)) memory.detour=null
+      if(!memory.detour) {
+        if(sit(preferred)) return 'done'
+        memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
+          (target,id)=>island.seatOccupied(target,id))
+        if(!memory.detour) return delay(actor,memory,'Waiting for seat')
+      }
+      actor.state='Walking to another seat'
+      const route=memory.detour
+      actor.next=route.route[route.index]
+      const result=walkPoint(island,actor.p,actor.next)
+      if(result==='blocked') return delay(actor,memory,'Waiting for seat')
+      if(result!=='reached'||++route.index<route.route.length) return 'running'
+      return sit(route.seat)?'done':delay(actor,memory,'Waiting for seat')
+    }
+  },
+  wait:{
+    ready:step=>Number.isFinite(step.seconds)&&step.seconds>=0,
+    run({actor,step,memory}) {
+      memory.ticks??=secondsToTicks(step.seconds)
+      if(memory.ticks>0) memory.ticks--
+      if(step.countdown) actor.remaining=Math.ceil(memory.ticks*tick)
+      return memory.ticks===0?'done':'running'
+    }
+  },
+  standUp:{
+    ready:()=>true,
+    run({island,actor}) {
+      if(!actor.p.seated||island.performAction(actor.id,'standUp')) return 'done'
+      actor.state='Waiting to stand'
+      return 'running'
+    }
+  },
+  walkTo:{
+    // Point-to-point movement is currently local, on one storey. Whole-world
+    // travel still requires a previously validated walkRoute binding.
+    ready:(step,bindings)=>point(bound(bindings,step.point)),
+    run({island,actor,step,bindings,memory}) {
+      if(delayed(memory)) return 'running'
+      const end=bound(bindings,step.point),p=actor.p
+      if(p.seated||p.vehicleId||!p.grounded) return 'failed'
+      if(close(p,end)) return 'done'
+      if(!memory.detour) {
+        const route=localWalkRoute(island.world,p,end,island.openDoors)
+        if(!route) return delay(actor,memory,'Waiting for route')
+        memory.detour={route,index:0}
+      }
+      actor.state=step.label??step.action
+      const route=memory.detour
+      actor.next=route.route[route.index]
+      const result=walkPoint(island,p,actor.next)
+      if(result==='blocked') return delay(actor,memory,'Waiting for route')
+      return result==='reached'&&++route.index===route.route.length?'done':'running'
+    }
+  },
+  useObject:{
+    // Only actions actually executable by Island.performAction are exposed.
+    // New mechanics belong in the shared executor, not in a character script.
+    ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff'].includes(step.verb),
+    run({island,actor,step,bindings}) {
+      const target=bound(bindings,step.target)
+      return island.performAction(actor.id,step.verb,target.target,target.slot)?'done':'failed'
+    }
+  },
+  setDoor:{
+    ready:(step,bindings)=>['string','number'].includes(typeof bound(bindings,step.door))&&typeof step.open==='boolean',
+    run({island,actor,step,bindings}) {
+      const near=doorNear(island,actor,bound(bindings,step.door))
+      if(!near||actor.p.seated||actor.p.vehicleId) return 'failed'
+      if(island.setDoor(near,step.open)) return 'done'
+      actor.state='Waiting for door'
+      return 'running'
+    }
+  }
+}
+
+export function validAction(step,bindings,actions=npcActions) {
+  return !!(step&&typeof step.action==='string'&&Object.hasOwn(actions,step.action)&&
+    actions[step.action].ready(step,bindings))
+}

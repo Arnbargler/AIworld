@@ -262,6 +262,7 @@ function frame() {
     const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
     const label=demo ? [
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':''),
+      npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
       'Pub (amber): '+demo.pubAddress+' · '+coords(demo.pubSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Trips '+npcState.cycles:'',

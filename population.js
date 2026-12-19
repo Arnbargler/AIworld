@@ -1,3 +1,4 @@
+import { npcPreferences } from './npc-personality.js'
 import { apartmentUnits } from './client/assets/buildings/apartments.js'
 
 const work = {
@@ -37,6 +38,7 @@ export function populationFor(world) {
 
   const npcs = world.spawnNpcs.map(({npcId,name,firstName,lastName,model,species='human',gender})=>
     ({id:npcId,name,model,species,gender,home:null,job:null,
+      ...(species==='human'?{preferences:npcPreferences(world.seed,npcId)}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
   // Assign residents in turns across village districts. Apartment entries

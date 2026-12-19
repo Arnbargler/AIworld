@@ -2,6 +2,8 @@
 
 The server publishes the spawn lineup as `world.spawnNpcs`. Each browser draws that lineup and its name tags from the same island JSON. The current lineup has 20 humans, Dog1 and Cat1. Human home and job assignments live in `world.population`. One existing human can leave the preview for the Apartment 502 ↔ Pub demonstration; every other roster entry remains at spawn.
 
+For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation.
+
 ## Add a character model
 
 1. **Choose a stable, lowercase model key.** For another human variant, add an entry to `designs` in [residents.js](../client/assets/people/residents.js). It already supports shared proportions, clothes, hairstyles and accessories. Existing bespoke humans are Male1 in `explorer.js` and Female1 in `female1.js`. Start there if the model needs its own geometry and reuse `articulatedPerson` from `client/assets/people/rig.js` so it can stand, walk and sit.

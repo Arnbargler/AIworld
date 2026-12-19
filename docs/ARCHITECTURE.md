@@ -66,6 +66,16 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 - Prefer hybrid persistence: time and inexpensive routines can continue when no players are connected; expensive AI calls can pause or reduce frequency.
 - LAN-only initially. Do not hard-code machine credentials, secrets or private IP addresses. Bind intentionally, verify port availability and introduce session/authentication before broader access. Use HTTPS/WSS if needed for secure login/voice; do not forward router ports by default. Keep chat retention and AI memory rules explicit.
 
+## Scripted NPC simulation
+
+See [NPC actions and behaviours](BEHAVIOURS.md). The server's active actor map
+runs validated actions through the common session/interaction executor. Data-only
+activities combine actions, and seeded resident preferences weight eligible
+activity opportunities. Per-step timers, paths and progress stay on individual
+actors rather than in shared definitions or the generated world. The browser
+interpolates actor snapshots; it does not decide their actions. The current demo
+activates only one resident, with no general scheduling or city-wide routing.
+
 ## AI inhabitants (later)
 
 Start with one character, then expand. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
