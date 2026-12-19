@@ -20,7 +20,7 @@ function nearbySites(world,x,z) {
   let index = indexes.get(world)
   if (!index) {
     index = new Map()
-    for (const sites of [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.prisons,world.apartments,world.bungalows]) {
+    for (const sites of [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,world.prisons,world.apartments,world.bungalows]) {
       for (const site of sites??[]) {
         const radius = siteRadius(site)*(site.yaw===undefined ? 1 : Math.SQRT2)+3.6
         for (let i=cell(site.x-radius);i<=cell(site.x+radius);i++)
@@ -92,6 +92,7 @@ export function doorId(site,index) {
   if (site.type==='house3') return 'h3/'+site.id+':'+index
   if (site.type==='house4') return 'h4/'+site.id+':'+index
   if (site.type==='pub') return 'pub/'+site.id+':'+index
+  if (site.type==='policeStation') return 'police/'+site.id+':'+index
   if (site.type==='hospital') return 'hospital/'+site.id+':'+index
   if (site.type==='school') return 's'+site.id+':'+index
   if (site.type==='burgerWorld') return 'bw'+site.id+':'+index

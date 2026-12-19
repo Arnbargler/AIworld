@@ -47,7 +47,7 @@ export function villageRoads(villages) {
       }
       for (let i=2;i<polygon.length;i++) indices.push(first,first+i-1,first+i)
     }
-    for (const path of paths) add(roadStrip({...path,angle:heading(path)},1.55),concrete)
+    for (const path of paths) add(roadStrip({...path,angle:heading(path)},path.width??1.55),path.surface==='asphalt' ? asphalt : concrete)
     // Render parking only in older plans that still contain it.
     for (const p of parking) add(roadStrip({...p,angle:Math.PI/2-p.angle,length:5},2.7),concrete)
     axes.forEach((road,i)=>{

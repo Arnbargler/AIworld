@@ -2,7 +2,9 @@ import { part } from '../shapes.js'
 
 export const windowStyles = Object.freeze({
   standard:{bottom:.86,top:2.62,transom:.42},
-  'double-hung':{bottom:.74,top:2.72,dividedUpper:true}
+  'double-hung':{bottom:.74,top:2.72,dividedUpper:true},
+  ribbon:{bottom:1.28,top:2.35,columns:3},
+  'security-slit':{bottom:2.12,top:2.72,columns:1,bars:true}
 })
 
 export function ceilingFixture(x,z,height,width=1.2,frame='steel',light='warm-light') {
@@ -76,6 +78,15 @@ export function compilePlan(plan) {
           for (const y of [bottom,middle,top-.075]) panel(t,w,y,.075,thickness+.085,frame)
           panel(t,.035,middle,top-middle,thickness+.075,frame)
           panel(t,w,(middle+top)/2,.034,thickness+.075,frame)
+        } else if (sash.columns) {
+          // Recessed ribbon glazing: equal bays and no horizontal transom.
+          for (let i=0;i<=sash.columns;i++)
+            panel(a+w*i/sash.columns,.075,bottom,top-bottom,.12,frame)
+          for (const y of [bottom,top-.075]) panel(t,w,y,.075,.12,frame)
+          if (sash.bars) {
+            const n=Math.ceil(w/.19)
+            for (let i=1;i<n;i++) panel(a+w*i/n,.045,bottom,top-bottom,thickness+.035,frame)
+          }
         } else {
           for (const u of [a,b,t]) panel(u,.075,bottom,top-bottom,thickness+.04,frame)
           for (const y of [bottom,top-.07,top-sash.transom]) panel(t,w,y,.07,thickness+.04,frame)
@@ -156,6 +167,18 @@ export function sliderParts({width:w,height:h},frame='steel') {
   for (const y of [.08,1,h-.08]) parts.push(part('box',frame,w,.16,.09,w/2,y,0))
   parts.push(part('box',frame,.06,.42,.2,.16,1.24,0))
   return parts
+}
+
+// Bars use a left-jamb origin, like other door leaves. Reused for the
+// fixed holding-cell panels and the matching interactive barred leaf.
+export function barParts({width:w,height:h},frame='steel') {
+  const parts = [], n=Math.ceil(w/.19)
+  for (let i=0;i<=n;i++) parts.push(part('box',frame,.05,h,.07,w*i/n,h/2,0))
+  for (const y of [.075,h-.075]) parts.push(part('box',frame,w,.1,.09,w/2,y,0))
+  return parts
+}
+export function barredDoorParts(door) {
+  return [...barParts(door),part('box','zinc',.24,.22,.14,door.width-.14,1.12,0)]
 }
 
 export function doorParts({width:w,height:h},colors) {

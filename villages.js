@@ -351,7 +351,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const paths = [], lamps = [], trees = [], id = result.villages.length
     for (const lot of plan.lots) {
       const {name,side,setback} = lot
-      const {type,front,doorZ=front,entryX=0} = designs[name]
+      const {type,front,doorZ=front,entryX=0,driveway} = designs[name]
       const heading = orientation.angle+lot.angle
       const yaw = (side<0 ? 0 : Math.PI)-heading
       const sites = result[name]
@@ -364,9 +364,17 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       const entrance = -side*entryX
       paths.push({...frontage(entrance,curb+length/2),length,angle:heading+Math.PI/2})
       const lampSide = entrance<0 ? 1 : -1
-      if (paths.length%2) lamps.push({...frontage(lampSide*2.3,curb+.35),angle:side*Math.PI/2-heading})
-      if (config.forest && config.birch)
-        trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
+      if (driveway) {
+        const access = setback-front-curb
+        paths.push({...frontage(-side*driveway.x,curb+access/2),
+          length:access,width:driveway.width,surface:'asphalt',angle:heading+Math.PI/2})
+        // Roadside furnishings must not occupy the parking aisle.
+        lamps.push({...frontage(-side*(entryX-1.6),curb+.35),angle:side*Math.PI/2-heading})
+      } else {
+        if (paths.length%2) lamps.push({...frontage(lampSide*2.3,curb+.35),angle:side*Math.PI/2-heading})
+        if (config.forest && config.birch)
+          trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
+      }
     }
     result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio})
   }

@@ -17,6 +17,7 @@ export const lowRiseSites = Object.freeze({
     doorZ:3.9,oldRadius:6.8,entryX:0,footprint:[4.65,5.05,4.35]
   },
   pub:{key:'pubs',label:'pub',halfWidth:5,front:5.15,back:4.4,doorZ:4,oldRadius:12,entryX:0,footprint:[4.7,5.15,4.25]},
+  policeStation:{key:'policeStations',label:'police-station',halfWidth:9.35,front:11.25,back:5.85,doorZ:5.5,oldRadius:16,entryX:-6,driveway:{x:4.5,width:6.1},footprint:[9.35,11.25,5.85]},
   hospital:{key:'hospitals',label:'hospital',halfWidth:12.05,front:9.8,back:8.2,doorZ:8,oldRadius:16,entryX:-1.5,footprint:[12.05,9.8,8.2]},
   school:{
     key:'schools',label:'school',halfWidth:9.5,front:7.8,back:6.8,

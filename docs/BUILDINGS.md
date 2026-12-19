@@ -49,6 +49,14 @@ const entry = assembleModules(placements, components)
 - The factories list supported dimensions and finishes in their defaults. See `finishes.js` for named presets. Hex integers remain available for flat colours. Wall runs accept `finish` and `interior`. For exterior runs the inward face points toward the plan origin. Individual boxes can override one local face with `face: {normal:[0,-1,0],finish:'plaster'}`.
 - Brick joints, siding courses, boards and tiles use distance-filtered shader patterns in local metres. They add no geometry or per-finish draw calls.
 
+## Ribbon and security windows
+
+Choose `style:'ribbon'` for recessed, low-profile three-bay glazing with vertical mullions and no transom. The narrower-height `style:'security-slit'` adds close-set vertical bars. Both are reusable opening styles in `kit.js` and produce solid collision from the same opening plan.
+
+## Police Station
+
+The station in `client/assets/buildings/police-station.js` has an 18 × 11 m single-storey plan and an approximately 18.7 × 17.1 m site, with a charcoal shed roof, cream facade, navy POLICE lettering panel and recessed ribbon windows. Two 3 × 5.4 m parking bays have painted lines; village lots include a driveway to the sidewalk with roadside lamps kept out of the bays. Reception has a counter, waiting bench and terminal, with two desks and terminals in the staff room. The rear-right holding cell has a barred window, collidable fixed bars, a simple bench and an interactive barred hinged door. Its three jobs are one Receptionist and two Officer positions. `barParts` and `barredDoorParts` share geometry; the existing shared door-open state controls the leaf, not a separate locking or access-control system. The Police Station category defaults to zero in both Urban and Rural.
+
 ## House1 and House2
 
 The 8 × 8 m House1 in `client/assets/buildings/house.js` combines a compiled shell, entrance awning and ceiling fixtures. The main room connects to a partially open kitchen on the right, a bedroom at the back left and a bathroom at the back right. Interior passages stay open. Each front door uses a shared session ID of the form `h0:0`.
@@ -133,4 +141,4 @@ The server derives local collision boxes from each design once on first use. Ord
 
 The gyrocopter uses a 1.6 m body radius and a 3.6 m main rotor radius. Angled pieces use enclosing boxes. Tail and rotor tilt are approximate. Doorways and wall openings still require enough clearance for the rotor. Player exits use the walking surface and wall checks. Run `node --test test/flight.test.js` to exercise the two-seat landing and clearance checks.
 
-The twelve designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/new-buildings.test.js test/hospital.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.
+The thirteen designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/new-buildings.test.js test/hospital.test.js test/police-station.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.

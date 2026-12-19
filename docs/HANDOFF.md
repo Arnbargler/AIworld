@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for seven categories, with seeded selection among their twelve designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eight categories, with seeded selection among their thirteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. NPCs currently stay in the lineup.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v43 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v44 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -38,6 +38,7 @@ Generator v43 picks a building design from its category for each lot using the w
 | Restaurants | Burger World, Pub | 1 per village | 0 |
 | School | School | 1 per village | 0 |
 | Hospital | Hospital | 0 | 0 |
+| Police Station | Police Station | 0 | 0 |
 | Prisons | Prison | 0 | 0 |
 
 Add designs to an existing category in `client/settings.js`. Generate builds the sliders from `buildingCategories`. The generator still accepts explicit model counts for fixtures and older configurations. Medium House 2 keeps the `bungalows` world list and model count key so existing runtime lookups still work. Follow the [building registration checklist](BUILDINGS.md#adding-a-building-type) for placement, collision, doors and population.
@@ -48,6 +49,10 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+
+## Police Station (v44)
+
+Design 4 from the concept sheet: 18 × 11 m single-storey station with an asymmetric shed roof, charcoal/cream finishes, low recessed ribbon windows and geometric POLICE lettering. The roughly 18.7 × 17.1 m site includes two 3 × 5.4 m asphalt parking bays with painted white lines. Urban sites connect the forecourt to the sidewalk with an asphalt driveway, with no foliage or streetlights in the bays. Reception, two officer desks and one barred holding cell are walkable. Shared door state controls the barred cell door as well as the exterior and staff doors. No actual vehicle driving, access permissions or NPC schedules are added. Police Station is a separate 0–5 Urban/Rural category with a Per village checkbox and default zero; one Receptionist and two Officer job slots per station. The model uses 3,976 triangles including doors and glazing in four instance batches. All 110 Node tests pass, including the new window geometry, marked bays, generation and shared doors. Browser visual and target GPU performance checks remain outstanding.
 
 ## Hospital (v43)
 

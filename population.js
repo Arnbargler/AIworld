@@ -5,6 +5,7 @@ const work = {
   pub:[{role:'Bartender',capacity:2}],
   prison:[{role:'Guard',capacity:4}],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
+  policeStation:[{role:'Receptionist',capacity:1},{role:'Officer',capacity:2}],
   hospital:[{role:'Doctor',capacity:1},{role:'Nurse',capacity:2},
     {role:'Receptionist',capacity:1},{role:'Patient',capacity:6}]
 }
@@ -14,7 +15,7 @@ export function populationFor(world) {
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,4],
     ['apartments1',world.apartments,1],['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],
-    ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]]
+    ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]]
   ]
   for (const [type,list,capacity] of groups) {
     for (const site of list) {

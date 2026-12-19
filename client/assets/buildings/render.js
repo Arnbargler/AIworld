@@ -1,7 +1,7 @@
 import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
-import { sliderParts } from './kit.js'
+import { sliderParts, barredDoorParts } from './kit.js'
 import { buildingMaterial } from './surface.js'
 import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
@@ -34,8 +34,8 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const fixtures = []
   for (const list of groups.values()) {
     const first = list[0], kind = kindOf(first), count = sites.length*list.length
-    const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door'}[kind]
-    const mesh = batch(name,kind==='slider' ? sliderParts(first) : leaves[kind],count)
+    const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door',barred:'barred-door'}[kind]
+    const mesh = batch(name,kind==='slider' ? sliderParts(first) : kind==='barred' ? barredDoorParts(first) : leaves[kind],count)
     const poses = list.map(d=>{
       const closed = new T.Matrix4().makeRotationY((d.turn??0)*Math.PI/2).setPosition(d.x,doorElevation(d),d.z)
       const motion = d.slide ? new T.Matrix4().makeTranslation(d.slide,0,0)

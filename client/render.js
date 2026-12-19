@@ -107,7 +107,7 @@ export function landscape(world) {
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
   scene.add(props)
-  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || world.mediumHouses1?.length || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.hospitals?.length || world.bungalows.length || world.apartments.length || world.prisons.length ? buildingScene(world,lampLevel) : null
+  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || world.mediumHouses1?.length || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.hospitals?.length || world.policeStations?.length || world.bungalows.length || world.apartments.length || world.prisons.length ? buildingScene(world,lampLevel) : null
   if (homes) scene.add(homes.root)
   const streetLamps = emitters(streetlight.parts)
   const fixtures = world.props.filter(p=>p.type==='streetlight')
