@@ -6,10 +6,11 @@ import { catalogue } from './catalogue.js'
 // All primitives fit a unit diameter or unit box before applying part dimensions.
 function primitive(shape, variant) {
   switch (shape) {
-    case 'gable': {
+    case 'gable':
+    case 'shed-gable': {
       const outline = new T.Shape()
       outline.moveTo(-.5,0)
-      outline.lineTo(0,1)
+      outline.lineTo(shape==='gable' ? 0 : -.5,1)
       outline.lineTo(.5,0)
       outline.closePath()
       return new T.ExtrudeGeometry(outline,{depth:1,bevelEnabled:false}).translate(0,0,-.5)

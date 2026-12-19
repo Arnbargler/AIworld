@@ -143,7 +143,7 @@ export function generationMenu(send) {
   return {
     get open() { return dialog.open },
     wait(host) { if (!pending) show(host) },
-    enter({seed,config,villages,houses,houses2=[],mediumHouses1=[],burgerWorlds=[],schools=[],prisons=[],bungalows,apartments,population}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],prisons=[],bungalows,apartments,population}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
@@ -152,7 +152,7 @@ export function generationMenu(send) {
         villages.length+' villages'
       const reduced = villages.filter(v=>v.roadRatio<requested.roadRatio).length
       const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these villages.' : ''
-      const lists = {bungalows,apartments1:apartments,houses,houses2,mediumHouses1,burgerWorlds,schools,prisons}
+      const lists = {bungalows,apartments1:apartments,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])

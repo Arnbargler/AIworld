@@ -11,14 +11,14 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','mediumHouses1','burgerWorlds','schools','prisons']
+export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','prisons']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
-  smallHouses:{label:'Small Houses',models:['houses','houses2']},
+  smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4'],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows']},
   smallApartments:{label:'Small Apartments',models:['apartments1']},
-  restaurants:{label:'Restaurants',models:['burgerWorlds']},
+  restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
   schools:{label:'School',models:['schools']},
   prisons:{label:'Prisons',models:['prisons']}
 }
@@ -48,8 +48,11 @@ export const controls = {
   bungalows: ['Medium House 2',0,100,1,1],
   houses: ['House1',0,1000,0,1],
   houses2: ['House2',0,1000,0,1],
+  houses3: ['House3',0,1000,0,1],
+  houses4: ['House4',0,1000,0,1],
   mediumHouses1: ['Medium House 1',0,100,0,1],
   burgerWorlds: ['Burger World',0,20,0,1],
+  pubs: ['Pub',0,20,0,1],
   schools: ['School',0,20,0,1],
   cars: ['Parked cars',0,100,0,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],
@@ -69,8 +72,8 @@ export const controls = {
   spacing: ['Grid spacing (m)', 1, 4, 2, 1]
 }
 
-export const categoryControls = Object.fromEntries(Object.entries(buildingCategories).map(([key,{label,models}])=>
-  [key,[label,0,models.reduce((max,model)=>max+controls[model][2],0),0,1]]))
+export const categoryControls = Object.fromEntries(Object.entries(buildingCategories).map(([key,{label,models,max}])=>
+  [key,[label,0,max??models.reduce((sum,model)=>sum+controls[model][2],0),0,1]]))
 
 export function settings(values={}) {
   if (!values || typeof values!=='object' || Array.isArray(values)) throw new RangeError('Invalid settings')

@@ -57,6 +57,14 @@ House2 is 7.4 × 7 m with a flat roof, buff brick and an offset cedar entry. Its
 
 The server grades each compact pad before placing scenery. The renderer shares three instance batches per compact house design. Walking, camera and aircraft queries use a spatial index built once per island.
 
+## House3 and House4
+
+Both 8 × 8 m designs reuse the compact pads, interior room layout conventions and working front doors. House3 has sage siding, cedar entry panels and a single shed roof using a triangular end-panel primitive. House4 rotates the existing gable roof module while leaving the brick shell and entrance facing the street. Both expose two residence slots and are seeded variants in Small Houses.
+
+## Pub
+
+The 9 × 8 m Pub combines cream siding and buff brick under two flat roof levels. Its geometric PUB sign reuses the restaurant lettering kit. Two booths flank a clear entrance aisle; a solid service counter and back bar leave a staff aisle accessible on the right. The pub is a seeded variant in Restaurants with two Bartender job slots.
+
 ## Medium House 1
 
 The 8.4 × 7.8 m two-storey house uses the shared switchback stairs, roof, awning and lighting. An upstairs slab fits around the stair opening. Rendering and movement share the same tread elevations, and upper doors use an explicit height in metres.
@@ -121,4 +129,4 @@ The server derives local collision boxes from each design once on first use. Ord
 
 The gyrocopter uses a 1.6 m body radius and a 3.6 m main rotor radius. Angled pieces use enclosing boxes. Tail and rotor tilt are approximate. Doorways and wall openings still require enough clearance for the rotor. Player exits use the walking surface and wall checks. Run `node --test test/flight.test.js` to exercise the two-seat landing and clearance checks.
 
-The eight designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.
+The eleven designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/new-buildings.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.

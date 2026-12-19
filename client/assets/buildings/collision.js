@@ -5,7 +5,7 @@ function bounds({position:[x,y,z],scale:[w,h,d],tilt=0,yaw=0,shape}) {
   const u = Math.abs(Math.cos(yaw)), v = Math.abs(Math.sin(yaw))
   const width = w*c+h*s, height = h*c+w*s
   // Gables are authored from the base of their triangular end.
-  const bottom = shape==='gable' ? y : y-height/2
+  const bottom = (shape==='gable' || shape==='shed-gable') ? y : y-height/2
   return {x,z,hx:(width*u+d*v)/2,hz:(width*v+d*u)/2,bottom,top:bottom+height}
 }
 

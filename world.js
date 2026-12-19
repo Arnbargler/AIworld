@@ -36,8 +36,8 @@ export function generate(seed,options) {
     for (const river of rivers) for (const sample of river.path)
       sample.level = Math.fround(sample.level*scale)
   }
-  const {villages,houses,houses2,mediumHouses1,burgerWorlds,schools,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
-  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...mediumHouses1,...burgerWorlds,...schools]
+  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
+  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools]
   const dirtPaths = connectStandaloneBuildings(buildings,villages,heights,levels)
   const onPath = pathClearance(dirtPaths)
   const biomes = habitats(heights,levels,b,c)
@@ -111,7 +111,7 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:40, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  const world = {version:41, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.population = populationFor(world)
   return world

@@ -2,6 +2,7 @@ import { levels } from './client/assets/buildings/apartments.js'
 
 const work = {
   burgerWorld:[{role:'Counter worker',capacity:1}],
+  pub:[{role:'Bartender',capacity:2}],
   prison:[{role:'Guard',capacity:4}],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}]
 }
@@ -9,8 +10,8 @@ const work = {
 export function populationFor(world) {
   const residences = [], jobs = [], sites = new Map()
   const groups = [
-    ['house',world.houses,2],['house2',world.houses2,2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,4],
-    ['apartments1',world.apartments,1],['burgerWorld',world.burgerWorlds],
+    ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,4],
+    ['apartments1',world.apartments,1],['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],
     ['prison',world.prisons],['school',world.schools]
   ]
   for (const [type,list,capacity] of groups) {

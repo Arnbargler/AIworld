@@ -1,5 +1,8 @@
 import { house, housePlan, houseDoor } from './house.js'
 import { house2, house2Plan, house2Door } from './house2.js'
+import { house3, house3Plan, house3Door } from './house3.js'
+import { house4, house4Plan, house4Door } from './house4.js'
+import { pub, pubPlan, pubDoor } from './pub.js'
 import { burgerWorld, burgerWorldPlan, burgerWorldDoor } from './burger-world.js'
 
 import { school, schoolPlan, schoolDoor } from './school.js'
@@ -9,6 +12,9 @@ import { mediumHouse1, mediumHouse1Plan, mediumHouse1Door, mediumHouse1Storeys }
 export const lowRiseDesigns = Object.freeze({
   house:{model:house,plan:housePlan,door:houseDoor},
   house2:{model:house2,plan:house2Plan,door:house2Door},
+  house3:{model:house3,plan:house3Plan,door:house3Door},
+  house4:{model:house4,plan:house4Plan,door:house4Door},
+  pub:{model:pub,plan:pubPlan,door:pubDoor},
   mediumHouse1:{model:mediumHouse1,plan:mediumHouse1Plan,door:mediumHouse1Door,storeys:mediumHouse1Storeys},
   burgerWorld:{model:burgerWorld,plan:burgerWorldPlan,door:burgerWorldDoor},
   school:{model:school,plan:schoolPlan,door:schoolDoor}

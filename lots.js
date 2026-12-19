@@ -6,11 +6,11 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],mediumHouses1:[],burgerWorlds:[],schools:[],bungalows:[],apartments:[],prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],bungalows:[],apartments:[],prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,schools,prisons} = result
+  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,prisons} = result
   const pads = []
   const clusterPads = []
   let nextCluster = 0
@@ -136,11 +136,12 @@ export function buildingLots(heights,levels,config,random) {
     {key:'apartments1',sites:apartments,type:'apartments1'},
     {key:'mediumHouses1',sites:mediumHouses1,type:'mediumHouse1'},
     {key:'burgerWorlds',sites:burgerWorlds,type:'burgerWorld'},
+    {key:'pubs',sites:pubs,type:'pub'},
     {key:'schools',sites:schools,type:'school'}
   ].map(design=>({...design,count:target(design.key)})).filter(({sites,count})=>sites.length<count)
   const largeOrder = ruralModels?.filter(key=>large.some(design=>design.key===key))
   const count = large.reduce((sum,design)=>sum+design.count-design.sites.length,0)
-  const compactCount = target('houses')-result.houses.length+target('houses2')-result.houses2.length
+  const compactCount = Object.values(houseSites).reduce((sum,{key})=>sum+target(key)-result[key].length,0)
   const requestedArea = count*40**2+compactCount*12**2
   // Large rings use more space between lots. Keep that space for houses
   // when the requested mix is already close to the available dry land.
@@ -163,7 +164,7 @@ export function buildingLots(heights,levels,config,random) {
     let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...schools,...prisons]
+    const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...pubs,...schools,...prisons]
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
@@ -196,7 +197,7 @@ export function buildingLots(heights,levels,config,random) {
     }
     const scattered = choices.slice(previews.length).sort((a,b)=>a.score-b.score)
     function addHouse({x,z,y,turn,yaw,ruralCluster,type}) {
-      // Allocate scarce lots in proportion to the two requested counts.
+      // Allocate scarce lots in proportion to the requested counts.
       const available = compact.filter(([,d])=>result[d.key].length<target(d.key))
       if (!available.length) return false
       const requested = compactOrder ? available.find(([,d])=>d.key===compactOrder[placed]) :
