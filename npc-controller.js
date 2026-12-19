@@ -117,7 +117,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   const {activity,bindings}=actor.activity,step=activity.steps[actor.stepIndex]
   const result=actions[step.action].run({island,actor,step,bindings,memory:actor.actionState})
   if(result==='running') return
-  if(result!=='done') {finish(actor,false);return}
+  if(result!=='done') {if(actor.work) island.releaseWork(actor);finish(actor,false);return}
   if(++actor.stepIndex===activity.steps.length) finish(actor,true)
   else beginStep(actor)
 }
@@ -130,7 +130,8 @@ export function npcSnapshots(actors) {
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
       ...(actor.scheduleNext?{scheduleNext:actor.scheduleNext}:{}),
-      ...(actor.action==='waitUntil'?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
+      ...(actor.work?{work:actor.work}:{}),
+      ...(['waitUntil','doWork'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })
 }

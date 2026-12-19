@@ -83,14 +83,14 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
   view.syncDoors(snapshot.openDoors)
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set([...dormantOccupied,...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
+  occupiedSeats=new Set([...dormantOccupied,...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
   npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcDemo?.id)
@@ -101,7 +101,10 @@ function update(snapshot,id) {
   p.id = id
   const changed = vehicleId!==p.vehicleId
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
-  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point})
+  const workChanged=!!p.working!==!!work
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,working:work})
+  if(work) {p.yaw=yaw;p.pitch=pitch}
+  if(workChanged) {motion.reset(p);gait=locomotion()}
   if(seatChanged) {
     if(seated||lying) p.yaw=(seated??lying).yaw
     if(lying) p.pitch=1.2
@@ -145,6 +148,7 @@ function offline(full) {
 canvas.onclick = () => {
   if (p && !overhead) {
     if(document.pointerLockElement) {
+      if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
       if(p.vehicleId || walkingView!==0 || menu.open) return
       const hit=aimedInteraction(currentWorld,p,openDoors)
@@ -152,7 +156,7 @@ canvas.onclick = () => {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.actions.includes('sleep')?'sleep':slot.pose==='lying'?'lieDown':'sit'
+        const action=slot.jobRole?'work':object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.actions.includes('sleep')?'sleep':slot.pose==='lying'?'lieDown':'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -170,7 +174,7 @@ document.onpointerlockchange = () => {
 document.onpointerlockerror = () => hint.textContent = 'Mouse capture failed · Click again to retry'
 window.onblur = reset
 document.onmousemove = event => {
-  if (!p || !document.pointerLockElement || overhead) return
+  if (!p || !document.pointerLockElement || overhead || p.working) return
   p.yaw -= event.movementX*options.sensitivity*.00002
   p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
@@ -240,11 +244,12 @@ function frame() {
   const prompt=$('#action-hint')
   let actionText=''
   if(document.pointerLockElement && !overhead && !p.vehicleId) {
-    if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
+    if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click, F or move to stop'
+    else if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
     else if(p.seated) actionText='Click or move · Stand up'
     else if(walkingView===0) {
       const hit=aimedInteraction(currentWorld,p,openDoors)
-      if(hit) actionText=hit.object.model==='lightSwitch' ?
+      if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
         (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.actions.includes('sleep')?'Click · Sleep':hit.slot.pose==='lying'?'Click · Lie down':'Click · Sit')
     }

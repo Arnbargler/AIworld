@@ -26,6 +26,28 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Shared job stations and medical rounds (v51)
+
+All 32 existing job capacities map to distinct installed-object interaction
+slots: hospital reception, doctor/nurse carts (one medical worker per ward
+floor), six ward beds, police counter and two office chairs, two pub bar
+positions, restaurant register, two classroom boards and ten student chairs,
+prison checkpoint and three existing yard floodlight posts. No geometry or
+new roles were added. The station is keyed by building, role and slot index.
+The server reserves it before an NPC commutes, and waits at home if occupied.
+
+Player first-person left-click on the work slot uses the same routine, with
+a free slot required; click again, F or movement cancels. Medical work repeats
+cart-to-cart rounds through both ward doors on the assigned floor, pausing
+at each cart. Other roles occupy their standing/sitting/lying station until
+shift end or player cancellation. Hospital stairs are linked to the existing
+collision-checked indoor grid via the authored stair path. All job routes
+are tested forward and backward, with shared reservation and pose tests.
+The active population cap remains six. Actual job-specific actions (e.g.
+medical treatment or operating a register), pay, crowd avoidance and general
+path recovery are not implemented. Live Colossus/browser validation is
+outstanding.
+
 ## Generate categories
 
 Generator v50 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.

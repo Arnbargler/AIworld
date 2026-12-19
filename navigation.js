@@ -5,6 +5,8 @@ import { localPoint,siteAt,siteBlocked,walkingHeight,doorId,siteInteractions } f
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
 import { bungalow,bungalowPlan } from './client/assets/buildings/bungalow.js'
+import { hospitalStairRoutes } from './client/assets/buildings/hospital.js'
+import { prison,prisonLift } from './client/assets/buildings/prison.js'
 import { mediumHouse1StairRoute } from './client/assets/buildings/medium-house1.js'
 import { pub,pubPlan } from './client/assets/buildings/pub.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
@@ -113,16 +115,17 @@ function indoor(type,level,start,end) {
   const key=JSON.stringify([type,level,...start.map(v=>Math.round(v*1e6)),...end.map(v=>Math.round(v*1e6))])
   if(localCache.has(key)) return localCache.get(key)
   const apt=type==='apartments1',site={type,id:0,x:0,y:0,z:0,turn:0}
-  const design=lowRiseDesigns[type],plan=design?.plan??bungalowPlan
-  const y=apt?slab+level*rise:design?.storeys?.floorY(level*plan.height+.0625)??.0625
-  const hinges=apt?apartmentDoors:design?.model.doors??bungalow.doors
+  const jail=type==='prison',design=lowRiseDesigns[type],plan=jail?{width:32,depth:24}:design?.plan??bungalowPlan
+  const y=jail?prisonLift:apt?slab+level*rise:design?.storeys?.floorY(level*plan.height+.0625)??.0625
+  const hinges=jail?prison.doors:apt?apartmentDoors:design?.model.doors??bungalow.doors
   const open=new Set(hinges.map((_,i)=>doorId(site,i)))
   const X=apt?halfWidth:plan.width/2,Z=apt?halfDepth:plan.depth/2
   const check=([x,z])=>{
     if(Math.abs(x)>X-.02||Math.abs(z)>Z+1.2) return null
+    if((jail&&Math.abs(z)>Z)||design?.storeys?.contains?.(x,z,y)===false) return null
     if(z>Z&&Math.abs(x-(hinges[0].x+hinges[0].width/2))>.65) return null
     if(apt&&Math.abs(x)<core&&z<0 || design?.storeys?.isStair?.(x,z)) return null
-    return siteBlocked(site,x,z,y,open,radius+.025)||siteBlocked(site,x,z,y,undefined,radius+.025)?null:y
+    return siteBlocked(site,x,z,y,open,radius+.025)||siteBlocked(site,x,z,y,undefined,radius+.025)?null:jail?walkingHeight(site,x,z,y):y
   }
   let points=gridRoute(start,end,{bounds:[-X,-Z,X,Z+1.2],spacing:.25,check,straight:true})
   // Shortcut only within the same storey; never across door actions or stairs.
@@ -342,18 +345,104 @@ export function planPubTrip(world,residents=residentHomes(world)) {
       pubSite:{x:pub.x,y:pub.y,z:pub.z,id:pub.id},seat:entry.seat})
   }
 }
-// A bounded first slice: a commute to an assigned building's lobby, or
-// a short outdoor walk. Real job tasks are a separate future mechanic.
-function workEntry(site) {
-  const design=lowRiseDesigns[site.type],door=design?.model.doors[0]
-  if(!door||door.turn||door.slide) return
-  const x=door.x+door.width/2,z=door.z
-  const route=[worldPoint(site,x,0,z+1.2),worldPoint(site,x,.0625,z+.85)]
-  if(!throughDoor(route,site,0,x,z-.85,.0625)) return
-  for(const [dx,dz] of [[0,-2],[-1.5,-2],[1.5,-2],[0,-1.6]]) {
-    const points=indoor(site.type,0,[x,z-.85],[x+dx,z+dz])
-    if(points) {appendPath(route,site,points,.0625);return route}
+// Indoor workplace routes use a small graph of real door approaches and
+// authored stair flights, with collision-checked same-floor A* connectors.
+// Closed doors are never treated as empty space in a connector.
+const workFloor=(site,y)=>lowRiseDesigns[site.type]?.storeys?.levelAt(y-site.y)??0
+const workY=(site,x,z,level)=>site.type==='prison'?walkingHeight(site,x,z,prisonLift):
+  lowRiseDesigns[site.type]?.storeys?.floorY(level*lowRiseDesigns[site.type].plan.height+.0625)??.0625
+const workPoint=(site,point)=>({x:point[0],y:point[1],z:point[2]})
+const reverseRoute=route=>[...route].reverse().map((p,i)=>{
+  const q={...p};delete q.door
+  if(i&&route[route.length-i].door!==undefined) q.door=route[route.length-i].door
+  return q
+})
+const lengthOf=route=>route.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-route[i].x,p.y-route[i].y,p.z-route[i].z),0)
+
+export function workplaceRoute(site,start,end) {
+  const type=site.type,design=lowRiseDesigns[type],doors=design?.model.doors??(type==='prison'?prison.doors:[])
+  const nodes=[start,end],edges=new Map()
+  const link=(i,j,route)=>{edges.set(i+':'+j,route);edges.set(j+':'+i,reverseRoute(route))}
+  // Only interior doors; exterior openings are handled by the entry provider.
+  const indices=type==='hospital'?[1,2,4,5,6,7,8,9]:type==='policeStation'?[1]:[]
+  for(const i of indices) {
+    const d=doors[i],y=d.floorY??.0625
+    const c=Math.cos((d.turn??0)*Math.PI/2),s=Math.sin((d.turn??0)*Math.PI/2)
+    const portal=side=>worldPoint(site,d.x+c*d.width/2+s*side*.85,y,d.z-s*d.width/2+c*side*.85)
+    const p=portal(-1),q=portal(1),a=localPoint(site,p.x,p.z),b=localPoint(site,q.x,q.z)
+    if(!segment([a.x,a.z],[b.x,b.z],([x,z])=>siteBlocked(site,x,z,y,new Set([doorId(site,i)]),radius+.035)?null:y)) continue
+    const n=nodes.length;nodes.push(p,q);link(n,n+1,[p,{...q,door:doorId(site,i)}])
   }
+  if(type==='hospital') for(const flight of hospitalStairRoutes) {
+    const path=flight.map(([x,y,z])=>({...worldPoint(site,x,y,z),stair:true}))
+    const n=nodes.length;nodes.push(path[0],path.at(-1));link(n,n+1,path)
+  }
+  const connector=(a,b)=>{
+    const p=nodes[a],q=nodes[b],level=workFloor(site,p.y)
+    if(level!==workFloor(site,q.y)) return
+    const u=localPoint(site,p.x,p.z),v=localPoint(site,q.x,q.z)
+    const points=indoor(type,level,[u.x,u.z],[v.x,v.z])
+    if(points) return points.map(([x,z])=>worldPoint(site,x,workY(site,x,z,level),z))
+  }
+  // Try direct path first; most shops/classrooms need no portal graph.
+  const direct=connector(0,1)
+  if(direct) return direct
+  const cost=new Map([[0,0]]),previous=new Map(),visited=new Set()
+  while(true) {
+    const candidate=[...cost].filter(([n])=>!visited.has(n)).sort((a,b)=>a[1]-b[1])[0]
+    if(!candidate) return
+    const [i,d]=candidate
+    if(i===1) {
+      const chunks=[]
+      for(let n=1;n!==0;) {const step=previous.get(n);chunks.unshift(step.route);n=step.from}
+      return chunks.flatMap((route,j)=>j?route.slice(1):route)
+    }
+    visited.add(i)
+    for(let j=0;j<nodes.length;j++) {
+      if(i===j||visited.has(j)) continue
+      const id=i+':'+j
+      if(!edges.has(id)) {const path=connector(i,j);if(path)link(i,j,path);else edges.set(id,null)}
+      const route=edges.get(id)
+      if(!route) continue
+      const distance=d+lengthOf(route)
+      if(distance>=(cost.get(j)??Infinity)) continue
+      cost.set(j,distance);previous.set(j,{from:i,route})
+    }
+  }
+}
+
+const workPlans=new WeakMap()
+export function workplaceStation(site,role,index) {
+  if(!workPlans.has(site)) workPlans.set(site,new Map())
+  const cache=workPlans.get(site),key=role+':'+index
+  if(cache.has(key)) return cache.get(key)
+  const objects=siteInteractions(site),object=objects.find(o=>o.slots.some(s=>s.jobRole===role&&s.jobIndex===index))
+  const slot=object?.slots.find(s=>s.jobRole===role&&s.jobIndex===index)
+  const door=site.type==='prison'?prison.doors[0]:lowRiseDesigns[site.type]?.model.doors[0]
+  if(!slot||!door||door.turn) return
+  const x=door.x+door.width/2,z=door.z,y=site.type==='prison'?prisonLift:.0625
+  const outside=worldPoint(site,x,0,z+1.2),inside=worldPoint(site,x,y,z-.85)
+  const before=worldPoint(site,x,site.type==='prison'?0:y,z+.85)
+  const open=new Set([doorId(site,0)])
+  if(!segment([x,z+.85],[x,z-.85],([u,v])=>siteBlocked(site,u,v,y,open,radius+.05)?null:y)) return
+  for(const approach of slot.approaches) {
+    const point=workPoint(site,approach),path=workplaceRoute(site,inside,point)
+    if(!path) continue
+    const entry=[outside,before,{...inside,door:doorId(site,0)},...path.slice(1)]
+    let round,roundAnchor
+    if(slot.roundTo) {
+      const target=objects.find(o=>o.id===site.type+'/'+site.id+'/'+slot.roundTo)
+      for(const p of target?.slots[0].approaches??[]) {
+        const route=workplaceRoute(site,point,workPoint(site,p))
+        if(route&&route.length>1) {round=route;roundAnchor=target.slots[0].anchor;break}
+      }
+      if(!round) continue
+    }
+    const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,
+      anchor:slot.anchor,facing:slot.facing,entry,...(round?{round,roundAnchor}:{})}
+    cache.set(key,station);return station
+  }
+  cache.set(key,null)
 }
 export const activeResidentLimit=6
 export function planResidentRoutines(world,residents=residentHomes(world)) {
@@ -374,9 +463,10 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     if(!exit) continue
     const job=jobs.get(resident.record.job?.id),work=job&&sites.get(job.building)
     if(work&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)<160) {
-      const entry=workEntry(work),same=resident.site.village!==undefined&&resident.site.village===work.village
+      const station=workplaceStation(work,job.role,resident.record.job.slot),entry=station?.entry
+      const same=resident.site.village!==undefined&&resident.site.village===work.village
       const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
-      if(outside) {add(planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',{role:job.role}),resident);continue}
+      if(outside) {add(planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',{role:job.role,station}),resident);continue}
     }
     const start=exit.at(-1),{check}=outdoorQueries(world)
     let walk

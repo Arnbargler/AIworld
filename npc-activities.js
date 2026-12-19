@@ -2,7 +2,7 @@
 // not an executable activity. A provider supplies route and time bindings.
 const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
   {action:'walkRoute',route:'trip',direction:1,label:destination},
-  {action:'waitUntil',until:'untilMinute',label:label==='Attend assigned job'?'At assigned workplace':'Outside'},
+  {action:'waitUntil',until:'untilMinute',label:'Outside'},
   {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
 ]})
 export const npcActivities = {
@@ -19,7 +19,14 @@ export const npcActivities = {
   },
   visitRestaurant:{label:'Visit restaurant'},
   goForWalk:outing('Go for a walk','Walking outside'),
-  workShift:outing('Attend assigned job','Walking to work'),
+  workShift:{
+    label:'Attend assigned job',completionLabel:'At home',steps:[
+      {action:'claimWork',station:'station',until:'untilMinute',label:'Reserving workplace'},
+      {action:'walkRoute',route:'trip',direction:1,label:'Walking to work'},
+      {action:'doWork',station:'station',until:'untilMinute',label:'At assigned workplace'},
+      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
+    ]
+  },
   sleepAtHome:{
     label:'Sleep at home',completionLabel:'At home',
     steps:[
@@ -39,7 +46,7 @@ export const npcActivities = {
 // outing and sleep activities; the scheduler chooses when each is eligible.
 export function routineOpportunity(plan) {
   return {activity:plan.activity??'visitPub',scheduled:true,bindings:{trip:plan.route,pubSeat:plan.seat,
-    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light}}
+    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station}}
 }
 
 export function residentOpportunities(plan) {

@@ -149,7 +149,8 @@ adjacent wall. A blocked exit is rechecked rather than bypassed. This uses
 a simple shared supine pose, not a timed sleep simulation or clock skip.
 NPC behaviour definitions can use `useObject` with `verb:'sleep'` or
 `verb:'lieDown'`, followed by a wait and `getUp`, after routing to the
-bed. There is no automatic bedtime schedule yet.
+bed. Active residents now follow a clock-based bedtime schedule. Hospital beds with
+job slots instead offer the Patient role to a player.
 
 
 In first person, capture the pointer, approach a switch or seat and aim the crosshair at
@@ -195,8 +196,8 @@ its living-room, kitchen and bathroom fixtures as well as its window and patio-d
 Shared lobby, stairwell and entrance lighting remains on; the former building-wide
 switch is removed. Switchable fixtures start on, including daytime; window glow still
 fades with dusk. Hospital and police fixtures remain powered at all times. School,
-furniture store, prison and street lighting retain their previous automatic dusk behavior. No schedules or automatic
-closing/sleep routines are implemented yet. The first player to act does not gain ownership
+furniture store, prison and street lighting retain their previous automatic dusk behavior. Active residents operate their home lights at bedtime and wake-up; automatic
+business closing is not implemented yet. The first player to act does not gain ownership
 or special permissions; those rules belong to a future simulation.
 
 Apartment switch objects carry `unit` (101–502) and `residenceId` (for example,
@@ -213,8 +214,34 @@ light and light through genuine openings can still illuminate a switched-off roo
 
 Objects are derived on demand from the same world/site definitions and modules. The interaction catalogue does not duplicate objects in the island JSON. The working
 switch adds three box parts per circuit; snapshots carry only off-circuit IDs,
-active seats and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so a future
+active seats, reserved work slots and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so a future
 unified executor can use existing door state instead of creating parallel door state.
+
+## Job stations
+
+Use the existing interaction **slot** as the workstation. Work metadata belongs
+to the installed building object, not every copy of its furniture model. Add
+placements in `client/assets/buildings/job-stations.js` via `attachJobStations`,
+which runs before the local-to-world transform. Each role and zero-based
+`jobIndex` must match exactly one capacity slot in population.js. Add the
+`work` action and `jobRole` / `jobIndex` to an existing seated or lying slot
+when appropriate. For standing jobs add a distinct slot with an aimable
+`anchor`, collision-clear `approaches`, normalized `facing` and
+`pose:'standing'`. Coordinates are local metres; the anchor is what the player
+aims at, the approach is where the actor stands. For beds use the foot exit.
+An optional `roundTo` points to another installed object's local ID (e.g.
+the second ward's medical cart); navigation resolves its approach as a
+rounds destination. For new building types add any portal/stair connectors
+required by `workplaceRoute` and verify the commute in both directions.
+
+NPCs reserve the slot before walking to it; players can aim at a free slot and
+left-click **Work as [role]**. Both use the same authoritative reservation and
+work routine. A seat/bed used for work is also unavailable to ordinary sit/lie
+actions. Click, F, movement or disconnection releases player work; NPC release
+happens at shift end. A player taking a reserved NPC's job is rejected. Do not
+put work metadata on showroom copies of furniture or invent new furniture mesh
+parts solely for station logic. Test both aim and the complete route, including
+door and stair transitions, work pose, release and return.
 
 ## Validation
 

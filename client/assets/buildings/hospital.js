@@ -89,6 +89,8 @@ for (let level=1;level<hospitalLevels;level++) {
 const stairs = stairStack({halfWidth:coreHalf,run,depth:stairDepth,rise:hospitalRise,steps:10,
   color:'concrete',rail:'steel'},hospitalLevels-1)
 
+export const hospitalStairRoutes=stairs.routes.map(route=>route.map(([x,y,z])=>[x+coreX,y+lift,z+stairFront]))
+
 export const hospital = assembly()
 hospital.add(ground,0,0,0,'ground')
 for (let level=1;level<hospitalLevels;level++) {

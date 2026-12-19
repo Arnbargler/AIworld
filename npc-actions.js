@@ -194,6 +194,62 @@ export const npcActions = {
       return 'running'
     }
   },
+  claimWork:{
+    ready:(step,bindings)=>slot(bound(bindings,step.station))&&Number.isFinite(bound(bindings,step.until)),
+    run({island,actor,step,bindings,memory}) {
+      if(scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'failed'
+      if(delayed(memory)) return 'running'
+      return island.reserveWork(actor,bound(bindings,step.station))?'done':delay(actor,memory,'Work station occupied')
+    }
+  },
+  doWork:{
+    // This same routine drives an NPC shift and a player's voluntary job.
+    // The NPC has an absolute clock deadline; the player works until cancel.
+    ready:(step,bindings)=>slot(bound(bindings,step.station))&&point(bound(bindings,step.station)?.point)&&
+      (!step.until||Number.isFinite(bound(bindings,step.until))),
+    run(context) {
+      const {island,actor,step,bindings,memory}=context,station=bound(bindings,step.station)
+      if(!actor.work) return 'failed'
+      const expired=step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)
+      const face=anchor=>{
+        actor.p.yaw=Math.atan2(actor.p.x-anchor[0],actor.p.z-anchor[2])
+        actor.p.pitch=0
+      }
+      const status=value=>{actor.state=value;actor.work.state=value}
+      if(!memory.phase) {
+        if(expired) return island.releaseWork(actor)?'done':'running'
+        if(delayed(memory)) return 'running'
+        if(station.pose!=='standing') {
+          if(!island.performAction(actor.id,station.pose==='seated'?'sit':'lieDown',station.target,station.slot))
+            return delay(actor,memory,'Waiting for work position')
+        } else face(station.anchor)
+        memory.phase='base'
+        memory.pause=secondsToTicks(8)
+      }
+      if(memory.phase==='base') {
+        status('At assigned workplace')
+        if(expired) return island.releaseWork(actor)?'done':'running'
+        if(!station.round||--memory.pause>0) return 'running'
+        memory.phase='out';memory.walk={}
+      }
+      if(memory.phase==='out'||memory.phase==='back') {
+        const outgoing=memory.phase==='out'
+        status('Making rounds')
+        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:outgoing?1:-1,label:'Making rounds'},
+          bindings:{round:station.round},memory:memory.walk})
+        if(result!=='done') return result
+        face(outgoing?station.roundAnchor:station.anchor)
+        memory.phase=outgoing?'ward':'base'
+        memory.pause=secondsToTicks(8)
+        return 'running'
+      }
+      if(memory.phase==='ward') {
+        status('Checking ward')
+        if(expired||--memory.pause<=0) {memory.phase='back';memory.walk={}}
+      }
+      return 'running'
+    }
+  },
   setDoor:{
     ready:(step,bindings)=>['string','number'].includes(typeof bound(bindings,step.door))&&typeof step.open==='boolean',
     run({island,actor,step,bindings}) {

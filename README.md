@@ -89,8 +89,11 @@ and turn the lights back on. Late arrivals still finish at the scheduled time,
 and a full pub is abandoned at the end of the visit window. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
-Workplace visits are still lobby attendance, not job-specific tasks; walk and
-pub routes remain limited to the available provider. Other housed residents
+Workers reserve distinct furniture interaction slots before commuting. Receptionists,
+bartenders, counter workers, teachers and guards stand at their stations; officers
+and students sit at their desks, patients lie in their assigned hospital beds.
+Doctors and nurses repeatedly walk between the two ward crash carts on their
+assigned floor, opening doors as needed. Other housed residents
 have timetables but remain dormant sleepers for now.
 
 Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
@@ -100,10 +103,22 @@ e.g. `Village 1 · Apartments 1 #1 · Unit 502`, not street names.
 
 The server owns movement and interactions, using 0.35 m local A* grids,
 authored stairs and doors and an outdoor path grid. The route provider supports
-all residential designs and reachable pub/workplace entrances; general indoor
+all residential designs, reachable pub seats and job stations, including hospital
+stairs and ward doors; general-purpose indoor
 navigation, crowd avoidance, full-population activation and dynamic replanning are
 future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
+
+### Try a job as a player
+
+In first person, approach a vacant work station and aim at its furniture until
+**Click · Work as [role]** appears. Left-click to walk to the station and adopt
+its standing, sitting or lying pose. At a doctor's or nurse's primary cart the
+same autonomous ward rounds used by NPCs run until you stop. Click again, press
+**F**, or move/jump to resume normal control. Occupied (including reserved)
+stations cannot be taken; NPCs wait at home for a vacant assigned station until
+the end of their shift. There is no payment, treatment or other job-specific
+simulation yet.
 
 ## Flying the gyrocopter
 

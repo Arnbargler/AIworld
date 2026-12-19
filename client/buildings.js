@@ -6,6 +6,7 @@ import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions,
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
 import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked } from './assets/buildings/residential-beds.js'
+import { attachJobStations } from './assets/buildings/job-stations.js'
 import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
 
 const cos = [1,0,-1,0], sin = [0,1,0,-1]
@@ -241,7 +242,7 @@ export function siteInteractions(site) {
   const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
     .map(o=>type==='apartments1' && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
       residenceId:apartmentResidenceId(site,o.circuitUnit)}:o)
-  const objects=[...installed,...homeBedInteractions(site),
+  const objects=[...attachJobStations(type,installed),...homeBedInteractions(site),
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
   const siteId=type+'/'+site.id

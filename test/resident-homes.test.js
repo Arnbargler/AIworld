@@ -105,14 +105,14 @@ test('six home-based residents follow world-clock outings, switches and overnigh
     for(const [j,a] of actors.entries()) {
       const s=a.record.schedule,{bed}=a.opportunities[0].bindings
       const {foot}=byId.get(a.id)
-      if(a.activityId===a.opportunities[0].activity&&a.action==='walkRoute'&&a.stepIndex===0&&
+      if(a.activityId===a.opportunities[0].activity&&['walkRoute','claimWork'].includes(a.action)&&
           before[j].activity!==a.activityId) {
         assert.ok(clock.local>=window(a).depart&&clock.local<window(a).end)
         const key=a.id+':'+clock.day
         assert.ok(!visited.has(key),'no repeat in same dawn-based day')
         visited.set(key,clock.absolute)
       }
-      if(before[j].action==='waitUntil'&&a.action!=='waitUntil'&&before[j].activity===a.opportunities[0].activity) {
+      if(['waitUntil','doWork'].includes(before[j].action)&&before[j].action!==a.action&&before[j].activity===a.opportunities[0].activity) {
         assert.ok(clock.local>=window(a).end)
         left.set(a.id+':'+clock.day,clock.absolute)
       }
@@ -150,7 +150,7 @@ test('six home-based residents follow world-clock outings, switches and overnigh
   // Movement and interaction ticks are never accelerated.
   const end=(cycleSeconds+daySeconds+350-daySeconds)*1000
   while(now<end) {
-    if(actors.every(a=>a.action==='waitUntil'||!a.activity)) now+=1000
+    if(actors.every(a=>a.action==='waitUntil'||(a.action==='doWork'&&!a.opportunities[0].bindings.station?.round)||!a.activity)) now+=1000
     update()
   }
   assert.ok(actors.every(a=>visited.has(a.id+':2')),actors.map(a=>a.state).join(', '))
@@ -177,8 +177,10 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   for(let n=0;n<120;n++) step()
   assert.equal(a.state,'At home')
   setMinute(shift.depart)
-  for(let n=0;n<120*120&&a.action!=='waitUntil';n++) step()
+  for(let n=0;n<120*120&&a.state!=='At assigned workplace';n++) step()
   assert.equal(a.state,'At assigned workplace')
+  step() // enter the work pose and face the counter
+  assert.equal(a.work.state,'At assigned workplace')
   const entered={...a.p},atWork=island.worldTime()
   island.leave(player)
   now+=3600000

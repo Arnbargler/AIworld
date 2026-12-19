@@ -23,11 +23,11 @@ function availableApproaches(site,p,slot,openDoors) {
   }).sort((a,b)=>Math.hypot(a[0]-p.x,a[2]-p.z)-Math.hypot(b[0]-p.x,b[2]-p.z))
 }
 function* usableTargets(world,p,openDoors) {
-  if(p.vehicleId || !p.grounded || p.seated || p.lying) return
+  if(p.vehicleId || !p.grounded || p.seated || p.lying || p.working) return
   const site=siteAt(world,p.x,p.z)
   if(!site) return
   for(const object of objects(site)) for(const slot of object.slots) {
-    if(object.model!=='lightSwitch' && !slot.actions.includes('sit') && slot.pose!=='lying') continue
+    if(object.model!=='lightSwitch' && !slot.actions.includes('sit') && slot.pose!=='lying' && !slot.jobRole) continue
     if(slot.pose==='lying' && (!slot.exit || !clearApproach(site,slot.exit,openDoors))) continue
     const [x,,z]=slot.anchor
     const range=object.model==='lightSwitch'?1.25:1.8

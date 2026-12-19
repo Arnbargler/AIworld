@@ -1,6 +1,7 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
-import { planResidentRoutines } from './navigation.js'
+import { planResidentRoutines,workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots } from './npc-controller.js'
+import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
 import { residentHomes } from './resident-homes.js'
 import { Fleet } from './vehicles.js'
@@ -108,7 +109,7 @@ export class Island {
         }
       }
     }
-    this.members.set(id,{p,keys:new Set(),jump:false,age:0})
+    this.members.set(id,{id,p,keys:new Set(),jump:false,age:0})
   }
 
   command(id,msg) {
@@ -121,6 +122,7 @@ export class Island {
       return
     }
     if (this.world && msg.type==='action') {
+      if(member.manualWork) return msg.action==='stopWork'||msg.action==='standUp'||msg.action==='getUp'?this.stopManualWork(member):false
       if (msg.action==='standUp' || msg.action==='getUp') return this.standUp(member)
       if(member.p.vehicleId || !member.p.grounded || member.p.seated || member.p.lying) return
       const target=aimedInteraction(this.world,member.p,this.openDoors)
@@ -128,6 +130,7 @@ export class Island {
       return this.performAction(id,msg.action,msg.target,msg.slot)
     }
     if (this.world && msg.type==='interact') {
+      if(member.manualWork) return this.stopManualWork(member)
       if(member.p.seated || member.p.lying) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
       if (!target) return this.fleet.interact(id,member)
@@ -135,6 +138,10 @@ export class Island {
     }
     if (!this.world || msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
       || !Array.isArray(msg.keys) || msg.keys.length>codes.size || !msg.keys.every(k=>codes.has(k))) return
+    if(member.manualWork) {
+      if(msg.jump||msg.keys.some(k=>['KeyW','KeyA','KeyS','KeyD'].includes(k))) this.stopManualWork(member)
+      if(member.manualWork) return
+    }
     member.keys = new Set(msg.keys)
     member.jump ||= msg.jump===true
     member.p.yaw = msg.yaw%(2*Math.PI)
@@ -158,7 +165,67 @@ export class Island {
     return true
   }
 
-  seatOccupied(target,slot) { return this.dormantBeds?.has(target+'/'+slot) || this.actors().some(m=>m.seat?.id===target && m.seat.slot===slot) }
+  seatOccupied(target,slot,except) {
+    return this.dormantBeds?.has(target+'/'+slot) || this.actors().some(m=>m!==except&&
+      (m.seat?.id===target&&m.seat.slot===slot||m.work?.target===target&&m.work.slot===slot))
+  }
+
+  reserveWork(member,station) {
+    if(member.work) return member.work.target===station.target&&member.work.slot===station.slot
+    if(this.seatOccupied(station.target,station.slot)||member.p.seated||member.p.lying||member.p.vehicleId) return false
+    member.work={target:station.target,slot:station.slot,role:station.role,state:'Heading to work station'}
+    return true
+  }
+
+  releaseWork(member) {
+    if(member.seat&&!this.standUp(member)) return false
+    member.work=null
+    return true
+  }
+
+  startManualWork(member,target) {
+    const {site,slot,object}=target
+    let station=workplaceStation(site,slot.jobRole,slot.jobIndex)
+    if(!station||station.target!==object.id||station.slot!==slot.id) return false
+    const p=member.p
+    // Seated jobs can be entered from either validated approach to the same seat.
+    if(station.pose!=='standing') {
+      const [x,y,z]=target.approaches[0]
+      station={...station,point:{x,y,z}}
+    }
+    const point=station.point
+    const same=Math.hypot(p.x-point.x,p.z-point.z)<1e-5&&Math.abs(p.y-point.y)<.2
+    // The validated interaction approach is usually already the station.
+    // Use the same walk collision for any short approach instead of snapping.
+    const near=target.approaches.some(([x,y,z])=>Math.hypot(x-point.x,z-point.z)<1e-5&&Math.abs(y-point.y)<.2)
+    const route=same?null:near?[{x:p.x,y:p.y,z:p.z},point]:
+      localWalkRoute(this.world,p,point,this.openDoors)
+    if(!same&&!route?.length) return false
+    if(!this.reserveWork(member,station)) return false
+    member.manualWork={station,route:same?null:near?route:[{x:p.x,y:p.y,z:p.z},...route],memory:{},phase:same?'job':'approach'}
+    member.keys.clear();member.jump=false
+    return true
+  }
+
+  stopManualWork(member) {
+    if(!this.releaseWork(member)) return false
+    member.manualWork=null
+    member.keys.clear();member.jump=false
+    return true
+  }
+
+  advanceManualWork(member) {
+    const job=member.manualWork
+    const context={island:this,actor:member,memory:job.memory}
+    const result=job.phase==='approach'?
+      npcActions.walkRoute.run({...context,step:{route:'trip',direction:1,label:'Approaching work station'},bindings:{trip:job.route}}):
+      npcActions.doWork.run({...context,step:{station:'station'},bindings:{station:job.station}})
+    if(result==='failed') this.stopManualWork(member)
+    else if(result==='done') {
+      if(job.phase==='approach') {job.phase='job';job.memory={}}
+      else this.stopManualWork(member)
+    }
+  }
 
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
@@ -174,6 +241,7 @@ export class Island {
     const target=nearbyInteraction(this.world,member.p,targetId,slotId,this.openDoors)
     if(!target || !target.slot.actions.includes(action)) return false
     const {object,slot,site,approaches}=target, p=member.p
+    if(action==='work'&&slot.jobRole&&this.members.has(id)) return this.startManualWork(member,target)
     if(object.model==='lightSwitch' && (action==='turnOn'||action==='turnOff')) {
       if(action==='turnOff') this.offLights.add(object.circuit)
       else this.offLights.delete(object.circuit)
@@ -183,7 +251,7 @@ export class Island {
       return true
     }
     const lying=slot.pose==='lying' && (action==='lieDown'||action==='sleep')
-    if((action!=='sit'&&!lying) || this.seatOccupied(object.id,slot.id)) return false
+    if(member.seat||(action!=='sit'&&!lying) || this.seatOccupied(object.id,slot.id,member)) return false
     const [x,y,z]=slot.anchor, floor=approaches[0][1]
     const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
     const exit=lying?slot.exit:approaches[0]
@@ -218,7 +286,8 @@ export class Island {
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
       if(m.point && --m.point.ticks<=0) m.point=null
-      if (!m.p.vehicleId && !m.p.seated && !m.p.lying) {
+      if(m.manualWork) this.advanceManualWork(m)
+      else if (!m.p.vehicleId && !m.p.seated && !m.p.lying) {
         const {x,z} = m.p
         step(m.p,this.world,m.keys,m.jump,this.openDoors)
         if (this.fleet.overlaps(m.p.x,m.p.y,m.p.z) && !this.fleet.overlaps(x,m.p.y,z)) {
@@ -234,16 +303,16 @@ export class Island {
 
   snapshot() {
     const players = []
-    for (const [id,{p,point}] of this.members) {
+    for (const [id,{p,point,work}] of this.members) {
       if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
-      const nearby = !p.vehicleId && !p.seated && !p.lying && this.fleet.nearby(p)
+      const nearby = !work && !p.vehicleId && !p.seated && !p.lying && this.fleet.nearby(p)
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
       // A seated player has no active door target, just like one far from a door.
-      const site = p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
+      const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
       players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
-        ...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
+        ...(work?{work}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),

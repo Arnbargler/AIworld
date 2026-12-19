@@ -27,7 +27,7 @@ yet saved to a database. Animals do not have human preferences.
 
 A resident may have interests without working mechanics; entries with no steps
 cannot be chosen. The runnable home activities are `visitPub`, `workShift`
-(attendance at an assigned workplace lobby, not actual work), `goForWalk` and
+(reserve and attend an assigned furniture work station; medical staff make rounds), `goForWalk` and
 `sleepAtHome`. Each outing follows its route, waits until the scheduled end,
 then walks home. Sleep is a separate nightly obligation: follow the switch
 route if available, turn off lights, sleep in the assigned bed until wake-up,
@@ -70,6 +70,8 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `walkRoute` | `route` binding, `direction:1` or `-1` | Walk a validated waypoint path forwards/backwards, using annotated door edges and collision |
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
 | `sit` | `seat` binding, optional `until` deadline | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full until the optional deadline |
+| `claimWork` | `station`, `until` bindings | Reserve a job slot before commuting; retry while occupied until shift ends |
+| `doWork` | `station`, optional `until` | Adopt the station pose or repeat its door-aware rounds, release at end |
 | `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
 | `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
@@ -81,7 +83,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 For `walkRoute`, waypoints are objects with `x,y,z` in world metres, optionally
 `door` for an outbound door-edge ID. The actor must initially be at the route's
 first (forward) or last (reverse) point; the action does not teleport. General
-cross-building routing beyond these authored home and destination entrances has not been added. `walkTo` uses the
+cross-building routing beyond the authored routes from homes to pub seats and job stations has not been added. `walkTo` uses the
 local same-storey grid, not a route through arbitrary buildings or stairs.
 A seat or switch binding is `{target:object.id,slot:slot.id}`. A door binding
 is its established `legacyDoorId` (some older ones are numeric).
@@ -95,9 +97,9 @@ is its established `legacyDoorId` (some older ones are numeric).
 3. Provide an **opportunity** at runtime only when the actor has the actual
    destination, path and target bindings required by that activity. The
    definition itself stays independent of the resident and world instance.
-   `routineOpportunity(plan)` binds the generated trip, bed, home point and optional switch.
+   `routineOpportunity(plan)` binds the generated trip, bed, home point, optional switch and optional job station.
    For a scheduled outing, register its window in `scheduleWindow` and set
-   `scheduled:true` on the supplied opportunity; use `waitUntil` for the deadline.
+   `scheduled:true` on the supplied opportunity; use `waitUntil` or a deadline-aware action such as `doWork` for the deadline.
 4. Test the sequence with at least two actors when it uses shared resources;
    verify completion, blocked/failed paths and regeneration. Do not introduce
    per-character branches in the controller.
@@ -213,3 +215,22 @@ preferences, weighted selection, two actors executing the same behaviour,
 light-switch and door actions, and adding a new test mechanic without editing
 the controller. `test/npc-navigation.test.js` covers the complete pub trip,
 occupied/stolen seats, late joining, waiting and regeneration.
+
+
+## Job stations and reusable work routines
+
+`workShift` composes `claimWork → walkRoute → doWork → walkRoute (reverse)`.
+The provider binds the exact station for the resident's assigned job role and
+zero-based job slot (not just the building entrance). See [interaction authoring](INTERACTIONS.md#job-stations)
+for station metadata. `workplaceStation` in navigation.js resolves a collision-
+checked entry, work pose, and optional round trip using links between real door
+approaches and authored hospital stair flights. Work stops at the clock deadline
+(or completes the current round and returns to its base first). The actor then
+releases the station and walks home. If occupied, it retries the claim at home
+once per second; it does not commute to the entrance and queue there.
+
+The player uses the same `doWork` action and reservation; omitting the deadline
+lets a player role-play until cancelling. A work state includes target, slot, role
+and current status. No special actor-specific AI or job animations are required.
+Keep actual medical treatment, payroll, general crowd navigation and a larger
+active population out of this slice.
