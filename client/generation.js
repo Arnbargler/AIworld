@@ -1,5 +1,5 @@
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
-  villageSizes, gridSpacings, settings, ruralKey, perVillageKey } from './settings.js'
+  villageSizes, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
 
 const defaults = {
   population:20,
@@ -60,6 +60,11 @@ export function generationMenu(send) {
       info.id = 'villageInfo'
       group.append(info)
     }
+    if(keys.includes('population')) {
+      const info=document.createElement('small')
+      info.id='bedInfo'
+      group.append(info)
+    }
     panel.append(group)
   }
   const buildings = document.createElement('div')
@@ -95,6 +100,11 @@ export function generationMenu(send) {
     const capacity = villageSizes.reduce((total,size)=>total+value(size.key)*size.capacity,0)
     const urban = categoryKeys.reduce((sum,key)=>sum+
       value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
+    const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
+    const beds=requestedResidentialBeds(config),balance=beds.spaces-value('population')
+    form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
+      beds.singles+' single, '+beds.doubles+' double) · '+(balance>=0?balance+' extra places':(-balance)+' short')+
+      '. Actual capacity depends on lots that fit.'
     form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require villages. Rural buildings use standalone lots.' :
       !urban ? 'Set an Urban building count to populate villages.' :
       urban+' Urban buildings requested · Space for up to '+capacity+' before terrain limits.'
@@ -180,7 +190,7 @@ export function generationMenu(send) {
       const scope = (missingUrban ? ' '+missingUrban+' Urban buildings could not fit.' : '')+
         (missingRural ? ' '+missingRural+' Rural buildings could not fit.' : '')
       let people = ''
-      if (population?.npcs.length) {
+      if (population) {
         const studentIds = new Set(population.jobs.filter(job=>job.role==='Student').map(job=>job.id))
         const patientIds = new Set(population.jobs.filter(job=>job.role==='Patient').map(job=>job.id))
         const residents=population.npcs.filter(npc=>npc.species==='human')
@@ -189,7 +199,7 @@ export function generationMenu(send) {
         const students = population.npcs.filter(npc=>studentIds.has(npc.job?.id)).length
         const patients = population.npcs.filter(npc=>patientIds.has(npc.job?.id)).length
         const employed = population.npcs.filter(npc=>npc.job).length-students-patients
-        people = ' Population: '+residents.length+' · '+housed+' housed / '+capacity+' places · '+
+        people = ' Population: '+residents.length+' · '+housed+' housed / '+capacity+' actual bed places · '+
           (residents.length-housed)+' unhoused · '+employed+' employed · '+students+' students · '+patients+' patients.'
       }
       current = {seed,config:requested,summary:summary+note+scope+people}

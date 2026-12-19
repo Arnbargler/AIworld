@@ -4,17 +4,27 @@ The **Population** slider in Generate → Shared island requests 0–1,000 human
 (default 20). Dog1 and Cat1 are separate from that count. The authoritative roster,
 home/job assignments, preferences and individual appearances live in
 `world.population.npcs`; the 20 human avatar models are just reusable mesh templates.
-The requested population is not limited by housing: residents without a free home
-slot have `home:null`. Jobs still require an assigned home in the matching district.
-Generate reports the human count and housing shortfall. Each small house has two single beds; each medium house has one double bed and capacity two. Every apartment unit has one single bed and capacity one. Bed sleep/get-up mechanics are available through the shared action executor; bed ownership and automatic NPC sleeping schedules are deferred.
+The requested population is not limited by housing: residents without an available
+bed slot have `home:null` and do not spawn until we add a shelter. Jobs require
+an assigned home in the matching district. Generate displays the requested
+sleeping places as housing sliders change and the actual count after generation.
 
-The server publishes a bounded preview `world.spawnNpcs` drawn from the existing
-roster: at most 40 humans plus the two animals, in two rows on the spawn pad.
-These are not extra residents. The client displays the same roster IDs, names and
-colours from the island JSON. Only the selected Apartment 502 ↔ Pub demo resident
-currently moves; they may come from anywhere in the roster, even outside the
-preview. Other residents outside the preview exist as data until their behaviours
-and positions are activated.
+Each small house has two single beds, each medium house has one two-place double,
+and each apartment unit has its own single. `population.residences[].beds`
+contains the actual valid sleep slots, each with `target`, `slot`, and `shared`.
+A resident's `home` holds the residence ID, its slot index, and the exact object
+and slot in `home.bed`. No two residents own the same slot and a double bed can
+be shared only by one male and one female. Unusable or nonresidential beds do
+not contribute to capacity. Deterministic assignment uses the current world seed
+and roster, not avatar model keys.
+
+`residentHomes(world)` resolves every owned slot to its foot approach and lying
+pose. The server starts up to six selected active residents standing at their
+own bed feet with staggered departures, and publishes the others as dormant
+sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
+does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
+are removed from this static list and their poses appear in shared snapshots;
+`world.npcActive` identifies them. There is no human lineup.
 
 For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation.
 
@@ -32,7 +42,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    hard-coded resident for every model. A new human model can be selected by the
    roster generator and reused by any number of residents.
 2. `residentRoster(seed,count)` generates the requested number of unique human
-   records independently of the preview. Model selection cycles through the
+   records independently of housing. Model selection cycles through the
    registered templates. The first use retains the original authored palette;
    reused models have coordinated seeded `appearance` overrides:
    `{hair,top,trim,pants,shoes}` (hex RGB integers). Skin, body proportions, joints
@@ -50,20 +60,30 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    and `gender:null` as in Dog1 and Cat1. They do not count toward the human
    population setting.
 5. `populationFor(world,roster)` in [population.js](../population.js) assigns
-   residences and jobs to the complete roster, not to the displayed preview.
-   Ordinary jobs fill before Student and Patient slots. Keep allocations based
-   on resident IDs and building slots, not models or preview positions.
-6. `previewLineup` in npc-roster.js samples actual residents and computes preview
-   `x,y,z,yaw` on the dry graded spawn pad. Use `ground` for Y and keep the
-   preview bounded so a large population does not imply a large graphics load.
-   The roaming character is resolved from the authoritative population record,
-   not from the preview. Future live spawn providers may activate residents at
-   their homes, jobs and other destinations using the same records.
+   actual residential bed slots and jobs to the complete roster. Ordinary jobs
+   fill before Student and Patient slots. Keep allocations based on resident IDs
+   and furniture/interaction IDs, not models.
+6. `resident-homes.js` resolves the home placement, using the authored foot exit
+   for standing and the bed anchor for sleeping. Add residential designs to the
+   population catalogue and make sure their sleep slots have valid exits. Extend
+   the residential route provider in `navigation.js` for routine activation.
+   `animalSpawns` in npc-roster.js places only the animals on the dry graded pad.
 
 ## Render and validate
 
-`spawnCharacters` in `client/npcs.js` poses each stationary rig once and bakes its opaque parts into one vertex-coloured mesh per NPC. Name tags are canvas sprites and contact shadows are separate. Keep this path for stationary previews. The selected moving resident is instead drawn by `roamingCharacter`, reusing the articulated rig and interpolated poses. His identity, route, door state and seat reservation are server-owned. See [the first NPC navigation handoff](HANDOFF.md#first-roaming-npc-and-readable-addresses) for the debug view and current limitations.
+`spawnCharacters` bakes the stationary animals into one opaque mesh each.
+`homeCharacters` lazily bakes nearby dormant sleeping rigs and name tags, up to
+48 within 32 m and roughly the same floor (5 m vertical range). It disposes
+meshes as the player moves away. `roamingCharacter` animates each active actor
+using the common humanoid rig and interpolated server snapshots. The initial
+routine provider activates at most one resident per residential building to
+limit shared door and lighting conflicts.
 
-- Run `npm test`. Update the roster expectations in `test/session.test.js` when the lineup changes. Tests there check the shared model keys, names and IDs. Use `test/npc-roster.test.js` for large rosters, palette determinism, preview limits and appearance consistency, `test/avatar.test.js` for rig poses and `test/population.test.js` for residence and job slots.
-- Generate **Meadow** at **4 m** spacing with **Population 40** or higher. Turn around at spawn to inspect both rows, including recoloured copies of the same avatar, scale, feet or paws, and readable name tags. Open a guest tab and verify the same character and name at the same location.
-- For a handful of new designs, use the existing body, shadow and tag paths. If a later task adds crowds of repeated stationary models, measure the draw calls around the lineup. Shared geometry per appearance and distance-limited name tags are the first candidates if those calls grow.
+- Run `npm test`; `test/resident-homes.test.js` checks the live capacity formula,
+  unique owned beds, mixed-gender double beds, static reservations and six complete
+  routine cycles with sleep, switches and valid wake-up points.
+- Generate **Meadow** on a **4 m** grid with several residential buildings and a pub.
+  Inspect homes, verify **N** shows active residents and **M** shows the primary
+  route, then join from another tab and check the same names, poses and doors.
+- Profile baked and animated resident draw calls in the Perf panel before
+  increasing the active cap. Check sleep poses in the live browser.

@@ -1,7 +1,8 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
-import { planPubTrip } from './navigation.js'
+import { planResidentRoutines } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots } from './npc-controller.js'
-import { pubOpportunity } from './npc-activities.js'
+import { routineOpportunity } from './npc-activities.js'
+import { residentHomes } from './resident-homes.js'
 import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
@@ -39,15 +40,23 @@ export class Island {
     this.openDoors.clear()
     this.offLights.clear()
     this.world = world
-    const demo=planPubTrip(world)
+    const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
     this.npcActors.clear()
-    if(demo) {
-      world.npcDemo=demo
-      const record=world.population.npcs.find(n=>n.id===demo.id)
-      const [start,next]=demo.route
+    // Preserve the existing debug overlay on the first route; the rest of
+    // the active actors share the same generic controller and snapshots.
+    world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
+      destinationAddress:plan.destinationAddress,role:plan.role}))
+    if(plans.length) world.npcDemo=plans[0]
+    for(const [i,plan] of plans.entries()) {
+      const record=world.population.npcs.find(n=>n.id===plan.id)
+      const [start,next]=plan.route
       const yaw=Math.atan2(start.x-next.x,start.z-next.z)
-      this.npcActors.set(record.id,createNpcActor(record,{...start,yaw},[pubOpportunity(demo)],world.seed))
+      const actor=createNpcActor(record,{...start,yaw},[routineOpportunity(plan)],world.seed)
+      actor.cooldown=i*180 // Stagger departures without changing their homes.
+      this.npcActors.set(record.id,actor)
     }
+    world.spawnNpcs=world.spawnNpcs.filter(n=>!this.npcActors.has(n.npcId))
+    this.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
     this.fleet = new Fleet(world,this.openDoors)
     this.revision++
     this.json = JSON.stringify({...world,revision:this.revision})
@@ -150,7 +159,7 @@ export class Island {
     return true
   }
 
-  seatOccupied(target,slot) { return this.actors().some(m=>m.seat?.id===target && m.seat.slot===slot) }
+  seatOccupied(target,slot) { return this.dormantBeds?.has(target+'/'+slot) || this.actors().some(m=>m.seat?.id===target && m.seat.slot===slot) }
 
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {

@@ -4,7 +4,7 @@ import * as T from 'three'
 import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { settings } from '../client/settings.js'
-import { avatarModels,residentRoster,previewLimit } from '../npc-roster.js'
+import { avatarModels,residentRoster } from '../npc-roster.js'
 import { createNpcModel,spawnCharacters,roamingCharacter } from '../client/npcs.js'
 import { ground } from '../client/ground.js'
 
@@ -55,7 +55,7 @@ test('1000 independent residents reuse twenty avatar templates with unique IDs, 
   }
 })
 
-test('world population is independent of the bounded spawn preview, including zero and undersupplied housing',()=>{
+test('world population is independent of physical home capacity, including zero and undersupplied housing',()=>{
   const w=generate('Meadow',{...config,population:1000,houses:1,pubs:1})
   const roster=humans(w.population.npcs)
   assert.equal(roster.length,1000)
@@ -64,7 +64,7 @@ test('world population is independent of the bounded spawn preview, including ze
   assert.equal(roster.filter(n=>n.home===null).length,998)
   assert.equal(roster.filter(n=>n.job).length,2)
   assert.equal(new Set(roster.map(n=>JSON.stringify(n.preferences))).size,1000)
-  assert.equal(w.spawnNpcs.length,previewLimit+2)
+  assert.equal(w.spawnNpcs.length,4)
   const byId=new Map(w.population.npcs.map(n=>[n.id,n]))
   for(const preview of w.spawnNpcs) {
     const resident=byId.get(preview.npcId)
@@ -72,7 +72,10 @@ test('world population is independent of the bounded spawn preview, including ze
     assert.equal(preview.model,resident.model)
     assert.equal(preview.name,resident.name)
     assert.deepEqual(preview.appearance,resident.appearance)
-    assert.equal(preview.y,ground(w.heights,preview.x,preview.z))
+    if(resident.species==='human') {
+      assert.equal(preview.lying.target,resident.home.bed.target)
+      assert.equal(preview.lying.slot,resident.home.bed.slot)
+    } else assert.equal(preview.y,ground(w.heights,preview.x,preview.z))
     assert.ok(preview.y>ground(w.levels,preview.x,preview.z))
   }
   assert.equal(new Set(w.spawnNpcs.map(n=>n.x+','+n.z)).size,w.spawnNpcs.length)
@@ -83,7 +86,7 @@ test('world population is independent of the bounded spawn preview, including ze
   assert.ok(empty.population.npcs.every(n=>n.home===null&&n.job===null))
 })
 
-test('the demo can activate an actual resident outside the preview; joins and regeneration do not duplicate or reset it',()=>{
+test('active routines use actual residents; joins and regeneration do not duplicate or reset it',()=>{
   const island=new Island()
   const options={...config,population:100,houses:30,apartments1:1,pubs:1}
   island.build('Meadow',options)
@@ -103,7 +106,7 @@ test('the demo can activate an actual resident outside the preview; joins and re
   island.join()
   assert.deepEqual(island.snapshot().npcs[0],state)
   assert.equal(island.json,original)
-  assert.equal(island.npcActors.size,1)
+  assert.equal(island.npcActors.size,6)
   island.build('Meadow',{...options,population:0})
   assert.equal(island.npcActors.size,0)
   assert.equal(island.world.npcDemo,undefined)

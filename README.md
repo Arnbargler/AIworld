@@ -60,46 +60,42 @@ The visible sun crosses the sky during the 50-minute day and the moon crosses du
 
 Look down to see your body. Press **C** to switch between first-person and third-person chase views. On foot, **V** also lets you select the front-facing view. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
 
-Turn around at spawn to see the male and female models in the lineup (one resident may be away on the pub trip). Each person stands beneath a floating tag showing their first and last name. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
+Visit the homes to see the named residents, each assigned to an actual bed or one side of a double bed. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
 
-Dog1, an adult black Labrador, and Cat1, an adult calico, stand in the middle of the lineup. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
+Dog1, an adult black Labrador, and Cat1, an adult calico, stand on the spawn clearing. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
 
-## First roaming NPC
+## Home-based residents
 
-Generate an island containing at least one human resident, one Apartments 1 and one Pub. The server
-prefers a reachable pair in the same village, then nearby rural/other placements.
-One existing named resident occupies Unit 502 (a free unit is assigned to the demo
-resident if necessary). Generate → Shared island → **Population** selects 0–1,000
-human residents (default 20). The separate avatar catalogue has 20 reusable human
-models. At most 40 actual residents plus Dog1 and Cat1 form a stationary spawn
-preview; any additional residents exist as data until activated. Reused human
-models receive seeded clothing and hair colours. Housing slots limit the housed
-count, not the generated population.
-The resident walks at 1.8 m/s, opens and closes solid doors, walks down the real
-switchback stairs, uses sidewalks/paths when practical, sits at a validated pub
-booth for 30 seconds, returns upstairs, waits five seconds and repeats. If the
-chosen seat is occupied, he tries other reachable empty seats within 8 m on the same
-storey of the pub. If no seat is available, he waits and retries once per second.
-He waits rather than forcing a blocked door.
+Generate → Shared island → **Population** selects 0–1,000 humans (default 20).
+The live bed counter reports requested sleeping places, including two per double,
+and the housing surplus or shortfall. After generation, the summary reports
+actual capacity; the terrain may not fit every requested building. Hospital and
+showroom beds are excluded. Residents own a specific residential furniture
+object and slot, with mixed male/female sharing only in double beds. Residents
+without a home remain in the roster; there is no homeless shelter yet.
 
-Press **N**, or open **Perf (F3) → Show NPC navigation**, to see the cyan route,
-waypoints, current state, home/pub addresses and GPS-like X/Z coordinates. **M**
-shows the same route on the overhead map: green home, amber pub, pink NPC and white
-next waypoint. Addresses are deterministic readable instance labels, e.g.
-`Village 1 · Apartments 1 #1 · Unit 502`, not yet named streets and house numbers.
-They remain stable for the same seed and generation settings. If no reachable
-apartment/pub pair exists, the debug panel explains that instead of inventing a route.
+Up to six residents (one per residential building) take staggered, repeating
+demonstration routines: visit the pub, commute to an assigned workplace lobby,
+or go for a walk. They depart from their real bed's foot, open doors, use stairs
+and paths, return, turn off the lights when a validated switch route exists,
+sleep for 20 real seconds, get up at the foot and switch the lights back on.
+Pub visits last 30 seconds; if the preferred seat is occupied, the NPC tries
+other reachable seats within 8 m. Work visits last 30 seconds and walks pause for
+12 seconds. These are accelerated demonstration loops, not clock-based shifts
+or actual work tasks. Other housed residents are dormant sleepers, with nearby
+baked characters rendered on demand; unhoused residents do not spawn.
 
-The trip is a reusable activity composed of actions; every generated human has seeded
-activity preferences. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for
-adding mechanics, behaviours and opportunities. Only this resident is active now.
+Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
+home and destination addresses, waypoints, progress and the other active NPC
+states. **M** shows the route overhead. Addresses are repeatable instance labels,
+e.g. `Village 1 · Apartments 1 #1 · Unit 502`, not street names.
 
-The route is computed once per island from design-local 0.35 m A* grids, real
-door openings, stair centre-lines and a coarser outdoor grid weighted toward the
-generated sidewalks and dirt paths. For this first milestone only Apartments 1
-and Pub have indoor route integration; no general NPC scheduling, crowd avoidance
-or general live route replanning is implemented; nearby-seat detours are the exception. The server steps the actor and sends his
-pose in the normal snapshots; clients interpolate and animate the shared rig.
+The server owns movement and interactions, using 0.35 m local A* grids,
+authored stairs and doors and an outdoor path grid. The route provider supports
+all residential designs and reachable pub/workplace entrances; general indoor
+navigation, crowd avoidance, city-wide scheduling and dynamic replanning are
+future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
+the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
 ## Flying the gyrocopter
 
@@ -137,7 +133,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per village checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v48 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v49 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - Use the village count sliders to mix sizes. A small village has one open-ended street and up to 10 buildings. A medium village has 2–5 frontage streets and up to 20 buildings. A large village has 6–10 roads and up to 30 buildings. The **Huge village** slider requests villages with 11–20 roads and up to 60 buildings each. Medium, large and huge villages have connected roads with no dead ends. Junction angles range from 45° to 90° and vary within villages, including 82.5° junctions in huge villages. Roads are 6 m wide with a sidewalk along each edge.
 - **Building density** sets the average gap. **Layout randomness** varies the gaps along a street and the distance from it. **Road to houses** sets a target from 100% to 500% of the road length needed to serve the lots. Spare road length increases the gaps and extends the street in a small village or expands the loops in larger villages. Dry land can limit how much extra road fits.
@@ -171,7 +167,7 @@ Burger World offers one counter job, each Pub offers two Bartender jobs, each ho
 
 ## Adding scenery
 
-At spawn, two short fences and streetlights frame the clearing. Streetlights illuminate the NPC lineup after dusk. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
+At spawn, two short fences and streetlights frame the clearing. Streetlights illuminate the animal spawn clearing after dusk. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
 
 1. Add a plain JavaScript model under `client/assets/trees`, `rocks`, `vegetation` or `structures`. Use `shapes.js` to describe coloured parts relative to a ground-level origin. The catalogue size range scales the whole model. A positive radius defines a solid circle at unit scale. Only X-aligned fence sections use a half-length.
 2. Register the model in `client/assets/catalogue.js`. Keep definitions serializable and independent of Three.js. The server picks up nested asset modules on restart.

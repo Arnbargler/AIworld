@@ -153,9 +153,33 @@ export const npcActions = {
     // Only actions actually executable by Island.performAction are exposed.
     // New mechanics belong in the shared executor, not in a character script.
     ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','lieDown','sleep'].includes(step.verb),
-    run({island,actor,step,bindings}) {
+    run({island,actor,step,bindings,memory}) {
+      if(delayed(memory)) return 'running'
       const target=bound(bindings,step.target)
-      return island.performAction(actor.id,step.verb,target.target,target.slot)?'done':'failed'
+      if(island.performAction(actor.id,step.verb,target.target,target.slot)) return 'done'
+      return step.retry?delay(actor,memory,'Waiting for bed'):'failed'
+    }
+  },
+  homeLight:{
+    // Optional if no validated route to a switch exists. Walk to the
+    // installed switch, use it, and return to the bed-foot route origin.
+    ready:(step,bindings)=>['turnOn','turnOff'].includes(step.verb)&&point(bindings.homePoint),
+    run(context) {
+      const {actor,step,bindings,memory,island}=context
+      if(!bindings.light) return 'done'
+      const route=memory.walk??={}
+      const dest=memory.switched?bindings.homePoint:bindings.light.point
+      const result=bindings.light.route?
+        npcActions.walkRoute.run({...context,step:{route:'lightRoute',direction:memory.switched?-1:1,label:step.label},
+          bindings:{lightRoute:bindings.light.route},memory:route}):
+        npcActions.walkTo.run({...context,step:{point:'dest',label:step.label},bindings:{dest},memory:route})
+      if(result!=='done') return result
+      if(memory.switched) return 'done'
+      const {target,slot}=bindings.light
+      if(!island.performAction(actor.id,step.verb,target,slot)) return 'failed'
+      memory.switched=true
+      memory.walk={}
+      return 'running'
     }
   },
   setDoor:{

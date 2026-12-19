@@ -9,7 +9,6 @@ export const avatarModels = {
   female:Array.from({length:10},(_,i)=>'female'+(i+1)),
   male:Array.from({length:10},(_,i)=>'male'+(i+1))
 }
-export const previewLimit=40
 
 // Co-prime palette lengths give repeated uses of one model different colour
 // combinations for many copies, while preserving coordinated garments.
@@ -66,21 +65,14 @@ export function residentRoster(seed,count) {
     {id:'npc:cat1',name:'Cat1',model:'cat1',species:'cat',gender:null}]
 }
 
-// A bounded sample of actual residents, not another population. Keep the
-// original row layout, and use a second row to showcase reused avatars.
-export function previewLineup(residents,spawn,heights) {
-  const people=residents.filter(npc=>npc.species==='human').slice(0,previewLimit)
+// The animals still occupy the dry graded spawn pad. Humans spawn at home.
+export function animalSpawns(residents,spawn,heights) {
   const animals=residents.filter(npc=>npc.species!=='human')
-  const first=people.slice(0,20),rows=[
-    [...first.filter(n=>n.gender==='female'),...animals,...first.filter(n=>n.gender==='male')],
-    people.slice(20)
-  ]
-  return rows.flatMap((row,index)=>row.map((npc,i)=>{
-    const offset=((row.length-1)/2-i)*1.4
-    const x=spawn.x+offset,z=spawn.z+13.2+index*2.6
-    const {id,name,model,species,gender,firstName,lastName,appearance}=npc
-    return {npcId:id,name,model,species,gender,...(firstName&&lastName?{firstName,lastName}:{}),
-      ...(appearance?{appearance:{...appearance}}:{}),x,y:ground(heights,x,z),z,
+  return animals.map((npc,i)=>{
+    const offset=((animals.length-1)/2-i)*1.4
+    const x=spawn.x+offset,z=spawn.z+13.2
+    const {id,name,model,species,gender}=npc
+    return {npcId:id,name,model,species,gender,x,y:ground(heights,x,z),z,
       yaw:Math.atan2(offset,z-spawn.z)}
-  }))
+  })
 }

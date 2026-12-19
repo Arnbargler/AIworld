@@ -2,14 +2,14 @@
 
 Start with [AGENTS.md](../AGENTS.md) and the [README](../README.md). The project runs on Node 22 with locally served Three.js and WebSocket assets.
 
-Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) to take a new plan through Generate, collision and multiplayer doors. Use [Adding NPCs](NPCS.md) to extend the model catalogue or place new characters in the shared lineup. [Architecture](ARCHITECTURE.md) explains the server and browser boundaries, and the [roadmap](ROADMAP.md) lists the planned systems.
+Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) to take a new plan through Generate, collision and multiplayer doors. Use [Adding NPCs](NPCS.md) to extend the model catalogue or place new characters in their homes. [Architecture](ARCHITECTURE.md) explains the server and browser boundaries, and the [roadmap](ROADMAP.md) lists the planned systems.
 
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Turn around at spawn to inspect up to 40 named humans, Dog1 and Cat1; Generate Population controls all 0–1,000 resident records independently. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. One human follows the Apartment 502 ↔ Pub demo route when a reachable pair exists; the bounded preview stays at spawn and additional inactive residents exist only as records.
+- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Six or fewer residents run accelerated pub, workplace visit or walking routines, return to their own beds and sleep. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -20,7 +20,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Generate settings and presets | `client/settings.js`, `client/generation.js` |
 | Server and multiplayer | `server.js`, `network.js`, `session.js`, `vehicles.js`, `client/shared.js` |
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
-| NPC records and names | `world.population.npcs`, `npc-roster.js`, `npc-names.js`, `population.js` (`spawnNpcs` is a preview) |
+| NPC records and names | `world.population.npcs`, `npc-roster.js`, `npc-names.js`, `population.js` (`resident-homes.js` resolves bed poses) |
 | NPC meshes and poses | [Adding NPCs](NPCS.md), `client/npcs.js`, `client/assets/people/`, `client/assets/animals/` |
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v48 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v49 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -48,8 +48,29 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 
 1. Run `npm ci` and `npm test` on Node 22. Start locally with `npm start` and open `http://127.0.0.1:8090` in a WebGL 2 browser.
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
-3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
+3. Open a guest tab. Check that both clients see the same home residents, NPC routine states and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the animal models; visit homes to inspect sleepers.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+
+## Home-based population and daily routine demonstration (v49)
+
+The population allocator now resolves real domestic sleep slots from each
+generated home and stores the bed object and slot ID on every assigned resident.
+A shared double can house one male and one female only. No human lineup remains.
+The Generate panel calculates requested sleeping places live, including per-village
+and rural quotas, and reports actual capacity and housed/unhoused counts after
+generation. Hospital/showroom beds are excluded.
+
+Up to six resident actors start at their assigned bed feet, staggered, with
+one active actor per residential building; other housed residents are dormant
+sleepers and their slot is reserved. Only nearby sleepers are rendered on demand
+(maximum 48). Unhoused residents remain records. The provider prefers a reachable
+pub trip and adds assigned workplace lobby visits or short walks. The reusable
+activities return to the owned bed, operate reachable home switches (including
+the upstairs bedroom/downstairs switch in Medium House 1), sleep for 20 seconds,
+wake and turn the lights on. Dormant residents are static and their switches
+are unchanged. The primary route and all active states are shown with **N**.
+These are accelerated loops, not day-clock schedules or actual job mechanics.
+No general crowd/path replanning, bed purchase, or shelter has been added.
 
 ## Furnished apartments and sleep actions (v48)
 
@@ -258,7 +279,7 @@ The preset produces 23 building instance batches across shells, glazing and movi
 
 Local Chromium smoke checks covered the category form and placement, sun and moon, dusk fade, cloud drift and overhead camera. The atmosphere adds one sky draw and one instanced cloud draw in the normal view, with no cloud shadow pass. GPU frame time for that checkpoint still needs a measurement on the target hardware.
 
-If a later milestone increases the number of NPC copies substantially, profile the lineup's draw calls and tags first. If a new building makes a dense district slower at night, compare day and dusk timings before changing the lighting system. The 4 m grid is useful for faster iteration and smaller world downloads. Follow the README for private LAN testing on Colossus.
+If a later milestone increases the number of NPC copies substantially, profile the active and nearby dormant residents' draw calls and tags first. If a new building makes a dense district slower at night, compare day and dusk timings before changing the lighting system. The 4 m grid is useful for faster iteration and smaller world downloads. Follow the README for private LAN testing on Colossus.
 
 ## Where the design discussion stopped
 

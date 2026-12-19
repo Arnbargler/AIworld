@@ -60,7 +60,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
     const p=actor.p
     minY=Math.min(minY,p.y)
     if(p.seated) {seatedTicks++;everSeated=true}
-    if(!p.seated&&!previous.seated) {
+    if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
       assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
       assert.ok(Math.abs(p.y-previous.y)<=.45+1e-7)
       if(i%17===0) {
@@ -90,8 +90,8 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.equal(actor.state,'At home')
   assert.ok(minY<initial.y-10)
   assert.ok(Math.hypot(actor.p.x-initial.x,actor.p.y-initial.y,actor.p.z-initial.z)<.03)
-  assert.deepEqual(doors,new Set(['a0:10','a0:0','pub/0:0']))
-  assert.equal(island.openDoors.size,0)
+  assert.ok(['a0:10','a0:0','pub/0:0'].every(id=>doors.has(id)))
+  assert.ok(!island.openDoors.has('a0:10'))
   assert.equal(island.json,serialized)
   assert.ok(!('route' in island.snapshot().npcs[0]),'route only sent in world payload')
 })
@@ -162,7 +162,7 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
     if(predicate()) return
     const actor=demoActor(island),p=actor.p,previous={...p}
     island.advance()
-    if(!p.seated&&!previous.seated) {
+    if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
       assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
       if(i%7===0) {
         const site=siteAt(island.world,p.x,p.z)
@@ -190,7 +190,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.equal(island.snapshot().npcs[0].seated.slot,adjacent.id)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(island.members.get(player).p.seated.slot,occupied.id)
-  assert.equal(island.openDoors.size,0)
+  assert.ok(!island.openDoors.has('a0:10'))
 })
 
 test('NPC waits at a full pub, reselects a stolen alternative and walks safely back home',()=>{
@@ -221,7 +221,7 @@ test('NPC waits at a full pub, reselects a stolen alternative and walks safely b
   assert.ok(island.snapshot().npcs[0].next)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(actor.p.seated,null)
-  assert.equal(island.openDoors.size,0)
+  assert.ok(!island.openDoors.has('a0:10'))
 })
 
 test('nearby seat query excludes other storeys and respects occupancy and search radius',()=>{
@@ -240,16 +240,16 @@ test('nearby seat query excludes other storeys and respects occupancy and search
   assert.equal(planNearbySeat(world,{...player,y:y+3.4},new Set(),used),undefined)
 })
 
-test('worlds without a pub have no duplicate moving NPC, and regeneration resets the route',()=>{
+test('worlds without a pub still support daily walks, and regeneration resets the routes',()=>{
   const island=new Island()
   island.build('Meadow',village);island.join()
   assert.ok(demoActor(island))
   island.advance()
   island.build('Meadow',{...village,pubs:0})
-  assert.equal(demoActor(island),null)
-  assert.equal(island.world.npcDemo,undefined)
-  assert.deepEqual(island.snapshot().npcs,[])
-  assert.equal(island.world.spawnNpcs.length,22)
+  assert.ok(demoActor(island))
+  assert.ok(island.world.npcActive.every(n=>n.activity!=='visitPub'))
+  assert.equal(island.world.spawnNpcs.length+island.npcActors.size,16)
+  assert.equal(new Set([...island.world.spawnNpcs.map(n=>n.npcId),...island.npcActors.keys()]).size,16)
   island.build('Meadow',village)
   assert.equal(demoActor(island).index,0)
   assert.equal(demoActor(island).cycles,0)

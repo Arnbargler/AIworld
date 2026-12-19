@@ -25,14 +25,16 @@ A weight of zero (or absence) excludes an activity from voluntary selection.
 Profiles are regenerated deterministically for an identical seed and ID, not
 yet saved to a database. Animals do not have human preferences.
 
-A resident record can have interests in activities without working mechanics.
-Such entries have a label but no steps and cannot be chosen. For now, only
-`visitPub` has a runnable production definition. This is intentional: the
-demonstration still walks from Apartments 1 Unit 502 to a Pub, sits for 30 real
-seconds, returns home, waits five seconds and repeats. The same actor could
-choose between multiple working activities when providers make them available.
-Job assignments exist independently of preferences, but work schedules, needs,
-automatic sleep schedules and other planned routines are not yet enabled.
+A resident may have interests without working mechanics; entries with no steps
+cannot be chosen. The runnable home-based activities are `visitPub`, `workShift`
+(a brief visit to an assigned workplace lobby, not actual work), and
+`goForWalk`. Each uses the same reusable home-rest sequence: follow the switch
+route if available, turn off lights, sleep in the assigned bed for 20 real
+seconds, get up at its foot, switch lights back on, and wait five seconds before
+the next loop. Routes and bed/switch bindings come from `planResidentRoutines`
+and `routineOpportunity`. Up to six active actors, one per building, get a
+validated opportunity. These accelerated loops do not follow the simulation clock
+yet; true needs, shift schedules and more opportunity choices come later.
 
 ## Available actions
 
@@ -47,12 +49,13 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
 | `standUp` | none | Release the seat via the session's validated standing exit; wait if blocked |
 | `useObject` | `target` binding, `verb:'turnOn'`, `'turnOff'`, `'sleep'` or `'lieDown'` | Use a reachable switch or reserve a reachable bed slot via the shared executor |
+| `homeLight` | `verb: 'turnOn'` or `'turnOff'`, optional light binding plus homePoint | Follow the validated round trip to the home switch, operate it, and return to the bed foot; no-op when unavailable |
 | `setDoor` | `door` binding, `open:true` or `false` | Set a nearby door's requested state using the session's door swing/actor checks |
 
 For `walkRoute`, waypoints are objects with `x,y,z` in world metres, optionally
 `door` for an outbound door-edge ID. The actor must initially be at the route's
 first (forward) or last (reverse) point; the action does not teleport. General
-cross-building routing beyond the demo has not been added. `walkTo` uses the
+cross-building routing beyond these authored home and destination entrances has not been added. `walkTo` uses the
 local same-storey grid, not a route through arbitrary buildings or stairs.
 A seat or switch binding is `{target:object.id,slot:slot.id}`. A door binding
 is its established `legacyDoorId` (some older ones are numeric).
@@ -66,7 +69,7 @@ is its established `legacyDoorId` (some older ones are numeric).
 3. Provide an **opportunity** at runtime only when the actor has the actual
    destination, path and target bindings required by that activity. The
    definition itself stays independent of the resident and world instance.
-   `pubOpportunity(plan)` demonstrates binding the generated path to its names.
+   `routineOpportunity(plan)` binds the generated trip, bed, home point and optional switch.
 4. Test the sequence with at least two actors when it uses shared resources;
    verify completion, blocked/failed paths and regeneration. Do not introduce
    per-character branches in the controller.
@@ -163,18 +166,17 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-At present only the selected demonstration resident is activated and the client
-renders one roaming rig. At most 40 other human residents are represented by
-a bounded stationary preview; larger populations remain records until activated.
-The demo actor can be selected from the full population, not only the preview. The server can run multiple active actors; enabling the entire town
-requires additional spawn/route opportunity providers, client rendering and
-crowd handling, not a second activity interpreter.
+Up to six selected residents have active actors, with one per residential building.
+Other housed residents occupy their beds as dormant static sleepers (the client
+renders them nearby); residents without an assigned bed remain roster records.
+Expanding toward a fully active town requires additional opportunity providers,
+scheduling and crowd handling, not a second activity interpreter.
 
 The debug HUD (N) displays the current activity and action ID. Static interests
 and route data are sent with the world, not repeated in each simulation snapshot.
 The snapshot sends the live movement/pose, action status, activity, countdown and
 next waypoint as relevant. `cycles` counts finished activities; in the demo the
-completed activity is a round trip to the pub.
+completed activity includes an outing and the return-home sleep/wake sequence.
 
 ## Verification
 

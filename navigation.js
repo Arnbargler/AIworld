@@ -3,6 +3,9 @@
 import { ground,edge } from './client/ground.js'
 import { localPoint,siteAt,siteBlocked,walkingHeight,doorId,siteInteractions } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
+import { residentHomes } from './resident-homes.js'
+import { bungalow,bungalowPlan } from './client/assets/buildings/bungalow.js'
+import { mediumHouse1StairRoute } from './client/assets/buildings/medium-house1.js'
 import { pub,pubPlan } from './client/assets/buildings/pub.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
@@ -37,7 +40,7 @@ function heap() {
     get length(){return a.length}
   }
 }
-function segment(a,b,check,spacing=.12) {
+function segment(a,b,check,spacing=.06) {
   const n=Math.max(1,Math.ceil(distance(a,b)/spacing))
   let last
   for(let i=0;i<=n;i++) {
@@ -110,16 +113,18 @@ function indoor(type,level,start,end) {
   const key=JSON.stringify([type,level,...start.map(v=>Math.round(v*1e6)),...end.map(v=>Math.round(v*1e6))])
   if(localCache.has(key)) return localCache.get(key)
   const apt=type==='apartments1',site={type,id:0,x:0,y:0,z:0,turn:0}
-  const y=apt?slab+level*rise:.0625
-  const open=new Set((apt?apartmentDoors:pub.doors).map((_,i)=>doorId(site,i)))
-  const X=apt?halfWidth:pubPlan.width/2,Z=apt?halfDepth:pubPlan.depth/2
+  const design=lowRiseDesigns[type],plan=design?.plan??bungalowPlan
+  const y=apt?slab+level*rise:design?.storeys?.floorY(level*plan.height+.0625)??.0625
+  const hinges=apt?apartmentDoors:design?.model.doors??bungalow.doors
+  const open=new Set(hinges.map((_,i)=>doorId(site,i)))
+  const X=apt?halfWidth:plan.width/2,Z=apt?halfDepth:plan.depth/2
   const check=([x,z])=>{
     if(Math.abs(x)>X-.02||Math.abs(z)>Z+1.2) return null
-    if(z>Z&&Math.abs(x)>.65) return null
-    if(apt&&Math.abs(x)<core&&z<0) return null
-    return siteBlocked(site,x,z,y,open,radius+.1)||siteBlocked(site,x,z,y,undefined,radius+.1)?null:y
+    if(z>Z&&Math.abs(x-(hinges[0].x+hinges[0].width/2))>.65) return null
+    if(apt&&Math.abs(x)<core&&z<0 || design?.storeys?.isStair?.(x,z)) return null
+    return siteBlocked(site,x,z,y,open,radius+.025)||siteBlocked(site,x,z,y,undefined,radius+.025)?null:y
   }
-  let points=gridRoute(start,end,{bounds:[-X,-Z,X,Z+1.2],spacing:.35,check,straight:true})
+  let points=gridRoute(start,end,{bounds:[-X,-Z,X,Z+1.2],spacing:.25,check,straight:true})
   // Shortcut only within the same storey; never across door actions or stairs.
   if(points) {
     const result=[points[0]]
@@ -149,7 +154,7 @@ function appendPath(route,site,points,y) {
 }
 function throughDoor(route,site,index,x,afterZ,y) {
   const before=localPoint(site,route.at(-1).x,route.at(-1).z)
-  const hinges=site.type==='apartments1'?apartmentDoors:pub.doors
+  const hinges=site.type==='apartments1'?apartmentDoors:lowRiseDesigns[site.type]?.model.doors??bungalow.doors
   const open=new Set(hinges.map((_,i)=>doorId(site,i)))
   if(!segment([before.x,before.z],[x,afterZ],([u,v])=>
     siteBlocked(site,u,v,y,open,radius+.05)?null:y)) return false
@@ -157,11 +162,11 @@ function throughDoor(route,site,index,x,afterZ,y) {
   return true
 }
 
-function apartmentExit(site,unit) {
+function apartmentExit(site,unit,start=[unit.side*6.85,1.8]) {
   const route=[],y=level=>slab+level*rise,side=unit.side
   const unitDoor=apartmentDoors.findIndex(d=>d.level===unit.level&&!d.slide&&Math.sign(d.x+d.width/2)===side)
   const opening=apartmentDoors[unitDoor],center=opening.x+opening.width/2
-  const start=[side*6.85,1.8],inside=[center,opening.z-.85],outside=[center,opening.z+.85]
+  const inside=[center,opening.z-.85],outside=[center,opening.z+.85]
   if(!appendPath(route,site,indoor('apartments1',unit.level,start,inside),y(unit.level))) return
   if(!throughDoor(route,site,unitDoor,inside[0],outside[1],y(unit.level))) return
   let at=outside
@@ -291,33 +296,127 @@ function outdoorRoute(world,start,end,sameVillage) {
   }
 }
 
-export function planPubTrip(world) {
-  const pairs=world.apartments.flatMap(home=>world.pubs.map(pub=>({home,pub,
-    same:home.village!==undefined&&home.village===pub.village,d:Math.hypot(home.x-pub.x,home.z-pub.z)})))
-    .sort((a,b)=>Number(b.same)-Number(a.same)||a.d-b.d)
-  for(const {home,pub,same} of pairs.slice(0,8)) {
-    const unit=apartmentUnits.at(-1)
-    const homeId=apartmentResidenceId(home,unit.index)
-    const resident=world.population.npcs.find(n=>n.home?.id===homeId)
-      ?? world.population.npcs.find(n=>n.species==='human'&&n.gender==='male'&&!n.job)
-      ?? world.population.npcs.find(n=>n.species==='human'&&!n.job)
-      ?? world.population.npcs.find(n=>n.species==='human'&&n.gender==='male')
-      ?? world.population.npcs.find(n=>n.species==='human')
-    if(!resident) return
-    const exit=apartmentExit(home,unit),entry=pubEntry(pub)
+// Every outbound route starts at the assigned bed's foot. No resident is
+// moved to a different house just to create a demonstration route.
+export function homeExit({site,home,foot}) {
+  const q=localPoint(site,foot.x,foot.z),start=[q.x,q.z]
+  if(site.type==='apartments1') return apartmentExit(site,apartmentUnits.find(u=>u.number===home.unit),start)
+  const type=site.type??'bungalow',route=[],hinges=lowRiseDesigns[type]?.model.doors??bungalow.doors
+  let at=start
+  if(type==='mediumHouse1') {
+    const door=hinges[2],x=door.x+door.width/2,y=door.floorY
+    if(!appendPath(route,site,indoor(type,1,at,[x,door.z-.85]),y) ||
+        !throughDoor(route,site,2,x,door.z+.85,y)) return
+    const flight=mediumHouse1StairRoute,top=flight.at(-1)
+    if(!appendPath(route,site,indoor(type,1,[x,door.z+.85],[top[0],top[2]]),y)) return
+    for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
+    at=[flight[0][0],flight[0][2]]
+  }
+  const door=hinges[0],x=door.x+door.width/2,z=door.z
+  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85]),.0625) ||
+      !throughDoor(route,site,0,x,z+.85,.0625)) return
+  const p=worldPoint(site,x,0,z+1.2)
+  route.push(p)
+  return route
+}
+
+function planInfo(resident,route,destination,activity,extra={}) {
+  const {record,home,site}=resident
+  return {id:record.id,name:record.name,model:record.model,homeId:home.id,homeAddress:home.address,
+    homeSite:{x:site.x,y:site.y,z:site.z,id:site.id},destinationAddress:destination.address,
+    destinationSite:{x:destination.x,y:destination.y,z:destination.z,id:destination.id},
+    activity,bed:record.home.bed,route,...extra}
+}
+export function planPubTrip(world,residents=residentHomes(world)) {
+  const pairs=residents.flatMap(resident=>world.pubs.map(pub=>({resident,pub,
+    same:resident.site.village!==undefined&&resident.site.village===pub.village,
+    d:Math.hypot(resident.site.x-pub.x,resident.site.z-pub.z)})))
+    .sort((a,b)=>Number(b.same)-Number(a.same)||Number(b.resident.home.unit===502)-Number(a.resident.home.unit===502)||a.d-b.d)
+  for(const {resident,pub,same} of pairs.slice(0,16)) {
+    const exit=homeExit(resident),entry=pubEntry(pub)
     if(!exit||!entry) continue
     const outside=outdoorRoute(world,exit.at(-1),entry.route[0],same)
     if(!outside) continue
     const route=[...exit,...outside.slice(1),...entry.route.slice(1)]
-    const homeAddress=home.address+' · Unit '+unit.number
-    // Assign only this demonstration resident to the chosen free unit;
-    // preserve stable identity, capacity and all other population records.
-    if(resident.job && world.population.jobs.find(j=>j.id===resident.job.id)?.village!==(home.village??null)) resident.job=null
-    resident.home={id:homeId,slot:0}
-    return {id:resident.id,name:resident.name,model:resident.model,homeId,homeAddress,pubAddress:pub.address,
-      homeSite:{x:home.x,y:home.y,z:home.z,id:home.id},pubSite:{x:pub.x,y:pub.y,z:pub.z,id:pub.id},
-      route,seat:entry.seat}
+    return planInfo(resident,route,pub,'visitPub',{pubAddress:pub.address,
+      pubSite:{x:pub.x,y:pub.y,z:pub.z,id:pub.id},seat:entry.seat})
   }
+}
+// A bounded first slice: a commute to an assigned building's lobby, or
+// a short outdoor walk. Real job tasks are a separate future mechanic.
+function workEntry(site) {
+  const design=lowRiseDesigns[site.type],door=design?.model.doors[0]
+  if(!door||door.turn||door.slide) return
+  const x=door.x+door.width/2,z=door.z
+  const route=[worldPoint(site,x,0,z+1.2),worldPoint(site,x,.0625,z+.85)]
+  if(!throughDoor(route,site,0,x,z-.85,.0625)) return
+  for(const [dx,dz] of [[0,-2],[-1.5,-2],[1.5,-2],[0,-1.6]]) {
+    const points=indoor(site.type,0,[x,z-.85],[x+dx,z+dz])
+    if(points) {appendPath(route,site,points,.0625);return route}
+  }
+}
+export const activeResidentLimit=6
+export function planResidentRoutines(world,residents=residentHomes(world)) {
+  const plans=[],used=new Set(),buildings=new Set()
+  const add=(plan,resident)=>{if(plan){plans.push(plan);used.add(plan.id);buildings.add(resident.home.building)}}
+  const demo=world.pubs.length?planPubTrip(world,residents):null
+  if(demo) add(demo,residents.find(r=>r.record.id===demo.id))
+  const jobs=new Map(world.population.jobs.map(job=>[job.id,job]))
+  const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
+  const candidates=residents.filter(r=>!used.has(r.record.id)).sort((a,b)=>
+    Number(!!b.record.job)-Number(!!a.record.job))
+  let attempts=0
+  for(const resident of candidates) {
+    if(plans.length>=activeResidentLimit||attempts>=36) break
+    if(buildings.has(resident.home.building)) continue
+    attempts++
+    const exit=homeExit(resident)
+    if(!exit) continue
+    const job=jobs.get(resident.record.job?.id),work=job&&sites.get(job.building)
+    if(work&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)<160) {
+      const entry=workEntry(work),same=resident.site.village!==undefined&&resident.site.village===work.village
+      const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
+      if(outside) {add(planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',{role:job.role}),resident);continue}
+    }
+    const start=exit.at(-1),{check}=outdoorQueries(world)
+    let walk
+    for(const [dx,dz] of [[0,10],[10,0],[0,-10],[-10,0],[7,7],[-7,7]]) {
+      const x=start.x+dx,z=start.z+dz,y=check([x,z])
+      if(y===null) continue
+      const route=outdoorRoute(world,start,{x,y,z},true)
+      if(route) {walk=route;break}
+    }
+    if(walk) {
+      const destination={...walk.at(-1),address:'Near '+resident.home.address}
+      add(planInfo(resident,[...exit,...walk.slice(1)],destination,'goForWalk'),resident)
+    } else if(exit.length>1) {
+      add(planInfo(resident,exit,{...start,address:'Outside '+resident.home.address},'goForWalk'),resident)
+    }
+  }
+  // Select a switch with a validated round trip, following the home stair route if needed.
+  // Shared households get at most one active actor in this initial slice.
+  for(const plan of plans) {
+    const resident=residents.find(r=>r.record.id===plan.id)
+    const options=siteInteractions(resident.site).filter(o=>o.model==='lightSwitch'&&
+      (!o.residenceId||o.residenceId===resident.home.id))
+    const start=plan.route[0]
+    for(const object of options) for(const slot of object.slots) for(const [x,y,z] of slot.approaches) {
+      const p={x,y,z,grounded:true}
+      if(plan.light||!nearbyInteraction(world,p,object.id,slot.id,new Set())) continue
+      if(Math.abs(y-start.y)<=.2) {
+        if(localWalkRoute(world,start,p,new Set())&&localWalkRoute(world,p,start,new Set()))
+          plan.light={target:object.id,slot:slot.id,point:{x,y,z}}
+      } else if(resident.site.type==='mediumHouse1') {
+        const front=plan.route.findIndex(q=>q.door===doorId(resident.site,0))
+        if(front<1) continue
+        const prefix=plan.route.slice(0,front),last=prefix.at(-1)
+        const path=localWalkRoute(world,last,p,new Set())
+        if(path&&localWalkRoute(world,p,last,new Set()))
+          plan.light={target:object.id,slot:slot.id,point:{x,y,z},route:[...prefix,...path]}
+      }
+    }
+  }
+  return plans
 }
 
 // Short, same-storey detours for interaction targets. Use the current door
@@ -327,13 +426,13 @@ export function localWalkRoute(world,p,end,openDoors) {
   const site=siteAt(world,p.x,p.z)
   if(!site||siteAt(world,end.x,end.z)!==site||Math.abs(end.y-p.y)>.2) return
   const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
-  const a=xz(start),b=xz(goal),plan=lowRiseDesigns[site.type]?.plan
+  const a=xz(start),b=xz(goal),plan=lowRiseDesigns[site.type]?.plan??(site.type==='apartments1'?{width:20,depth:16}:site.type===undefined||site.type==='bungalow'?bungalowPlan:undefined)
   const check=([x,z])=>{
     if(plan&&(Math.abs(x)>=plan.width/2||Math.abs(z)>=plan.depth/2)) return null
     const pos=worldPoint(site,x,floor,z)
     if(siteAt(world,pos.x,pos.z)!==site) return null
     const y=walkingHeight(site,x,z,floor)
-    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.025)?null:y
+    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.07)?null:y
   }
   const margin=3
   const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,

@@ -187,7 +187,7 @@ test('passenger rides without steering, a third player stays outside, and seats 
   assert.equal(v.passenger,null)
 })
 
-test('late joins and host changes reuse generated scenery and the stationary NPC lineup',()=>{
+test('late joins and host changes reuse generated scenery and the home residents and active routines',()=>{
   const island = new Island()
   const host = island.join()
   const config = {spacing:4,houses:1000,cars:100}
@@ -205,36 +205,37 @@ test('late joins and host changes reuse generated scenery and the stationary NPC
   assert.equal(data.props.filter(p=>p.type==='car').length,100)
   assert.ok(!('walkers' in data))
   assert.ok(!('walkerTime' in island.snapshot()))
-  assert.equal(data.spawnNpcs.length,22)
-  assert.equal(new Set(data.spawnNpcs.map(npc=>npc.model)).size,22)
-  const genders = Map.groupBy(data.spawnNpcs,npc=>npc.gender)
-  for (const gender of ['female','male']) {
-    const people = genders.get(gender)
-    assert.deepEqual(people.map(npc=>npc.model),Array.from({length:10},(_,i)=>gender+(i+1)))
-    for (const {name,firstName,lastName} of people) {
+  const all=[...data.spawnNpcs.map(n=>n.npcId),...data.npcActive.map(n=>n.id)]
+  assert.equal(all.length,22)
+  assert.equal(new Set(all).size,22)
+  const genders=Map.groupBy(data.population.npcs,n=>n.gender)
+  for(const gender of ['female','male']) {
+    assert.deepEqual(genders.get(gender).map(n=>n.model),Array.from({length:10},(_,i)=>gender+(i+1)))
+    for(const {name,firstName,lastName,home} of genders.get(gender)) {
       assert.ok(firstNames[gender].includes(firstName))
       assert.ok(lastNames.includes(lastName))
       assert.equal(name,firstName+' '+lastName)
+      assert.ok(home?.bed)
     }
   }
-  assert.equal(new Set(data.spawnNpcs.map(npc=>npc.name)).size,22)
-  for (const npc of data.spawnNpcs) {
-    assert.ok(Math.hypot(npc.x-data.spawn.x,npc.z-data.spawn.z)<20)
-    assert.equal(npc.y,ground(data.heights,npc.x,npc.z))
-    assert.ok(npc.y>ground(data.levels,npc.x,npc.z))
-    const {id,name,firstName,lastName,model,species,gender} = data.population.npcs.find(entry=>entry.id===npc.npcId)
-    assert.deepEqual({id,name,firstName,lastName,model,species,gender},
-      {id:npc.npcId,name:npc.name,firstName:npc.firstName,lastName:npc.lastName,
-        model:npc.model,species:npc.species,gender:npc.gender})
+  for(const npc of data.spawnNpcs) {
+    const resident=data.population.npcs.find(n=>n.id===npc.npcId)
+    assert.equal(npc.name,resident.name)
+    assert.equal(npc.model,resident.model)
+    if(resident.species==='human') {
+      assert.equal(npc.lying.target,resident.home.bed.target)
+      assert.equal(npc.lying.slot,resident.home.bed.slot)
+      assert.ok(npc.y>ground(data.levels,npc.x,npc.z))
+    } else assert.equal(npc.y,ground(data.heights,npc.x,npc.z))
   }
   assert.equal(data.population.npcs.length,22)
   const animals = data.population.npcs.filter(npc=>npc.species!=='human')
   assert.deepEqual(animals.map(({name,species})=>[name,species]),[['Dog1','dog'],['Cat1','cat']])
   assert.ok(animals.every(npc=>npc.home===null && npc.job===null))
   island.build('Shared',{spacing:4})
-  assert.deepEqual(island.world.spawnNpcs,data.spawnNpcs)
+  assert.deepEqual(island.world.population.npcs.map(n=>[n.id,n.name]),data.population.npcs.map(n=>[n.id,n.name]))
   assert.ok(!island.world.props.some(p=>['house','car'].includes(p.type)))
   island.build('Other',{spacing:4})
-  assert.notDeepEqual(island.world.spawnNpcs.map(npc=>npc.name),data.spawnNpcs.map(npc=>npc.name))
-  assert.deepEqual(island.world.spawnNpcs.map(npc=>npc.npcId),data.spawnNpcs.map(npc=>npc.npcId))
+  assert.notDeepEqual(island.world.population.npcs.map(npc=>npc.name),data.population.npcs.map(npc=>npc.name))
+  assert.deepEqual(island.world.population.npcs.map(npc=>npc.id),data.population.npcs.map(npc=>npc.id))
 })

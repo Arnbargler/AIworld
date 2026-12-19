@@ -1,7 +1,7 @@
 import { assignAddresses } from './addresses.js'
 import { populationFor } from './population.js'
 import { randomStream } from './random.js'
-import { previewLineup } from './npc-roster.js'
+import { homeSpawns } from './resident-homes.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
@@ -108,11 +108,11 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:48, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
+  const world = {version:49, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   assignAddresses(world)
   world.population = populationFor(world)
-  world.spawnNpcs = previewLineup(world.population.npcs,spawn,heights)
+  world.spawnNpcs = homeSpawns(world)
   return world
 }
 

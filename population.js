@@ -1,6 +1,7 @@
 import { npcPreferences } from './npc-personality.js'
 import { residentRoster } from './npc-roster.js'
 import { apartmentUnits } from './client/assets/buildings/apartments.js'
+import { siteInteractions } from './client/buildings.js'
 
 const work = {
   burgerWorld:[{role:'Counter worker',capacity:1}],
@@ -26,10 +27,16 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
       sites.set(building,site)
       if (capacity) {
         const units = type==='apartments1' ? apartmentUnits.map(unit=>unit.number) : [null]
-        for (const unit of units) residences.push({
-          id:unit===null ? building : building+':'+unit,building,village,unit,capacity,
+        const beds=siteInteractions(site).filter(o=>o.model.startsWith('domestic'))
+        for (const unit of units) {
+          const slots=beds.filter(o=>unit===null||o.unit===unit).flatMap(o=>o.slots
+            .filter(s=>s.actions.includes('sleep')&&s.exit)
+            .map(s=>({target:o.id,slot:s.id,shared:o.slots.length===2})))
+          residences.push({
+          id:unit===null ? building : building+':'+unit,building,village,unit,capacity:slots.length,beds:slots,
           address:(site.address??building)+(unit===null?'':' · Unit '+unit)
-        })
+          })
+        }
       }
       for (const slot of work[type]??[]) jobs.push({
         id:building+':'+slot.role,building,village,...slot
@@ -42,28 +49,38 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
       ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance}}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
-  // Assign residents in turns across village districts. Apartment entries
-  // are individual units.
-  const villages = Map.groupBy(residences,home=>home.village)
-  const districts = [...villages.values()].map(homes=>({homes,index:0,slot:0}))
-  const homeById = new Map(residences.map(home=>[home.id,home]))
-  const residentsByVillage = new Map()
-  let assigned = 0
-  while (assigned<people.length) {
-    const before = assigned
-    for (const district of districts) {
-      const home = district.homes[district.index]
-      if (!home || assigned===people.length) continue
-      const npc = people[assigned++]
-      npc.home = {id:home.id,slot:district.slot++}
-      if (!residentsByVillage.has(home.village)) residentsByVillage.set(home.village,[])
-      residentsByVillage.get(home.village).push(npc)
-      if (district.slot===home.capacity) {
-        district.index++
-        district.slot = 0
+  // Allocate actual bed slots, one vacancy in each district per pass.
+  // For unrestricted slots take the larger remaining gender pool; for the
+  // second side of a double only take the other gender. Never fabricate a bed.
+  const villages=Map.groupBy(residences,home=>home.village)
+  const districts=[...villages.values()].map(homes=>({homes,index:0,slot:0}))
+  const homeById=new Map(residences.map(home=>[home.id,home]))
+  const residentsByVillage=new Map(),owners=new Map()
+  const queues=Object.fromEntries(['female','male'].map(gender=>[gender,people.filter(n=>n.gender===gender)]))
+  const pick=gender=>queues[gender]?.shift()
+  let assigned=0
+  while(assigned<people.length) {
+    let progressed=false
+    for(const district of districts) {
+      const home=district.homes[district.index]
+      if(!home) continue
+      const bed=home.beds[district.slot]
+      if(!bed) {district.index++;district.slot=0;progressed=true;continue}
+      const partner=bed.shared?owners.get(bed.target):null
+      const gender=partner?(partner.gender==='female'?'male':'female'):
+        queues.female.length>=queues.male.length?'female':'male'
+      const npc=pick(gender)
+      if(npc) {
+        npc.home={id:home.id,slot:district.slot,bed:{target:bed.target,slot:bed.slot}}
+        if(bed.shared) owners.set(bed.target,npc)
+        if(!residentsByVillage.has(home.village)) residentsByVillage.set(home.village,[])
+        residentsByVillage.get(home.village).push(npc)
+        assigned++
       }
+      if(++district.slot>=home.capacity) {district.index++;district.slot=0}
+      progressed=true
     }
-    if (assigned===before) break
+    if(!progressed) break
   }
 
   function assign(roles) {

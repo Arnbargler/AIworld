@@ -20,18 +20,18 @@ export function npcNavigationDebug(plan) {
     return m
   }
   const home=marker(0x72ff85),pub=marker(0xffba44),npc=marker(0xff51d7),next=marker(0xffffff)
-  const homeTag=worldTag({name:'Home',lines:['HOME','Unit 502'],width:3.5})
-  const pubTag=worldTag({name:'Pub',lines:['PUB'],width:3.5})
+  const homeTag=worldTag({name:'Home',lines:['HOME',plan.homeAddress.split(' · ').at(-1)],width:3.5})
+  const pubTag=worldTag({name:'Pub',lines:[plan.activity==='visitPub'?'PUB':plan.activity==='workShift'?'WORK':'WALK'],width:3.5})
   for(const tag of [homeTag,pubTag]) {
     tag.material.depthTest=false
     tag.renderOrder=920
     root.add(tag)
   }
-  const homePos=plan.homeSite,pubPos=plan.pubSite
+  const homePos=plan.homeSite,pubPos=plan.destinationSite??plan.pubSite
   return {root,update(enabled,overhead,pose,state) {
     root.visible=enabled
     if(!enabled) return
-    home.position.set(homePos.x,homePos.y+(overhead?20:19),homePos.z)
+    home.position.set(homePos.x,homePos.y+(plan.homeAddress.includes('Apartments 1')?19:5)+(overhead?1:0),homePos.z)
     pub.position.set(pubPos.x,pubPos.y+5,pubPos.z)
     homeTag.position.copy(home.position).add(new T.Vector3(0,1,0))
     pubTag.position.copy(pub.position).add(new T.Vector3(0,1,0))

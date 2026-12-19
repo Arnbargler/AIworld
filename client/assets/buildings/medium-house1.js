@@ -92,6 +92,8 @@ for (const z of [-Z,Z]) house.box('cedar',width+.12,.16,.22,0,deckY+.14,z)
 for (const x of [-X,X]) house.box('cedar',.22,.16,depth+.14,x,deckY+.14,0)
 const divider = {x:0,z:stairFront-stair.run/2,hx:.08,hz:stair.run/2}
 
+export const mediumHouse1StairRoute=flight.route.map(([x,y,z])=>[x,y+floorLift,z+stairFront])
+
 export const mediumHouse1Storeys = {
   levelAt:y=>Number(y>=floorLift+height/2),
   floorY:y=>y>=floorLift+height/2 ? deckY : floorLift,

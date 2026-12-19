@@ -4,7 +4,7 @@ import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
-import { spawnCharacters,roamingCharacter } from './npcs.js'
+import { spawnCharacters,homeCharacters,roamingCharacter } from './npcs.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
@@ -168,11 +168,13 @@ export function landscape(world) {
   }
   const clamp = v=>Math.max(-edge,Math.min(edge,v))
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
-  const npcs = spawnCharacters((world.spawnNpcs??[]).filter(n=>n.npcId!==world.npcDemo?.id),terrain)
+  const npcs = spawnCharacters((world.spawnNpcs??[]).filter(n=>!n.lying),terrain)
   scene.add(npcs.root)
-  const roamingSite=world.population?.npcs.find(n=>n.id===world.npcDemo?.id)
-  const roaming=roamingSite?roamingCharacter(roamingSite):null
-  if(roaming) scene.add(roaming.root)
+  const dormant=homeCharacters((world.spawnNpcs??[]).filter(n=>n.lying),terrain,root=>lightFixtures.apply(root))
+  scene.add(dormant.root)
+  const active=new Set((world.npcActive??[]).map(n=>n.id))
+  const roaming=new Map((world.population?.npcs??[]).filter(n=>active.has(n.id)).map(n=>[n.id,roamingCharacter(n)]))
+  for(const character of roaming.values()) scene.add(character.root)
   const navigation=npcNavigationDebug(world.npcDemo)
   scene.add(navigation.root)
   let npcState
@@ -258,8 +260,9 @@ export function landscape(world) {
       sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
-      roaming?.update(npcPoses[0],overhead,performance.now()/1000)
-      navigation.update(dev.nav,overhead,npcPoses[0],npcState)
+      dormant.update(p,overhead)
+      for(const [id,character] of roaming) character.update(npcPoses.find(n=>n.id===id),overhead,performance.now()/1000)
+      navigation.update(dev.nav,overhead,npcPoses.find(n=>n.id===world.npcDemo?.id),npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
@@ -352,6 +355,7 @@ export function landscape(world) {
     },
     dispose() {
       filter?.dispose()
+      dormant.dispose()
       scene.traverse(disposeObject)
       lightFixtures.dispose()
       sun.shadow.dispose()

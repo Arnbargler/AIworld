@@ -16,6 +16,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
+let dormantOccupied=new Set(),activeNpcStates=[]
 let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
@@ -49,6 +50,7 @@ function instructions() {
 function enter(world,initial) {
   const nextView = landscape(world)
   currentWorld=world
+  dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
   offLights=new Set()
   occupiedSeats=new Set()
@@ -88,9 +90,10 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set([...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying).filter(Boolean).map(pose=>pose.target+'/'+pose.slot))
+  occupiedSeats=new Set([...dormantOccupied,...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
-  npcState=snapshot.npcs?.[0]
+  activeNpcStates=snapshot.npcs??[]
+  npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcDemo?.id)
   view.syncNpc(npcState)
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
@@ -268,10 +271,12 @@ function frame() {
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':''),
       npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
-      'Pub (amber): '+demo.pubAddress+' · '+coords(demo.pubSite),
+      'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Trips '+npcState.cycles:'',
+      'Active residents: '+activeNpcStates.length+' · Resting at home: '+dormantOccupied.size,
+      ...activeNpcStates.filter(n=>n.id!==demo.id).map(n=>(currentWorld.population.npcs.find(r=>r.id===n.id)?.name??n.id)+' · '+n.state),
       'Cyan route · white next point · M map · N hide'
-    ].filter(Boolean).join('\n') : 'NPC navigation · No reachable apartment/pub pair. Generate Apartments 1 and a Pub.'
+    ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label
   }
   view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime,npcTracks.sample(alpha,dt))

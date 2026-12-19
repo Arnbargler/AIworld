@@ -93,7 +93,7 @@ test('the same declarative seat activity runs independently for two residents in
 
 test('a catalogue activity uses the shared light switch and door mechanics with NPC gestures',()=>{
   const island=new Island()
-  island.build('Meadow',{...config,pubs:0,houses:1})
+  island.build('Meadow',{...config,pubs:0,houses:1,population:0})
   island.join()
   const house=island.world.houses[0],objects=siteInteractions(house)
   const light=objects.find(o=>o.model==='lightSwitch'),toggle=light.slots[0]

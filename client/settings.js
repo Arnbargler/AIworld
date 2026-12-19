@@ -129,3 +129,14 @@ export function settings(values={}) {
   }
   return result
 }
+
+// Requested residential sleeping places, not a promise that terrain can
+// accommodate every selected lot. Hospital and showroom beds are not homes.
+export function requestedResidentialBeds(config) {
+  const villages=villageSizes.reduce((sum,size)=>sum+Number(config[size.key]??0),0)
+  const count=key=>(Number(config[key]??0)*(villages?(config[perVillageKey(key)]?villages:1):0))+
+    Number(config[ruralKey(key)]??0)
+  const singles=2*count('smallHouses')+10*count('smallApartments')
+  const doubles=count('mediumHouses')
+  return {singles,doubles,spaces:singles+2*doubles}
+}

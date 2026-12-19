@@ -78,7 +78,47 @@ export function spawnCharacters(sites,terrain) {
   return {root,labels}
 }
 
-// Animate only the selected roaming resident. Stationary roster entries
+// Dormant residents remain at their real beds in the world data. Bake
+// only nearby sleepers, not 1,000 individual rigs and name-tag textures.
+export function homeCharacters(sites,terrain,apply=()=>{}) {
+  const root=new T.Group(),loaded=new Map()
+  root.name='Dormant residents'
+  const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true})
+  let last
+  function remove(id,entry) {
+    root.remove(entry.figure,entry.label)
+    entry.figure.traverse(o=>{
+      if(o.isMesh) {o.geometry?.dispose();if(o.material!==material)o.material?.dispose()}
+    })
+    entry.label.material.map?.dispose()
+    entry.label.material.dispose()
+    loaded.delete(id)
+  }
+  return {root,update(p,overhead) {
+    root.visible=!overhead
+    if(overhead) return
+    if(last&&Math.hypot(p.x-last.x,p.z-last.z)<3&&Math.abs(p.y-last.y)<1.5) return
+    last={x:p.x,y:p.y,z:p.z}
+    const nearby=sites.map(site=>({site,d:Math.hypot(site.x-p.x,site.z-p.z)}))
+      .filter(({site,d})=>d<32&&Math.abs(site.y-p.y)<5)
+      .sort((a,b)=>a.d-b.d).slice(0,48).map(v=>v.site)
+    const ids=new Set(nearby.map(site=>site.npcId))
+    for(const [id,entry] of loaded) if(!ids.has(id)) remove(id,entry)
+    for(const site of nearby) if(!loaded.has(site.npcId)) {
+      const {figure,height}=standingCharacter(site,terrain,material)
+      const label=nameTag(site)
+      label.position.set(site.x,site.y+height+.105,site.z)
+      apply(figure)
+      root.add(figure,label)
+      loaded.set(site.npcId,{figure,label})
+    }
+  },dispose() {
+    for(const [id,entry] of loaded) remove(id,entry)
+    material.dispose()
+  }}
+}
+
+// Animate only the bounded active residents. Dormant roster entries
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
 export function roamingCharacter(site) {
   const root=new T.Group(),model=createNpcModel(site.model,site.appearance),label=nameTag(site)
