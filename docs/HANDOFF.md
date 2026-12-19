@@ -51,6 +51,16 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Seated-player connection fix
+
+The first successful player sit previously crashed the snapshot broadcast:
+disabling the nearby-door lookup returned boolean `false` instead of an absent
+door target, so accessing its door label threw. Seated players now have no door
+or boarding prompt, while their authoritative seat pose remains in snapshots.
+Regression tests serialize two occupied player seats and the player sitting
+opposite the roaming NPC, including a late join, the NPC's return home, and
+standing up. The fix applies to all player seating, not just the pub.
+
 ## First roaming NPC and readable addresses
 
 `addresses.js` assigns each site a deterministic district/design/instance address.

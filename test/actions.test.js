@@ -109,6 +109,14 @@ test('seating reserves individual slots, holds position, permits safe exit, and 
   assert.equal(island.members.get(b).p.seated,undefined)
   move(b,second);click(b,second)
   assert.equal(island.members.get(b).p.seated.slot,second.id)
+  const snapshot=JSON.parse(JSON.stringify(island.snapshot()))
+  for(const [id,seat] of [[a,slot],[b,second]]) {
+    const state=snapshot.players.find(player=>player.id===id)
+    assert.equal(state.seated.slot,seat.id)
+    assert.equal(state.door,undefined)
+    assert.equal(state.fixture,undefined)
+    assert.equal(state.boardAs,null)
+  }
   const pose={...p}
   for(let i=0;i<120;i++) island.advance()
   assert.equal(p.x,pose.x)
@@ -122,6 +130,7 @@ test('seating reserves individual slots, holds position, permits safe exit, and 
   assert.equal(p.seated.slot,second.id)
   island.command(a,{type:'action',revision:1,action:'standUp'})
   assert.equal(p.seated,null)
+  assert.equal(island.snapshot().players.find(player=>player.id===a).seated,undefined)
 })
 
 test('light state updates only the matching instance emissive attributes and fixture table',()=>{

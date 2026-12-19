@@ -6,6 +6,7 @@ import { buildingSites } from '../addresses.js'
 import { gridRoute } from '../navigation.js'
 import { npcSpeed } from '../npc-trip.js'
 import { tick } from '../client/movement.js'
+import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
 
 const village={spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2}
@@ -92,6 +93,57 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.equal(island.openDoors.size,0)
   assert.equal(island.json,serialized)
   assert.ok(!('route' in island.snapshot().npcs[0]),'route only sent in world payload')
+})
+
+test('a player can sit opposite the pub NPC without breaking shared snapshots',()=>{
+  const island=new Island()
+  island.build('Meadow',village)
+  const id=island.join(),p=island.members.get(id).p,actor=island.walker
+  for(let i=0;i<120*300&&!actor.p.seated;i++) island.advance()
+  assert.ok(actor.p.seated)
+  const plan=island.world.npcDemo
+  const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
+  const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
+  const opposite=booth.slots.find(s=>s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]<-.99)
+  assert.ok(opposite)
+  for(const [x,y,z] of opposite.approaches) {
+    const [ax,ay,az]=opposite.anchor
+    Object.assign(p,{x,y,z,yaw:Math.atan2(x-ax,z-az),pitch:0,grounded:true})
+    for(let k=0;k<10;k++)
+      p.pitch=Math.atan2(ay-y-1.7,Math.hypot(ax-x,az-z)-(.09+.15*Math.max(0,-p.pitch)))
+    const hit=aimedInteraction(island.world,p,island.openDoors)
+    if(hit?.object.id!==booth.id||hit.slot.id!==opposite.id) continue
+    island.command(id,{type:'action',revision:island.revision,action:'sit',target:booth.id,slot:opposite.id})
+    if(p.seated) break
+  }
+  assert.equal(p.seated?.slot,opposite.id)
+  const broadcast=()=>JSON.parse(JSON.stringify(island.snapshot()))
+  const checkPlayer=state=>{
+    const seated=state.players.find(player=>player.id===id)
+    assert.equal(seated.seated.slot,opposite.id)
+    assert.equal(seated.seated.target,booth.id)
+    assert.equal(seated.door,undefined)
+    assert.equal(seated.fixture,undefined)
+    assert.equal(seated.boardAs,null)
+  }
+  let state=broadcast()
+  checkPlayer(state)
+  assert.equal(state.npcs[0].seated.slot,occupied.id)
+  const guest=island.join()
+  state=broadcast()
+  checkPlayer(state)
+  assert.ok(state.players.some(player=>player.id===guest))
+  assert.equal(state.npcs[0].seated.slot,occupied.id)
+  for(let i=0;i<120*300&&!actor.cycles;i++) {
+    island.advance()
+    if(i%4===0) checkPlayer(broadcast())
+  }
+  assert.equal(actor.cycles,1)
+  state=broadcast()
+  checkPlayer(state)
+  assert.equal(state.npcs[0].seated,undefined)
+  island.command(id,{type:'action',revision:island.revision,action:'standUp'})
+  assert.equal(broadcast().players.find(player=>player.id===id).seated,undefined)
 })
 
 test('worlds without a pub have no duplicate moving NPC, and regeneration resets the route',()=>{

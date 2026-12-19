@@ -208,7 +208,8 @@ export class Island {
       const {x,y,z,yaw,pitch,grounded} = p
       const nearby = !p.vehicleId && !p.seated && this.fleet.nearby(p)
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
-      const site = !p.seated && nearbyDoor(this.world,p)
+      // A seated player has no active door target, just like one far from a door.
+      const site = p.seated ? undefined : nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
       players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(p.seated?{seated:p.seated}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
