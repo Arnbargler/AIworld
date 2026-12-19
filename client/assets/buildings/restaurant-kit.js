@@ -28,6 +28,8 @@ export function diningBooth() {
 // A small geometric alphabet keeps the lettering in the same building
 // batch as the sign. Each character is five columns, top row first.
 const letters = {
+  M:[17,27,21,21,17,17,17],N:[17,25,21,19,17,17,17],Y:[17,17,10,4,4,4,4],
+  A:[14,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],T:[31,4,4,4,4,4,4],
   P:[30,17,17,30,16,16,16],B:[30,17,17,30,17,17,30],U:[17,17,17,17,17,17,14],
   R:[30,17,17,30,20,18,17],G:[14,17,16,23,17,17,15],
   E:[31,16,16,30,16,16,31],W:[17,17,17,21,21,21,10],

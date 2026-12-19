@@ -6,6 +6,7 @@ import { pub, pubPlan, pubDoor } from './pub.js'
 import { burgerWorld, burgerWorldPlan, burgerWorldDoor } from './burger-world.js'
 
 import { school, schoolPlan, schoolDoor } from './school.js'
+import { hospital,hospitalPlan,hospitalDoor,hospitalStoreys } from './hospital.js'
 
 import { mediumHouse1, mediumHouse1Plan, mediumHouse1Door, mediumHouse1Storeys } from './medium-house1.js'
 
@@ -17,5 +18,6 @@ export const lowRiseDesigns = Object.freeze({
   pub:{model:pub,plan:pubPlan,door:pubDoor},
   mediumHouse1:{model:mediumHouse1,plan:mediumHouse1Plan,door:mediumHouse1Door,storeys:mediumHouse1Storeys},
   burgerWorld:{model:burgerWorld,plan:burgerWorldPlan,door:burgerWorldDoor},
-  school:{model:school,plan:schoolPlan,door:schoolDoor}
+  school:{model:school,plan:schoolPlan,door:schoolDoor},
+  hospital:{model:hospital,plan:hospitalPlan,door:hospitalDoor,storeys:hospitalStoreys}
 })

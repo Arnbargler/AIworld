@@ -65,6 +65,10 @@ Both 8 × 8 m designs reuse the compact pads, interior room layout conventions a
 
 The 9 × 8 m Pub combines cream siding and buff brick under two flat roof levels. Its geometric PUB sign reuses the restaurant lettering kit. Two booths flank a clear entrance aisle; a solid service counter and back bar leave a staff aisle accessible on the right. The pub is a seeded variant in Restaurants with two Bartender job slots.
 
+## Hospital
+
+The hospital in `client/assets/buildings/hospital.js` has a 23.5 × 16 m ground-level clinic, four-storey rear-right tower, furnished reception, two examination rooms, side emergency entrance and 12 upstairs patient beds. The tower uses the existing stair stack for its three switchbacks and floor slabs with a stairwell opening. Each floor has separate collision walls and door elevations; the lower clinic wing does not gain virtual upper floors. Three blue emissive geometric strokes form the elevated H, while the shared lettering kit forms the HOSPITAL and EMERGENCY signs. The hospital uses the existing 24 m large rural pads, with wider site/aircraft and scenery clearance. Its independent Hospital category defaults to zero and provides two Doctor and four Nurse job slots per site.
+
 ## Medium House 1
 
 The 8.4 × 7.8 m two-storey house uses the shared switchback stairs, roof, awning and lighting. An upstairs slab fits around the stair opening. Rendering and movement share the same tread elevations, and upper doors use an explicit height in metres.
@@ -129,4 +133,4 @@ The server derives local collision boxes from each design once on first use. Ord
 
 The gyrocopter uses a 1.6 m body radius and a 3.6 m main rotor radius. Angled pieces use enclosing boxes. Tail and rotor tilt are approximate. Doorways and wall openings still require enough clearance for the rotor. Player exits use the walking surface and wall checks. Run `node --test test/flight.test.js` to exercise the two-seat landing and clearance checks.
 
-The eleven designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/new-buildings.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.
+The twelve designs share a kit. No interactive editor is included. For a different footprint, review the fixed pad margins in `lots.js`, placement clearances in `world.js` and the site lookup in `client/buildings.js`. Run `node --test test/components.test.js test/house.test.js test/medium-house.test.js test/burger-world.test.js test/new-buildings.test.js test/hospital.test.js test/buildings.test.js test/apartments.test.js test/prison.test.js` after editing the kit.

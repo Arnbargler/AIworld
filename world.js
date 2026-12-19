@@ -36,8 +36,8 @@ export function generate(seed,options) {
     for (const river of rivers) for (const sample of river.path)
       sample.level = Math.fround(sample.level*scale)
   }
-  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
-  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools]
+  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
+  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals]
   const dirtPaths = connectStandaloneBuildings(buildings,villages,heights,levels)
   const onPath = pathClearance(dirtPaths)
   const biomes = habitats(heights,levels,b,c)
@@ -101,7 +101,7 @@ export function generate(seed,options) {
   }
   for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
   const scenery = buildings.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>Math.abs(p.x-v.x)<v.hx && Math.abs(p.z-v.z)<v.hz) && !buildings.some(b=>
-    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='prison'?19:houseSites[b.type]?6:12))) : props
+    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='prison'?19:b.type==='hospital'?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
       scenery.push({...lamp,y:village.y,type:'streetlight',size:1,radius:catalogue.streetlight.radius,variant:0})
@@ -111,7 +111,7 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:41, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  const world = {version:42, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.population = populationFor(world)
   return world
@@ -144,7 +144,7 @@ function placeCars(world,sites,random,onPath) {
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (Math.hypot(x-spawn.x,z-spawn.z)<55) continue
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
-    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='prison' ? 24 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
+    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='prison' ? 24 : b.type==='hospital' ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0

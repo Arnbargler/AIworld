@@ -27,6 +27,7 @@ export const finishes = {
   'warm-light':     {color:0xffdc98,pattern:'lamp'},
   'cool-light':     {color:0xe4f4ff,pattern:'lamp'},
   'street-light':   {color:0xffedce,pattern:'lamp'},
+  'blue-light':     {color:0x248dff,pattern:'lamp'},
   'warning-light':  {color:0xff5031,pattern:'lamp'}
 }
 

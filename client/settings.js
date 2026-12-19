@@ -11,7 +11,7 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','prisons']
+export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','hospitals','prisons']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
@@ -20,6 +20,7 @@ export const buildingCategories = {
   smallApartments:{label:'Small Apartments',models:['apartments1']},
   restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
   schools:{label:'School',models:['schools']},
+  hospitals:{label:'Hospital',models:['hospitals']},
   prisons:{label:'Prisons',models:['prisons']}
 }
 export const categoryKeys = Object.keys(buildingCategories)
@@ -54,6 +55,7 @@ export const controls = {
   burgerWorlds: ['Burger World',0,20,0,1],
   pubs: ['Pub',0,20,0,1],
   schools: ['School',0,20,0,1],
+  hospitals: ['Hospital',0,5,0,1],
   cars: ['Parked cars',0,100,0,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],
   mountains: ['Highest peak (m)', 0, 120, 100, 5],

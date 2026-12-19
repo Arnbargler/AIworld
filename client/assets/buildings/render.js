@@ -115,7 +115,7 @@ export function buildingScene(world,lampLevel) {
       for (let i=1;i<=n;i++) {
         const {x,z} = localPoint(site,p.x+dx*i/n,p.z+dz*i/n)
         const y = p.y+1+dy*i/n-site.y-base
-        const indoors = multi ? Math.abs(x)<halfWidth && Math.abs(z)<halfDepth : inside(x,z,plan)
+        const indoors = multi ? Math.abs(x)<halfWidth && Math.abs(z)<halfDepth : (design?.storeys?.contains?.(x,z,feet)??inside(x,z,plan))
         const stairwell = multi ? Math.abs(x)<core && z<0 : design?.storeys?.isStair(x,z)
         const clipped = yard ? prison.cameraBlocked(x,z,y-prisonLift,feet-prisonLift)
           : indoors && (stairwell || y>ceiling || y<.2)
