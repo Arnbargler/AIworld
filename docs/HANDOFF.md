@@ -56,6 +56,10 @@ Use the [furniture catalogue](FURNITURE.md) for desks, seating, beds, carts, cou
 
 All 114 Node tests pass, including furniture resizing, rotated walking and aircraft collision, and building batch reuse. The refactored designs match their previous baked mesh attributes and walking bounds. Live browser and Colossus checks remain outstanding.
 
+## Domestic bed catalogue
+
+Added Domestic Bed 1–4 (`domesticBed1` through `domesticBed4`) to the shared furniture catalogue. The four styles have a common 1.05 × 2.10 m footprint, a −Z headboard, configurable dimensions/finishes and matching walking bounds after rotation. Their baked meshes contain 120, 108, 180 and 120 triangles respectively. The original hospital beds remain unchanged. No automatic placement or building plan changes are included. All 116 tests pass, including the domestic geometry, resizing, palette and rotation tests. Live browser inspection is still pending.
+
 ## Police Station (v44)
 
 Design 4 from the concept sheet: 18 × 11 m single-storey station with an asymmetric shed roof, charcoal/cream finishes, low recessed ribbon windows and geometric POLICE lettering. The roughly 18.7 × 17.1 m site includes two 3 × 5.4 m asphalt parking bays with painted white lines. Urban sites connect the forecourt to the sidewalk with an asphalt driveway, with no foliage or streetlights in the bays. Reception, two officer desks and one barred holding cell are walkable. Shared door state controls the barred cell door as well as the exterior and staff doors. No actual vehicle driving, access permissions or NPC schedules are added. Police Station is a separate 0–5 Urban/Rural category with a Per village checkbox and default zero; one Receptionist and two Officer job slots per station. The model uses 3,976 triangles including doors and glazing in four instance batches. All 110 Node tests pass, including the new window geometry, marked bays, generation and shared doors. Browser visual and target GPU performance checks remain outstanding.

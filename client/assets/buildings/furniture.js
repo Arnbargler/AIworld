@@ -100,6 +100,76 @@ function hospitalBed(depth,height,headboard) {
 const bed = hospitalBed(2.22,1,true)
 const examBed = hospitalBed(2.05,.85,false)
 
+// Domestic single beds share a 1.05 × 2.10 m footprint. The headboard
+// is at -Z, like the hospital bed. Each style uses the same options and
+// solid walking footprint, so layouts can swap styles without moving them.
+function domesticBedding(out,{mattress,finish,pillow},bottom) {
+  out.box(mattress,.94,.18,1.85,0,bottom+.09,0)
+  out.box(finish,.95,.075,1.34,0,bottom+.2175,.235)
+  out.box(pillow,.69,.115,.39,0,bottom+.2375,-.69)
+}
+function domesticBed(height,frame,base,finish,build) {
+  return sized(1.05,height,2.1,{frame,base,mattress:'ivory',finish,pillow:'plaster'},(out,spec)=>{
+    build(out,spec)
+    footprint(out,1.05,2.1)
+  })
+}
+
+// 1: Traditional square-post wooden frame with a solid head and footboard.
+const domesticBed1 = domesticBed(1.1,'oak','oak',0x91b5d7,(out,spec)=>{
+  const {frame,base}=spec
+  for (const x of [-.475,.475]) for (const z of [-1,1]) {
+    const h=z<0 ? 1.1 : .57
+    out.box(frame,.1,h,.1,x,h/2,z)
+  }
+  out.box(frame,.85,.47,.09,0,.815,-1)
+  out.box(frame,.85,.30,.09,0,.38,1)
+  out.box(base,.95,.15,1.9,0,.345,0)
+  domesticBedding(out,spec,.42)
+})
+
+// 2: Low, upholstered platform bed with a wide block headboard.
+const domesticBed2 = domesticBed(.98,0x93908c,0xe1d8bf,0x8eaa93,(out,spec)=>{
+  const {frame,base}=spec
+  for (const x of [-.41,.41]) for (const z of [-.88,.88])
+    out.box(frame,.12,.05,.12,x,.025,z)
+  out.box(base,1.05,.22,2.1,0,.16,0)
+  out.box(frame,1.02,.72,.12,0,.62,-.99)
+  domesticBedding(out,spec,.27)
+})
+
+// 3: Metal bed with open square-section head and foot rails.
+const domesticBed3 = domesticBed(1.12,0x343638,0x343638,0x903b49,(out,spec)=>{
+  const {frame,base}=spec
+  for (const x of [-.4925,.4925]) for (const z of [-1.0175,1.0175]) {
+    const h=z<0 ? 1.12 : .68
+    out.box(frame,.065,h,.065,x,h/2,z)
+  }
+  out.box(frame,.92,.065,.065,0,1.0875,-1.0175)
+  out.box(frame,.92,.065,.065,0,.6475,1.0175)
+  out.box(frame,.92,.065,.065,0,.28,1.0175)
+  for (const x of [-.17,.17]) {
+    out.box(frame,.045,.65,.045,x,.77,-1.0175)
+    out.box(frame,.045,.34,.045,x,.465,1.0175)
+  }
+  out.box(base,.95,.13,1.97,0,.335,0)
+  domesticBedding(out,spec,.4)
+})
+
+// 4: White divan with two decorative storage drawers on its +X side.
+// Small zinc pulls stay inside the common footprint.
+const domesticBed4 = domesticBed(1.02,0xf6f3eb,0xe6e0d5,0x4e628a,(out,spec)=>{
+  const {frame,base}=spec
+  out.box(base,.98,.42,2.1,0,.21,0)
+  out.box(frame,1.02,.6,.12,0,.71,-.99)
+  out.box(frame,1.05,.05,.15,0,.995,-.975)
+  for (const z of [-.48,.48]) {
+    out.box(frame,.014,.30,.87,.497,.21,z)
+    out.box('zinc',.026,.048,.18,.512,.235,z)
+  }
+  domesticBedding(out,spec,.42)
+})
+
 const medicalCart = sized(.74,1.51,.66,{finish:'zinc',top:'blue-siding',drawers:'ivory',frame:'steel',screen:0x61b6aa},
   (out,{finish,top,drawers,frame,screen})=>{
     out.box(finish,.72,.77,.62,0,.49,0)
@@ -176,7 +246,8 @@ const windowCounter = sized(2.42,.13,1.03,{finish:'steel'},(out,{finish})=>{
 },mounted)
 
 export const furniture = {
-  desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,medicalCart,
+  desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,
+  domesticBed1,domesticBed2,domesticBed3,domesticBed4,medicalCart,
   diningBooth,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
   refrigerator,chalkboard,windowCounter
 }

@@ -71,3 +71,52 @@ test('classroom chairs block walking in a rotated school and share the shell bat
   assert.ok(siteBlocked(site,chair.x,chair.z,.0625,undefined,.1))
   assert.ok(!siteBlocked(site,aisle.x,aisle.z,.0625,undefined,.1))
 })
+
+test('four domestic beds have distinct low-poly designs with the same centered footprint',()=>{
+  const heights=[1.1,.98,1.12,1.02], counts=[120,108,180,120]
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
+  for (let i=1;i<=4;i++) {
+    const name='domesticBed'+i,make=furniture[name],bed=make()
+    const geometry=model(name,0,bed.parts)
+    geometry.computeBoundingBox()
+    const {min,max}=geometry.boundingBox
+    assert.equal(geometry.attributes.position.count/3,counts[i-1])
+    assert.deepEqual(bed.walls,[{x:0,z:0,hx:.525,hz:1.05}])
+    for (const [actual,expected] of [[min.x,-.525],[max.x,.525],[min.z,-1.05],[max.z,1.05],
+      [min.y,0],[max.y,heights[i-1]]]) close(actual,expected)
+    const coloured=make({finish:0x37598a,frame:'cedar',base:'oak',mattress:0xffffff,pillow:0xeeeeee})
+    const colouredGeometry=model(name,0,coloured.parts)
+    assert.deepEqual(colouredGeometry.attributes.position.array,geometry.attributes.position.array)
+    assert.notDeepEqual(colouredGeometry.attributes.color.array,geometry.attributes.color.array)
+    assert.ok(coloured.parts.some(p=>p.color===0x37598a))
+    assert.throws(()=>make({width:0}),RangeError)
+    assert.throws(()=>make({finish:'unknown'}),RangeError)
+  }
+  // The original patient bed and exam bed remain in the catalogue.
+  assert.equal(furniture.bed().parts.length,6)
+  assert.equal(furniture.examBed().parts.length,5)
+})
+
+test('resized domestic beds keep their geometric and walking bounds aligned under rotation',()=>{
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
+  for (let i=1;i<=4;i++) for (const turn of [0,1,2,3]) {
+    const name='domesticBed'+i
+    const room=assembleModules([{name,x:3,z:-4,turn,options:{width:1.8,height:1.2,depth:2.4}}],furniture)
+    const [wall]=room.walls
+    const geometry=model(name,0,room.parts)
+    geometry.computeBoundingBox()
+    const {min,max}=geometry.boundingBox
+    close(wall.x,3)
+    close(wall.z,-4)
+    close(wall.hx,turn%2 ? 1.2 : .9)
+    close(wall.hz,turn%2 ? .9 : 1.2)
+    close(min.x,wall.x-wall.hx)
+    close(max.x,wall.x+wall.hx)
+    close(min.z,wall.z-wall.hz)
+    close(max.z,wall.z+wall.hz)
+    close(min.y,0)
+    close(max.y,1.2)
+    assert.ok(flightGeometry(room).blocks(wall.x,.1,wall.z))
+    assert.ok(!flightGeometry(room).blocks(wall.x,1.21,wall.z))
+  }
+})

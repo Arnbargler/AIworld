@@ -17,6 +17,10 @@ All factories accept `width`, `height` and `depth` in metres along local X, Y an
 | `backlessBench` | 0.80 × 0.535 × 2.15 | `finish` zinc, `frame` dark-concrete |
 | `bed` | 1.12 × 1.00 × 2.22 | `finish` blue-siding (cover), `frame` steel, `base` zinc, `mattress` ivory, `pillow` plaster |
 | `examBed` | 1.12 × 0.85 × 2.05 | Same options and finishes as `bed` |
+| `domesticBed1` | 1.05 × 1.10 × 2.10 | Traditional wooden frame; `finish` `0x91b5d7`, `frame` oak, `base` oak, `mattress` ivory, `pillow` plaster |
+| `domesticBed2` | 1.05 × 0.98 × 2.10 | Upholstered platform; `finish` `0x8eaa93`, `frame` `0x93908c`, `base` `0xe1d8bf`, `mattress` ivory, `pillow` plaster |
+| `domesticBed3` | 1.05 × 1.12 × 2.10 | Metal frame; `finish` `0x903b49`, `frame` and `base` `0x343638`, `mattress` ivory, `pillow` plaster |
+| `domesticBed4` | 1.05 × 1.02 × 2.10 | Divan with decorative drawers; `finish` `0x4e628a`, `frame` `0xf6f3eb`, `base` `0xe6e0d5`, `mattress` ivory, `pillow` plaster |
 | `medicalCart` | 0.74 × 1.51 × 0.66 | `finish` zinc, `top` blue-siding, `drawers` ivory, `frame` steel, `screen` `0x61b6aa` |
 | `diningBooth` | 2.59 × 1.05 × 1.45 | `finish` red-siding (seats), `frame` steel, `top` ivory |
 | `serviceCounter` | 3.00 × 1.11 × 0.85 | `finish` red-siding, `top` slate-metal, `trim` zinc |
@@ -33,6 +37,18 @@ Mounted fittings also accept `baseY`, the height of their base above the module'
 | `cooktop` | 0.53 × 0.035 × 0.52 | `finish` steel |
 | `chalkboard` | 3.75 × 1.17 × 0.285 | `frame` cedar, `finish` `0x32604e` |
 | `windowCounter` | 2.42 × 0.13 × 1.03 | `finish` steel |
+
+## Domestic beds
+
+Domestic Bed 1–4 are interchangeable single beds with the same centered 1.05 × 2.10 m walking footprint and the headboard at local −Z. Their default models use 120, 108, 180 and 120 triangles respectively. The divan's two drawer fronts face local +X and are decorative only. The original hospital `bed` and `examBed` are unchanged. Domestic beds are available as modules; existing building plans and generator placement are unchanged.
+
+For example, to place a traditional bed against a bedroom wall with a green cover:
+
+```js
+{name:'domesticBed1', x:-2, z:-3, turn:1, options:{finish:0x8eaa93}}
+```
+
+All four accept the same dimensions and finish option names, so a layout can choose a different design without moving the bed.
 
 ## Placement
 
