@@ -1,0 +1,41 @@
+import { assembly } from './kit.js'
+import { interactionObject } from './interaction-kit.js'
+
+// All locations are just inside the front door, on a solid section of wall.
+// One circuit per building (including the whole apartment block).
+const placements=Object.freeze({
+  house:[1.02,4],house2:[-.85,3.5],house3:[-1.3,4],house4:[-.95,4],
+  mediumHouse1:[1.23,3.9],bungalow:[1.28,6],apartments1:[1.23,8],
+  pub:[1.05,4],burgerWorld:[1.35,6]
+})
+export const switchedBuildingTypes=Object.freeze(Object.keys(placements))
+export function buildingCircuit(site) {
+  const type=site.type??'bungalow'
+  return Object.hasOwn(placements,type)?type+'/'+site.id:null
+}
+
+export function lightSwitch() {
+  const sw=assembly()
+  // A slim ivory backplate, metal border and contrasting rocker, facing -Z.
+  sw.box('steel',.13,.18,.024,0,1.26,-.012)
+  sw.box('ivory',.114,.158,.018,0,1.26,-.029)
+  sw.box('switch-rocker',.048,.084,.027,0,1.26,-.049)
+  sw.interactions.push(interactionObject('light-switch','lightSwitch',[{
+    id:'toggle',pose:'standing',actions:['turnOn','turnOff'],
+    anchor:[0,1.26,-.063],facing:[0,0,-1],
+    approaches:[[0,0,-.70],[-.2,0,-.70],[.2,0,-.70]]
+  }],{powered:true}))
+  return sw
+}
+
+const switches=new Map()
+export function buildingSwitch(type) {
+  if (!Object.hasOwn(placements,type)) return null
+  if (!switches.has(type)) {
+    const [x,z]=placements[type]
+    const result=assembly()
+    result.add(lightSwitch(),x,z-.12,0,'entry')
+    switches.set(type,result)
+  }
+  return switches.get(type)
+}

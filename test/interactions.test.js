@@ -79,7 +79,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})
     const objects=siteInteractions(b)
-    const furniture=objects.filter(o=>o.model!=='door')
+    const furniture=objects.filter(o=>o.model!=='door' && o.model!=='lightSwitch')
     assert.equal(furniture.length,counts[type]??0,type)
     assert.ok(objects.some(o=>o.model==='door'),type)
     assert.equal(new Set(objects.map(o=>o.id)).size,objects.length,type)
@@ -106,7 +106,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   }
   const all=[...worldInteractions(world)]
   assert.equal(new Set(all.map(o=>o.id)).size,all.length)
-  assert.equal(all.filter(o=>o.model!=='door').length,192)
+  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,192)
 })
 
 test('ward furniture and apartment doors keep separate storey elevations',()=>{
@@ -123,7 +123,7 @@ test('ward furniture and apartment doors keep separate storey elevations',()=>{
     }
   }
   const a=site('apartments1',2,{y:7})
-  const doors=siteInteractions(a)
+  const doors=siteInteractions(a).filter(o=>o.model==='door')
   assert.equal(doors.length,apartmentDoors.length)
   doors.forEach((o,i)=>{
     assert.equal(o.legacyDoorId,doorId(a,i))

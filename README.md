@@ -16,7 +16,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 
 ## Shared terrain explorer
 
-Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. Click the landscape again to resume.
+Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. In first person, look at a nearby wall switch or seat and left-click to use it; click again or move to stand up. F continues to operate doors and vehicles. Click the landscape again to resume.
 
 Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming replaces the island and moves everyone to spawn. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
@@ -46,7 +46,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 ## Implementation
 
-Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for future human, NPC and AI actions. These are data declarations and do not yet execute furniture actions.
+Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Player light switching and sitting are implemented; other furniture actions are still declarations.
 
 Node starts without an island, generates one on the first host request and once per subsequent revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 

@@ -4,6 +4,7 @@ import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
 import { daySeconds } from './client/day-cycle.js'
+import { aimedInteraction,nearbyInteraction,clearApproach } from './client/assets/buildings/interaction-runtime.js'
 
 const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'])
 
@@ -11,6 +12,7 @@ export class Island {
   members = new Map()
   revision = 0
   openDoors = new Set()
+  offLights = new Set()
   nextId = 1
   clockElapsed = 0
   clockStarted = null
@@ -31,6 +33,7 @@ export class Island {
     this.clockElapsed = 0
     this.clockStarted = this.members.size ? this.now() : null
     this.openDoors.clear()
+    this.offLights.clear()
     this.world = world
     this.fleet = new Fleet(world,this.openDoors)
     this.revision++
@@ -96,7 +99,15 @@ export class Island {
       this.build(msg.seed.trim(),msg.config)
       return
     }
+    if (this.world && msg.type==='action') {
+      if (msg.action==='standUp') return this.standUp(member)
+      if(member.p.vehicleId || !member.p.grounded || member.p.seated) return
+      const target=aimedInteraction(this.world,member.p,this.openDoors)
+      if(!target || target.object.id!==msg.target || target.slot.id!==msg.slot) return
+      return this.performAction(id,msg.action,msg.target,msg.slot)
+    }
     if (this.world && msg.type==='interact') {
+      if(member.p.seated) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
       if (!target) return this.fleet.interact(id,member)
       const {site,door} = target
@@ -117,13 +128,56 @@ export class Island {
     member.p.yaw = msg.yaw%(2*Math.PI)
     member.p.pitch = Math.max(-1.54,Math.min(1.54,msg.pitch))
     member.age = 0
+    if(member.p.seated && (member.jump || ['KeyW','KeyA','KeyS','KeyD'].some(k=>member.keys.has(k)))) this.standUp(member)
+  }
+
+  // Shared authoritative action path: a future NPC can supply the same
+  // target and slot after navigating to a nearby approach point.
+  performAction(id,action,targetId,slotId) {
+    const member=this.members.get(id)
+    if(!member || !this.world) return false
+    if(action==='standUp') return this.standUp(member)
+    const target=nearbyInteraction(this.world,member.p,targetId,slotId,this.openDoors)
+    if(!target || !target.slot.actions.includes(action)) return false
+    const {object,slot,site,approaches}=target, p=member.p
+    if(object.model==='lightSwitch' && (action==='turnOn'||action==='turnOff')) {
+      if(action==='turnOff') this.offLights.add(object.circuit)
+      else this.offLights.delete(object.circuit)
+      // Send an authoritative gesture with a short lifetime, not a client
+      // animation command. Every observer sees the same left arm point.
+      member.point={target:[...slot.anchor],ticks:84}
+      return true
+    }
+    if(action!=='sit' || [...this.members.values()].some(m=>m.seat?.id===object.id && m.seat.slot===slot.id)) return false
+    const [x,y,z]=slot.anchor, floor=approaches[0][1]
+    const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
+    member.seat={id:object.id,slot:slot.id,site,approaches:[...approaches,...slot.approaches]}
+    Object.assign(p,{x,y:floor,z,yaw,vy:0,grounded:true,supportY:floor,
+      seated:{target:object.id,slot:slot.id,height:y-floor,yaw,approach:[...approaches[0]]}})
+    member.keys.clear()
+    member.jump=false
+    member.point=null
+    return true
+  }
+
+  standUp(member) {
+    if(!member?.seat) return false
+    const {p,seat}=member
+    const exit=seat.approaches.find(point=>clearApproach(seat.site,point,this.openDoors))
+    if(!exit) return false
+    const [x,y,z]=exit
+    Object.assign(p,{x,y,z,vy:0,supportY:y,grounded:true,seated:null})
+    member.seat=null
+    member.jump=false
+    return true
   }
 
   advance() {
     if (!this.world) return
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
-      if (!m.p.vehicleId) {
+      if(m.point && --m.point.ticks<=0) m.point=null
+      if (!m.p.vehicleId && !m.p.seated) {
         const {x,z} = m.p
         step(m.p,this.world,m.keys,m.jump,this.openDoors)
         if (this.fleet.overlaps(m.p.x,m.p.y,m.p.z) && !this.fleet.overlaps(x,m.p.y,z)) {
@@ -138,18 +192,19 @@ export class Island {
 
   snapshot() {
     const players = []
-    for (const [id,{p}] of this.members) {
+    for (const [id,{p,point}] of this.members) {
       if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
-      const nearby = !p.vehicleId && this.fleet.nearby(p)
+      const nearby = !p.vehicleId && !p.seated && this.fleet.nearby(p)
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
-      const site = nearbyDoor(this.world,p)
+      const site = !p.seated && nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
-      players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs})
+      players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
+        ...(p.seated?{seated:p.seated}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights]})}
   }
 }

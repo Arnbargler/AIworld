@@ -5,6 +5,7 @@ import { prison, prisonLift } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
+import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
 
 const cos = [1,0,-1,0], sin = [0,1,0,-1]
 export function localPoint(b,x,z) {
@@ -214,7 +215,7 @@ function hitsBuilding(site,x,y,z,openDoors) {
   })
 }
 
-// Data-only queries: templates are shared by all identical buildings. Resolve
+// Shared queries: templates are shared by all identical buildings. Resolve
 // world positions on demand; do not transmit the catalogue in each snapshot.
 function doorInteractions(site,doors,lift=0) {
   return doors.map((d,i)=>{
@@ -236,6 +237,7 @@ export function siteInteractions(site) {
   const doors=model?.doors??apartmentDoors
   const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
   const objects=[...placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift}),
+    ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
   const siteId=type+'/'+site.id
   for (const object of objects) for (const slot of object.slots) {

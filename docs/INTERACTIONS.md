@@ -1,14 +1,14 @@
 # Interaction metadata
 
 Interaction metadata describes **what** a human player, scripted NPC or AI boss could do
-with an object, and **where** to do it. This slice does not execute actions. It does not
-introduce AI routines, navigation, occupancy locks, animations, an interaction menu,
-new controls, networking messages or mutable furniture state.
+with an object, and **where** to do it. The first executable actions are building light switches and seating. Other declared
+actions remain metadata; NPC routines, navigation, sleeping and appliance execution are
+still future work.
 
 All 24 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
 through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
-Unfurnished buildings still expose their doors, without inventing furniture or switches.
+Unfurnished residences expose their doors and new master switch without adding furniture.
 
 ## Object and slot format
 
@@ -16,7 +16,7 @@ An assembly has an `interactions` array alongside `parts`, `panes`, `walls` and 
 An interaction object has a unique placement-local `id`, a `model` catalogue key,
 an `initialState` dictionary of primitive default values, and one or more `slots`.
 Slots have a unique ID within the object. Each seated or lying slot represents room for one
-character; a future simulation will arbitrate reservations. A booth has four seats, and
+character; seated slots are now reserved by the authoritative session. Lying slots are not yet executable. A booth has four seats, and
 each bench has three. Standing usage slots describe a single work position, not a capacity
 limit on who can stand nearby.
 
@@ -48,7 +48,8 @@ A chair's default local slot is approximately:
   reachable path, room permissions, unobstructed line of sight, arm reach or pose clearance.
   Doors may have two sides; either side can be blocked.
 - `initialState` describes defaults only. The live door state still comes from the existing
-  session `openDoors` set. Power and open defaults for appliances do not change visible meshes.
+  session `openDoors` set. Building lighting uses `offLights`; other appliance power and open
+  defaults do not yet change visible meshes.
 
 The action vocabulary in `client/assets/buildings/interaction-kit.js` is:
 `sit`, `standUp`, `lieDown`, `sleep`, `getUp`, `use`, `inspect`, `cook`,
@@ -100,8 +101,8 @@ collision just to make a metadata test pass.
 
 ## Add another kind of object
 
-A future switch (no actual switch meshes added in this milestone) can use the same metadata
-without belonging to the furniture catalogue:
+The shared light switch in `client/assets/buildings/light-switch.js` uses the same metadata
+without belonging to the furniture catalogue. Other objects can use the same pattern:
 
 ```js
 import { assembly } from '../client/assets/buildings/kit.js'
@@ -116,9 +117,11 @@ lightSwitch.interactions.push(interactionObject('switch','lightSwitch',[{
 // Example: room.add(lightSwitch,2.5,-4,0,'hall-light')
 ```
 
-Eventually link the switch's instance ID to a light/fixture or circuit ID in authoritative
-simulation data. Never use the visual mesh name or a client-provided action as authority.
-No linked light state or switch execution is introduced here.
+For the working switch, `buildingSwitch(type)` provides the mounted geometry and interaction
+slot, and `buildingCircuit(site)` provides a unique site-level circuit ID. The resolver attaches
+that circuit ID to the switch. The session owns the off-circuit set, and the renderer maps that
+ID to the building shell, glazing and emitter table. Never use a visual mesh name or
+client-provided circuit ID as authority. Custom circuits and fixture-level switching are later work.
 
 ## Query the placed world
 
@@ -134,15 +137,43 @@ const seats = objects.flatMap(object => object.slots
   .map(slot => ({target:object.id,slot:slot.id,approaches:slot.approaches})))
 ```
 
-A possible future action request is `{action:'sit',target:object.id,slot:slot.id}`.
-It is an intention, not a trusted position or pose. The server should validate the target
-and action, route the character to an approach, reserve the slot, transition to an animation
-and release the reservation on exit or interruption. Human players, ordinary NPCs and the
-AI boss should use that same validated path. Do not accept arbitrary instructions from an LLM.
+## Working player actions and future NPC reuse
 
-Objects are derived on demand from the same world/site definitions and modules. They do
-not add geometry, duplicate the catalogue in the island JSON or increase the size of
-multiplayer snapshots. A door object exposes its established `legacyDoorId`, so a future
+In first person, capture the pointer, approach a switch or seat and aim the crosshair at
+it. The prompt shows **Click · Turn lights on/off** or **Click · Sit**. Left-click sends
+a revision-scoped `{type:'action',action:'turnOff',target:object.id,slot:slot.id}` (or `turnOn` / `sit`).
+The server independently checks the actor's aim and range, supported action, same-storey
+approach and collision clearance. Turning on or off is idempotent. Click while seated, press F,
+or move to stand up; the server picks a collision-clear exit. F continues to open doors or board
+vehicles when standing. Occupied seats cannot be taken by another player; disconnect or
+regeneration releases them.
+
+`Island.performAction(id,action,targetId,slotId)` is the authoritative action path used by the
+player command handler after aiming validation. It resolves the target through
+`nearbyInteraction` in `interaction-runtime.js`, checks proximity and walkable approach, and
+updates only server-owned state. Future NPC controllers should route an actor to the same
+approach and invoke this validation/execution path (currently actor lookup is the player member
+map; generalize it when NPC movement is added). Do not accept arbitrary instructions or
+positions from an LLM.
+
+The common articulated rig consumes a timed `point:{target,weight}` gesture and a
+`seated:{target,slot,height,yaw,approach}` pose from snapshots; the left shoulder aims toward
+the target and blends back to the normal pose. The seated root is snapped to the authored
+seat and the camera lowers. This is a reusable simple pose, not inverse kinematics or a
+continuous sit/stand transition. Other models using the same rig can consume these fields
+when NPC simulation is added.
+
+One front-entry master switch controls all lamps, signs and window glow on each house
+(including Medium Houses and whole apartment blocks), Pub and Burger World. Switchable
+fixtures stay on by default, including daytime; window glow still fades with dusk. Hospital
+and police fixtures remain powered at all times. School, furniture store, prison and
+street lighting retain their previous automatic dusk behavior. No schedules or automatic
+closing/sleep routines are implemented yet. The first player to act does not gain ownership
+or special permissions; those rules belong to a future simulation.
+
+Objects are derived on demand from the same world/site definitions and modules. The interaction catalogue does not duplicate objects in the island JSON. The working
+switch adds three box parts per switched building; snapshots carry only off-circuit IDs,
+active seats and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so a future
 unified executor can use existing door state instead of creating parallel door state.
 
 ## Validation
@@ -150,6 +181,8 @@ unified executor can use existing door state instead of creating parallel door s
 Run `npm test`. The interaction tests cover all 24 factories, repeat/nested assembly,
 resize and mount options, arbitrary site yaw, explicit identity, duplicate IDs, all existing
 building types, clear approach endpoints, ward floor elevation, apartment door IDs and a
-custom future switch. The browser asset smoke test covers the new module imports. When
+custom future switch. Action tests also cover all switch placements, aim selection of
+existing seats, live session state, reservation/exit, fixture-table isolation and shared rig
+pointing. The browser asset smoke test covers the new module imports. When
 adding objects to a layout, test the actual placed building and inspect it in a browser;
 endpoint tests cannot validate a future animation or NPC route.

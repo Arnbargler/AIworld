@@ -3,6 +3,7 @@ import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
 import { buildingMaterial } from './surface.js'
+import { buildingSwitch, buildingCircuit } from './light-switch.js'
 import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
 import { model } from '../models.js'
@@ -14,9 +15,11 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // One shell, glazing and door batch per design. A door's instance index
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
-  function batch(label,parts,count=sites.length) {
+  const type=sites[0].type??'bungalow'
+  const sw=buildingSwitch(type), alwaysOn=['hospital','policeStation'].includes(type)
+  function batch(label,parts,count=sites.length,switched=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows')
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn)
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label
@@ -24,8 +27,14 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     root.add(mesh)
     return mesh
   }
-  const shell = batch(name,design.parts)
-  const glass = batch('windows',design.panes)
+  const shell = batch(name,sw?[...design.parts,...sw.parts]:design.parts,sites.length,!!sw)
+  const glass = batch('windows',design.panes,sites.length,!!sw)
+  if (sw) {
+    const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(1),1)
+    shell.geometry.setAttribute('circuitPower',power)
+    glass.geometry.setAttribute('circuitPower',power)
+    lighting.circuits.push({sites,power})
+  }
   glass.castShadow = false
   Object.assign(glass.material,{transparent:true,opacity:.28,depthWrite:false})
   const matrix = new T.Matrix4()
@@ -48,6 +57,11 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
       const pane = batch('patio-glass',[part('box','glass',w-.14,h-.22,.02,w/2,h/2,0)],count)
       pane.material.dispose()
       pane.material = glass.material
+      if (sw) {
+        const power=new T.InstancedBufferAttribute(new Float32Array(count).fill(1),1)
+        pane.geometry.setAttribute('circuitPower',power)
+        lighting.circuits.push({sites,power,perSite:list.length})
+      }
       pane.castShadow = false
       pane.instanceMatrix = mesh.instanceMatrix
       // Both meshes use the same transforms and must refresh their bounds.
@@ -59,7 +73,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
     shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
     glass.setMatrixAt(id,matrix)
-    lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift))
+    lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,circuit:buildingCircuit(site),alwaysOn})))
   }
   return open=>{
     for (const {mesh,poses,pane} of fixtures) {
@@ -77,7 +91,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
-  const lighting = {level:lampLevel,fixtures:[]}
+  const lighting = {level:lampLevel,fixtures:[],circuits:[]}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
@@ -93,6 +107,19 @@ export function buildingScene(world,lampLevel) {
   for (const update of updates) update(open)
   return {
     root,fixtures:lighting.fixtures,
+    syncLights(off) {
+      for (const {sites,power,perSite=1} of lighting.circuits) {
+        let changed=false
+        for (const site of sites) {
+          const value=off.has(buildingCircuit(site))?0:1
+          for (let i=0;i<perSite;i++) {
+            const index=site.id*perSite+i
+            if (power.getX(index)!==value) {power.setX(index,value);changed=true}
+          }
+        }
+        if(changed) power.needsUpdate=true
+      }
+    },
     sync(ids) {
       if (ids.length===open.size && ids.every(id=>open.has(id))) return false
       open.clear()

@@ -38,6 +38,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Slowly drifting low-poly clouds above flight height.
 - [ ] Semantic asset catalogue; consistent collision and scale.
 - [x] Data-only furniture and door interaction slots, placement IDs and world-space approach points.
+- [x] Player master light switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [ ] Navigation-friendly geometry and map inspection.
 

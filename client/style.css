@@ -122,3 +122,8 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 .locked #perf { pointer-events:none; top:16px; opacity:.93 }
 .locked #bench { display:none }
 @media(max-width:1080px) { body:not(.locked) #perf { top:145px; max-height:calc(100vh - 192px) } }
+
+#action-hint { position:fixed; left:50%; top:calc(50% + 19px); transform:translateX(-50%);
+  padding:6px 10px; color:white; background:rgba(10,28,32,.8); border-radius:6px;
+  font-size:14px; pointer-events:none; white-space:nowrap }
+body:not(.locked) #action-hint,.map #action-hint,.flying #action-hint { display:none }

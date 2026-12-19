@@ -1,6 +1,6 @@
 // Plans store finish names, or a plain hex colour for unpatterned details.
 // Pattern IDs are consumed by the building material in surface.js.
-export const patterns = {plain:0,brick:1,siding:2,wood:3,concrete:4,metal:5,tile:6,lamp:7,glass:8}
+export const patterns = {plain:0,brick:1,siding:2,wood:3,concrete:4,metal:5,tile:6,lamp:7,glass:8,switch:9}
 export const finishes = {
   'red-brick':      {color:0xad5540,pattern:'brick'},
   'buff-brick':     {color:0xccaa7b,pattern:'brick'},
@@ -24,6 +24,7 @@ export const finishes = {
   ivory:            {color:0xfff4da,pattern:'plain'},
   yellow:           {color:0xf4b93e,pattern:'plain'},
   glass:            {color:0x78bada,pattern:'glass'},
+  'switch-rocker':  {color:0x4c7567,pattern:'switch'},
   'warm-light':     {color:0xffdc98,pattern:'lamp'},
   'cool-light':     {color:0xe4f4ff,pattern:'lamp'},
   'street-light':   {color:0xffedce,pattern:'lamp'},

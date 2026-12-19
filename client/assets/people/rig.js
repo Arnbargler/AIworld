@@ -7,8 +7,44 @@ export { joint, oval, piece, profile, strip } from '../rig-parts.js'
 export function articulatedPerson(root,body,chest,head,limbs) {
   const hipHeight = body.position.y
   const {shadow,projectShadow} = contactShadow(root)
+  for(const {s,shoulder,elbow} of limbs) {
+    shoulder.name=s<0?'leftShoulder':'rightShoulder'
+    elbow.name=s<0?'leftElbow':'rightElbow'
+  }
 
+  // Shared floor-seated pose, independent of the vehicle seat rig. The
+  // resolved seat anchor is the surface, not a hip coordinate.
+  function seatedPose(p,firstPerson) {
+    root.position.set(p.x,p.y,p.z)
+    root.rotation.y=p.seated.yaw
+    head.visible=!firstPerson
+    head.rotation.set(p.pitch*.35,Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*.7,0)
+    shadow.visible=false
+    body.position.y=p.seated.height+.06
+    chest.position.y=0
+    chest.rotation.set(.02,0,0)
+    for(const {hip,knee,foot,shoulder,elbow} of limbs) {
+      hip.rotation.set(Math.PI/2,0,0)
+      knee.rotation.x=-Math.PI/2
+      foot.rotation.x=0
+      shoulder.rotation.set(.34,0,0)
+      elbow.rotation.x=.95
+    }
+  }
+
+  const down=new T.Vector3(0,-1,0), aim=new T.Vector3(), pointing=new T.Quaternion()
+  function pointLeft(p) {
+    const gesture=p.point
+    if(!gesture?.weight) return
+    const {shoulder,elbow}=limbs.find(limb=>limb.s<0)
+    shoulder.parent.worldToLocal(aim.fromArray(gesture.target))
+    aim.sub(shoulder.position).normalize()
+    pointing.setFromUnitVectors(down,aim)
+    shoulder.quaternion.slerp(pointing,gesture.weight)
+    elbow.rotation.x*=1-gesture.weight
+  }
   function pose(p,firstPerson,terrain,time=0) {
+    if(p.seated) {seatedPose(p,firstPerson);return}
     const {phase=0,forward=0,side=0,air=0,pitch=0} = p
     const speed = Math.hypot(forward,side)
     const run = T.MathUtils.clamp((speed-5)/5,0,1)
@@ -17,7 +53,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     root.position.set(p.x,p.y,p.z)
     root.rotation.y = p.yaw
     head.visible = !firstPerson
-    head.rotation.x = pitch*.47
+    head.rotation.set(pitch*.47,0,0)
     projectShadow(terrain)
     chest.rotation.y = .11*weight*swing
     chest.rotation.x = -.05*weight-.16*run-.09*air
@@ -31,17 +67,18 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       hip.rotation.z = stride*side/(speed||1)*.48
       knee.rotation.x = -bend
       foot.rotation.x = -hip.rotation.x+bend*.79
-      shoulder.rotation.z = s*(.105+air*.68+Math.abs(side)*.02)
-      shoulder.rotation.x = -stride*(forward<0?-1:1)*(.54+.31*run)-.13+air*(.32-s*.46)
+      shoulder.rotation.set(-stride*(forward<0?-1:1)*(.54+.31*run)-.13+air*(.32-s*.46),0,
+        s*(.105+air*.68+Math.abs(side)*.02))
       elbow.rotation.x = .21+.28*weight+.63*run+air*.42
     }
+    pointLeft(p)
   }
   function sit(p,pilot,firstPerson=false) {
     root.position.set(0,0,0)
     root.rotation.y = 0
     shadow.visible = false
     head.visible = !firstPerson
-    head.rotation.x = p.pitch*.35
+    head.rotation.set(p.pitch*.35,0,0)
     body.position.y = 0
     chest.position.y = 0
     chest.rotation.set(pilot ? -.08 : .03,0,0)

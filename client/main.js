@@ -6,6 +6,7 @@ import { cameraMotion } from './camera.js'
 import { graphics, frameMeter } from './graphics.js'
 import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
+import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
 const $ = selector => document.querySelector(selector)
@@ -14,7 +15,7 @@ const clockHand = $('#clock-hand')
 clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
-let vehicles = []
+let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let renderer, view, p, overhead = false, gait, others, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
@@ -47,6 +48,10 @@ function instructions() {
 }
 function enter(world,initial) {
   const nextView = landscape(world)
+  currentWorld=world
+  openDoors=new Set()
+  offLights=new Set()
+  occupiedSeats=new Set()
   worldTime = drawnTime = daySeconds
   lastClockTick = -1
   view?.dispose()
@@ -74,16 +79,26 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,point} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
   view.syncDoors(snapshot.openDoors)
+  openDoors=new Set(snapshot.openDoors??[])
+  offLights=new Set(snapshot.offLights??[])
+  view.syncLights(snapshot.offLights)
+  occupiedSeats=new Set(snapshot.players.filter(player=>player.seated).map(player=>player.seated.target+'/'+player.seated.slot))
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
   p.id = id
   const changed = vehicleId!==p.vehicleId
-  Object.assign(p,{x,y,z,grounded,vehicleId})
+  const seatChanged=!!p.seated!==!!seated
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,point})
+  if(seatChanged) {
+    if(seated) p.yaw=seated.yaw
+    motion.reset(p)
+    gait=locomotion()
+  }
   if (changed) {
     gait = locomotion()
     reset()
@@ -104,6 +119,7 @@ function update(snapshot,id) {
 }
 function offline(full) {
   p = null
+  $('#action-hint').hidden = true
   $('#flight').hidden = true
   document.body.classList.remove('flying')
   host = false
@@ -117,6 +133,19 @@ function offline(full) {
 }
 canvas.onclick = () => {
   if (p && !overhead) {
+    if(document.pointerLockElement) {
+      if(p.seated) {send({type:'action',action:'standUp'});return}
+      if(p.vehicleId || walkingView!==0 || menu.open) return
+      const hit=aimedInteraction(currentWorld,p,openDoors)
+      if(hit) {
+        transmit()
+        const {object,slot}=hit
+        if(occupiedSeats.has(object.id+'/'+slot.id)) return
+        const action=object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):'sit'
+        send({type:'action',target:object.id,slot:slot.id,action})
+      }
+      return
+    }
     document.querySelectorAll('details').forEach(panel=>panel.open=false)
     document.activeElement.blur()
     canvas.requestPointerLock()
@@ -193,6 +222,21 @@ function frame() {
   const avatar = gait(camera,p.grounded,dt)
   avatar.id = p.id
   avatar.vehicleId = p.vehicleId
+  avatar.seated = p.seated
+  avatar.point = p.point
+  const prompt=$('#action-hint')
+  let actionText=''
+  if(document.pointerLockElement && !overhead && !p.vehicleId) {
+    if(p.seated) actionText='Click or move · Stand up'
+    else if(walkingView===0) {
+      const hit=aimedInteraction(currentWorld,p,openDoors)
+      if(hit) actionText=hit.object.model==='lightSwitch' ?
+        (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
+        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?'Seat occupied':'Click · Sit')
+    }
+  }
+  if(prompt.textContent!==actionText) prompt.textContent=actionText
+  prompt.hidden=!actionText
   drawnTime = Math.max(drawnTime,worldTime+Math.max(0,Math.min(.25,(now-clockReceive)/1000)))
   const clockTick = Math.floor(drawnTime*2)
   if (clockTick!==lastClockTick) {

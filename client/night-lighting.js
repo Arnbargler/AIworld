@@ -107,6 +107,7 @@ const lightingShader = `
     for (int i = 0; i < list.y; i++) {
       int fixture = 3 * int(texelFetch(lightLists, lightAddress(list.x + i), 0).r);
       vec4 positionRange = texelFetch(lightFixtures, lightAddress(fixture), 0);
+      if (positionRange.w > 0.0 && worldLampLevel <= 0.002) continue;
       vec3 towardLight = positionRange.xyz - point;
       float distanceSquared = dot(towardLight, towardLight);
       float relativeSquared = distanceSquared / (positionRange.w * positionRange.w);
@@ -119,14 +120,15 @@ const lightingShader = `
       vec4 light = texelFetch(lightFixtures, lightAddress(fixture + 2), 0);
       float cone = smoothstep(light.w, aim.w, dot(-direction, aim.xyz));
       float edge = 1.0 - relativeSquared * relativeSquared;
-      sum += light.rgb * (facing * cone * edge * edge / max(distanceSquared, 0.01));
+      float enabled = positionRange.w < 0.0 ? 1.0 : worldLampLevel;
+      sum += light.rgb * enabled * (facing * cone * edge * edge / max(distanceSquared, 0.01));
     }
     return sum * ${lampViewFade};
   }
 `
 
 export function nightLighting(fixtures,level) {
-  if (!fixtures.length) return {apply(){},dispose(){}}
+  if (!fixtures.length) return {apply(){},syncLights(){},dispose(){}}
 
   const {origin,size,cells} = lightGrid(fixtures)
   const entries = cells.reduce((count,list)=>count+list.length,0)
@@ -140,14 +142,18 @@ export function nightLighting(fixtures,level) {
     listTable.data.set(list,offset)
     offset += list.length
   })
-  const color = new T.Color()
-  for (const [i,{position,direction,range,power,color:hex,angle}] of fixtures.entries()) {
+  const color = new T.Color(), circuits=new Map()
+  for (const [i,{position,direction,range,power,color:hex,angle,circuit,alwaysOn}] of fixtures.entries()) {
     color.setHex(hex).multiplyScalar(power)
     fixtureTable.data.set([
-      position.x,position.y,position.z,range,
+      position.x,position.y,position.z,circuit||alwaysOn?-range:range,
       direction.x,direction.y,direction.z,Math.cos(angle*.45),
       color.r,color.g,color.b,Math.cos(angle)
     ],i*12)
+    if(circuit) {
+      if(!circuits.has(circuit)) circuits.set(circuit,[])
+      circuits.get(circuit).push({offset:i*12+8,color:[color.r,color.g,color.b]})
+    }
   }
   const uniforms = {
     worldLampLevel:level,
@@ -176,15 +182,26 @@ export function nightLighting(fixtures,level) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n'+lightingShader)
         .replace('#include <opaque_fragment>',`
-        if (worldLampLevel > 0.002) {
-          outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * worldLampLevel
-            * worldLampIrradiance(vLampWorldPosition, normal);
-        }
+        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI
+          * worldLampIrradiance(vLampWorldPosition, normal);
         #include <opaque_fragment>
       `)
     }
   }
+  let previouslyOff=new Set()
   return {
+    syncLights(off) {
+      let changed=false
+      for(const circuit of new Set([...previouslyOff,...off])) {
+        if(previouslyOff.has(circuit)===off.has(circuit)) continue
+        for(const fixture of circuits.get(circuit)??[]) {
+          fixtureTable.data.set(off.has(circuit)?[0,0,0]:fixture.color,fixture.offset)
+          changed=true
+        }
+      }
+      if(changed) fixtureTable.texture.needsUpdate=true
+      previouslyOff=new Set(off)
+    },
     apply(root) {
       root.traverse(({material})=>{
         if (Array.isArray(material)) material.forEach(applyMaterial)

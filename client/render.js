@@ -176,7 +176,14 @@ export function landscape(world) {
   scene.add(marker)
   lightFixtures.apply(scene)
 
+  let offLights=new Set()
   return {
+    syncLights(ids=[]) {
+      if(ids.length===offLights.size && ids.every(id=>offLights.has(id))) return
+      offLights=new Set(ids)
+      homes?.syncLights(offLights)
+      lightFixtures.syncLights(offLights)
+    },
     syncDoors(ids) {
       if (homes?.sync(ids)) sun.shadow.needsUpdate = true
     },
@@ -243,6 +250,7 @@ export function landscape(world) {
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
+      const eyeHeight=p.seated?p.seated.height+.86:1.7
       lightSky(worldTime,p,!overhead && options.shadows>0)
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
@@ -272,7 +280,7 @@ export function landscape(world) {
           } else {
             // Lean forward when looking down so the chest doesn't fill the view.
             const reach = .09+.15*Math.max(0,-p.pitch)
-            eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+1.7,p.z-reach*Math.cos(p.yaw))
+            eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+eyeHeight,p.z-reach*Math.cos(p.yaw))
           }
           eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
         } else if (p.vehicleId) {
@@ -281,6 +289,14 @@ export function landscape(world) {
           const x = p.x+Math.sin(p.yaw)*offset, z = p.z+Math.cos(p.yaw)*offset
           eye.position.set(x,Math.max(terrain(x,z)+1,p.y+2+11*Math.sin(tilt)),z)
           eye.lookAt(p.x,p.y+1.6,p.z)
+        } else if(p.seated?.approach) {
+          // View the seated avatar from its clear approach instead of
+          // tracing a chase camera straight through the furniture collider.
+          const [ax,ay,az]=p.seated.approach
+          const angle=Math.atan2(ax-p.x,az-p.z)
+          eye.position.set(ax+Math.sin(angle)*1.6,ay+1.6,az+Math.cos(angle)*1.6)
+          if(homes?.limitCamera({...p,x:ax,y:ay,z:az},eye)) eye.position.set(ax,ay+1.45,az)
+          eye.lookAt(p.x,p.y+p.seated.height+.55,p.z)
         } else {
           const front = playerView===2
           const angle = p.yaw+(front ? Math.PI : 0)
@@ -292,7 +308,7 @@ export function landscape(world) {
           eye.position.set(x,Math.max(surface+.25,world.water+.15,p.y+1+Math.sin(tilt)*distance),z)
           if (homes?.limitCamera(p,eye.position)) {
             human.root.getObjectByName('head').visible = false
-            eye.position.set(p.x,p.y+1.7,p.z)
+            eye.position.set(p.x,p.y+eyeHeight,p.z)
             eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
           } else eye.lookAt(p.x,p.y+1,p.z)
         }

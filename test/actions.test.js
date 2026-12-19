@@ -1,0 +1,187 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { Island } from '../session.js'
+import { siteInteractions,siteBlocked,localPoint } from '../client/buildings.js'
+import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
+import { switchedBuildingTypes,buildingCircuit,buildingSwitch } from '../client/assets/buildings/light-switch.js'
+import { aimedInteraction,nearbyInteraction } from '../client/assets/buildings/interaction-runtime.js'
+import { buildingScene } from '../client/assets/buildings/render.js'
+import { nightLighting } from '../client/night-lighting.js'
+import { explorer } from '../client/assets/people/explorer.js'
+import { createNpcModel } from '../client/npcs.js'
+import { remotePlayers } from '../client/shared.js'
+
+const site=(type,id=0,x=0,z=0,yaw=0)=>({type,id,x,y:0,z,turn:0,yaw})
+const key=type=>lowRiseSites[type]?.key??({apartments1:'apartments',bungalow:'bungalows',prison:'prisons'})[type]
+const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
+  const [x,y,z]=point,[ax,ay,az]=slot.anchor
+  const p={x,y,z,yaw:Math.atan2(x-ax,z-az),pitch:0,grounded:true}
+  // Match the local eye's forward lean when looking down.
+  for(let i=0;i<10;i++)
+    p.pitch=Math.atan2(ay-y-1.7,Math.hypot(ax-x,az-z)-(.09+.15*Math.max(0,-p.pitch)))
+  return p
+}
+const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
+
+test('one reachable master switch for every residence and restaurant, no switches for public safety buildings',()=>{
+  assert.equal(switchedBuildingTypes.length,9)
+  for(const type of switchedBuildingTypes) {
+    const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
+    const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')
+    assert.equal(switches.length,1,type)
+    const [object]=switches,p=at(object)
+    assert.equal(object.circuit,type+'/4')
+    assert.equal(buildingSwitch(type).parts.length,3)
+    assert.equal(aimedInteraction(world,p)?.object.id,object.id,type)
+    assert.equal(aimedInteraction(world,{...p,yaw:p.yaw+Math.PI}),undefined)
+    assert.equal(nearbyInteraction(world,{...p,y:p.y+3.5},object.id,'toggle'),undefined)
+    // Moving outside the entry wall is not an authorized approach.
+    const [ax,,az]=object.slots[0].anchor
+    const outside={...p,x:ax+(ax-p.x),z:az+(az-p.z)}
+    assert.equal(nearbyInteraction(world,outside,object.id,'toggle'),undefined)
+  }
+  for(const type of ['hospital','policeStation','prison','school','furnitureStore']) {
+    assert.equal(buildingCircuit(site(type)),null)
+    assert.equal(switchAt(site(type)),undefined)
+  }
+})
+
+test('all installed seats can be aimed at from a clear approach',()=>{
+  for(const type of ['pub','burgerWorld','school','hospital','policeStation','furnitureStore']) {
+    const b=site(type,0,50,-20,.6),world={[key(type)]:[b]}
+    for(const o of siteInteractions(b)) for(const s of o.slots) {
+      if(!s.actions.includes('sit')) continue
+      assert.ok(s.approaches.some(p=>{
+        const hit=aimedInteraction(world,at(o,s,p))
+        return hit?.object.id===o.id && hit.slot.id===s.id
+      }),o.id+'/'+s.id)
+    }
+  }
+})
+
+test('click commands synchronize isolated light circuits, reject wrong targets, and expire the pointing gesture',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,houses:2,pubs:1})
+  const a=island.join(),b=island.join(),p=island.members.get(a).p
+  const [house,other]=island.world.houses
+  assert.ok(house && other)
+  const object=switchAt(house),target=switchAt(other)
+  Object.assign(p,at(object))
+  const action=(id,o,action)=>island.command(id,{revision:1,type:'action',target:o.id,slot:'toggle',action})
+  action(a,target,'turnOff')
+  assert.deepEqual(island.snapshot().offLights,[])
+  action(a,object,'turnOff')
+  let snapshot=island.snapshot()
+  assert.deepEqual(snapshot.offLights,[object.circuit])
+  assert.deepEqual(snapshot.players.find(p=>p.id===a).point.target,object.slots[0].anchor)
+  assert.equal(snapshot.players.find(p=>p.id===b).point,undefined)
+  const late=island.join()
+  assert.ok(late)
+  assert.deepEqual(island.snapshot().offLights,[object.circuit])
+  for(let i=0;i<85;i++) island.advance()
+  assert.equal(island.snapshot().players.find(p=>p.id===a).point,undefined)
+  Object.assign(p,at(object))
+  action(a,object,'turnOn')
+  assert.deepEqual(island.snapshot().offLights,[])
+  island.performAction(a,'turnOff',object.id,'toggle')
+  assert.deepEqual(island.snapshot().offLights,[object.circuit])
+  island.build('New',{spacing:4,houses:1})
+  assert.deepEqual(island.snapshot().offLights,[])
+})
+
+test('seating reserves individual slots, holds position, permits safe exit, and releases on leave',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,pubs:1})
+  const a=island.join(),b=island.join()
+  const site=island.world.pubs[0],object=siteInteractions(site).find(o=>o.model==='diningBooth')
+  const [slot,second]=object.slots
+  const move=(id,s)=>Object.assign(island.members.get(id).p,at(object,s))
+  const click=(id,s)=>island.command(id,{type:'action',revision:1,target:object.id,slot:s.id,action:'sit'})
+  move(a,slot);click(a,slot)
+  let p=island.members.get(a).p
+  assert.equal(p.seated.slot,slot.id)
+  assert.equal(p.x,slot.anchor[0])
+  assert.equal(p.z,slot.anchor[2])
+  move(b,slot);click(b,slot)
+  assert.equal(island.members.get(b).p.seated,undefined)
+  move(b,second);click(b,second)
+  assert.equal(island.members.get(b).p.seated.slot,second.id)
+  const pose={...p}
+  for(let i=0;i<120;i++) island.advance()
+  assert.equal(p.x,pose.x)
+  assert.equal(p.z,pose.z)
+  island.command(a,{type:'input',revision:1,keys:['KeyW'],yaw:p.yaw,pitch:0})
+  assert.equal(p.seated,null)
+  const q=localPoint(site,p.x,p.z)
+  assert.ok(!siteBlocked(site,q.x,q.z,p.y-site.y,island.openDoors))
+  island.leave(b)
+  move(a,second);click(a,second)
+  assert.equal(p.seated.slot,second.id)
+  island.command(a,{type:'action',revision:1,action:'standUp'})
+  assert.equal(p.seated,null)
+})
+
+test('light state updates only the matching instance emissive attributes and fixture table',()=>{
+  const world={houses:[site('house',0),site('house',1,30)],apartments:[site('apartments1',0,60)],
+    hospitals:[site('hospital',0,90)],policeStations:[site('policeStation',0,120)],bungalows:[],prisons:[]}
+  const scene=buildingScene(world,{value:0})
+  const shell=scene.root.getObjectByName('house1')
+  const power=shell.geometry.attributes.circuitPower
+  assert.deepEqual([...power.array],[1,1])
+  const lighting=nightLighting(scene.fixtures,{value:0})
+  lighting.apply(scene.root)
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>\n#include <project_vertex>',
+    fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>'}
+  shell.material.onBeforeCompile(shader)
+  assert.match(shader.vertexShader,/attribute float circuitPower/)
+  assert.match(shader.fragmentShader,/vCircuitPower/)
+  const data=shader.uniforms.lightFixtures.value.image.data
+  const original=data.slice()
+  scene.syncLights(new Set(['house/0','apartments1/0']))
+  lighting.syncLights(new Set(['house/0','apartments1/0']))
+  assert.deepEqual([...power.array],[0,1])
+  for(const mesh of scene.root.children.filter(m=>m.name==='patio-glass')) {
+    assert.ok(mesh.material.transparent)
+    assert.ok(mesh.geometry.attributes.circuitPower.array.every(v=>v===0))
+  }
+  scene.fixtures.forEach((lamp,i)=>{
+    const rgb=data.slice(i*12+8,i*12+11)
+    if(['house/0','apartments1/0'].includes(lamp.circuit)) assert.deepEqual([...rgb],[0,0,0])
+    else assert.deepEqual(rgb,original.slice(i*12+8,i*12+11))
+    if(['hospital','policeStation'].includes(lamp.site.type)) {
+      assert.ok(lamp.alwaysOn)
+      assert.ok(data[i*12+3]<0)
+    }
+  })
+  scene.syncLights(new Set())
+  lighting.syncLights(new Set())
+  assert.deepEqual([...power.array],[1,1])
+  assert.deepEqual(data,original)
+  lighting.dispose()
+})
+
+test('shared rigs sit and point the left arm toward a world target, then return to walking',()=>{
+  for(const model of [explorer(),createNpcModel('female1'),createNpcModel('male6')]) {
+    const p={x:20,y:2,z:10,yaw:.7,pitch:0}
+    const target=[19,3.3,9]
+    model.pose({...p,point:{target,weight:1}},true,()=>2)
+    model.root.updateMatrixWorld(true)
+    const left=model.root.getObjectByName('leftShoulder'),right=model.root.getObjectByName('rightShoulder')
+    const shoulder=left.getWorldPosition(new T.Vector3())
+    const direction=new T.Vector3(0,-1,0).applyQuaternion(left.getWorldQuaternion(new T.Quaternion()))
+    assert.ok(direction.dot(new T.Vector3(...target).sub(shoulder).normalize())>.999)
+    assert.ok(model.root.getObjectByName('head').visible===false)
+    assert.ok(right.rotation.x!==left.rotation.x)
+    model.pose({...p,seated:{height:.46,yaw:1.4}},false,()=>2)
+    assert.equal(model.root.rotation.y,1.4)
+    assert.equal(model.root.getObjectByName('leftKnee').rotation.x,-Math.PI/2)
+    assert.equal(model.shadow.visible,false)
+    model.pose(p,false,()=>2)
+    assert.ok(Math.abs(model.root.getObjectByName('leftKnee').rotation.x)<1e-8)
+    assert.ok(model.shadow.visible)
+  }
+  const tracks=remotePlayers(),p={id:2,x:0,y:0,z:0,yaw:0,pitch:0,grounded:true,seated:{height:.45,yaw:0}}
+  tracks.update([p],1)
+  assert.deepEqual(tracks.sample(1,.016)[0].seated,p.seated)
+})

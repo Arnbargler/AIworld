@@ -4,15 +4,19 @@ import { lampViewFade } from '../../night-lighting.js'
 
 // Metre-scaled detail is evaluated once per fragment across an entire
 // instanced batch. Filter the joints out when they get smaller than pixels.
-export function buildingMaterial(lampLevel={value:0},glazed=false) {
+export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false,alwaysOn=false) {
   const material = new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
+  material.customProgramCacheKey=()=> 'building-surface/'+(switched?'switchable':alwaysOn?'always-on':'automatic')
   material.onBeforeCompile = shader=>{
     shader.uniforms.lampLevel = lampLevel
     shader.uniforms.windowGlow = {value:glazed ? .65 : 0}
     shader.vertexShader = 'attribute vec3 surface; varying vec3 vSurface;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vSurface = surface;')
+    if (switched) shader.vertexShader = 'attribute float circuitPower; varying float vCircuitPower;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vCircuitPower = circuitPower;')
     shader.fragmentShader = `
       varying vec3 vSurface;
+      ${switched ? 'varying float vCircuitPower;' : ''}
       uniform float lampLevel;
       uniform float windowGlow;
       float joint(vec2 p, vec2 width) {
@@ -38,6 +42,8 @@ export function buildingMaterial(lampLevel={value:0},glazed=false) {
           diffuseColor.rgb *= 1.0-0.18*joint(p/vec2(2.4,0.19),vec2(0.002,0.018));
         } else if (style == ${patterns.concrete}) {
           diffuseColor.rgb *= 1.0-0.24*joint(p/1.5,vec2(0.005));
+        } else if (style == ${patterns.switch}) {
+          diffuseColor.rgb = ${switched ? 'mix(vec3(0.34,0.065,0.045),vec3(0.10,0.40,0.20),vCircuitPower)' : 'diffuseColor.rgb'};
         } else if (style == ${patterns.tile}) {
           diffuseColor.rgb *= 1.0-0.24*joint(p/0.44,vec2(0.014));
         }
@@ -49,11 +55,10 @@ export function buildingMaterial(lampLevel={value:0},glazed=false) {
       `)
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        if (lampLevel > 0.0 && (style == ${patterns.lamp} || windowGlow > 0.0)) {
-          vec3 glow = vec3(1.0,0.56,0.23)*windowGlow;
-          if (style == ${patterns.lamp}) glow += diffuseColor.rgb*2.0;
-          totalEmissiveRadiance += glow * lampLevel * ${lampViewFade};
-        }
+        float circuit = ${switched ? 'vCircuitPower' : '1.0'};
+        vec3 glow = vec3(1.0,0.56,0.23)*windowGlow*lampLevel;
+        if (style == ${patterns.lamp}) glow += diffuseColor.rgb*2.0*${switched || alwaysOn ? '1.0' : 'lampLevel'};
+        totalEmissiveRadiance += glow * circuit * ${lampViewFade};
       `)
   }
   return material
