@@ -1,10 +1,9 @@
 import * as T from 'three'
 import { articulatedPerson, joint, oval, piece, profile, strip } from './rig.js'
 
-const skin=0xb96b46, hair=0x32252a, ink=0x1b2834, boot=0x394455
-const jacket=0x197c80, trim=0x104e59, pants=0x354358, gold=0xf7ae41, cream=0xffedce
+const skin=0xb96b46, ink=0x1b2834, gold=0xf7ae41, cream=0xffedce
 
-function face(parent) {
+function face(parent,{hair}) {
   const head = joint(parent,0,.635,-.01)
   piece(head,skin,profile([
     [0,.061,.066,-.043],[.038,.103,.11,-.025],[.116,.129,.138],
@@ -25,7 +24,7 @@ function face(parent) {
   return head
 }
 
-function limb(body,chest,s) {
+function limb(body,chest,s,{pants,boot,jacket,trim}) {
   const hip = joint(body,s*.1,0)
   piece(hip,pants,profile([[-.439,.077,.08],[-.37,.087,.091],[-.1,.106,.12],[.03,.092,.102]]))
   const knee = joint(hip,0,-.414)
@@ -49,7 +48,9 @@ function limb(body,chest,s) {
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
-export function explorer() {
+export function explorer(appearance={}) {
+  const {hair=0x32252a,top:jacket=0x197c80,trim=0x104e59,pants=0x354358,shoes:boot=0x394455}=appearance
+  const palette={hair,jacket,trim,pants,boot}
   const root = new T.Group()
   const body = joint(root,0,.92)
   const chest = joint(body,0,0)
@@ -62,8 +63,8 @@ export function explorer() {
   strip(chest,trim,0,.289,-.145,.018,.48,.017)
   strip(chest,gold,0,.464,-.159,.023,.047,.012)
   strip(chest,cream,.129,.395,-.126,.079,.04,.017).rotation.y=-.5
-  const head = face(chest)
+  const head = face(chest,palette)
   head.name = "head"
-  const limbs = [-1,1].map(s=>limb(body,chest,s))
+  const limbs = [-1,1].map(s=>limb(body,chest,s,palette))
   return articulatedPerson(root,body,chest,head,limbs)
 }

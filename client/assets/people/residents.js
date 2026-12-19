@@ -407,8 +407,12 @@ function limbs(body,chest,s,design) {
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
-export function resident(model) {
-  const design = designs[model]
+export function resident(model,appearance={}) {
+  const design = {...designs[model]}
+  // Copy palette properties only; no colour variant can change body geometry
+  // or mutate the authored model used by the next resident.
+  for(const key of ['hair','top','trim','pants','shoes'])
+    if(appearance[key]!==undefined) design[key]=appearance[key]
   const {hipHeight,hipWidth,waist,shoulderWidth,depth,torso,skin,top,pants,bust=0} = design
   const root = new T.Group()
   const body = joint(root,0,hipHeight)

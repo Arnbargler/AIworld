@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. One human follows the Apartment 502 ↔ Pub demo route when a reachable pair exists; the others stay in the lineup.
+- Turn around at spawn to inspect up to 40 named humans, Dog1 and Cat1; Generate Population controls all 0–1,000 resident records independently. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. One human follows the Apartment 502 ↔ Pub demo route when a reachable pair exists; the bounded preview stays at spawn and additional inactive residents exist only as records.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -20,7 +20,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Generate settings and presets | `client/settings.js`, `client/generation.js` |
 | Server and multiplayer | `server.js`, `network.js`, `session.js`, `vehicles.js`, `client/shared.js` |
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
-| NPC records and names | `world.spawnNpcs` in the island JSON, `population.js`, `npc-names.js` |
+| NPC records and names | `world.population.npcs`, `npc-roster.js`, `npc-names.js`, `population.js` (`spawnNpcs` is a preview) |
 | NPC meshes and poses | [Adding NPCs](NPCS.md), `client/npcs.js`, `client/assets/people/`, `client/assets/animals/` |
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v45 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v46 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -50,6 +50,26 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+
+## Independent population and appearance catalogue (v46)
+
+Generate → Shared island → **Population** sets 0–1,000 humans (default 20).
+The server generates unique resident IDs, names, activity preferences and
+home/job assignments independently of the twenty human avatar meshes. Repeated
+models have coordinated seeded hair and garment colours (top, trim, pants, shoes).
+The original example of each model retains its authored palette. The seeded
+generator preserves existing names and appearances when increasing the count;
+the housing/job allocation can change. Unhoused residents remain in the roster,
+and the Generate summary reports the shortfall. Dog1 and Cat1 are separate.
+At spawn, up to forty actual humans are displayed in two rows, avoiding an
+unbounded number of baked meshes and name tags. The current one active demo
+resident is resolved from the full roster and may not be in that preview.
+The same appearance data is passed to both the baked and animated rig.
+See [Adding NPCs](NPCS.md#register-an-avatar-or-resident) for the model/roster
+authoring path. Tests cover a 1,000-person population, 0/1 populations,
+the preview cap, names and IDs, seeded palettes, home capacity, all twenty
+unchanged geometries, and the appearance of residents outside the preview.
+All other residents remain inactive for now.
 
 ## Reusable NPC action and behaviour system
 

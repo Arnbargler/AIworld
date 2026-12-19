@@ -21,10 +21,13 @@ export const lastNames = [
   'Evans','Edwards','Collins','Stewart','Morris','Rogers','Reed','Cook','Morgan','Bell','Gibson'
 ]
 
-export function drawNpcNames(gender,count,random) {
+export function drawNpcNames(gender,count,random,excluded=[]) {
   const given = firstNames[gender]
   // Sample the combinations without replacement. A surname may be shared.
-  const pairs = Array.from({length:given.length*lastNames.length},(_,i)=>i)
+  const used=new Set(excluded)
+  const pairs = Array.from({length:given.length*lastNames.length},(_,i)=>i).filter(i=>
+    !used.has(given[Math.floor(i/lastNames.length)]+' '+lastNames[i%lastNames.length]))
+  if(count>pairs.length) throw new RangeError('Not enough distinct NPC names')
   return Array.from({length:count},()=>{
     const [pair] = pairs.splice(Math.floor(random()*pairs.length),1)
     const firstName = given[Math.floor(pair/lastNames.length)]

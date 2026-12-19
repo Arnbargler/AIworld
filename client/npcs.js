@@ -6,18 +6,18 @@ import { resident } from './assets/people/residents.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
 
-export function createNpcModel(model) {
-  if (model==='male1') return explorer()
-  if (model==='female1') return female1()
+export function createNpcModel(model,appearance={}) {
+  if (model==='male1') return explorer(appearance)
+  if (model==='female1') return female1(appearance)
   if (model==='dog1') return dog1()
   if (model==='cat1') return cat1()
-  return resident(model)
+  return resident(model,appearance)
 }
 
 // A stationary NPC needs only one opaque draw. Pose the shared joint rig
 // once and bake its coloured parts into a mesh local to the NPC's origin.
 function standingCharacter(site,terrain,material) {
-  const npc = createNpcModel(site.model)
+  const npc = createNpcModel(site.model,site.appearance)
   npc.pose(site,false,terrain)
   npc.root.updateMatrixWorld(true)
 
@@ -81,7 +81,7 @@ export function spawnCharacters(sites,terrain) {
 // Animate only the selected roaming resident. Stationary roster entries
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
 export function roamingCharacter(site) {
-  const root=new T.Group(),model=createNpcModel(site.model),label=nameTag(site)
+  const root=new T.Group(),model=createNpcModel(site.model,site.appearance),label=nameTag(site)
   root.name=site.name
   root.add(model.root,label)
   root.visible=false

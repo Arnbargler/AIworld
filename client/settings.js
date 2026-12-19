@@ -60,6 +60,7 @@ export const controls = {
   hospitals: ['Hospital',0,5,0,1],
   policeStations: ['Police Station',0,5,0,1],
   furnitureStores: ['Furniture Store',0,5,0,1],
+  population: ['Population',0,1000,20,1],
   cars: ['Parked cars',0,100,0,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],
   mountains: ['Highest peak (m)', 0, 120, 100, 5],

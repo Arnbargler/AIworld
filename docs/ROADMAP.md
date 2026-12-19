@@ -47,6 +47,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.5 — First AI inhabitant
 
 - [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
+- [x] Independent population setting (0–1,000), reusable avatar colours and bounded spawn preview.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub trip uses the catalogue.
 - [ ] Scheduled obligations, needs and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).

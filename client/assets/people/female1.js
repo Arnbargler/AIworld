@@ -2,11 +2,9 @@ import * as T from 'three'
 import { articulatedPerson, joint, oval, piece, profile, strip } from './rig.js'
 
 // Proportions and clothing based on docs/references/female1.png.
-const skin = 0xedb08d, hair = 0x9b492b, darkerHair = 0x77351f
-const teal = 0x286168, seam = 0x43858b, ribbing = 0x214d52
-const khaki = 0x9b8159, pocket = 0xa99067, boot = 0x403a38, sole = 0x302c2a
+const skin = 0xedb08d, sole = 0x302c2a
 
-function face(chest) {
+function face(chest,{hair,darkerHair,ribbing,brow}) {
   const head = joint(chest,0,.59,-.006)
   head.name = 'head'
   piece(head,skin,profile([
@@ -39,12 +37,12 @@ function face(chest) {
     eye.rotation.y = -s*.38
     oval(eye,0xffdfcb,0,0,-.001,.020,.010,.007,6,3)
     oval(eye,0x30241f,.001,-.0005,-.007,.009,.009,.003,6,2)
-    strip(eye,0x57301f,0,.019,-.002,.038,.007,.008).rotation.z = s*.12
+    strip(eye,brow,0,.019,-.002,.038,.007,.008).rotation.z = s*.12
   }
   return head
 }
 
-function limb(body,chest,s) {
+function limb(body,chest,s,{khaki,pocket,boot,teal,ribbing}) {
   const hip = joint(body,s*.091,0)
   piece(hip,khaki,profile([
     [-.428,.059,.065],[-.342,.067,.069],[-.16,.083,.087],[-.015,.088,.095],[.033,.084,.091]
@@ -79,7 +77,14 @@ function limb(body,chest,s) {
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
-export function female1() {
+export function female1(appearance={}) {
+  const {hair=0x9b492b,top:teal=0x286168,trim:seam=0x43858b,pants:khaki=0x9b8159,shoes:boot=0x403a38}=appearance
+  const shade=(color,factor)=>new T.Color(color).multiplyScalar(factor)
+  const darkerHair=appearance.hair===undefined?0x77351f:shade(hair,.65)
+  const brow=appearance.hair===undefined?0x57301f:shade(hair,.55)
+  const ribbing=appearance.top===undefined?0x214d52:shade(teal,.68)
+  const pocket=appearance.pants===undefined?0xa99067:shade(khaki,1.2)
+  const palette={hair,darkerHair,brow,teal,seam,ribbing,khaki,pocket,boot}
   const root = new T.Group()
   root.name = 'Female1'
   const body = joint(root,0,.89)
@@ -114,7 +119,7 @@ export function female1() {
   zipper.setIndex(zipIndices)
   zipper.computeVertexNormals()
   piece(chest,seam,zipper)
-  const head = face(chest)
-  const limbs = [-1,1].map(s=>limb(body,chest,s))
+  const head = face(chest,palette)
+  const limbs = [-1,1].map(s=>limb(body,chest,s,palette))
   return articulatedPerson(root,body,chest,head,limbs)
 }

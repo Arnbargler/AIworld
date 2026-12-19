@@ -1,4 +1,5 @@
 import { npcPreferences } from './npc-personality.js'
+import { residentRoster } from './npc-roster.js'
 import { apartmentUnits } from './client/assets/buildings/apartments.js'
 
 const work = {
@@ -11,7 +12,7 @@ const work = {
     {role:'Receptionist',capacity:1},{role:'Patient',capacity:6}]
 }
 
-export function populationFor(world) {
+export function populationFor(world,roster=residentRoster(world.seed,world.config.population)) {
   const residences = [], jobs = [], sites = new Map()
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,4],
@@ -36,9 +37,9 @@ export function populationFor(world) {
     }
   }
 
-  const npcs = world.spawnNpcs.map(({npcId,name,firstName,lastName,model,species='human',gender})=>
-    ({id:npcId,name,model,species,gender,home:null,job:null,
-      ...(species==='human'?{preferences:npcPreferences(world.seed,npcId)}:{}),
+  const npcs = roster.map(({id,name,firstName,lastName,model,species='human',gender,appearance})=>
+    ({id,name,model,species,gender,home:null,job:null,
+      ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance}}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
   // Assign residents in turns across village districts. Apartment entries

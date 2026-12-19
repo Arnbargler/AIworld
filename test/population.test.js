@@ -39,8 +39,8 @@ test('per-village quotas and regular jobs are reserved before assigning students
     assert.equal(world.prisons.filter(s=>s.village===village.id).length,1)
     assert.equal(world.burgerWorlds.filter(s=>s.village===village.id).length,2)
   }
-  const largeRoster = Array.from({length:30},(_,i)=>({...world.spawnNpcs[i%10],npcId:'test:'+i}))
-  const {residences,jobs,npcs} = populationFor({...world,spawnNpcs:largeRoster})
+  const largeRoster = Array.from({length:30},(_,i)=>({...world.population.npcs[i%10],id:'test:'+i}))
+  const {residences,jobs,npcs} = populationFor(world,largeRoster)
   const homes = new Map(residences.map(h=>[h.id,h])), roles = new Map(jobs.map(j=>[j.id,j]))
   const claimed = new Set()
   const tally = {}
@@ -108,8 +108,8 @@ test('patients and students are assigned only after ordinary jobs in the same vi
     return Object.fromEntries([...Map.groupBy(npcs.filter(n=>n.job),n=>roles.get(n.job.id))]
       .map(([role,people])=>[role,people.length]))
   }
-  const people=w.spawnNpcs.filter(n=>n.species==='human')
+  const people=w.population.npcs.filter(n=>n.species==='human')
   const staff={Teacher:2,Doctor:1,Nurse:2,Receptionist:1}
-  assert.deepEqual(countRoles(populationFor({...w,spawnNpcs:people.slice(0,6)})),staff)
+  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),staff)
   assert.deepEqual(countRoles(w.population),{...staff,Student:3,Patient:3})
 })

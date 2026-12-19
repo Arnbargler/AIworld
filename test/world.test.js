@@ -188,7 +188,7 @@ test('all grids carry descending channels from springs to sea level',()=>{
 
 test('the spawn lineup stays level and dry beside a large lake',()=>{
   for (const spacing of [1,2,4]) {
-    const island = generate('Meadow',{spacing,island:350,coast:100,lakeSize:5})
+    const island = generate('Meadow',{spacing,island:350,coast:100,lakeSize:5,population:100})
     for (const npc of island.spawnNpcs) {
       assert.ok(Math.abs(npc.y-island.spawn.y)<1e-6)
       assert.ok(npc.y>ground(island.levels,npc.x,npc.z))

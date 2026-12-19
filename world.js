@@ -1,6 +1,7 @@
 import { assignAddresses } from './addresses.js'
 import { populationFor } from './population.js'
-import { drawNpcNames } from './npc-names.js'
+import { randomStream } from './random.js'
+import { previewLineup } from './npc-roster.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
@@ -8,15 +9,6 @@ import { catalogue } from './client/assets/catalogue.js'
 import { settings } from './client/settings.js'
 import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
 import { edge, grid, ground } from './client/ground.js'
-
-function randomStream(seed) {
-  let state = 2166136261
-  for (const c of seed) state = Math.imul(state ^ c.codePointAt(0), 16777619)
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
-}
 
 export function generate(seed,options) {
   const config = settings(options)
@@ -45,7 +37,6 @@ export function generate(seed,options) {
   const {stride,spacing} = grid(heights)
   const habitat = (x,z) => biomes[Math.round((z+edge)/spacing)*stride+Math.round((x+edge)/spacing)]
   const spawn = { x:0, z:32, y:ground(heights,0,32) }
-  const spawnNpcs = lineup(spawn,heights,randomStream(seed+'-npc-names'))
   const props = []
   const appearance = randomStream(seed+"-appearance")
   function place(type,x,z,angle = appearance()*2*Math.PI) {
@@ -112,30 +103,12 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:45, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  const world = {version:46, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   assignAddresses(world)
   world.population = populationFor(world)
+  world.spawnNpcs = previewLineup(world.population.npcs,spawn,heights)
   return world
-}
-
-// One of every model along the open side of the spawn clearing.
-function lineup(spawn,heights,random) {
-  const people = gender=>drawNpcNames(gender,10,random).map((person,i)=>
-    ({...person,model:gender+(i+1),species:'human',gender}))
-  const row = [
-    ...people('female'),
-    {name:'Dog1',model:'dog1',species:'dog',gender:null},
-    {name:'Cat1',model:'cat1',species:'cat',gender:null},
-    ...people('male')
-  ]
-  const midpoint = (row.length-1)/2
-  return row.map((npc,i)=>{
-    const offset = (midpoint-i)*1.4
-    const x = spawn.x+offset, z = spawn.z+13.2
-    return {...npc,npcId:'npc:'+npc.model,x,y:ground(heights,x,z),z,
-      yaw:Math.atan2(offset,z-spawn.z)}
-  })
 }
 
 // Prefer flatter dry ground and leave the spawn clearing open.

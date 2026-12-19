@@ -302,6 +302,7 @@ export function planPubTrip(world) {
       ?? world.population.npcs.find(n=>n.species==='human'&&n.gender==='male'&&!n.job)
       ?? world.population.npcs.find(n=>n.species==='human'&&!n.job)
       ?? world.population.npcs.find(n=>n.species==='human'&&n.gender==='male')
+      ?? world.population.npcs.find(n=>n.species==='human')
     if(!resident) return
     const exit=apartmentExit(home,unit),entry=pubEntry(pub)
     if(!exit||!entry) continue

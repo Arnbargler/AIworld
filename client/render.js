@@ -170,7 +170,7 @@ export function landscape(world) {
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
   const npcs = spawnCharacters((world.spawnNpcs??[]).filter(n=>n.npcId!==world.npcDemo?.id),terrain)
   scene.add(npcs.root)
-  const roamingSite=world.spawnNpcs?.find(n=>n.npcId===world.npcDemo?.id)
+  const roamingSite=world.population?.npcs.find(n=>n.id===world.npcDemo?.id)
   const roaming=roamingSite?roamingCharacter(roamingSite):null
   if(roaming) scene.add(roaming.root)
   const navigation=npcNavigationDebug(world.npcDemo)

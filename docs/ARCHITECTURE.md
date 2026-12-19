@@ -75,6 +75,9 @@ activity opportunities. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
 interpolates actor snapshots; it does not decide their actions. The current demo
 activates only one resident, with no general scheduling or city-wide routing.
+The human population is generated independently of the avatar catalogue, with
+stable individual IDs and seeded appearance. The bounded spawn preview is a
+visual subset of the authoritative roster, not its source.
 
 ## AI inhabitants (later)
 

@@ -163,8 +163,9 @@ per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
 At present only the selected demonstration resident is activated and the client
-renders one roaming rig. The rest of the population is still a stationary
-preview. The server can run multiple active actors; enabling the entire town
+renders one roaming rig. At most 40 other human residents are represented by
+a bounded stationary preview; larger populations remain records until activated.
+The demo actor can be selected from the full population, not only the preview. The server can run multiple active actors; enabling the entire town
 requires additional spawn/route opportunity providers, client rendering and
 crowd handling, not a second activity interpreter.
 

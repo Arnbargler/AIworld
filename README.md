@@ -66,10 +66,15 @@ Dog1, an adult black Labrador, and Cat1, an adult calico, stand in the middle of
 
 ## First roaming NPC
 
-Generate an island containing at least one Apartments 1 and one Pub. The server
+Generate an island containing at least one human resident, one Apartments 1 and one Pub. The server
 prefers a reachable pair in the same village, then nearby rural/other placements.
 One existing named resident occupies Unit 502 (a free unit is assigned to the demo
-resident if necessary). The other 19 humans and the animals remain the spawn preview.
+resident if necessary). Generate → Shared island → **Population** selects 0–1,000
+human residents (default 20). The separate avatar catalogue has 20 reusable human
+models. At most 40 actual residents plus Dog1 and Cat1 form a stationary spawn
+preview; any additional residents exist as data until activated. Reused human
+models receive seeded clothing and hair colours. Housing slots limit the housed
+count, not the generated population.
 The resident walks at 1.8 m/s, opens and closes solid doors, walks down the real
 switchback stairs, uses sidewalks/paths when practical, sits at a validated pub
 booth for 30 seconds, returns upstairs, waits five seconds and repeats. If the
@@ -132,7 +137,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per village checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v45 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v46 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - Use the village count sliders to mix sizes. A small village has one open-ended street and up to 10 buildings. A medium village has 2–5 frontage streets and up to 20 buildings. A large village has 6–10 roads and up to 30 buildings. The **Huge village** slider requests villages with 11–20 roads and up to 60 buildings each. Medium, large and huge villages have connected roads with no dead ends. Junction angles range from 45° to 90° and vary within villages, including 82.5° junctions in huge villages. Roads are 6 m wide with a sidewalk along each edge.
 - **Building density** sets the average gap. **Layout randomness** varies the gaps along a street and the distance from it. **Road to houses** sets a target from 100% to 500% of the road length needed to serve the lots. Spare road length increases the gaps and extends the street in a small village or expands the loops in larger villages. Dry land can limit how much extra road fits.
