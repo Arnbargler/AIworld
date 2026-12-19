@@ -9,7 +9,7 @@ import { buildingScene } from '../client/assets/buildings/render.js'
 import { assembleModules } from '../client/assets/buildings/kit.js'
 import { bungalow } from '../client/assets/buildings/bungalow.js'
 import { prisonLift, tower, prisonPlan, yardModules } from '../client/assets/buildings/prison.js'
-import { doorId, siteBlocked, blocksAircraft } from '../client/buildings.js'
+import { doorId, localPoint, siteBlocked, blocksAircraft } from '../client/buildings.js'
 
 test('five prisons have shared rendering batches and dry level lots clear of other structures',()=>{
   assert.equal(settings().prisons,0)
@@ -43,10 +43,11 @@ test('five prisons have shared rendering batches and dry level lots clear of oth
   assert.equal(scene.root.getObjectByName('prison').count,5)
   const pose = new T.Matrix4()
   gates.getMatrixAt(0,pose)
-  const x = pose.elements[12]
+  const closed = localPoint(world.prisons[0],pose.elements[12],pose.elements[14])
   scene.sync([doorId(world.prisons[0],0)])
   gates.getMatrixAt(0,pose)
-  assert.ok(Math.abs(pose.elements[12]-x+5.3)<.001)
+  const open = localPoint(world.prisons[0],pose.elements[12],pose.elements[14])
+  assert.ok(Math.abs(open.x-closed.x+5.3)<.001 && Math.abs(open.z-closed.z)<.001)
 })
 
 function visit(x,z) {

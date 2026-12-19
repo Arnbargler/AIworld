@@ -8,6 +8,7 @@ import * as T from 'three'
 import { generate } from '../world.js'
 import { ground, terrainBuffers, edge, grid } from '../client/ground.js'
 import { player, step } from '../client/movement.js'
+import { gradeBuildingTerrain } from '../grading.js'
 
 const world = generate('Meadow')
 test('seed reproduces serializable world and changes geography',()=>{
@@ -193,6 +194,55 @@ test('the spawn lineup stays level and dry beside a large lake',()=>{
       assert.ok(npc.y>ground(island.levels,npc.x,npc.z))
     }
   }
+})
+
+test('building grades ease into the original terrain at every grid spacing',()=>{
+  for (const spacing of [1,2,4]) {
+    const heights = new Array((1000/spacing+1)**2).fill(10)
+    gradeBuildingTerrain(heights,new Array(heights.length).fill(0),[
+      {x:100,y:20,z:100,hx:4,hz:4,apron:12}
+    ])
+    assert.equal(ground(heights,104,104),20)
+    assert.equal(ground(heights,128,100),10)
+    assert.ok(ground(heights,108,108)<ground(heights,108,100))
+    const heightsAcross = Array.from({length:24/spacing+1},(_,i)=>ground(heights,104+i*spacing,100))
+    const drops = heightsAcross.slice(1).map((y,i)=>heightsAcross[i]-y)
+    assert.ok(drops.every(drop=>drop>0 && drop/spacing<.65))
+    assert.ok(drops[0]<drops[Math.floor(drops.length/2)]/2)
+    assert.ok(drops.at(-1)<drops[Math.floor(drops.length/2)]/2)
+
+    if (spacing===4) {
+      const {positions,indices} = terrainBuffers(heights)
+      const geometry = new T.BufferGeometry()
+      geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+      geometry.setIndex(new T.BufferAttribute(indices,1))
+      const mesh = new T.Mesh(geometry)
+      for (const [x,z] of [[109,101],[111,103]]) {
+        const ray = new T.Raycaster(new T.Vector3(x,100,z),new T.Vector3(0,-1,0))
+        const [hit] = ray.intersectObject(mesh)
+        assert.ok(Math.abs(hit.point.y-ground(heights,x,z))<1e-6)
+      }
+    }
+  }
+})
+
+test('overlapping grades preserve both flat cores and water samples',()=>{
+  const stride = 251
+  const heights = new Array(stride**2).fill(16)
+  const levels = new Array(heights.length).fill(0)
+  const index = (x,z)=>(z+edge)/4*stride+(x+edge)/4
+  levels[index(120,148)] = 17
+  heights[index(120,144)] = -2
+  gradeBuildingTerrain(heights,levels,[
+    {x:120,y:20,z:160,hx:4,hz:4,apron:12},
+    {x:136,y:12,z:160,hx:4,hz:4,apron:12}
+  ])
+  assert.equal(ground(heights,124,160),20)
+  assert.equal(ground(heights,128,160),16)
+  assert.equal(ground(heights,132,160),12)
+  assert.equal(heights[index(120,148)],16)
+  assert.equal(levels[index(120,148)],17)
+  assert.equal(heights[index(120,144)],-2)
 })
 
 test('rendered ocean covers the outer ring and channels match generated levels',()=>{

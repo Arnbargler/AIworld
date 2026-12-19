@@ -1,6 +1,7 @@
 # AIworld development guidance
 
 Read README.md, docs/ARCHITECTURE.md and docs/ROADMAP.md before implementing a milestone.
+Start a content handoff in [docs/HANDOFF.md](docs/HANDOFF.md). Use the [building registration checklist](docs/BUILDINGS.md#adding-a-building-type) for new building types and the [NPC authoring guide](docs/NPCS.md) for new characters.
 
 - Preserve the browser-first, finite, low-poly, modern world direction.
 - Use vanilla JavaScript ES modules, Three.js and Node.js. Prefer built-in APIs; add dependencies only with a specific justification. No frameworks for the sake of frameworks.

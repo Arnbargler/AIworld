@@ -36,11 +36,11 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       elbow.rotation.x = .21+.28*weight+.63*run+air*.42
     }
   }
-  function sit(p,pilot) {
+  function sit(p,pilot,firstPerson=false) {
     root.position.set(0,0,0)
     root.rotation.y = 0
     shadow.visible = false
-    head.visible = true
+    head.visible = !firstPerson
     head.rotation.x = p.pitch*.35
     body.position.y = 0
     chest.position.y = 0

@@ -1,6 +1,7 @@
+import { roadStrip } from './client/assets/road-surface.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
-import { villageSizes, perVillageKey, roadWidth, sidewalkWidth } from './client/settings.js'
+import { villageSizes, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
 // Width and depth include roof overhangs and projecting entrances.
 const designs = {
@@ -11,130 +12,139 @@ const designs = {
 }
 const roundUp = n=>4*Math.ceil(n/4)
 const curb = roadWidth/2+sidewalkWidth
-const junctionAngles = [30,45,60,75,90]
+const junctionAngles = [45,60,75,90]
+export const villageApron = 24
 
 function rotate(x,z,angle) {
   const c = Math.cos(angle), s = Math.sin(angle)
   return {x:c*x-s*z,z:s*x+c*z}
 }
 
-function layout(names,config,random,angles,streetCount,connectors) {
+function layout(names,config,random,angles,rowCount,connectorCount) {
   const variation = config.layoutRandomness/100
   const gap = (100-config.density)/10
   const averageGap = 1+gap+variation*(16/3)
-  // Allow both tight pairs and open gaps while keeping the average from
-  // the density setting and at least a metre between building envelopes.
   const gapVariation = Math.min(averageGap-1,8*variation*(2-variation))
-  const tee = streetCount===2
-  const rows = Array.from({length:tee ? 2 : streetCount-connectors},()=>[])
-  names.forEach((name,i)=>rows[i%rows.length].push(name))
-  const mirror = random()<.5 ? -1 : 1
-  const streets = [], lots = []
-  for (const [index,row] of rows.entries()) {
-    const junction = angles[tee ? 0 : index]*Math.PI/180
-    const angle = !connectors ? 0 : tee ?
-      (index===0 ? 0 : mirror*junction) : mirror*(Math.PI/2-junction)
-    const corridor = connectors ? (curb+1)/Math.sin(junction) : 0
-    const slope = tee ? mirror/Math.tan(junction) : Math.tan(angle)
-    const dimensions = row.map(name=>{
+  const rows = Array.from({length:rowCount},()=>[])
+  names.forEach((name,i)=>rows[i%rowCount].push(name))
+  const mirror = rowCount>1 && random()<.5 ? -1 : 1
+  const frontages = rows.map((row,index)=>{
+    const angle = rowCount===1 ? 0 : mirror*(90-angles[index])*Math.PI/180
+    const ends = Array(connectorCount ? 4 : 2).fill(0), counts = ends.slice()
+    const offset = Number(random()<variation && random()<.5)
+    const lots = row.map((name,i)=>{
       const design = designs[name]
+      const lane = (i+offset)%ends.length, side = lane%2 ? 1 : -1
       const originalSetback = design.oldRadius+6+gap*.4
       const setback = design.front+curb+Math.max(1.2,(originalSetback-design.front-curb)/2)
         +1.5*variation*random()
-      return {name,design,setback}
+      const x = ends[lane]+design.halfWidth
+      ends[lane] += 2*design.halfWidth+averageGap+(random()*2-1)*gapVariation
+      return {name,x,z:side*setback,side,setback,angle,gaps:counts[lane]++,block:Math.floor(lane/2)}
     })
-    const depth = Math.max(curb,...dimensions.map(d=>d.setback+d.design.back))
-    const ends = Array.from({length:4},(_,lane)=>{
-      const sign = lane%2 ? 1 : -1
-      const side = lane===0 || lane===3 ? -1 : 1
-      const towardCorner = sign*side*slope*(index===0 ? 1 : -1)>0
-      const reserve = tee ?
-        1/Math.sin(junction)+(towardCorner ? Math.abs(slope) : 0) :
-        Math.max(0,sign*slope*side)
-      return corridor+reserve*depth+(gap+1)/2+variation*random()*6
-    })
-    const reach = [0,0], laneCount = [0,0,0,0]
-    const offset = random()<variation ? Math.floor(random()*4) : 0
-    dimensions.forEach(({name,design,setback},i)=>{
-      let lane = (i+offset)%4
-      if (tee && index===1) lane = 1+2*((i+offset)%2)
-      if (!i && connectors===2) lane |= 1
-      const sign = lane%2 ? 1 : -1
-      const side = lane===0 || lane===3 ? -1 : 1
-      const x = sign*(ends[lane]+design.halfWidth)
-      const end = ends[lane]+2*design.halfWidth
-      reach[lane%2] = Math.max(reach[lane%2],end+.5)
-      const jitter = (random()<.5 ? -1 : 1)*random()*gapVariation
-      ends[lane] = end+averageGap+jitter
-      lots.push({name,x,z:side*setback,side,setback,angle,sign,street:index,gaps:laneCount[lane]++})
-    })
-    const gaps = [Math.max(0,laneCount[0]-1,laneCount[2]-1),Math.max(0,laneCount[1]-1,laneCount[3]-1)]
-    streets.push({angle,depth,reach,gaps,spacing:2+gap*.5+variation*random()*6})
-  }
-  const junctions = !connectors ? [] : tee ? [angles[0]] : angles.slice(0,streets.length)
-  return {lots,streets,connectors,junctions,tee}
+    return {angle,lots,gaps:Math.max(0,...counts.map(count=>count-1)),
+      spacing:2+gap*.5+variation*random()*6,balance:.5+(random()-.5)*variation}
+  })
+  return {rows:frontages,connectorCount}
 }
 
 function rectangle(x,z,angle,halfLength,halfWidth) {
   const c = Math.cos(angle), s = Math.sin(angle)
-  return [-halfLength,halfLength].flatMap(u=>[-halfWidth,halfWidth].map(v=>({
+  return [[-halfLength,-halfWidth],[-halfLength,halfWidth],[halfLength,halfWidth],[halfLength,-halfWidth]].map(([u,v])=>({
     x:x+u*c-v*s,z:z+u*s+v*c
-  })))
+  }))
 }
 
-// Place the streets in the projected plane. Give each row a strip wide
-// enough for roofs and sidewalks, then separate it from every earlier
-// row along the average heading of the two streets.
-function materialize(plan,extra) {
-  const {streets,connectors,tee} = plan
-  const grid = connectors===2
-  const blockGaps = grid ? Math.max(1,...streets.map(r=>r.gaps[1])) : 0
-  const gapCount = streets.reduce((sum,r)=>sum+r.gaps[0]+(grid ? blockGaps : r.gaps[1]),0)
-  const openEnds = streets.reduce((sum,r)=>sum+Number(!connectors || r.reach[0]>0)+
-    Number(!grid && (!connectors || r.reach[1]>0)),0)
-  const spacingBudget = gapCount ? extra*(openEnds ? 1/3 : 1) : 0
-  const gapLength = gapCount ? spacingBudget/gapCount : 0
-  const extension = openEnds ? (extra-spacingBudget)/openEnds : 0
-  const lots = plan.lots.map(lot=>{
-    const extraStart = grid && lot.sign>0 && blockGaps===1 && !lot.gaps ? gapLength/2 : 0
-    return {...lot,...rotate(lot.x+lot.sign*lot.gaps*gapLength+extraStart,lot.z,lot.angle)}
+// Endpoints meet at the centreline. Miters let the pavement and sidewalks
+// turn the four perimeter corners without leaving triangular gaps.
+function joinCorner(a,endA,b,endB) {
+  const directionA = a.angle+(endA==='end' ? Math.PI : 0)
+  const directionB = b.angle+(endB==='end' ? Math.PI : 0)
+  const turn = directionB-directionA
+  const miter = Math.sin(turn)/(1-Math.cos(turn))
+  a[endA+'Miter'] = miter
+  b[endB+'Miter'] = -miter
+}
+
+// Keep a single street open at both ends. In larger layouts, join the
+// frontages to side streets and separate their pavement and lot envelopes.
+function materialize({rows,connectorCount},extra) {
+  const gapCount = rows.reduce((sum,row)=>sum+row.gaps,0)
+  const gapLength = gapCount ? extra*.35/gapCount : 0
+  const blocks = connectorCount ? [0,1] : [0]
+  const sections = rows.map(row=>{
+    const lots = row.lots.map(lot=>({...lot,...rotate(lot.x+lot.gaps*gapLength,lot.z,row.angle)}))
+    const extents = blocks.map(block=>{
+      const xs = lots.filter(lot=>lot.block===block).flatMap(lot=>lotCorners(lot)).map(p=>p.x)
+      return [Math.min(0,...xs),Math.max(0,...xs)]
+    })
+    return {...row,lots,extents}
   })
-  const width = grid ? Math.max(...streets.map(r=>
-    (r.reach[1]+blockGaps*gapLength)*Math.cos(r.angle)+r.depth*Math.abs(Math.sin(r.angle))))+curb+1 : 0
-  const prior = [], roads = [], junctions = []
-  for (const [index,street] of streets.entries()) {
-    const {reach,gaps,angle} = street
-    const left = reach[0]+gaps[0]*gapLength+(!connectors || reach[0]>0 ? extension : 0)
-    const right = grid ? width/Math.cos(angle) :
-      reach[1]+gaps[1]*gapLength+(!connectors || reach[1]>0 ? extension : 0)
-    const road = {...rotate((right-left)/2,0,angle),length:left+right,angle}
-    const row = lots.filter(lot=>lot.street===index)
-    if (connectors && !tee) {
-      const corners = rectangle(road.x,road.z,angle,road.length/2,curb)
-      for (const lot of row) corners.push(...lotCorners(lot))
-      let offset = 0
-      for (const earlier of prior) {
-        const slope = Math.tan((angle+earlier.angle)/2)
-        const lower = Math.min(...corners.map(p=>p.z-slope*p.x))
-        const upper = Math.max(...earlier.corners.map(p=>p.z-slope*p.x))
-        offset = Math.max(offset,upper-lower+street.spacing)
-      }
-      for (const p of [...corners,...row,road]) p.z+=offset
-      prior.push({angle,corners})
-      junctions.push({left:offset,right:offset+width*Math.tan(angle)})
+  const margin = curb+(connectorCount ? 3 : 1)
+  const widths = blocks.map(block=>Math.max(22,...sections.map(({extents})=>{
+    const [left,right] = extents[block]
+    return right-left+2*margin
+  }))+extra/(rows.length*blocks.length))
+  const width = widths.reduce((sum,w)=>sum+w,0)
+  const roads = [], frontages = [], lots = []
+  for (const row of sections) {
+    const {angle,extents,spacing,balance} = row
+    const shifts = extents.map(([left,right],block)=>
+      (block ? widths[0] : 0)+margin-left+(widths[block]-2*margin-right+left)*balance)
+    const slope = Math.tan(angle)
+    const first = -shifts[0]*slope, last = (width-shifts[0])*slope
+    const road = {x:width/2,z:(first+last)/2,length:width/Math.cos(angle),angle}
+    for (const lot of row.lots) {
+      const shift = shifts[lot.block]
+      lot.x+=shift
+      lot.z+=(shift-shifts[0])*slope
     }
+    if (sections.length===1) return {roads:[road],lots:row.lots,junctions:[],outline:roadStrip(road,2*curb)}
+    const corners = [...rectangle(road.x,road.z,angle,road.length/2,curb),...row.lots.flatMap(lot=>lotCorners(lot))]
+    let offset = 0
+    for (const earlier of frontages) {
+      const axis = Math.tan((angle+earlier.angle)/2)
+      const lower = Math.min(...corners.map(p=>p.z-axis*p.x))
+      const upper = Math.max(...earlier.corners.map(p=>p.z-axis*p.x))
+      offset = Math.max(offset,upper-lower+spacing,earlier.first-first+2*curb+2,earlier.last-last+2*curb+2)
+    }
+    if (frontages.length===sections.length-1) {
+      const start = frontages[0]
+      // Keep even a short side street wide enough between its two miters.
+      const minLength = (1/Math.tan((Math.PI/2-Math.abs(start.angle))/2)+
+        1/Math.tan((Math.PI/2-Math.abs(angle))/2))*curb+1
+      offset = Math.max(offset,start.first-first+minLength,start.last-last+minLength)
+    }
+    for (const point of [...corners,...row.lots,road]) point.z+=offset
+    frontages.push({angle,corners,first:first+offset,last:last+offset})
     roads.push(road)
+    lots.push(...row.lots)
   }
-  for (let i=0;i<(tee ? 0 : connectors);i++) {
-    const stops = junctions.map(j=>i ? j.right : j.left)
-    const first = Math.min(...stops), last = Math.max(...stops)
-    roads.push({x:i*width,z:(first+last)/2,length:last-first,angle:Math.PI/2})
+  const first = frontages[0], last = frontages.at(-1)
+  const left = {x:0,z:(first.first+last.first)/2,length:last.first-first.first,angle:Math.PI/2}
+  const right = {x:width,z:(first.last+last.last)/2,length:last.last-first.last,angle:Math.PI/2}
+  joinCorner(roads[0],'start',left,'start')
+  joinCorner(roads[0],'end',right,'start')
+  joinCorner(roads.at(-1),'start',left,'end')
+  joinCorner(roads.at(-1),'end',right,'end')
+  // The two outside frontages provide the four mitred corners of the loop.
+  const near = roadStrip(roads[0],2*curb), far = roadStrip(roads.at(-1),2*curb)
+  const outline = [near[0],far[1],far[2],near[3]]
+  roads.push(left,right)
+  // Short interior streets divide some of the larger blocks. Stagger the
+  // junctions within the space left clear between the two groups of lots.
+  for (let i=0;i<connectorCount;i++) {
+    const row = Math.floor((i+.5)*(frontages.length-1)/connectorCount)
+    const x = widths[0]+(i%2 ? 2 : -2)
+    const position = ({first,last})=>first+(last-first)*x/width
+    const start = position(frontages[row]), end = position(frontages[row+1])
+    roads.push({x,z:(start+end)/2,length:end-start,angle:Math.PI/2})
   }
-  return {...plan,roads,lots}
+  return {roads,lots,outline,junctions:[...new Set(rows.map(({angle})=>90-Math.round(Math.abs(angle)*180/Math.PI*2)/2))]}
 }
 
-function lotCorners(lot) {
-  const {halfWidth,front,back} = designs[lot.name]
+function lotCorners(lot,front=designs[lot.name].front) {
+  const {halfWidth,back} = designs[lot.name]
   const shift = rotate(0,lot.side*(back-front)/2,lot.angle)
   return rectangle(lot.x+shift.x,lot.z+shift.z,lot.angle,halfWidth,(front+back)/2)
 }
@@ -150,7 +160,7 @@ function expandRoads(plan,roadRatio) {
   // Spreading the houses can lengthen the connectors as well as the
   // frontages. Fit the budget against the whole network.
   let low = 0, high = target-roadLength(base), result = base
-  for (let i=0;i<15;i++) {
+  for (let i=0;i<23;i++) {
     const extra = i ? (low+high)/2 : high
     result = materialize(plan,extra)
     const difference = roadLength(result)-target
@@ -164,8 +174,8 @@ function expandRoads(plan,roadRatio) {
 function orientLayout(plan,angle) {
   const c = Math.cos(angle), s = Math.sin(angle)
   const point = (x,z)=>({x:c*x-s*z,z:s*x+c*z})
-  const roadCorners = plan.roads.flatMap(r=>rectangle(r.x,r.z,r.angle,r.length/2,curb))
-  const corners = [...roadCorners,...plan.lots.flatMap(lotCorners)].map(p=>point(p.x,p.z))
+  const roadCorners = plan.roads.flatMap(road=>roadStrip(road,2*curb).map(([x,z])=>({x,z})))
+  const corners = [...roadCorners,...plan.lots.flatMap(lot=>lotCorners(lot))].map(p=>point(p.x,p.z))
   const xs = corners.map(p=>p.x), zs = corners.map(p=>p.z)
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs)
   const hx = roundUp((x1-x0)/2+2), hz = roundUp((z1-z0)/2+2)
@@ -176,8 +186,8 @@ function orientLayout(plan,angle) {
   return {angle,hx,hz,local}
 }
 
-// Score inexpensive samples first. Verify every terrain vertex on the
-// selected pad and its transition strip before changing any elevation.
+// Score inexpensive samples first, then verify every terrain vertex on
+// the selected pad and its margin before reserving it.
 function findPad(heights,levels,result,plan,random) {
   const {stride,spacing} = grid(heights)
   const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
@@ -204,38 +214,23 @@ function findPad(heights,levels,result,plan,random) {
     }
   }
   next: for (const pad of candidates.sort((a,b)=>a.score-b.score)) {
-    const {x,y,z,hx,hz} = pad
+    const {x,z,hx,hz} = pad
     const w = hx+blend, d = hz+blend
     for (let u=-w;u<=w;u+=spacing) for (let v=-d;v<=d;v+=spacing) {
       const i = index(x+u,z+v)
       if (levels[i] || heights[i]<=0) continue next
     }
-    // Widen the transition on dry slopes within the gap between pads.
-    // Taper it near sea level and preserve all water samples.
-    const apron = 24
-    for (let u=-hx-apron;u<=hx+apron;u+=spacing) for (let v=-hz-apron;v<=hz+apron;v+=spacing) {
-      const px = x+u, pz = z+v
-      if (Math.abs(px)>edge || Math.abs(pz)>edge) continue
-      const i = index(px,pz)
-      const distance = Math.max(0,Math.abs(u)-hx,Math.abs(v)-hz)
-      if (!distance) { heights[i] = y; continue }
-      if (levels[i] || heights[i]<=0) continue
-      const width = Math.min(apron,blend+Math.min(12,heights[i]*2))
-      if (distance>=width) continue
-      const t = distance/width
-      heights[i] = Math.fround(y+(heights[i]-y)*t)
-    }
     return pad
   }
 }
 
-export function placeVillages(result,heights,levels,config,random) {
+export function placeVillages(result,heights,levels,config,random,pads) {
   function inventory(perVillage,limit) {
     const offers = []
     for (const name of Object.keys(designs)) {
       const key = name==='apartments' ? 'apartments1' : name
-      if (config[perVillageKey(key)]!==perVillage || (name==='prisons' && !perVillage)) continue
-      const count = config[key]
+      if (config[perVillageKey(key)]!==perVillage) continue
+      const count = urbanCount(config,key)
       for (let i=0;i<Math.min(count,limit);i++) offers.push({name,priority:(i+.5)/count})
     }
     return offers.sort((a,b)=>a.priority-b.priority).slice(0,limit)
@@ -278,8 +273,7 @@ export function placeVillages(result,heights,levels,config,random) {
       next = (next+1)%active.length
     }
   }
-  // Cycle a seeded shuffle so all five angles appear when enough
-  // villages have junctions.
+  // Vary the first junction angle across villages as well as within them.
   const mix = [...junctionAngles]
   for (let i=mix.length-1;i>0;i--) {
     const j = Math.floor(random()*(i+1))
@@ -289,31 +283,38 @@ export function placeVillages(result,heights,levels,config,random) {
   }
   const used = new Set()
   for (const {size,names,reserved} of active) {
-    const {connectors} = size
-    const minHomes = Math.max(size.minHomes,reserved.length)
-    // Steeper junctions keep grids with many blocks from sprawling.
-    const eligible = connectors===2 ? mix.filter(angle=>angle>=60) : mix
-    const intersection = eligible.find(angle=>!used.has(angle))??eligible[0]
+    const {minHomes} = size
+    const small = size.key==='smallVillages'
+    const huge = size.key==='hugeVillages'
+    // Use shallower changes in heading in long networks, where successive
+    // angled blocks otherwise need much more land.
+    const eligible = huge ? [75,82.5,90]
+      : size.key==='largeVillages' ? mix.filter(angle=>angle>=60) : mix
+    const firstAngle = eligible.find(angle=>!used.has(angle))??eligible[0]
     const angle = random()*Math.PI*2
     const requested = size.minStreets+Math.floor(random()*(size.maxStreets-size.minStreets+1))
-    // Seed each branch separately. Avoid repeating the previous angle
-    // and use the whole set before drawing repeats.
-    const angles = [intersection]
-    while (angles.length<requested) {
+    // Use the whole set of frontage angles before repeating any of them.
+    const angles = small ? [] : [firstAngle]
+    while (!small && angles.length<requested) {
       const fresh = eligible.filter(angle=>!angles.includes(angle))
       const choices = fresh.length ? fresh : eligible.filter(angle=>angle!==angles.at(-1))
       angles.push(choices[Math.floor(random()*choices.length)])
     }
     let plan, pad, roadRatio
     for (let n=names.length+reserved.length;n>=minHomes && !pad;) {
-      const maxStreets = Math.min(requested,n+connectors)
+      const maxStreets = huge ? requested : Math.min(requested,Math.max(size.minStreets,n+2))
       for (let streets=maxStreets;streets>=size.minStreets && !pad;streets--) {
-        const selected = [...reserved,...names.slice(names.length-(n-reserved.length))]
-        const base = layout(selected,config,random,angles,streets,connectors)
+        const reservedCount = Math.min(reserved.length,n)
+        const selected = [...reserved.slice(0,reservedCount),...names.slice(names.length-(n-reservedCount))]
+        const rowCount = small ? 1 : size.key==='mediumVillages' ? streets
+          : huge ? Math.ceil(streets/2) : streets-2
+        const connectors = huge ? streets-rowCount-2 : 0
+        const base = layout(selected,config,random,angles,rowCount,connectors)
         // Reduce surplus road length before dropping a street or a lot.
         for (const fraction of [1,.75,.5,.25,0]) {
           roadRatio = 100+fraction*(config.roadRatio-100)
           plan = expandRoads(base,roadRatio)
+          plan.streetCount = streets
           plan.angles = [angle,angle+Math.PI/2,angle+Math.PI/4,angle+3*Math.PI/4]
           pad = findPad(heights,levels,result,plan,random)
           if (pad || roadRatio===100) break
@@ -323,18 +324,20 @@ export function placeVillages(result,heights,levels,config,random) {
       n = Math.max(minHomes,n>10 ? Math.floor((n-1)/10)*10 : Math.floor(n/2))
     }
     if (!pad) continue
-    if (plan.junctions.length) {
-      if (eligible.every(angle=>used.has(angle))) {
-        for (const angle of eligible) used.delete(angle)
-      }
-      used.add(intersection)
+    if (!small) {
+      if (eligible.every(angle=>used.has(angle))) for (const angle of eligible) used.delete(angle)
+      used.add(firstAngle)
     }
     const {x,y,z,hx,hz,orientation} = pad
     function point(u,v) {
       const p = orientation.local(u,v)
       return {x:x+p.x,z:z+p.z}
     }
-    const roads = plan.roads.map(r=>({...point(r.x,r.z),length:r.length,angle:r.angle+orientation.angle}))
+    const roads = plan.roads.map(r=>({...r,...point(r.x,r.z),angle:r.angle+orientation.angle}))
+    // Keep each occupied frontage level all the way to its sidewalk.
+    const polygons = [plan.outline.map(([u,v])=>point(u,v)),
+      ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
+    pads.push({x,y,z,hx,hz,apron:villageApron,polygons})
     const paths = [], lamps = [], trees = [], id = result.villages.length
     for (const lot of plan.lots) {
       const {name,side,setback} = lot
@@ -355,6 +358,6 @@ export function placeVillages(result,heights,levels,config,random) {
       if (config.forest && config.birch)
         trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
     }
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,roadRatio})
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio})
   }
 }

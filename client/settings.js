@@ -1,20 +1,29 @@
 export const gridSpacings = [1,2,4]
 
 export const villageSizes = [
-  {key:'smallVillages',label:'Small',capacity:10,minStreets:1,maxStreets:1,connectors:0,minHomes:1},
-  {key:'mediumVillages',label:'Medium',capacity:20,minStreets:2,maxStreets:5,connectors:1,minHomes:2},
-  {key:'largeVillages',label:'Large',capacity:30,minStreets:6,maxStreets:10,connectors:2,minHomes:4}
+  {key:'smallVillages',label:'Small',capacity:10,minStreets:1,maxStreets:1,minHomes:1},
+  {key:'mediumVillages',label:'Medium',capacity:20,minStreets:2,maxStreets:5,minHomes:2},
+  {key:'largeVillages',label:'Large',capacity:30,minStreets:6,maxStreets:10,minHomes:4},
+  {key:'hugeVillages',label:'Huge',capacity:60,minStreets:11,maxStreets:20,minHomes:1}
 ]
 export const roadWidth = 6
 export const sidewalkWidth = 1.5
+export const dirtPathWidth = 1.25
+export const ruralLinkDistance = 50
 export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','mediumHouses1','burgerWorlds','schools','prisons']
 export const perVillageKey = key=>key+'PerVillage'
+export const ruralKey = key=>key+'Rural'
+export const urbanCount = (config,key)=>
+  key==='prisons' && config[ruralKey(key)]===undefined && !config[perVillageKey(key)] ? 0 : config[key]
+export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey(key)] ??
+  Math.max(0,config[key]*(config[perVillageKey(key)] ? Math.max(1,villageCount) : 1)-placedUrban)
 
 // Label, minimum, maximum, default and step. The server accepts only these values.
 export const controls = {
   smallVillages: ['Small villages',0,20,0,1],
   mediumVillages: ['Medium villages',0,20,0,1],
   largeVillages: ['Large villages',0,20,0,1],
+  hugeVillages: ['Huge village',0,20,0,1],
   roadRatio: ['Road to houses',100,500,100,5],
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
@@ -54,8 +63,8 @@ export function settings(values={}) {
     values = {...values,[villageSizes[Number(sizeIndex)].key]:values.villages}
   }
   const result = {}
-  for (const [key,[,min,max,initial,step]] of Object.entries(controls)) {
-    const raw = Object.hasOwn(values,key) ? values[key] : initial
+  function slider(key,[,min,max,initial,step],fallback=initial) {
+    const raw = Object.hasOwn(values,key) ? values[key] : fallback
     // FormData sends decimal strings. Reject other JSON types before coercion.
     if (typeof raw!=='number' && !(typeof raw==='string' && /^[0-9]+$/.test(raw)))
       throw new RangeError('Invalid '+key)
@@ -63,7 +72,19 @@ export function settings(values={}) {
     if (key==='spacing' && !gridSpacings.includes(value)) throw new RangeError('Invalid spacing')
     if (!Number.isInteger(value) || value<min || value>max || (value-min)%step)
       throw new RangeError('Invalid '+key)
-    result[key] = value
+    return value
+  }
+  // Older presets only have a combined count and may spill into rural lots.
+  // The Generate form always sends both counts for every building.
+  const legacy = !buildingCountKeys.some(key=>Object.hasOwn(values,ruralKey(key))) &&
+    buildingCountKeys.some(key=>Object.hasOwn(values,key) || Object.hasOwn(values,perVillageKey(key)))
+  for (const [key,spec] of Object.entries(controls)) {
+    const building = buildingCountKeys.includes(key)
+    result[key] = slider(key,spec,building && !legacy ? 0 : spec[3])
+    if (building && !legacy) {
+      const rural = ruralKey(key)
+      result[rural] = slider(rural,spec,Object.hasOwn(values,key) ? 0 : spec[3])
+    }
   }
   for (const count of buildingCountKeys) {
     const key = perVillageKey(count)

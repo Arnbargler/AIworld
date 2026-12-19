@@ -2,6 +2,7 @@ import { populationFor } from './population.js'
 import { drawNpcNames } from './npc-names.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
+import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
 import { catalogue } from './client/assets/catalogue.js'
 import { settings } from './client/settings.js'
 import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
@@ -36,6 +37,9 @@ export function generate(seed,options) {
       sample.level = Math.fround(sample.level*scale)
   }
   const {villages,houses,houses2,mediumHouses1,burgerWorlds,schools,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
+  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...mediumHouses1,...burgerWorlds,...schools]
+  const dirtPaths = connectStandaloneBuildings(buildings,villages,heights,levels)
+  const onPath = pathClearance(dirtPaths)
   const biomes = habitats(heights,levels,b,c)
   const {stride,spacing} = grid(heights)
   const habitat = (x,z) => biomes[Math.round((z+edge)/spacing)*stride+Math.round((x+edge)/spacing)]
@@ -96,8 +100,7 @@ export function generate(seed,options) {
     }
   }
   for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
-  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...mediumHouses1,...burgerWorlds,...schools]
-  const scenery = buildings.length ? props.filter(p=>!villages.some(v=>Math.abs(p.x-v.x)<v.hx && Math.abs(p.z-v.z)<v.hz) && !buildings.some(b=>
+  const scenery = buildings.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>Math.abs(p.x-v.x)<v.hx && Math.abs(p.z-v.z)<v.hz) && !buildings.some(b=>
     Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='prison'?19:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
@@ -108,8 +111,8 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:30, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
-  if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'))
+  const world = {version:39, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.population = populationFor(world)
   return world
 }
@@ -134,7 +137,7 @@ function lineup(spawn,heights,random) {
 }
 
 // Prefer flatter dry ground and leave the spawn clearing open.
-function placeCars(world,sites,random) {
+function placeCars(world,sites,random,onPath) {
   const {config,spawn,heights,levels} = world
   const lots = []
   const pitch = sites.length ? 12 : 13
@@ -155,7 +158,7 @@ function placeCars(world,sites,random) {
   lots.sort((a,b)=>a.score-b.score)
   const occupied = new Map()
   const key = (x,z)=>Math.round((x+480)/pitch)*100+Math.round((z+480)/pitch)
-  const cars = lots.slice(0,config.cars).map(({x,y,z,angle})=>{
+  const cars = lots.filter(({x,z})=>!onPath(x,z,catalogue.car.radius)).slice(0,config.cars).map(({x,y,z,angle})=>{
     occupied.set(key(x,z),{x,z})
     return {type:'car',x,y,z,angle,size:1,variant:0,radius:catalogue.car.radius}
   })

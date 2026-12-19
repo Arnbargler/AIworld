@@ -8,6 +8,9 @@ import { buildingScene } from '../client/assets/buildings/render.js'
 import { Vector3, Matrix4, Color } from 'three'
 import { localPoint, siteAt, doorId, nearbyDoor } from '../client/buildings.js'
 import { villageRoads } from '../client/assets/roads.js'
+import { roadStrip } from '../client/assets/road-surface.js'
+import { buildingLots } from '../lots.js'
+import { villageApron } from '../villages.js'
 
 const config = {mediumVillages:5,houses:60,bungalows:15,apartments1:5,cars:36,island:435,coast:0,lakes:0}
 const frontOf = b=>b.type==='apartments1' ? 11.8 : b.type==='house' ? 4 : 8.4
@@ -23,11 +26,14 @@ test('village options respect inventory, size, density and random variation',()=
   assert.equal(settings().smallVillages,0)
   assert.equal(settings({villages:3,villageSize:2}).largeVillages,3)
   assert.equal(settings({smallVillages:'2',mediumVillages:'3',largeVillages:'4'}).mediumVillages,3)
-  for (const c of [{smallVillages:21},{mediumVillages:-1},{largeVillages:21},{density:-1},{layoutRandomness:101},{roadRatio:95},{roadRatio:505}])
+  assert.equal(settings({hugeVillages:'2'}).hugeVillages,2)
+  for (const c of [{smallVillages:21},{mediumVillages:-1},{largeVillages:21},{hugeVillages:21},{density:-1},{layoutRandomness:101},{roadRatio:95},{roadRatio:505}])
     assert.throws(()=>settings(c),RangeError)
   const build = options=>generate('Meadow',{spacing:4,smallVillages:1,houses:60,bungalows:0,...options})
   assert.equal(build({houses:0}).villages.length,0)
-  assert.equal(build({}).houses.length,10)
+  const overflow = build({})
+  assert.equal(overflow.houses.length,60)
+  assert.equal(overflow.houses.filter(b=>b.village!==undefined).length,10)
   const dense = build({density:100,layoutRandomness:0}).villages[0]
   const sparse = build({density:0,layoutRandomness:0}).villages[0]
   assert.ok(sparse.hx*sparse.hz>dense.hx*dense.hz)
@@ -35,6 +41,100 @@ test('village options respect inventory, size, density and random variation',()=
   assert.equal(build({smallVillages:0}).houses.length,60)
   assert.equal(settings().roadRatio,100)
   assert.equal(settings({roadRatio:'500'}).roadRatio,500)
+})
+
+test('Urban and Rural counts stay separate and only Urban can be Per village',()=>{
+  const options = {spacing:4,island:435,coast:0,lakes:0,bungalowsRural:0,smallVillages:2,
+    apartments1:2,apartments1Rural:0,apartments1PerVillage:true,houses:1,housesRural:10,prisons:1,prisonsRural:1}
+  const w = generate('Meadow',options)
+  assert.equal(w.villages.length,2)
+  assert.equal(w.apartments.length,4)
+  for (const village of w.villages) assert.equal(w.apartments.filter(b=>b.village===village.id).length,2)
+  assert.equal(w.houses.filter(b=>b.village!==undefined).length,1)
+  assert.equal(w.houses.filter(b=>b.village===undefined).length,10)
+  assert.equal(w.prisons.filter(b=>b.village!==undefined).length,1)
+  assert.equal(w.prisons.filter(b=>b.village===undefined).length,1)
+
+  const limited = generate('Meadow',{...options,smallVillages:1,apartments1:20})
+  assert.ok(limited.apartments.length>0 && limited.apartments.length<20)
+  assert.ok(limited.apartments.every(b=>b.village===0))
+  const ruralOnly = generate('Meadow',{...options,smallVillages:0,apartments1Rural:2})
+  assert.equal(ruralOnly.apartments.length,2)
+  assert.ok(ruralOnly.apartments.every(b=>b.village===undefined))
+  assert.equal(ruralOnly.houses.length,10)
+  assert.equal(ruralOnly.prisons.length,1)
+
+  assert.deepEqual(settings(w.config),w.config)
+  for (const config of [{housesRural:1001},{apartments1Rural:-1},{prisonsRural:6},{bungalowsRural:true}])
+    assert.throws(()=>settings(config),RangeError)
+})
+
+test('every building type can use a dry standalone lot outside the village apron',()=>{
+  const w = generate('Meadow',{spacing:4,smallVillages:2,houses:12,housesPerVillage:true,
+    schools:2,schoolsPerVillage:true,prisons:2,prisonsPerVillage:true,
+    bungalows:8,apartments1:4,mediumHouses1:4,houses2:12,burgerWorlds:3})
+  assert.equal(w.villages.length,2)
+  assert.ok(w.villages.every(v=>v.paths.length===10))
+  const expected = [
+    ['houses',24,4],['houses2',12,4],['apartments',4,16],['mediumHouses1',4,16],
+    ['bungalows',8,16],['schools',4,16],['prisons',4,24],['burgerWorlds',3,16]
+  ]
+  for (const [key,count,radius] of expected) {
+    assert.equal(w[key].length,count,key)
+    const standalone = w[key].filter(site=>site.village===undefined)
+    assert.ok(standalone.length>0,key)
+    for (const site of standalone) {
+      const {x,y,z,id} = site
+      assert.equal(w[key][id],site)
+      assert.equal(siteAt(w,x,z),site)
+      assert.ok(w.villages.every(v=>Math.abs(x-v.x)>=v.hx+villageApron+radius ||
+        Math.abs(z-v.z)>=v.hz+villageApron+radius))
+      const flat = radius===4 ? radius : radius-4
+      for (let u=-flat;u<=flat;u+=4) for (let v=-flat;v<=flat;v+=4) {
+        assert.equal(ground(w.levels,x+u,z+v),0)
+        assert.ok(near(ground(w.heights,x+u,z+v),y))
+      }
+    }
+  }
+})
+
+test('standalone lots absorb buildings dropped by smaller village layouts',()=>{
+  const w = generate('Meadow',{spacing:4,largeVillages:5,houses:30,bungalows:0,
+    roadRatio:500,island:350,lakeSize:5})
+  assert.equal(w.villages.length,5)
+  const villageLots = w.villages.reduce((sum,v)=>sum+v.paths.length,0)
+  assert.ok(villageLots<30)
+  assert.equal(w.houses.filter(site=>site.village===undefined).length,30-villageLots)
+  assert.equal(w.houses.length,30)
+})
+
+test('a village can shrink its per-village reservation and scatter the rest',()=>{
+  const stride = 251
+  const heights = Array.from({length:stride**2},(_,i)=>{
+    const x = i%stride*4-500, z = Math.floor(i/stride)*4-500
+    return x>=-400 && x<=-88 && Math.abs(z+120)<=36 ? 8 : -1
+  })
+  const options = settings({spacing:4,smallVillages:1,houses:8,housesPerVillage:true,
+    schools:2,schoolsPerVillage:true,bungalows:0,layoutRandomness:0})
+  const lots = buildingLots(heights,heights.map(()=>0),options,()=>.5)
+  assert.equal(lots.villages.length,1)
+  assert.ok(lots.villages[0].paths.length>0 && lots.villages[0].paths.length<10)
+  assert.equal(lots.houses.length,8)
+  assert.equal(lots.schools.length,2)
+})
+
+test('per-village buildings still use standalone land when no village fits',()=>{
+  const stride = 251
+  // A strip wide enough for individual house pads and too narrow for a village.
+  const heights = Array.from({length:stride**2},(_,i)=>{
+    const x = i%stride*4-500, z = Math.floor(i/stride)*4-500
+    return Math.abs(x)<=200 && z>=-164 && z<=-152 ? 8 : -1
+  })
+  const options = settings({spacing:4,smallVillages:2,houses:6,housesPerVillage:true,bungalows:0})
+  const lots = buildingLots(heights,new Array(heights.length).fill(0),options,()=>.5)
+  assert.equal(lots.villages.length,0)
+  assert.equal(lots.houses.length,6)
+  assert.ok(lots.houses.every(site=>site.y===8 && site.village===undefined))
 })
 
 test('villages share dry level ground, clear roads and street-facing entrances',()=>{
@@ -45,7 +145,7 @@ test('villages share dry level ground, clear roads and street-facing entrances',
     assert.equal(w.bungalows.length,15)
     assert.equal(w.apartments.length,5)
     assert.equal(w.props.filter(p=>p.type==='car').length,36)
-    assert.deepEqual(new Set(w.villages.flatMap(v=>v.junctionAngles)),new Set([30,45,60,75,90]))
+    assert.deepEqual(new Set(w.villages.flatMap(v=>v.junctionAngles)),new Set([45,60,75,90]))
     assert.ok(new Set(w.villages.map(v=>v.roads[0].angle%(Math.PI/2))).size>1)
     for (const v of w.villages) {
       assert.equal(v.parking,undefined)
@@ -99,18 +199,47 @@ test('villages share dry level ground, clear roads and street-facing entrances',
     const {position:pos,color} = mesh.geometry.attributes
     assert.ok(pos.array.every(Number.isFinite))
     const asphalt = new Color(0x51585b)
+    const roads = w.villages.flatMap(v=>v.roads)
     let roadCount = 0
     for (let i=0;i<pos.count;i++) {
       if (!near(color.getX(i),asphalt.r) || !near(color.getY(i),asphalt.g)) continue
-      assert.ok(near(Math.hypot(pos.getX(i+1)-pos.getX(i),pos.getZ(i+1)-pos.getZ(i)),roadWidth))
+      const road = roads[roadCount]
+      const a = project(road,pos.getX(i),pos.getZ(i))
+      const b = project(road,pos.getX(i+1),pos.getZ(i+1))
+      assert.ok(near(b.across-a.across,roadWidth))
       roadCount++
       i+=3
     }
-    assert.equal(roadCount,w.villages.reduce((count,v)=>count+v.roads.length,0))
+    assert.equal(roadCount,roads.length)
   }
 })
 
-test('extra paving length creates vacant frontage and road extensions',()=>{
+test('an angled huge village stays level along its roads while the empty corners keep their slopes',()=>{
+  const options = {spacing:4,hugeVillages:1,houses:60,bungalows:0,island:435,coast:0,lakes:0,hills:80,roughness:80}
+  const w = generate('T',options), [v] = w.villages
+  const original = generate('T',{...options,houses:0}).heights
+  const side = v.roads[Math.ceil(v.roads.length/2)]
+  assert.ok(Math.abs(Math.sin(2*side.angle))>.5)
+  for (const dx of [-v.hx,v.hx]) for (const dz of [-v.hz,v.hz]) {
+    const x = v.x+dx, z = v.z+dz
+    const height = ground(w.heights,x,z)
+    assert.ok(Math.abs(height-ground(original,x,z))<.05)
+    assert.ok(Math.abs(height-v.y)>1)
+  }
+
+  const x = side.x-24*Math.sin(side.angle), z = side.z+24*Math.cos(side.angle)
+  assert.ok(Math.abs(x-v.x)<v.hx && Math.abs(z-v.z)<v.hz)
+  assert.ok(ground(original,x,z)<ground(w.heights,x,z) && ground(w.heights,x,z)<v.y)
+
+  const mesh = villageRoads(w.villages)
+  const positions = mesh.geometry.getAttribute('position')
+  for (let i=0;i<positions.count;i++) {
+    if (!near(positions.getY(i),v.y)) continue // Paint is lifted slightly above the road.
+    assert.ok(near(ground(w.heights,positions.getX(i),positions.getZ(i)),v.y))
+  }
+})
+
+test('extra paving length spreads lots and extends the small village street',()=>{
   const build = (houses,roadRatio)=>generate('Meadow',{
     smallVillages:1,houses,bungalows:0,roadRatio,spacing:4,island:435,coast:0,lakes:0
   })
@@ -119,10 +248,10 @@ test('extra paving length creates vacant frontage and road extensions',()=>{
   const stretched = build(6,200).villages[0]
   assert.equal(stretched.roadRatio,200)
   assert.equal(stretched.paths.length,6)
-  assert.ok(near(length(stretched),2*length(base)))
+  assert.ok(Math.abs(length(stretched)-2*length(base))<.05)
   function frontage(v) {
     const street = v.roads[0]
-    const along = v.paths.map(p=>project(street,p.x,p.z).along)
+    const along = v.paths.filter(path=>serves(street,path)).map(p=>project(street,p.x,p.z).along)
     return Math.max(...along)-Math.min(...along)
   }
   assert.ok(frontage(stretched)>frontage(base))
@@ -131,19 +260,15 @@ test('extra paving length creates vacant frontage and road extensions',()=>{
   const max = build(4,500)
   const village = max.villages[0]
   assert.equal(village.roadRatio,500)
-  assert.ok(near(length(village),5*length(build(4,100).villages[0])))
+  assert.ok(Math.abs(length(village)-5*length(build(4,100).villages[0]))<.05)
+  assert.equal(village.roads.length,1)
+  assert.deepEqual(village.junctionAngles,[])
   for (const road of village.roads) {
-    const c = Math.cos(road.angle), s = Math.sin(road.angle)
-    for (const end of [-road.length/2,road.length/2]) {
-      for (const side of [-1,1]) {
-        const offset = side*(roadWidth/2+sidewalkWidth)
-        const x = road.x+c*end-s*offset, z = road.z+s*end+c*offset
-        assert.ok(near(ground(max.heights,x,z),village.y))
-        assert.equal(ground(max.levels,x,z),0)
-      }
+    for (const [x,z] of roadStrip(road,roadWidth+2*sidewalkWidth)) {
+      assert.ok(near(ground(max.heights,x,z),village.y))
+      assert.equal(ground(max.levels,x,z),0)
     }
   }
-
 })
 
 // Project the intersection of two finite road centre lines onto the
@@ -163,59 +288,62 @@ function actualJunctionAngles(v) {
   for (const [i,road] of v.roads.entries()) for (const other of v.roads.slice(i+1)) {
     if (intersection(road,other)===undefined) continue
     const cosine = Math.min(1,Math.abs(Math.cos(other.angle-road.angle)))
-    angles.push(Math.round(Math.acos(cosine)*180/Math.PI))
+    angles.push(Math.round(Math.acos(cosine)*360/Math.PI)/2)
   }
   return angles
 }
 
-function checkStreetEnds(v) {
-  for (const road of v.roads) {
-    assert.ok(road.length>1)
-    const crossings = v.roads.map(other=>intersection(road,other)).filter(Number.isFinite)
-    if (v.roads.length===1) {
-      assert.equal(crossings.length,0)
-      continue
-    }
-    assert.ok(crossings.length>0)
-    for (const side of [-1,1]) {
-      const lastCrossing = Math.max(...crossings.map(t=>t*side))
-      if (near(lastCrossing,road.length/2)) continue
-      // Any open end must serve a house beyond the outermost junction.
-      assert.ok(v.paths.some(path=>{
-        if (!near(Math.abs(Math.sin(path.angle-road.angle)),1)) return false
-        const q = project(road,path.x,path.z)
-        return near(Math.abs(q.across)-path.length/2,roadWidth/2+sidewalkWidth) &&
-          q.along*side>lastCrossing && Math.abs(q.along)<=road.length/2
-      }))
-    }
-  }
+function serves(road,path) {
+  const q = project(road,path.x,path.z)
+  return near(Math.abs(Math.sin(path.angle-road.angle)),1) &&
+    near(Math.abs(q.across)-path.length/2,roadWidth/2+sidewalkWidth) && Math.abs(q.along)<road.length/2
 }
 
-test('each village size gets its own street count and crossing ends stop at the junction',()=>{
-  const options = {spacing:4,smallVillages:1,mediumVillages:1,largeVillages:1,
-    houses:60,bungalows:0,island:435,lakes:0,coast:0}
-  const mediumCounts = new Set(), largeCounts = new Set()
+function checkStreetEnds(v) {
+  const links = new Map()
+  for (const road of v.roads) {
+    const crossings = v.roads.map(other=>({other,at:intersection(road,other)}))
+    for (const end of [-road.length/2,road.length/2]) {
+      const crossing = crossings.find(({at})=>near(at,end))
+      assert.ok(crossing,'each road end reaches another centreline')
+      const otherEnd = intersection(crossing.other,road)
+      if (!near(Math.abs(otherEnd),crossing.other.length/2)) continue
+      const width = roadWidth+2*sidewalkWidth
+      const corners = roadStrip(road,width).slice(end<0 ? 0 : 2,end<0 ? 2 : 4)
+      const otherCorners = roadStrip(crossing.other,width)
+      assert.ok(corners.every(([x,z])=>otherCorners.some(([u,v])=>near(x,u) && near(z,v))),
+        'the sidewalk edges join across each corner')
+    }
+    links.set(road,crossings.filter(({at})=>Number.isFinite(at)).map(({other})=>other))
+  }
+  const connected = new Set([v.roads[0]])
+  for (const road of connected) for (const other of links.get(road)) connected.add(other)
+  assert.equal(connected.size,v.roads.length)
+}
+
+test('small villages have an open-ended street and larger villages have connected loops',()=>{
+  const options = {spacing:4,smallVillages:1,mediumVillages:1,largeVillages:1,hugeVillages:1,
+    houses:120,bungalows:0,island:435,lakes:0,coast:0}
   for (const [seed,roadRatio] of [['Meadow',100],['Forest',100],['Birch',100],['Plain',500]]) {
     const w = generate(seed,{...options,roadRatio})
     const bySize = Object.fromEntries(w.villages.map(v=>[v.size,v]))
-    assert.equal(w.villages.length,3)
+    assert.equal(w.villages.length,4)
+    assert.equal(bySize.small.streetCount,1)
     assert.equal(bySize.small.roads.length,1)
-    assert.ok(bySize.medium.roads.length>=2 && bySize.medium.roads.length<=5)
+    assert.ok(bySize.medium.streetCount>=2 && bySize.medium.streetCount<=5)
     assert.ok(bySize.large.roads.length>=6 && bySize.large.roads.length<=10)
-    mediumCounts.add(bySize.medium.roads.length)
-    largeCounts.add(bySize.large.roads.length)
+    assert.ok(bySize.huge.roads.length>=11 && bySize.huge.roads.length<=20)
     for (const village of w.villages) {
-      checkStreetEnds(village)
-      const crossings = actualJunctionAngles(village)
-      const angles = new Set(crossings)
-      const expected = village.size==='large' ? 2*(village.roads.length-2) : village.roads.length-1
-      assert.equal(crossings.length,expected)
+      assert.ok(village.paths.every(path=>village.roads.some(road=>serves(road,path))))
+      const angles = new Set(actualJunctionAngles(village))
       assert.deepEqual(angles,new Set(village.junctionAngles))
-      if (village.roads.length>2) assert.ok(angles.size>1)
-      if (village.size==='large') assert.deepEqual(angles,new Set([60,75,90]))
-    }
-    for (const v of w.villages.filter(v=>v.roads.length===2)) {
-      const homes = w.houses.filter(b=>b.village===v.id)
+      if (village.size==='small') assert.equal(angles.size,0)
+      else {
+        checkStreetEnds(village)
+        assert.ok(angles.size>1)
+        assert.ok([...angles].every(angle=>angle>=45))
+      }
+      const homes = w.houses.filter(b=>b.village===village.id)
       for (const [i,a] of homes.entries()) for (const b of homes.slice(i+1)) {
         // Separating-axis check for the two rotated 8.9 m roof outlines.
         const separated = [a.yaw,a.yaw+Math.PI/2,b.yaw,b.yaw+Math.PI/2].some(angle=>{
@@ -227,10 +355,15 @@ test('each village size gets its own street count and crossing ends stop at the 
       }
     }
   }
-  assert.ok(mediumCounts.has(2))
-  assert.ok(largeCounts.has(6) && largeCounts.has(10))
-  const sparse = generate('Meadow',{...options,houses:7})
-  assert.deepEqual(sparse.villages.map(v=>[v.size,v.paths.length]),[['large',4],['medium',2],['small',1]])
+  for (const [seed,count] of [['T',11],['C',20]]) {
+    const [village] = generate(seed,{...options,smallVillages:0,mediumVillages:0,largeVillages:0,houses:60}).villages
+    assert.equal(village.roads.length,count)
+    assert.ok(village.junctionAngles.includes(82.5))
+    checkStreetEnds(village)
+  }
+  const [sparse] = generate('Meadow',{spacing:4,hugeVillages:1,bungalows:1,bungalowsRural:0}).villages
+  assert.ok(sparse.roads.length>=11 && sparse.roads.length<=20)
+  assert.equal(sparse.paths.length,1)
 })
 
 test('layout randomness creates a wider spread of gaps along a residential street',()=>{
@@ -238,10 +371,12 @@ test('layout randomness creates a wider spread of gaps along a residential stree
     smallVillages:1,houses:10,bungalows:0,spacing:4,layoutRandomness
   }).villages[0]
   function gaps(v) {
-    const road = v.roads[0], points = v.paths.map(p=>project(road,p.x,p.z))
-    return [-1,1].flatMap(side=>{
-      const row = points.filter(p=>p.across*side>0).map(p=>p.along).sort((a,b)=>a-b)
-      return row.slice(1).map((p,i)=>p-row[i])
+    return v.roads.flatMap(road=>{
+      const points = v.paths.filter(path=>serves(road,path)).map(p=>project(road,p.x,p.z))
+      return [-1,1].flatMap(side=>{
+        const row = points.filter(p=>p.across*side>0).map(p=>p.along).sort((a,b)=>a-b)
+        return row.slice(1).map((p,i)=>p-row[i])
+      })
     })
   }
   const regular = gaps(build(0)), standard = gaps(build(50)), varied = gaps(build(100))

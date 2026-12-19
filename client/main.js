@@ -18,7 +18,7 @@ let vehicles = []
 let renderer, view, p, overhead = false, gait, others, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
-const cameraMode = {view:0, angle:0, tilt:.13, distance:2.65}
+let walkingView = 0, flightView = 1
 const motion = cameraMotion()
 const meter = frameMeter()
 const options = graphics(resize)
@@ -43,7 +43,7 @@ function reset() {
 }
 function instructions() {
   if (!p) return
-  hint.textContent = overhead ? 'North up · M to return' : 'Click the landscape to explore'
+  hint.textContent = overhead ? 'North up · M to return' : 'Click the landscape to explore · C to change view'
 }
 function enter(world,initial) {
   const nextView = landscape(world)
@@ -94,7 +94,7 @@ function update(snapshot,id) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
       'Pilot　 WASD · Move　 Mouse · Steer　 Space · Climb　 Shift · Descend　 '
-    message += grounded ? 'F · Exit' : 'Land to exit'
+    message += grounded ? 'C · View　 F · Exit' : 'C · View　 Land to exit'
   }
   if (flight.textContent!==message) flight.textContent = message
   flight.hidden = !message
@@ -141,7 +141,12 @@ document.onkeydown = event => {
     dev.toggle()
     return
   }
-  if (event.code==='KeyV' && !overhead && !p.vehicleId) cameraMode.view = (cameraMode.view+1)%3
+  if (event.code==='KeyC' && !overhead) {
+    if (p.vehicleId) flightView = flightView===0 ? 1 : 0
+    else walkingView = walkingView===0 ? 1 : 0
+    return
+  }
+  if (event.code==='KeyV' && !overhead && !p.vehicleId) walkingView = (walkingView+1)%3
   if (event.code==='KeyI') {
     $('#interpolate').click()
     if (!options.graph) $('#graph').click()
@@ -199,7 +204,8 @@ function frame() {
     }
     lastClockTick = clockTick
   }
-  view.draw(renderer,avatar,overhead,options,cameraMode,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime)
+  const playerView = avatar.vehicleId ? flightView : walkingView
+  view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime)
   if (uncapped) renderer.getContext().flush()
   dev.frame(ms,renderer,view,traffic)
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'

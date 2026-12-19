@@ -1,11 +1,13 @@
 # AIworld handoff
 
-Start with [AGENTS.md](../AGENTS.md) and the [README](../README.md). The current checkpoint uses generator v30 and runs on Node 22 with locally served Three.js and WebSocket assets.
+Start with [AGENTS.md](../AGENTS.md) and the [README](../README.md). The project runs on Node 22 with locally served Three.js and WebSocket assets.
+
+Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) to take a new plan through Generate, collision and multiplayer doors. Use [Adding NPCs](NPCS.md) to extend the model catalogue or place new characters in the shared lineup. [Architecture](ARCHITECTURE.md) explains the server and browser boundaries, and the [roadmap](ROADMAP.md) lists the planned systems.
 
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small, medium and large villages use 6 m roads, mixed junction angles, sidewalks, and varied lots. Eight building designs share the modular kit. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for each of the eight building types. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. NPCs currently stay in the lineup.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -14,11 +16,12 @@ Start with [AGENTS.md](../AGENTS.md) and the [README](../README.md). The current
 
 | Area | Entry points |
 | --- | --- |
-| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `client/settings.js` |
+| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `grading.js`, `dirt-paths.js` |
+| Generate settings and presets | `client/settings.js`, `client/generation.js` |
 | Server and multiplayer | `server.js`, `network.js`, `session.js`, `vehicles.js`, `client/shared.js` |
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
 | NPC records and names | `world.spawnNpcs` in the island JSON, `population.js`, `npc-names.js` |
-| NPC meshes and poses | `client/npcs.js`, `client/assets/people/`, `client/assets/animals/` |
+| NPC meshes and poses | [Adding NPCs](NPCS.md), `client/npcs.js`, `client/assets/people/`, `client/assets/animals/` |
 | Rendering and clock | `client/render.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
@@ -26,11 +29,23 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 ## Pick up the checkpoint
 
 1. Run `npm ci` and `npm test` on Node 22. Start locally with `npm start` and open `http://127.0.0.1:8090` in a WebGL 2 browser.
-2. Generate seed `Meadow` with 4 m terrain for a fast smoke test. Start with the default bungalow, then try House1, House2, Medium house 1, Apartments 1, a prison, Burger World, a school and a few villages.
+2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
-4. Check dusk lighting and GPU time with **F3**. For landing tests, use a prison with villages disabled and bring the gyrocopter down inside the open yard. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+4. Check dusk lighting and GPU time with **F3**. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
-This checkpoint passed all 17 test suites on Node 22.22.1. A local Chromium smoke test confirmed all eight building types, 22 shared name tags, the dusk clock and independent host and guest map views. Measure frame times again on the target GPU for any performance milestone. Follow the README for private LAN testing on Colossus.
+## Performance baseline
+
+On the local Node 22.22.1 process, the Generate preset for `Meadow` placed 4 villages, 120 Urban buildings, 28 Rural buildings and 22 NPCs. Generation times are medians of three runs after a warm-up and exclude JSON serialization. World sizes are uncompressed JSON.
+
+| Terrain grid | Generation | World JSON size |
+| --- | ---: | ---: |
+| 4 m | 71 ms | 1.9 MiB |
+| 2 m | 129 ms | 6.0 MiB |
+| 1 m | 432 ms | 22.5 MiB |
+
+The preset produces 23 building instance batches across shells, glazing and moving door parts. Standing NPCs use a baked body mesh, a contact shadow and a name sprite per character. These counts support adding a few new designs with the current rendering paths. Measure GPU average and p95 with **F3** on the target machine at a fixed view, render scale and shadow setting. Capture daylight over a village and a dusk view with its lights on. Use the [performance walkthrough](../README.md#performance-and-stress-testing) for comparisons.
+
+If a later milestone increases the number of NPC copies substantially, profile the lineup's draw calls and tags first. If a new building makes a dense district slower at night, compare day and dusk timings before changing the lighting system. The 4 m grid is useful for faster iteration and smaller world downloads. Follow the README for private LAN testing on Colossus.
 
 ## Where the design discussion stopped
 

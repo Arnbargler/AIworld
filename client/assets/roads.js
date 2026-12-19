@@ -1,14 +1,8 @@
 import * as T from 'three'
 import { roadWidth, sidewalkWidth } from '../settings.js'
+import { roadStrip } from './road-surface.js'
 
-function rectangle(x,z,angle,length,width,offset=0) {
-  const c = Math.cos(angle), s = Math.sin(angle), u = length/2, v = width/2
-  return [[-u,-v],[-u,v],[u,v],[u,-v]].map(([a,b])=>[
-    x+c*a-s*(b+offset), z+s*a+c*(b+offset)
-  ])
-}
-
-// Subtract a clockwise rectangle from a convex polygon. Each edge releases
+// Subtract a clockwise convex polygon from a convex polygon. Each edge releases
 // the part outside it and passes the remaining part to the next edge.
 function outside(polygon,cut) {
   const pieces = []
@@ -43,7 +37,8 @@ export function villageRoads(villages) {
   const paint = new T.Color(0xf3ca65), edge = new T.Color(0xd4d2bc)
   for (const {y,roads,paths,parking=[]} of villages) {
     const heading = r=>r.angle??(r.vertical ? Math.PI/2 : 0)
-    const pavement = roads.map(r=>rectangle(r.x,r.z,heading(r),r.length,roadWidth))
+    const axes = roads.map(r=>({...r,angle:heading(r)}))
+    const pavement = axes.map(road=>roadStrip(road,roadWidth))
     function add(polygon,color,lift=0) {
       const first = positions.length/3
       for (const [x,z] of polygon) {
@@ -52,18 +47,15 @@ export function villageRoads(villages) {
       }
       for (let i=2;i<polygon.length;i++) indices.push(first,first+i-1,first+i)
     }
-    for (const path of paths) add(rectangle(path.x,path.z,heading(path),path.length,1.55),concrete)
+    for (const path of paths) add(roadStrip({...path,angle:heading(path)},1.55),concrete)
     // Render parking only in older plans that still contain it.
-    for (const p of parking) add(rectangle(p.x,p.z,Math.PI/2-p.angle,5,2.7),concrete)
-    roads.forEach((road,i)=>{
+    for (const p of parking) add(roadStrip({...p,angle:Math.PI/2-p.angle,length:5},2.7),concrete)
+    axes.forEach((road,i)=>{
       add(pavement[i],asphalt)
-      const {x,z,length} = road
-      const angle = heading(road), half = length/2
+      const half = road.length/2
       const crossings = pavement.filter((_,j)=>i!==j)
       function strip(width,color,offset=0,lift=0,start=-half,end=half) {
-        const mid = (start+end)/2
-        const shape = rectangle(x+Math.cos(angle)*mid,z+Math.sin(angle)*mid,
-          angle,end-start,width,offset)
+        const shape = roadStrip(road,width,offset,start,end)
         const pieces = crossings.reduce((parts,crossing)=>parts.flatMap(p=>outside(p,crossing)),[shape])
         for (const piece of pieces) add(piece,color,lift)
       }

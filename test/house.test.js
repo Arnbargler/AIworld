@@ -15,7 +15,7 @@ test('compact houses are level, solid, rotatable building sites at all grid spac
     const world = generate('Meadow',{spacing,houses:1000,bungalows:1})
     assert.equal(world.houses.length,1000)
     assert.ok(!world.props.some(p=>p.type==='house'))
-    assert.equal(new Set(world.houses.map(b=>b.turn)).size,4)
+    assert.ok(world.houses.some(b=>b.yaw!==undefined && Math.abs(Math.sin(2*b.yaw))>.1))
     for (const site of world.houses) {
       for (const dx of [-4,4]) for (const dz of [-4,4]) {
         assert.equal(ground(world.heights,site.x+dx,site.z+dz),site.y)
@@ -127,10 +127,13 @@ test('both compact houses join villages and paths line up with their entrances',
       return Math.abs(q.x-entryX)<.001 && Math.abs(q.z-p.length/2-front)<.001
     })
     assert.ok(path)
-    const [road] = v.roads
     const x = path.x+Math.sin(site.yaw)*path.length/2
     const z = path.z+Math.cos(site.yaw)*path.length/2
-    const distance = Math.abs((z-road.z)*Math.cos(road.angle)-(x-road.x)*Math.sin(road.angle))
-    assert.ok(Math.abs(distance-roadWidth/2-sidewalkWidth)<.001)
+    assert.ok(v.roads.some(road=>{
+      const c = Math.cos(road.angle), s = Math.sin(road.angle)
+      const across = Math.abs((z-road.z)*c-(x-road.x)*s)
+      const along = (x-road.x)*c+(z-road.z)*s
+      return Math.abs(across-roadWidth/2-sidewalkWidth)<.001 && Math.abs(along)<road.length/2
+    }))
   }
 })

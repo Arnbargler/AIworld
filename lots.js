@@ -1,76 +1,160 @@
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
-import { placeVillages } from './villages.js'
-import { perVillageKey, villageSizes } from './client/settings.js'
+import { placeVillages, villageApron } from './villages.js'
+import { gradeBuildingTerrain } from './grading.js'
+import { buildingCountKeys, ruralCount, ruralKey, perVillageKey, ruralLinkDistance, villageSizes } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
 
-// Grade dry lots before sampling biomes or placing props. Pad edges align
-// with every supported grid. The outer four metres blend into the terrain.
+// Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
   const result = {villages:[],houses:[],houses2:[],mediumHouses1:[],burgerWorlds:[],schools:[],bungalows:[],apartments:[],prisons:[]}
-  const count = config.bungalows+config.apartments1+config.mediumHouses1+config.burgerWorlds+config.schools
-  const compact = Object.entries(houseSites).filter(([,design])=>config[design.key]>0)
-  if (!count && !config.prisons && !compact.length) return result
+  if (!buildingCountKeys.some(key=>config[key] || config[ruralKey(key)])) return result
+  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,schools,prisons} = result
+  const pads = []
+  const clusterPads = []
+  let nextCluster = 0
   const {stride,spacing} = grid(heights)
   const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
-  function candidates(radius,preferred,needed) {
+  // Protect the village's level pad and the terrain that slopes into it.
+  const outsideVillages = (x,z,radius)=>villages.every(v=>
+    Math.abs(x-v.x)>=v.hx+villageApron+radius || Math.abs(z-v.z)>=v.hz+villageApron+radius)
+  function dryPad(x,z,radius,y=heights[index(x,z)]) {
+    if (Math.max(Math.abs(x),Math.abs(z))+radius>edge || !outsideVillages(x,z,radius)) return
+    let slope = 0
+    for (let i=-radius;i<=radius;i+=spacing) for (let j=-radius;j<=radius;j+=spacing) {
+      const k = index(x+i,z+j)
+      if (levels[k]!==0 || heights[k]<=0) return
+      slope = Math.max(slope,Math.abs(y-heights[k]))
+    }
+    return {y,slope}
+  }
+  const overlaps = (x,z,half,other)=>Math.abs(x-other.x)<half+other.hx+spacing &&
+    Math.abs(z-other.z)<half+other.hz+spacing
+
+  function clusteredLots(half,needed,previews) {
+    const lots = []
+    if (needed<3) return lots
+    const apron = half===8 ? 12 : 16
+    const step = half===8 ? 60 : 84
+    const snap = n=>Math.round(n/4)*4
+    const centers = []
+    for (let x=-420;x<=420;x+=step) for (let z=-420;z<=420;z+=step) {
+      const cx = snap(x+(random()-.5)*step*.75), cz = snap(z+(random()-.5)*step*.75)
+      const terrain = dryPad(cx,cz,4)
+      if (terrain) centers.push({cx,cz,score:terrain.slope+3*random()})
+    }
+    const reserved = previews.map(({x,z})=>({x,z,hx:half,hz:half}))
+    for (const {cx,cz} of centers.sort((a,b)=>a.score-b.score)) {
+      const size = Math.min(needed-lots.length,3+Math.floor(random()*4))
+      if (size<3) break
+      const rotation = random()*Math.PI*2
+      const c = Math.cos(rotation), s = Math.sin(rotation)
+      const stretch = 1+random()*.3
+      const radius = (2*half+7)/(2*Math.sin(Math.PI/size))+3
+      const ring = []
+      for (let i=0;i<size;i++) {
+        const angle = 2*Math.PI*i/size+(random()-.5)*.26
+        const reach = radius+(random()-.5)*6
+        const u = reach*Math.cos(angle)*stretch, v = reach*Math.sin(angle)
+        const x = snap(cx+u*c-v*s), z = snap(cz+u*s+v*c)
+        if (Math.hypot(x,z-32)<70 || pads.some(p=>overlaps(x,z,half,p)) ||
+            reserved.some(p=>overlaps(x,z,half,p)) || ring.some(p=>overlaps(x,z,half,p))) break
+        const terrain = dryPad(x,z,half)
+        if (!terrain) break
+        const yaw = Math.atan2(cx-x,cz-z)+(random()-.5)*.4
+        ring.push({x,y:terrain.y,z,yaw,hx:half,hz:half,apron})
+      }
+      if (ring.length!==size || ring.some((p,i)=>{
+        const q = ring[(i+1)%size]
+        return Math.hypot(p.x-q.x,p.z-q.z)>ruralLinkDistance
+      })) continue
+      const ruralCluster = nextCluster++
+      for (const pad of ring) {
+        pads.push(pad)
+        clusterPads.push(pad)
+        const {x,y,z,yaw} = pad
+        lots.push({x,y,z,yaw,ruralCluster})
+      }
+    }
+    return lots
+  }
+
+  function candidates(radius,preferred,needed,cluster=false) {
     const list = []
     function consider(x,z,first=false) {
-      if (result.prisons.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+24)) return
-      const y = heights[index(x,z)]
-      let slope = 0
-      for (let i=-radius;i<=radius;i+=spacing) for (let j=-radius;j<=radius;j+=spacing) {
-        const k = index(x+i,z+j)
-        if (levels[k]!==0 || heights[k]<=0) return
-        slope = Math.max(slope,Math.abs(y-heights[k]))
-      }
+      if (prisons.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+24) ||
+          clusterPads.some(p=>overlaps(x,z,radius-4,p))) return
+      const terrain = dryPad(x,z,radius)
+      if (!terrain) return
+      const {y,slope} = terrain
       list.push({x,y,z,turn:first?0:Math.floor(random()*4),score:first?-1:slope+random()*3})
     }
     for (const [x,z] of preferred) consider(x,z,true)
-    if (needed>list.length) {
+    const grouped = cluster ? clusteredLots(radius,needed-list.length,list) : []
+    const remaining = needed-grouped.length
+    if (remaining>list.length) {
       const pitch = 2*radius, limit = Math.floor(448/pitch)*pitch
       for (let x=-limit;x<=limit;x+=pitch) for (let z=-limit;z<=limit;z+=pitch)
         if (Math.hypot(x,z-32)>70 && preferred.every(([u,v])=>Math.max(Math.abs(x-u),Math.abs(z-v))>=pitch))
           consider(x,z)
     }
-    return list.sort((a,b)=>a.score-b.score).slice(0,needed).map(({x,y,z,turn})=>{
-      for (let i=-radius;i<=radius;i+=spacing) for (let j=-radius;j<=radius;j+=spacing) {
-        const k = index(x+i,z+j)
-        const blend = Math.min(1,(radius-Math.max(Math.abs(i),Math.abs(j)))/4)
-        heights[k] = Math.fround(heights[k]+blend*(y-heights[k]))
-      }
+    const scattered = list.sort((a,b)=>a.score-b.score).slice(0,remaining).map(({x,y,z,turn})=>{
+      pads.push({x,y,z,hx:radius-4,hz:radius-4,apron:radius===24 ? 24 : 16})
       return {x,y,z,turn}
     })
+    return [...scattered,...grouped]
   }
-  const {bungalows,apartments,mediumHouses1,burgerWorlds,schools,prisons} = result
   const villagesEnabled = villageSizes.some(size=>config[size.key])
-  if (config.prisons && !(villagesEnabled && config[perVillageKey('prisons')])) {
-    for (const lot of candidates(24,[[-40,0]],config.prisons))
+  const ruralPrisons = config.prisonsRural ?? (villagesEnabled && config[perVillageKey('prisons')] ? 0 : config.prisons)
+  function placePrisons(preferred,count) {
+    for (const lot of candidates(24,preferred,count))
       prisons.push({...lot,id:prisons.length,type:'prison'})
   }
-  if (villagesEnabled) {
-    placeVillages(result,heights,levels,config,random)
-    return result
-  }
+  if (ruralPrisons) placePrisons([[-40,0]],ruralPrisons)
+  if (villagesEnabled) placeVillages(result,heights,levels,config,random,pads)
+  const targets = Object.fromEntries(buildingCountKeys.map(key=>{
+    const sites = result[key==='apartments1' ? 'apartments' : key]
+    const placedUrban = sites.filter(site=>site.village!==undefined).length
+    return [key,placedUrban+ruralCount(config,key,villages.length,placedUrban)]
+  }))
+  const target = key=>targets[key]
+  const remainingPrisons = target('prisons')-prisons.length
+  if (!ruralPrisons && remainingPrisons>0)
+    placePrisons(villages.length ? [] : [[-40,0]],remainingPrisons)
+
+  // Use the rural budget for dry standalone pads after reserving villages.
   const large = [
-    {sites:bungalows,count:config.bungalows},
-    {sites:apartments,count:config.apartments1,type:'apartments1'},
-    {sites:mediumHouses1,count:config.mediumHouses1,type:'mediumHouse1'},
-    {sites:burgerWorlds,count:config.burgerWorlds,type:'burgerWorld'},
-    {sites:schools,count:config.schools,type:'school'}
-  ].filter(design=>design.count>0)
-  const preferred = large.map((_,i)=>[i*32,4])
-  for (const lot of candidates(16,preferred,count)) {
+    {sites:bungalows,count:target('bungalows')},
+    {sites:apartments,count:target('apartments1'),type:'apartments1'},
+    {sites:mediumHouses1,count:target('mediumHouses1'),type:'mediumHouse1'},
+    {sites:burgerWorlds,count:target('burgerWorlds'),type:'burgerWorld'},
+    {sites:schools,count:target('schools'),type:'school'}
+  ].filter(({sites,count})=>sites.length<count)
+  const count = large.reduce((sum,design)=>sum+design.count-design.sites.length,0)
+  const compactCount = target('houses')-result.houses.length+target('houses2')-result.houses2.length
+  const requestedArea = count*40**2+compactCount*12**2
+  // Large rings use more space between lots. Keep that space for houses
+  // when the requested mix is already close to the available dry land.
+  let dryArea = 0
+  for (let x=-480;x<=480;x+=16) for (let z=-480;z<=480;z+=16) {
+    const k = index(x,z)
+    if (heights[k]>0 && levels[k]===0 && outsideVillages(x,z,0)) dryArea+=16**2
+  }
+  const preferred = villages.length ? [] : large.map((_,i)=>[i*32,4])
+  for (const lot of candidates(16,preferred,count,requestedArea<dryArea)) {
     const index = preferred.findIndex(([x,z])=>lot.x===x && lot.z===z)
     const design = large[index] ?? [...large].reverse().find(d=>d.sites.length<d.count)
     const {sites,type} = design
     sites.push({...lot,id:sites.length,...(type && {type})})
   }
+  const compact = Object.entries(houseSites).filter(([,design])=>result[design.key].length<target(design.key))
   if (compact.length) {
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
-    // even at the coarsest grid. Grade only the samples inside each pad.
+    // even at the coarsest grid. Their graded aprons can overlap.
     const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...schools,...prisons]
+      .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
+      if (clusterPads.some(p=>overlaps(x,z,4,p))) return
       // A compact lot can meet the outer edge of a bungalow pad.
       // Match its height so the shared row of vertices stays level.
       let shared
@@ -80,37 +164,62 @@ export function buildingLots(heights,levels,config,random) {
         if (b.type || distance<16 || shared) return
         shared = b
       }
-      const y = shared?.y ?? heights[index(x,z)]
-      let slope = 0
-      for (let i=-4;i<=4;i+=spacing) for (let j=-4;j<=4;j+=spacing) {
-        const k = index(x+i,z+j)
-        if (levels[k]!==0 || heights[k]<=0) return
-        slope = Math.max(slope,Math.abs(y-heights[k]))
-      }
+      const terrain = dryPad(x,z,4,shared?.y)
+      if (!terrain) return
+      const {y,slope} = terrain
       choices.push({x,z,y,type,turn:type?0:Math.floor(random()*4),score:type?-1:slope+random()+(shared?3:0)})
     }
     const firstX = preferred.length ? preferred.at(-1)[0]+24 : 0
-    compact.forEach(([type],i)=>consider(firstX+i*16,4,type))
+    if (!villages.length) compact.forEach(([type],i)=>consider(firstX+i*16,4,type))
     const previews = [...choices]
+    const needed = compact.reduce((sum,[,design])=>sum+target(design.key)-result[design.key].length,0)
+    const grouped = clusteredLots(8,needed-previews.length,previews)
     // Scan each row at grid-aligned offsets to fit around larger pads.
-    for (let z=-480;z<=480;z+=12) for (let x=-480;x<=480;x+=4) {
+    if (needed>previews.length+grouped.length) for (let z=-480;z<=480;z+=12) for (let x=-480;x<=480;x+=4) {
       if (Math.hypot(x,z-32)<56 || previews.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<12)) continue
       const before = choices.length
       consider(x,z)
       if (choices.length>before) x+=8
     }
-    for (const {x,z,y,turn,type} of choices.sort((a,b)=>a.score-b.score)) {
+    const scattered = choices.slice(previews.length).sort((a,b)=>a.score-b.score)
+    function addHouse({x,z,y,turn,yaw,ruralCluster,type}) {
       // Allocate scarce lots in proportion to the two requested counts.
-      const available = compact.filter(([,d])=>result[d.key].length<config[d.key])
-      if (!available.length) break
+      const available = compact.filter(([,d])=>result[d.key].length<target(d.key))
+      if (!available.length) return false
       const [design,info] = available.find(([name])=>name===type) ??
-        available.reduce((a,b)=>result[a[1].key].length/config[a[1].key]<=
-          result[b[1].key].length/config[b[1].key] ? a : b)
+        available.reduce((a,b)=>result[a[1].key].length/target(a[1].key)<=
+          result[b[1].key].length/target(b[1].key) ? a : b)
       const sites = result[info.key]
-      for (let i=-4;i<=4;i+=spacing) for (let j=-4;j<=4;j+=spacing)
-        heights[index(x+i,z+j)] = y
-      sites.push({x,y,z,turn,id:sites.length,type:design})
+      const orientation = ruralCluster===undefined ? {turn} : {yaw,ruralCluster}
+      if (ruralCluster===undefined) pads.push({x,y,z,hx:4,hz:4,apron:12})
+      sites.push({x,y,z,...orientation,id:sites.length,type:design})
+      return true
+    }
+    for (const lot of [...previews,...grouped,...scattered]) if (!addHouse(lot)) break
+
+    if (compact.some(([,design])=>result[design.key].length<target(design.key))) {
+      // A fixed row can miss the usable gaps between a ring and older lots.
+      // Recover those gaps at non-overlapping offsets on the 4 m lattice.
+      const coarseStride = 2*edge/4+1
+      const occupied = new Uint8Array(coarseStride**2)
+      const slot = (x,z)=>(z+edge)/4*coarseStride+(x+edge)/4
+      function occupy(x,z) {
+        for (let u=-8;u<=8;u+=4) for (let v=-8;v<=8;v+=4) occupied[slot(x+u,z+v)] = 1
+      }
+      for (const [,design] of compact) for (const site of result[design.key]) {
+        if (site.village===undefined) occupy(site.x,site.z)
+      }
+      choices.length = 0
+      for (let z=-480;z<=480;z+=4) for (let x=-480;x<=480;x+=4) {
+        if (!occupied[slot(x,z)] && Math.hypot(x,z-32)>=56) consider(x,z)
+      }
+      for (const lot of choices.sort((a,b)=>a.score-b.score)) {
+        if (occupied[slot(lot.x,lot.z)]) continue
+        if (!addHouse(lot)) break
+        occupy(lot.x,lot.z)
+      }
     }
   }
+  gradeBuildingTerrain(heights,levels,pads)
   return result
 }

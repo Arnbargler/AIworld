@@ -120,8 +120,11 @@ test('open gyro seats hold visible riders and restore walking poses on exit',()=
   for (const [role,seat] of Object.entries(craft.seats)) {
     const model = explorer()
     seat.add(model.root)
+    const head = model.root.getObjectByName('head')
+    model.sit(start,role==='pilot',true)
+    assert.equal(head.visible,false)
     model.sit(start,role==='pilot')
-    assert.ok(model.root.getObjectByName('head').visible)
+    assert.ok(head.visible)
     const knee = model.root.getObjectByName('leftKnee')
     const position = knee.getWorldPosition(new T.Vector3())
     assert.ok(position.y>.9 && position.z<-.4)

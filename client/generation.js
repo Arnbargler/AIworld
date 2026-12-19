@@ -1,4 +1,17 @@
-import { controls, villageSizes, gridSpacings, settings, buildingCountKeys, perVillageKey } from './settings.js'
+import { controls, villageSizes, gridSpacings, settings, buildingCountKeys, ruralKey, perVillageKey } from './settings.js'
+
+const defaults = {
+  smallVillages:1, mediumVillages:1, largeVillages:1, hugeVillages:1,
+  lakes:0,
+  bungalows:12, bungalowsRural:3,
+  apartments1:10, apartments1Rural:0,
+  houses:55, housesRural:10,
+  houses2:55, houses2Rural:10,
+  mediumHouses1:15, mediumHouses1Rural:5,
+  burgerWorlds:1, burgerWorldsRural:0, burgerWorldsPerVillage:true,
+  schools:1, schoolsRural:0, schoolsPerVillage:true,
+  prisons:0, prisonsRural:0
+}
 
 export function generationMenu(send) {
   const dialog = document.querySelector('dialog')
@@ -15,54 +28,67 @@ export function generationMenu(send) {
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
     'Villages · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness'],
-    Buildings:buildingCountKeys,
     'Shared island':['cars']
+  }
+  const panel = form.querySelector('#controls')
+  function slider(group,key,[name,min,max,value,step],label=name) {
+    const row = document.createElement('label')
+    const input = document.createElement('input')
+    Object.assign(input,{type:'range',name:key,min,max,value,step})
+    if (label!==name) input.setAttribute('aria-label',name+' '+label)
+    const output = document.createElement('output')
+    input.oninput = ()=>{
+      output.value = ['density','layoutRandomness','roadRatio'].includes(key) ? input.value+'%' :
+        key==='spacing' ? gridSpacings[input.value] : key==='mountains' && input.value==='0' ? 'Off' : input.value
+    }
+    row.append(label,input,output)
+    group.append(row)
   }
   for (const [title,keys] of Object.entries(groups)) {
     const group = document.createElement('div')
     group.innerHTML = '<strong>'+title+'</strong>'
     for (const key of keys) {
       // Slider positions index the supported grid spacings.
-      const [label,min,max,value,step] = key==='spacing' ? [controls[key][0],0,gridSpacings.length-1,gridSpacings.indexOf(controls[key][3]),1] : controls[key]
-      const row = document.createElement('label')
-      row.innerHTML = label+'<input type="range" name="'+key+'" min="'+min+'" max="'+max+
-        '" step="'+step+'" value="'+value+'"><output></output>'
-      row.firstElementChild.oninput = ({target})=>{
-        target.nextElementSibling.value = ['density','layoutRandomness','roadRatio'].includes(key) ? target.value+'%' :
-          key==='spacing' ? gridSpacings[target.value] : key==='mountains' && target.value==='0' ? 'Off' : target.value
-      }
-      group.append(row)
-      if (buildingCountKeys.includes(key)) {
-        const scope = document.createElement('label')
-        scope.className = 'per-village'
-        const checkbox = document.createElement('input')
-        checkbox.type = 'checkbox'
-        checkbox.name = perVillageKey(key)
-        checkbox.value = '1'
-        checkbox.setAttribute('aria-label',label+' per village')
-        scope.append(checkbox,'Per village')
-        group.append(scope)
-      }
+      const spec = key==='spacing' ? [controls[key][0],0,gridSpacings.length-1,gridSpacings.indexOf(controls[key][3]),1] : controls[key]
+      slider(group,key,spec)
     }
     if (keys.includes('roadRatio')) {
       const info = document.createElement('small')
       info.id = 'villageInfo'
       group.append(info)
     }
-    form.querySelector('#controls').append(group)
+    panel.append(group)
   }
+  const buildings = document.createElement('div')
+  buildings.className = 'building-controls'
+  buildings.innerHTML = '<strong>Buildings</strong><div class="building-grid"></div>'
+  const buildingGrid = buildings.lastElementChild
+  for (const key of buildingCountKeys) {
+    const group = document.createElement('div')
+    const name = document.createElement('h3')
+    name.textContent = controls[key][0]
+    group.append(name)
+    slider(group,key,controls[key],'Urban')
+    const scope = document.createElement('label')
+    scope.className = 'per-village'
+    const checkbox = document.createElement('input')
+    Object.assign(checkbox,{type:'checkbox',name:perVillageKey(key),value:'1'})
+    checkbox.setAttribute('aria-label',name.textContent+' Urban per village')
+    scope.append(checkbox,'Per village')
+    group.append(scope)
+    slider(group,ruralKey(key),controls[key],'Rural')
+    buildingGrid.append(group)
+  }
+  panel.append(buildings)
   function villageInfo() {
     const value = key=>Number(form.elements.namedItem(key).value)
     const count = villageSizes.reduce((total,size)=>total+value(size.key),0)
     const capacity = villageSizes.reduce((total,size)=>total+value(size.key)*size.capacity,0)
-    const total = buildingCountKeys.reduce((sum,key)=>{
-      const local = form.elements.namedItem(perVillageKey(key)).checked
-      // Island-wide prisons use their own compounds outside villages.
-      return sum+(local ? count*value(key) : key==='prisons' ? 0 : value(key))
-    },0)
-    form.querySelector('#villageInfo').textContent = !capacity ? 'Villages off · Building counts apply to the whole island.' :
-      !total ? 'Add buildings below.' :
-      'Up to '+Math.min(total,capacity)+' of '+total+' requested village buildings, subject to dry land.'
+    const urban = buildingCountKeys.reduce((sum,key)=>sum+
+      value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
+    form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require villages. Rural buildings use standalone lots.' :
+      !urban ? 'Set an Urban building count to populate villages.' :
+      urban+' Urban buildings requested · Space for up to '+capacity+' before terrain limits.'
   }
   form.addEventListener('input',villageInfo)
   function populate(config) {
@@ -83,7 +109,7 @@ export function generationMenu(send) {
       current ? 'Replacing this island will return everyone to spawn.' : 'Create the first island for everyone in this session.'
     if (host && current?.summary) notice.textContent = current.summary+' '+notice.textContent
     seed.value = current?.seed ?? 'Meadow'
-    populate(current?.config ?? settings())
+    populate(current?.config ?? defaults)
     if (!dialog.open) dialog.showModal()
   }
   launch.onclick = ()=>{
@@ -94,7 +120,7 @@ export function generationMenu(send) {
   dialog.oncancel = event=>{
     if (!current || pending) event.preventDefault()
   }
-  form.querySelector('#defaults').onclick = ()=>populate(settings())
+  form.querySelector('#defaults').onclick = ()=>populate(defaults)
   form.querySelector('#random').onclick = ()=>{
     seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
   }
@@ -118,17 +144,27 @@ export function generationMenu(send) {
       const villageSummary = villages.some(v=>v.size) ?
         counts.map((count,i)=>count+' '+villageSizes[i].label.toLowerCase()).join(', ')+' villages' :
         villages.length+' villages'
-      const summary = villageSizes.some(size=>requested[size.key]) ?
-        'Current island · '+villageSummary+' · '+houses.length+' House1 · '+houses2.length+' House2 · '+mediumHouses1.length+' Medium house 1 · '+
-        bungalows.length+' bungalows · '+apartments.length+' apartment buildings · '+burgerWorlds.length+' Burger World · '+
-        schools.length+' schools · '+prisons.length+' prisons.' : ''
-      const reduced = villages.filter(v=>v.roadRatio<config.roadRatio).length
+      const reduced = villages.filter(v=>v.roadRatio<requested.roadRatio).length
       const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these villages.' : ''
       const lists = {bungalows,apartments1:apartments,houses,houses2,mediumHouses1,burgerWorlds,schools,prisons}
-      const shortfall = villages.length && buildingCountKeys.some(key=>
-        requested[perVillageKey(key)] && villages.some(v=>
-          lists[key].filter(site=>site.village===v.id).length<requested[key]))
-      const scope = shortfall ? ' Some per-village counts could not fit.' : ''
+      let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
+      for (const key of buildingCountKeys) {
+        const inside = lists[key].filter(site=>site.village!==undefined).length
+        const outside = lists[key].length-inside
+        urban += inside
+        rural += outside
+        const ruralField = ruralKey(key), perVillage = perVillageKey(key)
+        if (requested[ruralField]===undefined) {
+          requested[key] = inside
+          requested[ruralField] = outside
+          requested[perVillage] = false
+        }
+        missingUrban += Math.max(0,requested[key]*(requested[perVillage] ? Math.max(1,villages.length) : 1)-inside)
+        missingRural += Math.max(0,requested[ruralField]-outside)
+      }
+      const summary = 'Current island · '+villageSummary+' · '+urban+' Urban · '+rural+' Rural.'
+      const scope = (missingUrban ? ' '+missingUrban+' Urban buildings could not fit.' : '')+
+        (missingRural ? ' '+missingRural+' Rural buildings could not fit.' : '')
       let people = ''
       if (population?.npcs.length) {
         const studentIds = new Set(population.jobs.filter(job=>job.role==='Student').map(job=>job.id))
@@ -137,7 +173,7 @@ export function generationMenu(send) {
         const employed = population.npcs.filter(npc=>npc.job).length-students
         people = ' NPCs · '+housed+' housed · '+employed+' employed · '+students+' students.'
       }
-      current = {seed,config,summary:summary+note+scope+people}
+      current = {seed,config:requested,summary:summary+note+scope+people}
       pending = false
       dialog.close()
     },

@@ -1,4 +1,5 @@
 import { villageRoads } from './assets/roads.js'
+import { dirtPathMesh } from './assets/dirt-paths.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { spawnCharacters } from './npcs.js'
@@ -98,6 +99,7 @@ export function landscape(world) {
   const water = waterSurface(world)
   scene.add(land,water)
   if (world.villages.length) scene.add(villageRoads(world.villages))
+  if (world.dirtPaths?.length) scene.add(dirtPathMesh(world.dirtPaths,world.heights))
 
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
@@ -137,8 +139,9 @@ export function landscape(world) {
     const parent = ride ? vehicles.get(ride.id).seats[pilot ? 'pilot' : 'passenger'] : scene
     if (model.root.parent!==parent) parent.add(model.root)
     model.root.visible = !overhead
-    if (ride) model.sit(pose,pilot)
+    if (ride) model.sit(pose,pilot,firstPerson)
     else model.pose(pose,firstPerson,terrain,performance.now()/1000)
+    return ride ? parent : null
   }
   function showVisitors(poses,overhead,states) {
     for (const [id,model] of visitors) {
@@ -210,7 +213,7 @@ export function landscape(world) {
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
       return {meshes,instances,bytes,shadow}
     },
-    draw(renderer,p,overhead,options,mode,poses,states,dt,dev,worldTime=0) {
+    draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0) {
       renderer.info.reset()
       if (dev.chunks && !tiles) {
         tiles = terrainTiles(land,world.heights)
@@ -230,7 +233,8 @@ export function landscape(world) {
       scene.fog = overhead ? null : mist
       marker.visible = overhead
       npcs.labels.visible = !overhead
-      posePlayer(human,p,states,mode.view===0,overhead)
+      const firstPerson = playerView===0
+      const seat = posePlayer(human,p,states,firstPerson,overhead)
       lightSky(worldTime,p,!overhead && options.shadows>0)
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
@@ -252,23 +256,28 @@ export function landscape(world) {
         mist.density = Math.max(.0026,2.25/eye.far)
         eye.aspect = aspect
         eye.updateProjectionMatrix()
-        if (p.vehicleId) {
+        if (p.vehicleId) mist.density = Math.max(.0014,1.6/eye.far)
+        if (firstPerson) {
+          if (seat) {
+            // Use the rendered seat so the cockpit follows the aircraft's tilt.
+            seat.localToWorld(eye.position.set(0,.78,-.12))
+          } else {
+            // Lean forward when looking down so the chest doesn't fill the view.
+            const reach = .09+.15*Math.max(0,-p.pitch)
+            eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+1.7,p.z-reach*Math.cos(p.yaw))
+          }
+          eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
+        } else if (p.vehicleId) {
           const tilt = Math.max(-.18,Math.min(1.32,.25-p.pitch))
           const offset = 11*Math.cos(tilt)
           const x = p.x+Math.sin(p.yaw)*offset, z = p.z+Math.cos(p.yaw)*offset
           eye.position.set(x,Math.max(terrain(x,z)+1,p.y+2+11*Math.sin(tilt)),z)
           eye.lookAt(p.x,p.y+1.6,p.z)
-          mist.density = Math.max(.0014,1.6/eye.far)
-        } else if (mode.view===0) {
-          // Lean forward when looking down so the chest doesn't fill the view.
-          const reach = .09+.15*Math.max(0,-p.pitch)
-          eye.position.set(p.x-reach*Math.sin(p.yaw),p.y+1.7,p.z-reach*Math.cos(p.yaw))
-          eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
         } else {
-          const front = mode.view===2
-          const angle = p.yaw+(front ? Math.PI+mode.angle : 0)
-          const tilt = front ? mode.tilt : Math.max(-.24,Math.min(1.2,.2-p.pitch))
-          const distance = front ? mode.distance : 3.3
+          const front = playerView===2
+          const angle = p.yaw+(front ? Math.PI : 0)
+          const tilt = front ? .13 : Math.max(-.24,Math.min(1.2,.2-p.pitch))
+          const distance = front ? 2.65 : 3.3
           const offset = Math.cos(tilt)*distance
           const x = p.x+Math.sin(angle)*offset, z = p.z+Math.cos(angle)*offset
           const surface = terrain(x,z)

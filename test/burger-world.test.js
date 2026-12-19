@@ -14,14 +14,17 @@ test('Burger World grades its sign and shell onto the same dry lot',()=>{
   const world = generate('Meadow',{spacing:4,bungalows:0,burgerWorlds:3})
   assert.equal(world.burgerWorlds.length,3)
   const [first] = world.burgerWorlds
-  assert.equal(first.turn,0)
+  const angle = first.turn*Math.PI/2
+  const point = (x,z)=>[first.x+x*Math.cos(angle)+z*Math.sin(angle),first.z-x*Math.sin(angle)+z*Math.cos(angle)]
   for (const [x,z] of [[-7,-6],[7,6],[7.9,8.2]]) {
-    assert.ok(Math.abs(ground(world.heights,first.x+x,first.z+z)-first.y)<1e-6)
-    assert.equal(siteAt(world,first.x+x,first.z+z),first)
+    const location = point(x,z)
+    assert.ok(Math.abs(ground(world.heights,...location)-first.y)<1e-6)
+    assert.equal(siteAt(world,...location),first)
   }
   assert.ok(siteBlocked(first,7.9,8.2,0))
-  assert.ok(blocksAircraft(world,first.x+7.9,first.y+6,first.z+8.2))
-  assert.ok(!blocksAircraft(world,first.x+7.9,first.y+9,first.z+8.2))
+  const [x,z] = point(7.9,8.2)
+  assert.ok(blocksAircraft(world,x,first.y+6,z))
+  assert.ok(!blocksAircraft(world,x,first.y+9,z))
   const scene = buildingScene(world)
   assert.equal(scene.root.getObjectByName('burger-world').count,3)
   assert.equal(scene.root.children.length,3)
