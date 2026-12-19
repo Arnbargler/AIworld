@@ -6,11 +6,11 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],bungalows:[],apartments:[],prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],bungalows:[],apartments:[],prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,prisons} = result
+  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,prisons} = result
   const pads = []
   const clusterPads = []
   let nextCluster = 0
@@ -84,6 +84,7 @@ export function buildingLots(heights,levels,config,random) {
     const list = []
     function consider(x,z,first=false) {
       if (prisons.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+24) ||
+          furnitureStores.some(p=>p.village===undefined && Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+20) ||
           clusterPads.some(p=>overlaps(x,z,radius-4,p))) return
       const terrain = dryPad(x,z,radius)
       if (!terrain) return
@@ -130,6 +131,14 @@ export function buildingLots(heights,levels,config,random) {
   if (!ruralPrisons && remainingPrisons>0)
     placePrisons(villages.length ? [] : [[-40,0]],remainingPrisons)
 
+  // The 26 m showroom needs a 32 m level core; reserve it before
+  // ordinary 24 m large lots. Keep quarter turns on these wider pads.
+  const storeCount=target('furnitureStores')-furnitureStores.length
+  if (storeCount>0) {
+    for (const lot of candidates(20,villages.length ? [] : [[0,4]],storeCount))
+      furnitureStores.push({...lot,id:furnitureStores.length,type:'furnitureStore'})
+  }
+
   // Use the rural budget for dry standalone pads after reserving villages.
   const large = [
     {key:'bungalows',sites:bungalows},
@@ -166,7 +175,7 @@ export function buildingLots(heights,levels,config,random) {
     let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...prisons]
+    const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
@@ -176,7 +185,7 @@ export function buildingLots(heights,levels,config,random) {
       let shared
       for (const b of reserved) {
         const distance = Math.max(Math.abs(x-b.x),Math.abs(z-b.z))
-        if (distance>=(b.type==='prison'?28:20)) continue
+        if (distance>=(b.type==='prison'||b.type==='furnitureStore'?28:20)) continue
         if (b.type || distance<16 || shared) return
         shared = b
       }

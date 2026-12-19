@@ -4,6 +4,7 @@ import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { spawnCharacters } from './npcs.js'
+import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
@@ -107,7 +108,7 @@ export function landscape(world) {
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
   scene.add(props)
-  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || world.mediumHouses1?.length || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.hospitals?.length || world.policeStations?.length || world.bungalows.length || world.apartments.length || world.prisons.length ? buildingScene(world,lampLevel) : null
+  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || world.mediumHouses1?.length || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.hospitals?.length || world.policeStations?.length || world.furnitureStores?.length || world.bungalows.length || world.apartments.length || world.prisons.length ? buildingScene(world,lampLevel) : null
   if (homes) scene.add(homes.root)
   const streetLamps = emitters(streetlight.parts)
   const fixtures = world.props.filter(p=>p.type==='streetlight')
@@ -168,6 +169,8 @@ export function landscape(world) {
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
   const npcs = spawnCharacters(world.spawnNpcs??[],terrain)
   scene.add(npcs.root)
+  const showroomLabels=showroomTags(world)
+  scene.add(showroomLabels.root)
   scene.add(human.root)
   const marker = new T.Mesh(new T.ConeGeometry(12,36,3),new T.MeshBasicMaterial({color:0xff452a}))
   scene.add(marker)
@@ -237,6 +240,7 @@ export function landscape(world) {
       sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
+      showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
       lightSky(worldTime,p,!overhead && options.shadows>0)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { worldTag } from './world-tags.js'
 import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
@@ -56,32 +57,7 @@ function standingCharacter(site,terrain,material) {
 }
 
 function nameTag({name,firstName,lastName}) {
-  const lines = firstName && lastName ? [firstName,lastName] : [name]
-  const lineHeight = 48
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = lineHeight*lines.length+16
-  const ctx = canvas.getContext('2d')
-  ctx.font = '600 42px system-ui'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const width = Math.min(canvas.width,Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width)))+32)
-  ctx.fillStyle = 'rgba(15,28,40,.88)'
-  ctx.beginPath()
-  ctx.roundRect((canvas.width-width)/2,2,width,canvas.height-4,13)
-  ctx.fill()
-  ctx.fillStyle = '#f6f8f9'
-  for (const [i,line] of lines.entries())
-    ctx.fillText(line,canvas.width/2,32+i*lineHeight,width-32)
-
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  const sprite = new T.Sprite(new T.SpriteMaterial({map:texture,depthWrite:false,
-    toneMapped:false,fog:false}))
-  sprite.name = name+' label'
-  sprite.center.y = 0
-  sprite.scale.set(1.40,1.40*canvas.height/canvas.width,1)
-  return sprite
+  return worldTag({name,lines:firstName && lastName ? [firstName,lastName] : [name]})
 }
 
 export function spawnCharacters(sites,terrain) {

@@ -50,6 +50,10 @@ For example, to place a traditional bed against a bedroom wall with a green cove
 
 All four accept the same dimensions and finish option names, so a layout can choose a different design without moving the bed.
 
+## Furniture showroom
+
+The Furniture Store (`furnitureStores` in generation settings) displays one example of each current factory. Its placement list and categories live in `client/assets/buildings/furniture-store.js`; `showroomDisplays` exposes stable catalogue IDs, readable names, categories and positions for labels or later shopping logic. When adding a furniture factory, assign it a spare showroom bay and category. Floor-standing exhibits use the original collision bounds; mounted fixtures use a display stand or wall. Use adjacent bays for oversized items. Stock is not consumed and no purchase or carry mechanics exist yet.
+
 ## Placement
 
 Place furniture by its local X/Z pivot. Floor furniture starts at Y = 0 in its storey. Desk and seat pivots are centred on their body. Chair backs are on +Z, the `bench` back is on −Z, the `waitingBench` back is on +Z, and the bed headboard is on −Z. A booth has benches on either side of its table along X. Use `turn` values 0–3 for quarter turns. One turn maps local +Z to +X. Walking bounds travel with the parts, including the separate seat and table footprints of a booth.
