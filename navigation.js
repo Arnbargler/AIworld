@@ -7,6 +7,7 @@ import { pub,pubPlan } from './client/assets/buildings/pub.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
 import { buildingSites } from './addresses.js'
+import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
 
 const radius=.3
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -315,6 +316,65 @@ export function planPubTrip(world) {
     return {id:resident.id,name:resident.name,model:resident.model,homeId,homeAddress,pubAddress:pub.address,
       homeSite:{x:home.x,y:home.y,z:home.z,id:home.id},pubSite:{x:pub.x,y:pub.y,z:pub.z,id:pub.id},
       route,seat:entry.seat}
+  }
+}
+
+// Short, same-storey detours for interaction targets. Use the current door
+// poses, not the static demo route's assumed door configuration. This
+// intentionally does not plan across floors or through neighbouring buildings.
+export function localWalkRoute(world,p,end,openDoors) {
+  const site=siteAt(world,p.x,p.z)
+  if(!site||siteAt(world,end.x,end.z)!==site||Math.abs(end.y-p.y)>.2) return
+  const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
+  const a=xz(start),b=xz(goal),plan=lowRiseDesigns[site.type]?.plan
+  const check=([x,z])=>{
+    if(plan&&(Math.abs(x)>=plan.width/2||Math.abs(z)>=plan.depth/2)) return null
+    const pos=worldPoint(site,x,floor,z)
+    if(siteAt(world,pos.x,pos.z)!==site) return null
+    const y=walkingHeight(site,x,z,floor)
+    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.025)?null:y
+  }
+  const margin=3
+  const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,
+    Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin],spacing:.35,check,straight:true})
+  if(!points) return
+  const route=[]
+  for(let i=0;i<points.length-1;) {
+    let j=points.length-1
+    while(j>i+1&&!segment(points[i],points[j],check)) j--
+    const [x,z]=points[j]
+    route.push(worldPoint(site,x,check(points[j]),z));i=j
+  }
+  return route.length?route:[end]
+}
+
+// Choose the nearest unoccupied seat with a reachable standing approach.
+// Occupancy is checked again by the authoritative action on arrival.
+export const seatSearchRadius=8
+export function planNearbySeat(world,p,openDoors,occupied,range=seatSearchRadius) {
+  const site=siteAt(world,p.x,p.z)
+  if(!site) return
+  const candidates=[]
+  for(const object of siteInteractions(site)) for(const slot of object.slots) {
+    if(!slot.actions.includes('sit')||occupied(object.id,slot.id)) continue
+    const d=Math.hypot(slot.anchor[0]-p.x,slot.anchor[2]-p.z)
+    if(d>range||!slot.approaches.some(a=>Math.abs(a[1]-p.y)<=.2)) continue
+    candidates.push({object,slot,d})
+  }
+  candidates.sort((a,b)=>a.d-b.d)
+  for(const {object,slot} of candidates) {
+    let best,length=Infinity
+    for(const [x,y,z] of slot.approaches) {
+      if(!nearbyInteraction(world,{...p,x,y,z},object.id,slot.id,openDoors)) continue
+      const route=localWalkRoute(world,p,{x,y,z},openDoors)
+      if(!route) continue
+      const cost=route.reduce((sum,q,i)=>{
+        const last=i?route[i-1]:p
+        return sum+Math.hypot(q.x-last.x,q.z-last.z)
+      },0)
+      if(cost<length) {best=route;length=cost}
+    }
+    if(best) return {seat:{target:object.id,slot:slot.id},route:best,index:0}
   }
 }
 

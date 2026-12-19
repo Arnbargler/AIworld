@@ -51,6 +51,20 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Nearby alternative seating
+
+Standard, waiting-room and backless benches now have two independent, evenly
+spaced seat slots; the dining booth continues to have two per side. Geometry
+and collision footprints are unchanged throughout the existing buildings and
+furniture store. The shared occupancy query in `session.js` prevents double
+booking. `planNearbySeat` in `navigation.js` finds the nearest free reachable
+same-storey slot within 8 m and routes to a validated approach. The roaming pub
+NPC tries his preferred seat first, reselects if a player claims an alternative
+en route, and retries once per second if all nearby seats are unavailable. When
+done, he walks back to the main return route. The debug white waypoint tracks the
+active detour. General crowd avoidance and cross-building replanning are not
+included.
+
 ## Seated-player connection fix
 
 The first successful player sit previously crashed the snapshot broadcast:
@@ -80,7 +94,7 @@ assignments; if necessary the demo moves a resident to the vacant unit and drops
 an incompatible cross-district job. No other residents move.
 
 The static route is sent once in `world.npcDemo`; snapshots carry only the live
-actor pose/state, route index and direction. The browser removes the chosen resident
+actor pose/state, route index, direction and optional next detour waypoint. The browser removes the chosen resident
 from the baked lineup and animates his shared humanoid rig. **N** or **F3 → Show NPC
 navigation** displays the route, home/pub addresses, coordinates and trip count;
 **M** displays the coloured markers on the island map.
@@ -88,9 +102,9 @@ navigation** displays the route, home/pub addresses, coordinates and trip count;
 Test coverage includes address determinism, wall routing, complete timed trips on
 rotated village and rural terrain, every stair/door, shared seat reservation, late
 joins, pause and regeneration. The first slice has no general all-building indoor
-routing, crowd avoidance, dynamic route replanning or NPC daily schedule. When the
-planned booth is occupied or a temporary obstacle blocks the route, he waits until
-clear. Live browser and Colossus performance inspection remain outstanding.
+routing, crowd avoidance, general dynamic route replanning or NPC daily schedule.
+When his preferred booth seat is occupied, he searches for a nearby reachable seat;
+when the route is temporarily blocked or all seats are unavailable, he waits and retries. Live browser and Colossus performance inspection remain outstanding.
 
 ## Architectural lamp occlusion
 

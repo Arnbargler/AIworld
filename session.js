@@ -142,6 +142,8 @@ export class Island {
     return true
   }
 
+  seatOccupied(target,slot) { return this.actors().some(m=>m.seat?.id===target && m.seat.slot===slot) }
+
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
     const member=this.members.get(id)??(this.walker?.id===id?this.walker:null)
@@ -158,7 +160,7 @@ export class Island {
       member.point={target:[...slot.anchor],ticks:84}
       return true
     }
-    if(action!=='sit' || this.actors().some(m=>m.seat?.id===object.id && m.seat.slot===slot.id)) return false
+    if(action!=='sit' || this.seatOccupied(object.id,slot.id)) return false
     const [x,y,z]=slot.anchor, floor=approaches[0][1]
     const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
     member.seat={id:object.id,slot:slot.id,site,approaches:[...approaches,...slot.approaches]}

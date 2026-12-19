@@ -13,8 +13,8 @@ const bedSlot=(height,w,d,actions=lie)=>slot('bed',actions,'lying',[0,height,0],
   [edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(-w/2,-d*.27,-1,0),edge(w/2,-d*.27,1,0)])
 const chairSlot=(w,h,d)=>rest('seat',0,h,0,minus,
   [edge(0,-d/2,0,-1),edge(-w/2,0,-1,0),edge(w/2,0,1,0)])
-const benchSlots=(w,h,d,face)=>[-1,0,1].map((n,i)=>rest('seat-'+(i+1),n*w*.3,h,0,face,
-  [edge(n*w*.3,face[2]*d/2,0,face[2]),edge(n*w*.3,face[2]*d/2,0,face[2],.7)]))
+const benchSlots=(w,h,d,face)=>[-1,1].map((n,i)=>rest('seat-'+(i+1),n*w*.25,h,0,face,
+  [edge(n*w*.25,face[2]*d/2,0,face[2]),edge(n*w*.25,face[2]*d/2,0,face[2],.7)]))
 const workstation=(w,h,d)=>stand([0,h,0],[
   edge(0,d/2,0,1),edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(0,-d/2,0,-1)])
 const counter=(w,d)=>stand([0,1.11,0],[
@@ -32,8 +32,8 @@ const definitions={
   officeChair:[chairSlot(.48,.48,.48)],
   bench:benchSlots(2.45,.475,.6,plus),
   waitingBench:benchSlots(2.4,.46,.6,minus),
-  backlessBench:[-1,0,1].map((n,i)=>rest('seat-'+(i+1),0,.535,n*.65,[-1,0,0],
-    [edge(-.4,n*.65,-1,0),edge(-.4,n*.65,-1,0,.7)])),
+  backlessBench:[-1,1].map((n,i)=>rest('seat-'+(i+1),0,.535,n*.5375,[-1,0,0],
+    [edge(-.4,n*.5375,-1,0),edge(-.4,n*.5375,-1,0,.7)])),
   bed:[bedSlot(.7925,1.12,2.22)],
   examBed:[bedSlot(.7925,1.12,2.05,['lieDown','getUp'])],
   domesticBed1:[bedSlot(.675,1.05,2.1)],

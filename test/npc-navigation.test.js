@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { buildingSites } from '../addresses.js'
-import { gridRoute } from '../navigation.js'
+import { gridRoute,planNearbySeat } from '../navigation.js'
 import { npcSpeed } from '../npc-trip.js'
 import { tick } from '../client/movement.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
@@ -144,6 +144,99 @@ test('a player can sit opposite the pub NPC without breaking shared snapshots',(
   assert.equal(state.npcs[0].seated,undefined)
   island.command(id,{type:'action',revision:island.revision,action:'standUp'})
   assert.equal(broadcast().players.find(player=>player.id===id).seated,undefined)
+})
+
+
+// Seat a real connected player at the authored approach through the same
+// authoritative action executor the NPC uses (no direct seat mutation).
+function takeSeat(island,object,slot,id=island.join()) {
+  const p=island.members.get(id).p
+  const [x,y,z]=slot.approaches[0]
+  Object.assign(p,{x,y,z,grounded:true})
+  assert.ok(island.performAction(id,'sit',object.id,slot.id),object.id+'/'+slot.id)
+  return id
+}
+function advanceUntil(island,predicate,maxTicks=120*300) {
+  for(let i=0;i<maxTicks;i++) {
+    if(predicate()) return
+    const actor=island.walker,p=actor.p,previous={...p}
+    island.advance()
+    if(!p.seated&&!previous.seated) {
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
+      if(i%7===0) {
+        const site=siteAt(island.world,p.x,p.z)
+        if(site) {
+          const q=localPoint(site,p.x,p.z)
+          assert.ok(!siteBlocked(site,q.x,q.z,p.y-site.y,island.openDoors),actor.state)
+        }
+      }
+    }
+  }
+  assert.fail('Timed out: '+island.walker.state)
+}
+for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied preferred pub slot selects the other position on its bench on '+name,()=>{
+  const island=new Island()
+  island.build('Meadow',config)
+  const actor=island.walker,plan=island.world.npcDemo
+  const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
+  const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
+  const adjacent=booth.slots.find(s=>s.id!==occupied.id&&s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]>.99)
+  const player=takeSeat(island,booth,occupied)
+  advanceUntil(island,()=>!!actor.p.seated)
+  assert.equal(actor.p.seated.target,booth.id)
+  assert.equal(actor.p.seated.slot,adjacent.id)
+  assert.equal(island.members.get(player).p.seated.slot,occupied.id)
+  assert.equal(island.snapshot().npcs[0].seated.slot,adjacent.id)
+  advanceUntil(island,()=>actor.cycles===1)
+  assert.equal(island.members.get(player).p.seated.slot,occupied.id)
+  assert.equal(island.openDoors.size,0)
+})
+
+test('NPC waits at a full pub, reselects a stolen alternative and walks safely back home',()=>{
+  const island=new Island()
+  island.build('Meadow',village)
+  const actor=island.walker,plan=island.world.npcDemo
+  const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
+  const players=booths.flatMap(booth=>booth.slots.map(slot=>({booth,slot,id:takeSeat(island,booth,slot)})))
+  advanceUntil(island,()=>actor.state==='Waiting for seat')
+  assert.equal(actor.p.seated,undefined)
+  const [first,second]=players.filter(({booth})=>booth.id!==plan.seat.target)
+  for(let i=0;i<120*2;i++) island.advance()
+  assert.equal(actor.state,'Waiting for seat')
+  assert.equal(actor.seatRoute,null)
+  // Release two seats, then occupy the one he initially selects while he walks there.
+  for(const seat of [first,second]) assert.ok(island.standUp(island.members.get(seat.id)))
+  advanceUntil(island,()=>actor.state==='Walking to another seat',120*5)
+  const chosen=[first,second].find(s=>s.slot.id===actor.seatRoute.seat.slot)
+  assert.ok(chosen)
+  const other=chosen===first?second:first
+  assert.ok(island.snapshot().npcs[0].next)
+  takeSeat(island,chosen.booth,chosen.slot,chosen.id)
+  advanceUntil(island,()=>!!actor.p.seated,120*20)
+  assert.equal(actor.p.seated.target,other.booth.id)
+  assert.equal(actor.p.seated.slot,other.slot.id)
+  assert.equal(island.members.get(chosen.id).p.seated.slot,chosen.slot.id)
+  advanceUntil(island,()=>actor.state==='Returning to route',120*40)
+  assert.ok(island.snapshot().npcs[0].next)
+  advanceUntil(island,()=>actor.cycles===1)
+  assert.equal(actor.p.seated,null)
+  assert.equal(island.openDoors.size,0)
+})
+
+test('nearby seat query excludes other storeys and respects occupancy and search radius',()=>{
+  const site={type:'hospital',id:0,x:40,y:3,z:20,yaw:.42}
+  const world={hospitals:[site]}
+  const benches=siteInteractions(site).filter(o=>o.model==='bench')
+  const [bench]=benches,[occupied,free]=bench.slots
+  const [x,y,z]=occupied.approaches[0]
+  const player={x,y,z,grounded:true}
+  const used=(target,slot)=>target===bench.id&&slot===occupied.id
+  const found=planNearbySeat(world,player,new Set(),used)
+  assert.equal(found.seat.target,bench.id)
+  assert.equal(found.seat.slot,free.id)
+  assert.equal(planNearbySeat(world,player,new Set(),()=>true),undefined)
+  assert.equal(planNearbySeat(world,player,new Set(),used,.05),undefined)
+  assert.equal(planNearbySeat(world,{...player,y:y+3.4},new Set(),used),undefined)
 })
 
 test('worlds without a pub have no duplicate moving NPC, and regeneration resets the route',()=>{

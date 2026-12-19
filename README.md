@@ -73,7 +73,9 @@ resident if necessary). The other 19 humans and the animals remain the spawn pre
 The resident walks at 1.8 m/s, opens and closes solid doors, walks down the real
 switchback stairs, uses sidewalks/paths when practical, sits at a validated pub
 booth for 30 seconds, returns upstairs, waits five seconds and repeats. If the
-chosen seat or a door is occupied, he waits rather than forcing the interaction.
+chosen seat is occupied, he tries other reachable empty seats within 8 m on the same
+storey of the pub. If no seat is available, he waits and retries once per second.
+He waits rather than forcing a blocked door.
 
 Press **N**, or open **Perf (F3) → Show NPC navigation**, to see the cyan route,
 waypoints, current state, home/pub addresses and GPS-like X/Z coordinates. **M**
@@ -87,7 +89,7 @@ The route is computed once per island from design-local 0.35 m A* grids, real
 door openings, stair centre-lines and a coarser outdoor grid weighted toward the
 generated sidewalks and dirt paths. For this first milestone only Apartments 1
 and Pub have indoor route integration; no general NPC scheduling, crowd avoidance
-or live route replanning is implemented. The server steps the actor and sends his
+or general live route replanning is implemented; nearby-seat detours are the exception. The server steps the actor and sends his
 pose in the normal snapshots; clients interpolate and animate the shared rig.
 
 ## Flying the gyrocopter

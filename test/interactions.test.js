@@ -31,8 +31,12 @@ test('all 24 catalogue models publish independent serializable action slots',()=
     assert.notEqual(another.slots[0].anchor[0],999)
     assert.notEqual(another.initialState.powered,true)
   }
-  for(const name of ['bench','waitingBench','backlessBench'])
-    assert.equal(furniture[name]().interactions[0].slots.length,3)
+  for(const name of ['bench','waitingBench','backlessBench']) {
+    const slots=furniture[name]().interactions[0].slots
+    assert.equal(slots.length,2)
+    assert.ok(slots.every(s=>s.actions.includes('sit')))
+    assert.ok(Math.hypot(slots[0].anchor[0]-slots[1].anchor[0],slots[0].anchor[2]-slots[1].anchor[2])>=1,name)
+  }
   assert.equal(furniture.diningBooth().interactions[0].slots.length,4)
   for(const name of ['bed','domesticBed1','domesticBed2','domesticBed3','domesticBed4'])
     assert.ok(furniture[name]().interactions[0].slots[0].actions.includes('sleep'))

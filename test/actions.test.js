@@ -133,6 +133,33 @@ test('seating reserves individual slots, holds position, permits safe exit, and 
   assert.equal(island.snapshot().players.find(player=>player.id===a).seated,undefined)
 })
 
+test('every installed standalone bench allows two independent players to sit',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,hospitals:1,policeStations:1,furnitureStores:1})
+  const types=new Set(['bench','waitingBench','backlessBench']),seen=new Set()
+  for(const site of [...island.world.hospitals,...island.world.policeStations,...island.world.furnitureStores]) {
+    for(const object of siteInteractions(site).filter(o=>types.has(o.model))) {
+      seen.add(object.model)
+      assert.equal(object.slots.length,2)
+      const players=object.slots.map(slot=>{
+        const id=island.join(),p=island.members.get(id).p
+        const approach=slot.approaches.find(point=>{
+          const hit=aimedInteraction(island.world,at(object,slot,point),island.openDoors)
+          return hit?.object.id===object.id&&hit.slot.id===slot.id
+        })
+        assert.ok(approach,object.id+'/'+slot.id)
+        Object.assign(p,at(object,slot,approach))
+        island.command(id,{type:'action',revision:island.revision,action:'sit',target:object.id,slot:slot.id})
+        assert.equal(p.seated?.slot,slot.id)
+        return id
+      })
+      assert.equal(new Set(island.snapshot().players.filter(p=>p.seated?.target===object.id).map(p=>p.seated.slot)).size,2)
+      for(const id of players) island.leave(id)
+    }
+  }
+  assert.deepEqual(seen,types)
+})
+
 test('light state updates only the matching instance emissive attributes and fixture table',()=>{
   const world={houses:[site('house',0),site('house',1,30)],apartments:[site('apartments1',0,60)],
     hospitals:[site('hospital',0,90)],policeStations:[site('policeStation',0,120)],bungalows:[],prisons:[]}

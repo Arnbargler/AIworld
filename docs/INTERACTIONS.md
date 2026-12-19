@@ -16,8 +16,8 @@ An assembly has an `interactions` array alongside `parts`, `panes`, `walls` and 
 An interaction object has a unique placement-local `id`, a `model` catalogue key,
 an `initialState` dictionary of primitive default values, and one or more `slots`.
 Slots have a unique ID within the object. Each seated or lying slot represents room for one
-character; seated slots are now reserved by the authoritative session. Lying slots are not yet executable. A booth has four seats, and
-each bench has three. Standing usage slots describe a single work position, not a capacity
+character; seated slots are now reserved by the authoritative session. Lying slots are not yet executable. A booth has four seats (two per side), and
+each standalone bench has two independent seats. Standing usage slots describe a single work position, not a capacity
 limit on who can stand nearby.
 
 A chair's default local slot is approximately:
@@ -146,7 +146,8 @@ The server independently checks the actor's aim and range, supported action, sam
 approach and collision clearance. Turning on or off is idempotent. Click while seated, press F,
 or move to stand up; the server picks a collision-clear exit. F continues to open doors or board
 vehicles when standing. Occupied seats cannot be taken by another player; disconnect or
-regeneration releases them.
+regeneration releases them. The authoritative occupancy query is
+`Island.seatOccupied(targetId,slotId)`.
 
 `Island.performAction(id,action,targetId,slotId)` is the authoritative action path used by the
 player command handler after aiming validation. It resolves the target through
@@ -155,6 +156,18 @@ updates only server-owned state. Future NPC controllers should route an actor to
 approach and invoke this validation/execution path (currently actor lookup is the player member
 map plus the single server-owned roaming NPC). Do not accept arbitrary instructions or
 positions from an LLM.
+
+For nearby seat fallback, `planNearbySeat(world,p,openDoors,occupied,range)` in
+`navigation.js` takes the actor's standing pose and an occupancy callback, with an
+8 m default search radius. Candidates use the same building and floor, are sorted
+by horizontal distance to the seat anchor, and must have a collision-clear route
+to an executable approach under the current door state. The return value includes
+the target/slot IDs, walking waypoints and starting route index. The demo
+controller rechecks occupancy while approaching, retries at one-second intervals
+when no seat is free, executes `performAction` only on arrival, and walks from its
+standing exit back to the main route. No reservations are made until someone sits;
+two actors arriving at the same slot cannot both claim it. This local planner
+does not implement whole-world replanning or crowd avoidance.
 
 The common articulated rig consumes a timed `point:{target,weight}` gesture and a
 `seated:{target,slot,height,yaw,approach}` pose from snapshots; the left shoulder aims toward

@@ -41,6 +41,7 @@ export function npcNavigationDebug(plan) {
     if(!pose) return
     npc.position.set(pose.x,pose.y+2.2,pose.z)
     const i=Math.max(0,Math.min(plan.route.length-1,(state?.index??0)+(state?.direction??1)))
-    next.position.copy(points[i]).add(new T.Vector3(0,.15,0))
+    if(state?.next) next.position.set(state.next.x,state.next.y+.27,state.next.z)
+    else next.position.copy(points[i]).add(new T.Vector3(0,.15,0))
   }}
 }
