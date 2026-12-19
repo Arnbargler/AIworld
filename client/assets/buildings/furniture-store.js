@@ -72,8 +72,8 @@ export const showroomDisplays=stock.map(({id,category,x,z,turn,stand,options={}}
     options={...options,baseY:h}
   }
   const item=furniture[id](options)
-  out.add(item)
-  p.add(out,x,z,turn)
+  out.add(item,0,0,0,'item')
+  p.add(out,x,z,turn,'display-'+id)
   const top=Math.max(...item.parts.map(piece=>piece.position[1]+piece.scale[1]/2))
   return {id,name:displayName(id),category,x,z,turn,labelY:top+.24,
     // Use for layout checks and future shopping targets; not a second collider.

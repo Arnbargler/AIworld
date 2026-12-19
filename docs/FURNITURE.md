@@ -2,6 +2,10 @@
 
 Import `furniture` from `client/assets/buildings/furniture.js`. Each factory accepts an `options` object and returns a building module for `assembleModules()` or `assembly.add()`. The renderer bakes furniture into the building's existing opaque instance batch.
 
+## Interaction metadata
+
+Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Actions other than the existing doors are declarations only; animation and execution come later.
+
 ## Catalogue
 
 All factories accept `width`, `height` and `depth` in metres along local X, Y and Z. The table gives the default dimensions. These are nominal sizes, with clearance and overhangs derived from the original model. For example, the counter options size the body in X and Z, and the worktop adds 0.10 m in width and 0.12 m in depth. A chair's depth sizes its seat. Finish options accept a [named building finish](../client/assets/buildings/finishes.js) or a hex colour integer such as `0x28466b`.

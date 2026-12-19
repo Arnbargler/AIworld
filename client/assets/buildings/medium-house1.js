@@ -1,4 +1,5 @@
 import { assembleModules, atHeight, compilePlan, doorParts, switchback } from './kit.js'
+import { placeInteractions } from './interaction-kit.js'
 import { components } from './components.js'
 
 const width = 8.4, depth = 7.8, height = 3.2
@@ -70,6 +71,7 @@ house.parts.push(...atHeight(upper.parts,deckY),...atHeight(flight.parts,floorLi
   .map(piece=>({...piece,position:[piece.position[0],piece.position[1],piece.position[2]+stairFront]})))
 house.panes.push(...atHeight(upper.panes,deckY))
 house.doors.push(...upper.doors.map(d=>({...d,floorY:deckY})))
+house.interactions.push(...placeInteractions(upper.interactions,{y:deckY,prefix:'upper'}))
 house.box(base.colors.base,width+.28,.35,depth+.28,0,-.15,0)
 house.box(base.colors.floor,width,.055,depth,0,.035,0)
 house.box(base.colors.plaster,width,.13,depth,0,deckY+height+.055,0)

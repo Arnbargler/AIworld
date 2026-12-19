@@ -6,7 +6,7 @@ const colors = {siding:'concrete',base:'dark-concrete',frame:'steel',trim:'yello
   floor:0xb9b9ae,accent:0xb4462f,light:'cool-light',wood:0x546369,plaster:0xe9e6d9}
 export const prisonLift = .065
 export const tower = watchtower(colors,{withCheckpoint:true})
-export const guardPost = {name:'guardPost',x:6,z:6}
+export const guardPost = {name:'guardPost',id:'guard-post',x:6,z:6}
 const entrance = slidingGate(5,4,colors)
 const enclosure = assembly()
 const panels = [

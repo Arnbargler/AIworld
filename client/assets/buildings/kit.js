@@ -1,4 +1,5 @@
 import { part } from '../shapes.js'
+import { placeInteractions, placementId } from './interaction-kit.js'
 
 export const windowStyles = Object.freeze({
   standard:{bottom:.86,top:2.62,transom:.42},
@@ -223,9 +224,15 @@ export function switchback({halfWidth,run,depth,rise,steps,color,rail}) {
 // collision rectangles and interactive openings together.
 export function assembly() {
   const parts = [], panes = [], walls = [], doors = []
-  const placements = []
-  function add(module,x=0,z=0,turn=0) {
+  const placements = [], interactions = []
+  function add(module,x=0,z=0,turn=0,id=placementId('module',x,z,turn)) {
     if (![x,z].every(Number.isFinite) || ![0,1,2,3].includes(turn)) throw new RangeError('Invalid placement')
+    const next=placeInteractions(module.interactions,{x,z,turn,prefix:id})
+    const ids=new Set(interactions.map(item=>item.id))
+    for (const item of next) {
+      if (ids.has(item.id)) throw new RangeError('Duplicate interaction ID '+item.id)
+      ids.add(item.id)
+    }
     const c = [1,0,-1,0][turn], s = [0,1,0,-1][turn]
     if (module.elevation || module.cameraBlocked) placements.push({module,x,z,c,s})
     function place({position:[u,y,v],...piece}) {
@@ -234,6 +241,7 @@ export function assembly() {
     }
     parts.push(...module.parts.map(place))
     panes.push(...module.panes.map(place))
+    interactions.push(...next)
     for (const [target,list] of [[walls,module.walls],[doors,module.doors]]) {
       for (const item of list) {
         const copy = {...item,x:x+c*item.x+s*item.z,z:z+c*item.z-s*item.x}
@@ -259,7 +267,7 @@ export function assembly() {
   function cameraBlocked(x,z,y,feet) {
     return placements.some(p=>p.module.cameraBlocked?.(...local(p,x,z),y,feet))
   }
-  return {parts,panes,walls,doors,add,box,landing,paint,elevation,cameraBlocked}
+  return {parts,panes,walls,doors,interactions,add,box,landing,paint,elevation,cameraBlocked}
 }
 
 // Repeated stairs share the same tread sampling for any tower height.
@@ -280,10 +288,10 @@ export function stairStack(options,flights) {
 // placed more than once or sourced from a different building's palette.
 export function assembleModules(placements,modules) {
   const result = assembly()
-  for (const {name,x=0,z=0,turn=0,options} of placements) {
+  for (const {name,x=0,z=0,turn=0,options,id=placementId(name,x,z,turn)} of placements) {
     if (!Object.hasOwn(modules,name)) throw new RangeError('Unknown building module '+name)
     const source = modules[name]
-    result.add(typeof source==='function' ? source(options) : source,x,z,turn)
+    result.add(typeof source==='function' ? source(options) : source,x,z,turn,id)
   }
   return result
 }

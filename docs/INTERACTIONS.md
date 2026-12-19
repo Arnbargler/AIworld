@@ -1,0 +1,155 @@
+# Interaction metadata
+
+Interaction metadata describes **what** a human player, scripted NPC or AI boss could do
+with an object, and **where** to do it. This slice does not execute actions. It does not
+introduce AI routines, navigation, occupancy locks, animations, an interaction menu,
+new controls, networking messages or mutable furniture state.
+
+All 24 shared furniture factories provide it, and existing furniture placements inherit it
+automatically. Existing doors (including apartment, sliding and prison doors) are exposed
+through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
+Unfurnished buildings still expose their doors, without inventing furniture or switches.
+
+## Object and slot format
+
+An assembly has an `interactions` array alongside `parts`, `panes`, `walls` and `doors`.
+An interaction object has a unique placement-local `id`, a `model` catalogue key,
+an `initialState` dictionary of primitive default values, and one or more `slots`.
+Slots have a unique ID within the object. Each seated or lying slot represents room for one
+character; a future simulation will arbitrate reservations. A booth has four seats, and
+each bench has three. Standing usage slots describe a single work position, not a capacity
+limit on who can stand nearby.
+
+A chair's default local slot is approximately:
+
+```js
+{
+  id:'seat',
+  actions:['sit','standUp'],
+  pose:'seated',
+  anchor:[0,.45,0],
+  facing:[0,0,-1],
+  approaches:[[0,0,-.66],[-.66,0,0],[.66,0,0]]
+}
+```
+
+- Units are metres, Y up, X/Z horizontal. The anchor is the physical contact/target point
+  (seat top, mattress top, work surface or control), **not** the character's root or pelvis.
+- `facing` is a horizontal unit vector. For a seated pose it points forward; for a lying
+  pose it points toward the head. Standing actions can face the contact point from the selected
+  approach, rather than relying on the default facing vector.
+- `approaches` are candidate standing positions on the same floor. Geometry and interaction
+  anchors use the same resizing, rotation and translation. Mounted equipment shifts the anchor
+  vertically by `baseY`, but its approach stays on the floor. The furniture helper keeps a
+  fixed clearance from scaled furniture edges.
+- The resolver filters candidates with the current building's walking collision and a
+  0.30 m character radius, then snaps their Y to the walking floor. An empty list means no
+  authored clear endpoint in that placement. This is an endpoint check, **not** proof of a
+  reachable path, room permissions, unobstructed line of sight, arm reach or pose clearance.
+  Doors may have two sides; either side can be blocked.
+- `initialState` describes defaults only. The live door state still comes from the existing
+  session `openDoors` set. Power and open defaults for appliances do not change visible meshes.
+
+The action vocabulary in `client/assets/buildings/interaction-kit.js` is:
+`sit`, `standUp`, `lieDown`, `sleep`, `getUp`, `use`, `inspect`, `cook`,
+`turnOn`, `turnOff`, `open`, `close`. These are stable identifiers, not UI labels.
+Extend that list deliberately as new objects need additional actions.
+
+## Place an existing object
+
+No special code is needed for normal furniture placement. Use an explicit semantic ID
+for objects whose identity should survive a layout edit.
+
+```js
+import { assembleModules } from '../client/assets/buildings/kit.js'
+import { furniture } from '../client/assets/buildings/furniture.js'
+
+const bedroom = assembleModules([
+  {name:'domesticBed1',id:'main-bed',x:-2,z:-3,turn:1},
+  {name:'chair',id:'reading-chair',x:2,z:1}
+],furniture)
+```
+
+The same rules apply to `assembly.add(module,x,z,turn,id)`. Nested module names scope
+the object ID. When an ID is omitted the module name, local coordinates and quarter turn
+form an order-independent fallback. Moving a fallback placement changes its ID.
+Changing a catalogue model also changes the model's leaf ID. Use explicit names and keep
+them stable if eventual saved-world migrations need to preserve identity; generated site IDs
+are stable within their island/revision, not across arbitrary regeneration. Duplicate
+interaction IDs inside an assembly are rejected.
+
+Manual upper-floor copies must also copy interaction records. Use
+`placeInteractions(floor.interactions,{y:floorHeight,prefix:'floor-2'})` from the interaction kit
+when using `atHeight(floor.parts,floorHeight)`; do not rely on part offsets alone.
+The hospital and apartment code provide examples.
+
+## Add a new catalogue furniture model
+
+Create the geometry and collision using the existing furniture kit. Add a matching definition
+in `furniture-interactions.js` keyed by the factory name. Use the authored default dimensions
+for anchors and approach edges; the factory attaches the definition using actual validated size
+and mount options. Choose actions that make sense for the object rather than adding every action.
+Specify each independently usable seat or bed slot. If a new object is purely decorative, it
+does not need an interaction definition; use an ordinary component module.
+
+For a standing computer, prefer the screen/operator side and check approaches in the actual
+desk layout. For a bed, author the head direction and side approaches. For cabinetry or controls,
+specify the accessible face of the fixture. If a module's supporting furniture, wall or other
+objects obstruct all candidates, adjust the authored approaches or placement; never turn off
+collision just to make a metadata test pass.
+
+## Add another kind of object
+
+A future switch (no actual switch meshes added in this milestone) can use the same metadata
+without belonging to the furniture catalogue:
+
+```js
+import { assembly } from '../client/assets/buildings/kit.js'
+import { interactionObject } from '../client/assets/buildings/interaction-kit.js'
+
+const lightSwitch = assembly()
+// Add the visible switch geometry here.
+lightSwitch.interactions.push(interactionObject('switch','lightSwitch',[{
+  id:'toggle', pose:'standing', actions:['turnOn','turnOff'],
+  anchor:[0,1.2,0], facing:[0,0,1], approaches:[[0,0,.65]]
+}],{powered:false}))
+// Example: room.add(lightSwitch,2.5,-4,0,'hall-light')
+```
+
+Eventually link the switch's instance ID to a light/fixture or circuit ID in authoritative
+simulation data. Never use the visual mesh name or a client-provided action as authority.
+No linked light state or switch execution is introduced here.
+
+## Query the placed world
+
+Both server and browser can import `siteInteractions(site)` and the lazy
+`worldInteractions(world)` iterator from `client/buildings.js`. These resolve the
+placement-local catalogue to world-space anchors, directions and candidate approaches using
+the actual generated site's translation, elevation, quarter turn or arbitrary yaw.
+
+```js
+const objects = [...worldInteractions(world)]
+const seats = objects.flatMap(object => object.slots
+  .filter(slot => slot.actions.includes('sit') && slot.approaches.length)
+  .map(slot => ({target:object.id,slot:slot.id,approaches:slot.approaches})))
+```
+
+A possible future action request is `{action:'sit',target:object.id,slot:slot.id}`.
+It is an intention, not a trusted position or pose. The server should validate the target
+and action, route the character to an approach, reserve the slot, transition to an animation
+and release the reservation on exit or interruption. Human players, ordinary NPCs and the
+AI boss should use that same validated path. Do not accept arbitrary instructions from an LLM.
+
+Objects are derived on demand from the same world/site definitions and modules. They do
+not add geometry, duplicate the catalogue in the island JSON or increase the size of
+multiplayer snapshots. A door object exposes its established `legacyDoorId`, so a future
+unified executor can use existing door state instead of creating parallel door state.
+
+## Validation
+
+Run `npm test`. The interaction tests cover all 24 factories, repeat/nested assembly,
+resize and mount options, arbitrary site yaw, explicit identity, duplicate IDs, all existing
+building types, clear approach endpoints, ward floor elevation, apartment door IDs and a
+custom future switch. The browser asset smoke test covers the new module imports. When
+adding objects to a layout, test the actual placed building and inspect it in a browser;
+endpoint tests cannot validate a future animation or NPC route.

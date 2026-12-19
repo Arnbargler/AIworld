@@ -27,10 +27,10 @@ export const pubPlan = {
 export const pub = assembleModules([
   {name:'shell'},
   {name:'awning',z:4,options:{width:2.6,depth:1.05,clearance:2.68,finish:'slate-metal'}},
-  {name:'serviceCounter',x:-.95,z:-1.35,options:{width:5.6,depth:.8,finish:'cedar'}},
-  {name:'serviceCounter',x:-.95,z:-3.4,options:{width:5.6,depth:.65,finish:'cedar'}},
-  {name:'diningBooth',x:-2.65,z:1.65},
-  {name:'diningBooth',x:2.65,z:1.65}
+  {name:'serviceCounter',id:'bar-front',x:-.95,z:-1.35,options:{width:5.6,depth:.8,finish:'cedar'}},
+  {name:'serviceCounter',id:'bar-back',x:-.95,z:-3.4,options:{width:5.6,depth:.65,finish:'cedar'}},
+  {name:'diningBooth',id:'booth-west',x:-2.65,z:1.65},
+  {name:'diningBooth',id:'booth-east',x:2.65,z:1.65}
 ],{...components,...furniture,shell:compilePlan(pubPlan)})
 
 // Raised left volume, lower brick wing and simple dark roof slabs.

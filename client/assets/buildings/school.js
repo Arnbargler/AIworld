@@ -19,11 +19,11 @@ export const schoolPlan = {
   ]
 }
 
-const studentDesk = assembleModules([{name:'desk'},{name:'chair',z:.57}],furniture)
+const studentDesk = assembleModules([{name:'desk',id:'desk'},{name:'chair',id:'chair',z:.57}],furniture)
 const classrooms = [-1,1].flatMap(s=>[
-  {name:'desk',x:s*2.3,z:-4.66,options:{width:1.75,depth:.71}},
+  {name:'desk',id:'teacher-'+s,x:s*2.3,z:-4.66,options:{width:1.75,depth:.71}},
   ...[[3.55,-2.7],[6.4,-2.7],[3.55,-.93],[6.4,-.93],[6.4,.84]]
-    .map(([x,z])=>({name:'studentDesk',x:s*x,z})),
+    .map(([x,z],i)=>({name:'studentDesk',id:'student-'+s+'-'+(i+1),x:s*x,z})),
   ...[-3.8,.3,4.3].map(z=>({name:'ceilingLight',x:s*4.65,z,options:{height:3.45,width:1.75,light:'cool-light'}}))
 ])
 
@@ -37,5 +37,5 @@ school.box('slate-metal',18.5,.23,13.5,0,3.81,0)
 school.box('blue-siding',18.42,.65,.18,0,3.51,6.6)
 signText(school,'SCHOOL',0,3.53,6.717,.077)
 const board = furniture.chalkboard({baseY:1.325})
-for (const x of [-4.65,4.65]) school.add(board,x,-6.32)
+for (const x of [-4.65,4.65]) school.add(board,x,-6.32,0,x<0?'board-left':'board-right')
 export const schoolDoor = doorParts(school.doors[0],schoolPlan.colors)

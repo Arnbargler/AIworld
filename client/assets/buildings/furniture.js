@@ -1,10 +1,13 @@
 import { assembly } from './kit.js'
 import { finish } from './finishes.js'
+import { furnitureInteraction } from './furniture-interactions.js'
+
+const factoryDimensions=new WeakMap()
 
 // Like structural components, furniture factories take plain placement options.
 function furnishing(dimensions,materials,build) {
   const defaults = {...dimensions,...materials}
-  return (options={})=>{
+  const make=(options={})=>{
     for (const [key,value] of Object.entries(options)) {
       if (!Object.hasOwn(defaults,key)) throw new RangeError('Unknown furniture option '+key)
       if (Object.hasOwn(materials,key)) finish(value)
@@ -15,6 +18,8 @@ function furnishing(dimensions,materials,build) {
     build(out,{...defaults,...options})
     return out
   }
+  factoryDimensions.set(make,dimensions)
+  return make
 }
 
 // Resize authored box details and their walking footprints around the same pivot.
@@ -245,9 +250,17 @@ const windowCounter = sized(2.42,.13,1.03,{finish:'steel'},(out,{finish})=>{
   out.box(finish,2.42,.13,1.03,0,.065,0)
 },mounted)
 
-export const furniture = {
+const models = {
   desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,
   domesticBed1,domesticBed2,domesticBed3,domesticBed4,medicalCart,
   diningBooth,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
   refrigerator,chalkboard,windowCounter
 }
+
+// The existing factories and geometry remain unchanged. Attach semantic
+// slots after geometry construction, using the same validated dimensions.
+export const furniture=Object.fromEntries(Object.entries(models).map(([name,make])=>[name,(options={})=>{
+  const out=make(options)
+  out.interactions.push(furnitureInteraction(name,factoryDimensions.get(make),options))
+  return out
+}]))

@@ -2,8 +2,9 @@ import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
 import { prison, prisonLift } from './assets/buildings/prison.js'
-import { onBalcony, apartmentModel, slab, apartmentDoors, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
+import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
+import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
 
 const cos = [1,0,-1,0], sin = [0,1,0,-1]
 export function localPoint(b,x,z) {
@@ -16,11 +17,16 @@ export function localPoint(b,x,z) {
 const indexes = new WeakMap()
 const cell = value=>Math.floor(value/16)
 const key = (i,j)=>i*128+j
+function buildingLists(world) {
+  return [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,
+    world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,
+    world.furnitureStores,world.prisons,world.apartments,world.bungalows]
+}
 function nearbySites(world,x,z) {
   let index = indexes.get(world)
   if (!index) {
     index = new Map()
-    for (const sites of [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,world.furnitureStores,world.prisons,world.apartments,world.bungalows]) {
+    for (const sites of buildingLists(world)) {
       for (const site of sites??[]) {
         const radius = siteRadius(site)*(site.yaw===undefined ? 1 : Math.SQRT2)+3.6
         for (let i=cell(site.x-radius);i<=cell(site.x+radius);i++)
@@ -206,4 +212,49 @@ function hitsBuilding(site,x,y,z,openDoors) {
     return aircraftHit({x:door.width/2+shift,z:0,hx:door.width/2,hz:.09,
       bottom:0,top:door.height},point.x,height-doorElevation(door),point.z)
   })
+}
+
+// Data-only queries: templates are shared by all identical buildings. Resolve
+// world positions on demand; do not transmit the catalogue in each snapshot.
+function doorInteractions(site,doors,lift=0) {
+  return doors.map((d,i)=>{
+    const y=doorElevation(d)+lift
+    const object=interactionObject('door-'+i,'door',[{
+      id:'handle',actions:['open','close'],pose:'standing',
+      anchor:[d.width/2,1.2,0],facing:[0,0,-1],
+      approaches:[[d.width/2,0,.85],[d.width/2,0,-.85]]
+    }],{open:false})
+    return {...placeInteractions([object],{x:d.x,y,z:d.z,turn:d.turn??0})[0],
+      legacyDoorId:doorId(site,i)}
+  })
+}
+
+export function siteInteractions(site) {
+  const type=site.type??'bungalow'
+  const design=lowRiseDesigns[type]
+  const model=design?.model??(type==='prison'?prison:type==='apartments1'?null:bungalow)
+  const doors=model?.doors??apartmentDoors
+  const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
+  const objects=[...placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift}),
+    ...doorInteractions(site,doors,lift)]
+  const siteId=type+'/'+site.id
+  for (const object of objects) for (const slot of object.slots) {
+    // Endpoints must fit the same walking collision as a player on this
+    // storey. This is not pathfinding or a reach/animation guarantee.
+    slot.approaches=slot.approaches.flatMap(([x,y,z])=>{
+      if(object.model!=='door' && design &&
+          (!inside(x,z,design.plan) || design.storeys?.contains?.(x,z,y)===false)) return []
+      if(object.model!=='door' && type==='apartments1' && (Math.abs(x)>=halfWidth || Math.abs(z)>=halfDepth)) return []
+      const floor=walkingHeight(site,x,z,y+.0625)
+      if(Math.abs(floor-y)>.22 || siteBlocked(site,x,z,floor,undefined,.3)) return []
+      return [[x,floor,z]]
+    })
+  }
+  return placeInteractions(objects,{x:site.x,y:site.y,z:site.z,
+    turn:site.turn??0,yaw:site.yaw,prefix:siteId}).map(o=>({...o,siteId}))
+}
+
+export function* worldInteractions(world) {
+  for(const sites of buildingLists(world)) for(const site of sites??[])
+    yield* siteInteractions(site)
 }

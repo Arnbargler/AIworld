@@ -33,21 +33,21 @@ export const policeStationPlan={
 }
 
 const reception = assembleModules([
-  {name:'receptionCounter',options:{width:3.45,finish:'slate-metal'}},
-  {name:'computerTerminal',x:-.8,options:{baseY:1.11}}
+  {name:'receptionCounter',id:'counter',options:{width:3.45,finish:'slate-metal'}},
+  {name:'computerTerminal',id:'terminal',x:-.8,options:{baseY:1.11}}
 ],furniture)
 const workstation = assembleModules([
-  {name:'pedestalDesk'},
-  {name:'computerTerminal',options:{baseY:.8}},
-  {name:'officeChair',z:.86}
+  {name:'pedestalDesk',id:'desk'},
+  {name:'computerTerminal',id:'terminal',options:{baseY:.8}},
+  {name:'officeChair',id:'chair',z:.86}
 ],furniture)
 export const policeStation=assembleModules([
   {name:'shell'},
   {name:'awning',x:entrance,z:Z,options:{width:4.4,depth:1.25,clearance:2.72,finish:'ivory',lining:'ivory'}},
-  {name:'reception',x:-5.9,z:-.15,turn:2},
-  {name:'waitingBench',x:-8.35,z:2.9,turn:3},
-  {name:'workstation',x:1.25,z:2.4},
-  {name:'workstation',x:5.75,z:2.4}
+  {name:'reception',id:'reception',x:-5.9,z:-.15,turn:2},
+  {name:'waitingBench',id:'waiting-bench',x:-8.35,z:2.9,turn:3},
+  {name:'workstation',id:'officer-1',x:1.25,z:2.4},
+  {name:'workstation',id:'officer-2',x:5.75,z:2.4}
 ],{...components,...furniture,shell:compilePlan(policeStationPlan),reception,workstation})
 
 const p=policeStation
@@ -64,7 +64,7 @@ for (const [a,b] of [[cellLeft,cellDoor.x],[cellDoor.x+cellDoor.width,X]]) {
 p.box('steel',cellDoor.width,H-cellDoor.height,.12,cellDoor.x+cellDoor.width/2,
   (H+cellDoor.height)/2,cellFront)
 p.doors.push(cellDoor)
-p.add(furniture.backlessBench(),8.23,-3.8)
+p.add(furniture.backlessBench(),8.23,-3.8,0,'holding-cell-bench')
 
 // Closed shed roof and dark vertical accents at the tall entrance.
 const rise=2.05,overhang=.28,pitch=Math.atan2(rise,2*X)

@@ -1,6 +1,7 @@
 import { components } from './components.js'
 import { part } from '../shapes.js'
 import { assembleModules, compilePlan, atHeight, doorParts, stairStack } from './kit.js'
+import { placeInteractions } from './interaction-kit.js'
 
 const colors = {siding:'red-brick',base:'brown-brick',plaster:'plaster',trim:0xf4e6cb,
   frame:'steel',wood:'cedar',floor:'oak'}
@@ -60,8 +61,11 @@ export const floors = Array.from({length:levels},(_,i)=>{
   ],components)
   floor.parts.push(...fixtures.parts)
   floor.walls.push(...fixtures.walls)
+  floor.interactions=fixtures.interactions
   return floor
 })
+export const apartmentInteractions=floors.flatMap((floor,level)=>
+  placeInteractions(floor.interactions,{y:level*rise,prefix:'floor-'+level}))
 // Keep the original entrance and apartment numbers stable in shared sessions.
 const openings = floors.flatMap((floor,level)=>floor.doors.map(d=>({...d,level})))
 export const apartmentDoors = [...openings.filter(d=>!d.slide),...openings.filter(d=>d.slide)]
@@ -125,5 +129,5 @@ export function apartmentModel() {
     box('warm-light',.18,1,.19,s*1.2,1.68,8.22)
     parts.at(-1).lamp = {kind:'porch',aim:[0,-1,.45]}
   }
-  return {parts,panes,doors:apartmentDoors}
+  return {parts,panes,doors:apartmentDoors,interactions:apartmentInteractions}
 }

@@ -46,6 +46,8 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 ## Implementation
 
+Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for future human, NPC and AI actions. These are data declarations and do not yet execute furniture actions.
+
 Node starts without an island, generates one on the first host request and once per subsequent revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 
 ## Game clock and lighting

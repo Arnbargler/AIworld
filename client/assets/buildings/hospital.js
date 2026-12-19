@@ -1,6 +1,7 @@
 import { assembly, assembleModules, atHeight, compilePlan, doorParts, stairStack } from './kit.js'
 import { components } from './components.js'
 import { furniture } from './furniture.js'
+import { placeInteractions } from './interaction-kit.js'
 import { signText } from './restaurant-kit.js'
 
 // One-storey clinic occupies the full ground plan; the right-rear ward
@@ -70,31 +71,32 @@ function wardPlan(level) {
 const ground = assembleModules([
   {name:'shell'},
   {name:'awning',x:-1.5,z:Z,options:{width:6.2,depth:1.65,clearance:2.8,finish:'slate-metal',lining:'ivory'}},
-  {name:'receptionCounter',x:-7.6,z:3.45},
-  {name:'bench',x:-8.8,z:6.7,turn:2},
-  {name:'bench',x:7,z:6.7,turn:2},
-  {name:'examBed',x:-8.5,z:-5.5},
-  {name:'examBed',x:-8.5,z:-.5},
-  {name:'examBed',x:10.2,z:2.2}
+  {name:'receptionCounter',id:'reception',x:-7.6,z:3.45},
+  {name:'bench',id:'waiting-west',x:-8.8,z:6.7,turn:2},
+  {name:'bench',id:'waiting-east',x:7,z:6.7,turn:2},
+  {name:'examBed',id:'exam-1',x:-8.5,z:-5.5},
+  {name:'examBed',id:'exam-2',x:-8.5,z:-.5},
+  {name:'examBed',id:'exam-3',x:10.2,z:2.2}
 ],{...components,...furniture,shell:compilePlan(hospitalPlan)})
 
 const floors = [ground]
 for (let level=1;level<hospitalLevels;level++) {
   floors.push(assembleModules([{name:'shell'},
-    ...[1.05,10.7].map(x=>({name:'bed',x,z:-4.8})),
-    ...[3.15,8.8].map(x=>({name:'medicalCart',x,z:-5.7}))
+    ...[1.05,10.7].map((x,i)=>({name:'bed',id:'ward-'+(i+1)+'-bed',x,z:-4.8})),
+    ...[3.15,8.8].map((x,i)=>({name:'medicalCart',id:'ward-'+(i+1)+'-cart',x,z:-5.7}))
   ],{...furniture,shell:compilePlan(wardPlan(level))}))
 }
 const stairs = stairStack({halfWidth:coreHalf,run,depth:stairDepth,rise:hospitalRise,steps:10,
   color:'concrete',rail:'steel'},hospitalLevels-1)
 
 export const hospital = assembly()
-hospital.add(ground)
+hospital.add(ground,0,0,0,'ground')
 for (let level=1;level<hospitalLevels;level++) {
   const f=floors[level], y=level*hospitalRise+lift
   hospital.parts.push(...atHeight(f.parts,y))
   hospital.panes.push(...atHeight(f.panes,y))
   hospital.doors.push(...f.doors.map(d=>({...d,floorY:y})))
+  hospital.interactions.push(...placeInteractions(f.interactions,{y,prefix:'floor-'+level}))
 }
 hospital.parts.push(...atHeight(stairs.parts,lift).map(p=>
   ({...p,position:[p.position[0]+coreX,p.position[1],p.position[2]+stairFront]})))

@@ -1,0 +1,75 @@
+import { interactionObject } from './interaction-kit.js'
+
+const sit=['sit','standUp'], lie=['lieDown','sleep','getUp']
+const use=['use','inspect'], power=['use','inspect','turnOn','turnOff']
+const slot=(id,actions,pose,anchor,facing,approaches)=>({id,actions,pose,anchor,facing,approaches})
+// Anchor is in the default model's metres. Approach edges resize with the
+// model, but the clearance in metres is kept independent of its scale.
+const edge=(x,z,dx,dz,clearance=.45)=>({x,z,dx,dz,clearance})
+const plus=[0,0,1], minus=[0,0,-1]
+const rest=(id,x,y,z,face,approaches)=>slot(id,sit,'seated',[x,y,z],face,approaches)
+const stand=(anchor,approaches,actions=use)=>slot('use',actions,'standing',anchor,minus,approaches)
+const bedSlot=(height,w,d,actions=lie)=>slot('bed',actions,'lying',[0,height,0],minus,
+  [edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(-w/2,-d*.27,-1,0),edge(w/2,-d*.27,1,0)])
+const chairSlot=(w,h,d)=>rest('seat',0,h,0,minus,
+  [edge(0,-d/2,0,-1),edge(-w/2,0,-1,0),edge(w/2,0,1,0)])
+const benchSlots=(w,h,d,face)=>[-1,0,1].map((n,i)=>rest('seat-'+(i+1),n*w*.3,h,0,face,
+  [edge(n*w*.3,face[2]*d/2,0,face[2]),edge(n*w*.3,face[2]*d/2,0,face[2],.7)]))
+const workstation=(w,h,d)=>stand([0,h,0],[
+  edge(0,d/2,0,1),edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(0,-d/2,0,-1)])
+const counter=(w,d)=>stand([0,1.11,0],[
+  ...[0,-w*.32,w*.32].flatMap(x=>[edge(x,d/2+.06,0,1),edge(x,-d/2-.06,0,-1)])])
+const mounted=(h,w,d,actions=power)=>stand([0,h,0],[
+  edge(0,d/2,0,1,.65),edge(0,-d/2,0,-1,.65),
+  edge(-w/2,0,-1,0,.65),edge(w/2,0,1,0,.65),
+  edge(-w/2,d/2,0,1,.9),edge(w/2,d/2,0,1,.9),
+  edge(0,d/2,0,1,1.1),edge(0,-d/2,0,-1,1.1)],actions)
+
+const definitions={
+  desk:[workstation(1.17,.81,.52)],
+  pedestalDesk:[workstation(1.77,.791,.85)],
+  chair:[chairSlot(.42,.45,.42)],
+  officeChair:[chairSlot(.48,.48,.48)],
+  bench:benchSlots(2.45,.475,.6,plus),
+  waitingBench:benchSlots(2.4,.46,.6,minus),
+  backlessBench:[-1,0,1].map((n,i)=>rest('seat-'+(i+1),0,.535,n*.65,[-1,0,0],
+    [edge(-.4,n*.65,-1,0),edge(-.4,n*.65,-1,0,.7)])),
+  bed:[bedSlot(.7925,1.12,2.22)],
+  examBed:[bedSlot(.7925,1.12,2.05,['lieDown','getUp'])],
+  domesticBed1:[bedSlot(.675,1.05,2.1)],
+  domesticBed2:[bedSlot(.525,1.05,2.1)],
+  domesticBed3:[bedSlot(.655,1.05,2.1)],
+  domesticBed4:[bedSlot(.675,1.05,2.1)],
+  medicalCart:[stand([0,1.33,.014],[edge(0,.33,0,1),edge(0,.33,0,1,.7)],power)],
+  diningBooth:[-1,1].flatMap(x=>[-1,1].map(z=>rest(
+    'seat-'+(x<0?'left':'right')+'-'+(z<0?'rear':'front'),x*1.02,.51,z*.35,[-x,0,0],
+    [edge(x*1.02,z*.725,0,z),edge(x*1.02,-z*.725,0,-z)]))),
+  serviceCounter:[counter(3,.85)],
+  receptionCounter:[counter(4.5,.85)],
+  computerTerminal:[stand([0,.32,-.035],[
+    edge(0,.1975,0,1,.65),edge(0,.1975,0,1,1.1),
+    edge(-.27,.1975,-1,1,.7),edge(.27,.1975,1,1,.7)],power)],
+  cashRegister:[mounted(.23,.42,.435)],
+  rangeHood:[stand([0,.18,.515],[edge(0,.515,0,1),edge(-1.2,.515,0,1),edge(1.2,.515,0,1)],power)],
+  cooktop:[stand([0,.035,0],[edge(0,.26,0,1),edge(0,-.26,0,-1,.65)],['cook','inspect','turnOn','turnOff'])],
+  refrigerator:[stand([-.53,1.3,.526],[edge(-.53,.526,0,1),edge(0,.526,0,1)],['open','close','inspect'])],
+  chalkboard:[stand([0,.58,.14],[edge(0,.14,0,1),edge(-1,.14,0,1),edge(1,.14,0,1)],use)],
+  windowCounter:[stand([0,.13,0],[edge(0,.515,0,1),edge(0,-.515,0,-1)])]
+}
+
+export function furnitureInteraction(name,dimensions,options) {
+  const sx=(options.width??dimensions.width)/dimensions.width
+  const sy=(options.height??dimensions.height)/dimensions.height
+  const sz=(options.depth??dimensions.depth)/dimensions.depth
+  const baseY=options.baseY??0
+  const slots=definitions[name].map(({anchor:[x,y,z],approaches,...s})=>({
+    ...s,actions:[...s.actions],facing:[...s.facing],
+    anchor:[x*sx,y*sy+baseY,z*sz],
+    approaches:approaches.map(p=>[p.x*sx+p.dx*p.clearance,0,p.z*sz+p.dz*p.clearance])
+  }))
+  const actions=slots.flatMap(s=>s.actions)
+  const initialState={}
+  if(actions.includes('turnOn')) initialState.powered=false
+  if(actions.includes('open')) initialState.open=false
+  return interactionObject(name,name,slots,initialState)
+}

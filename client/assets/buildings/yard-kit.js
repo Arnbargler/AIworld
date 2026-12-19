@@ -86,7 +86,7 @@ export function checkpoint(colors,{stairAccess=false}={}) {
   const z = (6.85-canopy)/2
   result.box(colors.frame,6.65,.36,canopy,0,3.65,z)
   result.box(colors.trim,6.68,.08,canopy+.03,0,3.65,z)
-  result.add(furniture.windowCounter({finish:colors.frame,baseY:.775}),-1.6,3.24)
+  result.add(furniture.windowCounter({finish:colors.frame,baseY:.775}),-1.6,3.24,0,'window-counter')
   result.box(colors.light,.38,.13,.17,1.2,2.95,3.22)
   result.parts.at(-1).lamp = {kind:'porch',aim:[0,-1,.35]}
   result.parts.push(...ceilingFixture(0,0,3.02,1.05,colors.frame,colors.light))
@@ -111,7 +111,7 @@ export function watchtower(colors,{withCheckpoint=false}={}) {
     run(result,line,bottom,bottom+height,.2).beam(color,bottom+height/2,height,.2)
   }
   const start = withCheckpoint ? rise : 0
-  if (withCheckpoint) add(checkpoint(colors,{stairAccess:true}),0,3)
+  if (withCheckpoint) add(checkpoint(colors,{stairAccess:true}),0,3,0,'checkpoint')
   for (const s of [-1,1]) {
     if (withCheckpoint) {
       wall(along(s*2.4,-5,0),0,rise,base)

@@ -51,6 +51,10 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Interaction metadata
+
+Every shared furniture module and existing furnished building now exposes data-only interaction records. The shared assembly transforms slots and scopes IDs through placements, including repeated classroom desks, hospital wards and the prison checkpoint. The query API also exposes existing doors with their original door IDs. `siteInteractions(site)` and `worldInteractions(world)` derive world-space anchor and approach data, filtering endpoints against walking collision. See [Interaction metadata](INTERACTIONS.md) for authoring and future execution. All 127 Node tests pass; serialized parts, panes, walking walls and doors exactly match the previous revision for all models. No new controls or animation are added, and there is no mutable appliance state, route planning, reservation or NPC execution yet. Live browser inspection remains outstanding.
+
 ## Browser startup fix
 
 The HTTP allowlist now includes `world-tags.js` and `showroom-tags.js`. Missing modules caused the initial Connecting screen to stall before the WebSocket opened. The HTTP smoke test follows static imports from the served HTML entry point and verifies a real WebSocket handshake. Restart Node after pulling to refresh the asset cache.
