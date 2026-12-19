@@ -122,6 +122,7 @@ function sign(parts,number,x,y,z) {
 export function apartmentModel() {
   const parts = [], panes = []
   function box(color,...dimensions) { parts.push(part('box',color,...dimensions)) }
+  function solid(color,...dimensions) { parts.push({...part('box',color,...dimensions),blocksLight:true}) }
   const {frame,trim,wood} = colors
   const top = levels*rise
   for (const [i,floor] of floors.entries()) {
@@ -132,7 +133,7 @@ export function apartmentModel() {
     // The floor slab doubles as the ceiling below. Leave the stair void open.
     for (const s of [-1,1]) {
       sign(parts,apartmentUnits[apartmentUnitIndex(i,s)-1].number,s*3.5,y+2.94,4.62)
-      box(colors.floor,8,.2,16,s*6,y-.1,0)
+      solid(colors.floor,8,.2,16,s*6,y-.1,0)
       parts.at(-1).face = {normal:[0,-1,0],finish:colors.plaster}
       box('porcelain',3.3,.015,4.8,s*3.7,y+.0075,-5.5)
       box('sandstone',4.5,.015,4.8,s*7.7,y+.0075,-5.5)
@@ -143,7 +144,7 @@ export function apartmentModel() {
       box(trim,20.45,.18,.36,0,y+rise-.09,s*8)
       box(trim,.36,.18,16,s*10,y+rise-.09,0)
     }
-    box(0xa6a49d,4,.2,8,0,y-.1,4)
+    solid(0xa6a49d,4,.2,8,0,y-.1,4)
   }
   parts.push(...stairs.parts)
   for (const s of [-1,1]) {
@@ -156,7 +157,7 @@ export function apartmentModel() {
     box(frame,3.12,.14,2.14,s*5,top+1.04,-2)
     for (let j=0;j<4;j++) box(wood,.12,top-3.3,.35,s*(4.3+j*.15),(top+3.3)/2,8.2)
   }
-  box(0x626d72,20.5,.25,16.5,0,top,0)
+  solid(0x626d72,20.5,.25,16.5,0,top,0)
   for (const s of [-1,1]) {
     box('warm-light',.18,1,.19,s*1.2,1.68,8.22)
     parts.at(-1).lamp = {kind:'porch',aim:[0,-1,.45]}

@@ -58,7 +58,7 @@ export const furnitureStore=assembleModules([
 const p=furnitureStore
 
 // Concealed foundation and a continuous level, open showroom floor.
-p.box('dark-concrete',26.28,.35,18.28,0,-.15,0)
+p.solid('dark-concrete',26.28,.35,18.28,0,-.15,0)
 p.landing('concrete',26,.055,18,0,.035,0)
 
 // Metadata and opaque geometry derive from the same catalogue entries.
@@ -95,7 +95,7 @@ for (const start of [-Z,-Z+span,-Z+2*span]) {
   for (const x of [-X,X])
     p.parts.push({...part('shed-gable','slate-metal',span,rise,.24,x,H,mid),yaw:-Math.PI/2})
   p.parts.push({...part('box','slate-metal',span/Math.cos(pitch)+.18,.22,26.5,
-    0,H+rise/2+.11,mid,-pitch),yaw:-Math.PI/2})
+    0,H+rise/2+.11,mid,-pitch),yaw:-Math.PI/2,blocksLight:true})
   // Glazing closes the upright edge of each roof tooth.
   p.panes.push(part('box','glass',26,rise,.045,0,H+rise/2,start))
   for (const y of [H+.08,H+rise-.06]) p.box('steel',26.2,.16,.17,0,y,start)

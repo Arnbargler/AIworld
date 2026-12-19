@@ -113,7 +113,7 @@ export function landscape(world) {
   const streetLamps = emitters(streetlight.parts)
   const fixtures = world.props.filter(p=>p.type==='streetlight')
     .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
-  const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel)
+  const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel,homes?.occluders)
   const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel,sky)
   let tiles, detail, load, stressDetail, activeCamera
   const human = explorer()
@@ -185,7 +185,10 @@ export function landscape(world) {
       lightFixtures.syncLights(offLights)
     },
     syncDoors(ids) {
-      if (homes?.sync(ids)) sun.shadow.needsUpdate = true
+      if (homes?.sync(ids)) {
+        sun.shadow.needsUpdate = true
+        lightFixtures.syncDoors(ids)
+      }
     },
     stress(count) {
       if (load) {

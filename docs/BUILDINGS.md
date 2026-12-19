@@ -50,7 +50,14 @@ const entry = assembleModules(placements, components)
 - Structural parts include column, beam, foundation and retainingWall. Site parts include sidewalk, pavement, curb, marking, chainLink, barrier and streetlight. Level slabs have their top at Y = 0. Markings have no flight collision.
 - Add `...furniture` from `furniture.js` to the same module library for furnishings. They carry walking bounds where applicable and share the building's opaque batch. See the [module options and placement examples](FURNITURE.md).
 - Ramp, balcony and awning start at Z = 0 and extend toward +Z. A ramp climbs to its specified height. Connect its assembly elevation to the site's walking logic. Balconies sit at the current floor height. See the upper floors in `apartments.js` for deck boundaries and railing collision.
-- The ceilingLight, streetlight and awning contribute light at night. Lamp positions follow the visible fixtures. A map-wide grid finds the fixtures near each shaded surface, so the lamps stay lit as players approach and leave.
+- The ceilingLight, streetlight and awning contribute light at night. Lamp positions follow the visible fixtures. A map-wide grid finds the fixtures near each shaded surface, so the lamps stay lit as players approach and leave. For direct lamp shadows,
+  `compilePlan` automatically marks opaque wall panels, window sills/headers and its
+  default slabs with `blocksLight:true`. Mark any custom opaque architectural box
+  (especially multistorey floor slabs) using `assembly().solid(...)` with the same
+  arguments as `box(...)`, or `blocksLight:true` on the part. These markers survive
+  assembly and height offsets. Do not mark whole window openings, bars or furniture
+  collision rectangles as solid: they are not opaque architectural walls. Solid
+  hinged doors derive a moving blocker from their existing shared hinge poses.
 - The factories list supported dimensions and finishes in their defaults. See `finishes.js` for named presets. Hex integers remain available for flat colours. Wall runs accept `finish` and `interior`. For exterior runs the inward face points toward the plan origin. Individual boxes can override one local face with `face: {normal:[0,-1,0],finish:'plaster'}`.
 - Brick joints, siding courses, boards and tiles use distance-filtered shader patterns in local metres. They add no geometry or per-finish draw calls.
 

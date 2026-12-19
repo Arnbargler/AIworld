@@ -29,6 +29,7 @@ export function compilePlan(plan) {
     box(colors.base,width+.28,.35,depth+.28,0,-.15,0)
     box(colors.floor,width,.055,depth,0,.035,0)
     box(plaster,width+.2,.14,depth+.2,0,height+.07,0)
+    for(const slab of parts) slab.blocksLight=true
   }
 
   function wall({axis,at,start,end,openings=[],exterior=false,finish,interior=plaster}) {
@@ -39,6 +40,7 @@ export function compilePlan(plan) {
     function panel(t,w,y,h,d,tint,lining=false) {
       const [x,z] = position(t)
       box(tint,alongX?w:d,h,alongX?d:w,x,y+h/2,z)
+      if (lining) parts.at(-1).blocksLight=true
       if (lining && exterior && at!==0) {
         const inward = -Math.sign(at)
         parts.at(-1).face = {normal:alongX?[0,0,inward]:[inward,0,0],finish:interior}
@@ -205,13 +207,13 @@ export function switchback({halfWidth,run,depth,rise,steps,color,rail}) {
   for (const side of [-1,1]) {
     for (let i=0;i<steps;i++) {
       const y = (side<0 ? i+1 : 2*steps-i)*riser
-      parts.push(part('box',color,halfWidth,.25,tread,side*halfWidth/2,y-.125,-(i+.5)*tread))
+      parts.push({...part('box',color,halfWidth,.25,tread,side*halfWidth/2,y-.125,-(i+.5)*tread),blocksLight:true})
     }
     const pitch = Math.atan2(rise/2,run)
     parts.push({...part('box',rail,run/Math.cos(pitch),.09,.09,
       side*(halfWidth-.22),1.05+(side<0 ? .25 : .75)*rise,-run/2,side*pitch),yaw:-Math.PI/2})
   }
-  parts.push(part('box',color,halfWidth*2,.2,depth-run,0,rise/2-.1,-(run+depth)/2))
+  parts.push({...part('box',color,halfWidth*2,.2,depth-run,0,rise/2-.1,-(run+depth)/2),blocksLight:true})
   function elevation(x,z) {
     const i = Math.min(steps-1,Math.floor(-z/tread))
     if (z<=-run) return rise/2
@@ -255,6 +257,7 @@ export function assembly() {
     return [(x-p.x)*p.c-(z-p.z)*p.s,(x-p.x)*p.s+(z-p.z)*p.c]
   }
   function box(...args) { parts.push(part('box',...args)) }
+  function solid(...args) { parts.push({...part('box',...args),blocksLight:true}) }
   function landing(...args) { parts.push({...part('box',...args),flight:'landing'}) }
   function paint(...args) { parts.push({...part('box',...args),flight:'paint'}) }
   function elevation(x,z,y) {
@@ -267,7 +270,7 @@ export function assembly() {
   function cameraBlocked(x,z,y,feet) {
     return placements.some(p=>p.module.cameraBlocked?.(...local(p,x,z),y,feet))
   }
-  return {parts,panes,walls,doors,interactions,add,box,landing,paint,elevation,cameraBlocked}
+  return {parts,panes,walls,doors,interactions,add,box,solid,landing,paint,elevation,cameraBlocked}
 }
 
 // Repeated stairs share the same tread sampling for any tower height.

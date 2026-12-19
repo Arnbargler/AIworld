@@ -104,10 +104,10 @@ hospital.parts.push(...atHeight(stairs.parts,lift).map(p=>
 // Flat floor slabs: only the actual tower has upper floors, and each
 // slab has an open stairwell. The ground wing's roof is not walkable.
 function slab(x0,x1,z0,z1,y,color='porcelain',thickness=.2) {
-  hospital.box(color,x1-x0,thickness,z1-z0,(x0+x1)/2,y-thickness/2,(z0+z1)/2)
+  hospital.solid(color,x1-x0,thickness,z1-z0,(x0+x1)/2,y-thickness/2,(z0+z1)/2)
   hospital.parts.at(-1).face={normal:[0,-1,0],finish:'plaster'}
 }
-hospital.box('dark-concrete',2*X+.3,.35,2*Z+.3,0,-.15,0)
+hospital.solid('dark-concrete',2*X+.3,.35,2*Z+.3,0,-.15,0)
 slab(-X,X,-Z,Z,lift)
 for (let level=1;level<hospitalLevels;level++) {
   const y=level*hospitalRise+lift

@@ -10,6 +10,7 @@ import { model } from '../models.js'
 import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
 import { apartmentModel, slab, apartmentDoors, apartmentUnits, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
 import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey } from '../../buildings.js'
+import { occluder,doorOccluder } from '../../light-occlusion.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
 
 // One shell, glazing and door batch per design. A door's instance index
@@ -84,6 +85,12 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
     shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
     glass.setMatrixAt(id,matrix)
+    for(const p of design.parts) if(p.blocksLight)
+      lighting.occluders.push(occluder(p,site,yaw,lift))
+    hinges.forEach((d,i)=>{
+      if(kindOf(d)==='door')
+        lighting.occluders.push(doorOccluder(d,site,yaw,lift,doorId(site,i),doorElevation(d)))
+    })
     lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,
       circuit:apartments?apartmentCircuit(site,lamp.circuitUnit):buildingCircuit(site),alwaysOn})))
   }
@@ -103,7 +110,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
-  const lighting = {level:lampLevel,fixtures:[],circuits:[]}
+  const lighting = {level:lampLevel,fixtures:[],circuits:[],occluders:[]}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
@@ -118,7 +125,7 @@ export function buildingScene(world,lampLevel) {
   }
   for (const update of updates) update(open)
   return {
-    root,fixtures:lighting.fixtures,
+    root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     syncLights(off) {
       for (const {sites,power,perSite=1,unitMask,units} of lighting.circuits) {
         let changed=false

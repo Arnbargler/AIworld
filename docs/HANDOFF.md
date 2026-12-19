@@ -51,6 +51,24 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Architectural lamp occlusion
+
+Direct fixture illumination now tests the segment from a shaded surface to the lamp
+against nearby oriented solid boxes. The wall compiler tags its real opaque panels,
+sills, headers and slabs; custom floor slabs and solid tower walls use the same
+metadata. Glass, open passages and bars do not create opaque blockers. Solid door
+blockers follow their synchronized hinge pose. A spatial hash narrows blocker lists
+per light and grid cell, and switched-off lamps skip the shader's visibility work.
+There are no added mesh batches, per-lamp shadow maps or server simulation changes.
+The effect is limited to direct lamp lighting; ambient light, sun/moon shadows and
+furniture/person shadowing are unchanged.
+
+All 141 Node tests pass, including rotated walls/openings, apartment floors, every
+building design, candidate-list completeness and moving door blocker updates. The
+injected lamp shader also compiled and rendered a blocked and unblocked pixel using
+Mesa software OpenGL ES 3. Full WebGL browser inspection and Thinker FPS comparison
+remain outstanding. Use F3 to compare the same scene before/after the change.
+
 ## Light circuits and seated interactions
 
 All six house designs, Pub and Burger World have one low-poly front-entry master

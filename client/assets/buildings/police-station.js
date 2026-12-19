@@ -61,7 +61,7 @@ for (const [a,b] of [[cellLeft,cellDoor.x],[cellDoor.x+cellDoor.width,X]]) {
   }
   p.walls.push({x:(a+b)/2,z:cellFront,hx:(b-a)/2,hz:.055})
 }
-p.box('steel',cellDoor.width,H-cellDoor.height,.12,cellDoor.x+cellDoor.width/2,
+p.solid('steel',cellDoor.width,H-cellDoor.height,.12,cellDoor.x+cellDoor.width/2,
   (H+cellDoor.height)/2,cellFront)
 p.doors.push(cellDoor)
 p.add(furniture.backlessBench(),8.23,-3.8,0,'holding-cell-bench')

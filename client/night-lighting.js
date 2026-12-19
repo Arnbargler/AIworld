@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { dayLight, celestialDirection } from './day-cycle.js'
+import { occlusionLists,packOccluder,shadowBias } from './light-occlusion.js'
 import { finish } from './assets/buildings/finishes.js'
 
 // Apply the same gradual fade to lit surfaces and to the fixtures themselves.
@@ -90,10 +91,40 @@ const lightingShader = `
   varying vec3 vLampWorldPosition;
   uniform float worldLampLevel;
   uniform ivec3 lightGridOrigin, lightGridSize;
-  uniform highp sampler2D lightCells, lightLists, lightFixtures;
+  uniform highp sampler2D lightCells, lightLists, lightFixtures, blockerLists, lightBlockers;
 
   ivec2 lightAddress(int index) {
     return ivec2(index % ${rowWidth}, index / ${rowWidth});
+  }
+
+  vec3 shadowRotate(vec3 v, vec4 q) {
+    return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+  }
+
+  bool shadowBlocked(vec3 point, vec3 lightPosition, float distanceToLamp, ivec2 blockers) {
+    float bias = ${shadowBias} / max(distanceToLamp, 0.001);
+    for (int j = 0; j < blockers.y; j++) {
+      int index = 3 * int(texelFetch(blockerLists, lightAddress(blockers.x + j), 0).r);
+      vec3 center = texelFetch(lightBlockers, lightAddress(index), 0).xyz;
+      vec3 halfSize = texelFetch(lightBlockers, lightAddress(index + 1), 0).xyz;
+      vec4 rotation = texelFetch(lightBlockers, lightAddress(index + 2), 0);
+      vec3 a = shadowRotate(point - center, rotation);
+      vec3 d = shadowRotate(lightPosition - point, rotation);
+      // Robust slabs, including rays parallel to a wall or floor.
+      bvec3 parallel = lessThan(abs(d), vec3(0.000001));
+      if (any(bvec3(parallel.x && abs(a.x) > halfSize.x,
+                    parallel.y && abs(a.y) > halfSize.y,
+                    parallel.z && abs(a.z) > halfSize.z))) continue;
+      vec3 reciprocal = mix(vec3(-1.0), vec3(1.0), greaterThanEqual(d,vec3(0.0))) / max(abs(d),vec3(0.000001));
+      vec3 t1 = (-halfSize - a) * reciprocal;
+      vec3 t2 = ( halfSize - a) * reciprocal;
+      vec3 lo = mix(min(t1,t2),vec3(-1.0e20),parallel);
+      vec3 hi = mix(max(t1,t2),vec3( 1.0e20),parallel);
+      float nearHit = max(bias,max(lo.x,max(lo.y,lo.z)));
+      float farHit = min(1.0-bias,min(hi.x,min(hi.y,hi.z)));
+      if (nearHit < farHit) return true;
+    }
+    return false;
   }
 
   vec3 worldLampIrradiance(vec3 point, vec3 viewNormal) {
@@ -106,7 +137,8 @@ const lightingShader = `
     vec3 normal = inverseTransformDirection(viewNormal, viewMatrix);
     vec3 sum = vec3(0.0);
     for (int i = 0; i < list.y; i++) {
-      int fixture = 3 * int(texelFetch(lightLists, lightAddress(list.x + i), 0).r);
+      ivec3 entry = ivec3(texelFetch(lightLists, lightAddress(list.x + i), 0).rgb);
+      int fixture = 3 * entry.x;
       vec4 positionRange = texelFetch(lightFixtures, lightAddress(fixture), 0);
       if (positionRange.w > 0.0 && worldLampLevel <= 0.002) continue;
       vec3 towardLight = positionRange.xyz - point;
@@ -120,6 +152,9 @@ const lightingShader = `
       vec4 aim = texelFetch(lightFixtures, lightAddress(fixture + 1), 0);
       vec4 light = texelFetch(lightFixtures, lightAddress(fixture + 2), 0);
       float cone = smoothstep(light.w, aim.w, dot(-direction, aim.xyz));
+      if (cone <= 0.0 || max(light.r,max(light.g,light.b)) <= 0.0) continue;
+      if (entry.z > 0 && shadowBlocked(point + normal * ${shadowBias}, positionRange.xyz,
+          sqrt(distanceSquared), entry.yz)) continue;
       float edge = 1.0 - relativeSquared * relativeSquared;
       float enabled = positionRange.w < 0.0 ? 1.0 : worldLampLevel;
       sum += light.rgb * enabled * (facing * cone * edge * edge / max(distanceSquared, 0.01));
@@ -128,19 +163,28 @@ const lightingShader = `
   }
 `
 
-export function nightLighting(fixtures,level) {
-  if (!fixtures.length) return {apply(){},syncLights(){},dispose(){}}
+export function nightLighting(fixtures,level,boxes=[]) {
+  if (!fixtures.length) return {apply(){},syncLights(){},syncDoors(){},dispose(){}}
 
   const {origin,size,cells} = lightGrid(fixtures)
   const entries = cells.reduce((count,list)=>count+list.length,0)
   const cellTable = dataTable(cells.length,2,T.RGFormat)
-  const listTable = dataTable(entries,1,T.RedFormat)
+  const listTable = dataTable(entries,4,T.RGBAFormat)
+  const occlusion=occlusionLists(fixtures,{origin,size,cells},boxes,lightCellWidth)
+  const blockerList = dataTable(occlusion.links.length,1,T.RedFormat)
+  const blockerTable = dataTable(3*boxes.length,4,T.RGBAFormat)
+  listTable.data.set(occlusion.entries)
+  blockerList.data.set(occlusion.links)
+  const doors=new Map()
+  boxes.forEach((box,i)=>{
+    packOccluder(blockerTable.data,i,box)
+    if(box.doorId!==undefined) doors.set(box.doorId,{box,i})
+  })
   const fixtureTable = dataTable(3*fixtures.length,4,T.RGBAFormat)
   let offset = 0
   cells.forEach((list,cell)=>{
     cellTable.data[2*cell] = offset
     cellTable.data[2*cell+1] = list.length
-    listTable.data.set(list,offset)
     offset += list.length
   })
   const color = new T.Color(), circuits=new Map()
@@ -162,7 +206,9 @@ export function nightLighting(fixtures,level) {
     lightGridSize:{value:size},
     lightCells:{value:cellTable.texture},
     lightLists:{value:listTable.texture},
-    lightFixtures:{value:fixtureTable.texture}
+    lightFixtures:{value:fixtureTable.texture},
+    blockerLists:{value:blockerList.texture},
+    lightBlockers:{value:blockerTable.texture}
   }
   const attached = new WeakSet()
   function applyMaterial(material) {
@@ -189,8 +235,20 @@ export function nightLighting(fixtures,level) {
       `)
     }
   }
-  let previouslyOff=new Set()
+  let previouslyOff=new Set(),previouslyOpen=new Set()
   return {
+    syncDoors(ids) {
+      const open=new Set(ids)
+      let changed=false
+      for(const id of new Set([...previouslyOpen,...open])) {
+        const entry=doors.get(id)
+        if(!entry || open.has(id)===previouslyOpen.has(id)) continue
+        packOccluder(blockerTable.data,entry.i,open.has(id)?entry.box.opened:entry.box)
+        changed=true
+      }
+      if(changed) blockerTable.texture.needsUpdate=true
+      previouslyOpen=open
+    },
     syncLights(off) {
       let changed=false
       for(const circuit of new Set([...previouslyOff,...off])) {
@@ -210,7 +268,7 @@ export function nightLighting(fixtures,level) {
       })
     },
     dispose() {
-      for (const {texture} of [cellTable,listTable,fixtureTable]) texture.dispose()
+      for (const {texture} of [cellTable,listTable,fixtureTable,blockerList,blockerTable]) texture.dispose()
     }
   }
 }

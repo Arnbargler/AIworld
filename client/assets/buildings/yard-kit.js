@@ -4,8 +4,9 @@ import { furniture } from './furniture.js'
 // Horizontal runs use the same increasing X/Z convention as plan walls.
 function run(target,{axis,at,start,end},bottom,top,depth) {
   const alongX = axis==='x', length = end-start, center = (start+end)/2
-  function beam(color,y,h,d,w=length,t=center) {
-    target.box(color,alongX?w:d,h,alongX?d:w,alongX?t:at,y,alongX?at:t)
+  function beam(color,y,h,d,w=length,t=center,solid=false) {
+    const draw=solid?target.solid:target.box
+    draw(color,alongX?w:d,h,alongX?d:w,alongX?t:at,y,alongX?at:t)
   }
   target.walls.push({x:alongX?center:at,z:alongX?at:center,
     hx:(alongX?length:depth)/2,hz:(alongX?depth:length)/2,bottom,top})
@@ -16,7 +17,7 @@ export function perimeter(line,height,colors) {
   const result = assembly()
   const {beam,length} = run(result,line,0,height,.54)
   const panels = Math.ceil(length/4)
-  beam(colors.siding,height/2,height,.44)
+  beam(colors.siding,height/2,height,.44,length,undefined,true)
   beam(colors.base,.4,.8,.5)
   beam(colors.trim,height-.25,.16,.48)
   beam(colors.frame,height,.18,.62)
@@ -78,13 +79,13 @@ export function checkpoint(colors,{stairAccess=false}={}) {
   for (const wall of result.walls) wall.top = 3.4
   // Only the exposed canopy projects beyond the stair tower above.
   if (stairAccess) {
-    for (const s of [-1,1]) result.box(colors.frame,.9,.24,4.25,s*2.87,3.39,-1.1)
-    result.box(colors.frame,6.65,.24,.4,0,3.39,-3.12)
-    result.box(colors.frame,6.65,.2,2.45,0,3.39,2.2)
+    for (const s of [-1,1]) result.solid(colors.frame,.9,.24,4.25,s*2.87,3.39,-1.1)
+    result.solid(colors.frame,6.65,.24,.4,0,3.39,-3.12)
+    result.solid(colors.frame,6.65,.2,2.45,0,3.39,2.2)
   }
   const canopy = stairAccess ? 2.45 : 6.85
   const z = (6.85-canopy)/2
-  result.box(colors.frame,6.65,.36,canopy,0,3.65,z)
+  result.solid(colors.frame,6.65,.36,canopy,0,3.65,z)
   result.box(colors.trim,6.68,.08,canopy+.03,0,3.65,z)
   result.add(furniture.windowCounter({finish:colors.frame,baseY:.775}),-1.6,3.24,0,'window-counter')
   result.box(colors.light,.38,.13,.17,1.2,2.95,3.22)
@@ -99,7 +100,7 @@ export function checkpoint(colors,{stairAccess=false}={}) {
 // so the yard below the projecting deck remains accessible.
 export function watchtower(colors,{withCheckpoint=false}={}) {
   const result = assembly()
-  const {box,add} = result
+  const {box,solid,add} = result
   const {base,frame,trim,light} = colors
   const rise = 3.5, flights = 3, top = flights*rise
   const stairs = stairStack({halfWidth:2.4,run:3,depth:5,rise,steps:10,
@@ -108,7 +109,8 @@ export function watchtower(colors,{withCheckpoint=false}={}) {
   const across = (at,start,end)=>({axis:'x',at,start,end})
   const along = (at,start,end)=>({axis:'z',at,start,end})
   function wall(line,bottom,height,color) {
-    run(result,line,bottom,bottom+height,.2).beam(color,bottom+height/2,height,.2)
+    const {beam,length}=run(result,line,bottom,bottom+height,.2)
+    beam(color,bottom+height/2,height,.2,length,undefined,true)
   }
   const start = withCheckpoint ? rise : 0
   if (withCheckpoint) add(checkpoint(colors,{stairAccess:true}),0,3,0,'checkpoint')
@@ -132,17 +134,17 @@ export function watchtower(colors,{withCheckpoint=false}={}) {
   }
   for (let i=0;i<flights;i++) {
     if (withCheckpoint && !i) continue
-    box(colors.floor,4.8,.2,4,0,i*rise-.1,2)
+    solid(colors.floor,4.8,.2,4,0,i*rise-.1,2)
     box(frame,5,.2,.3,0,i*rise+3.25,4)
     if (i) box(0x20363c,2.1,.54,.12,0,i*rise+1.6,4.1)
     result.parts.push(...ceilingFixture(0,2,i*rise+3.08,.8,frame,light))
   }
 
   // Upper slab wraps the stair opening on all four sides.
-  box(base,9,.3,5.5,0,top-.15,2.75)
-  box(base,9,.3,1.5,0,top-.15,-5.75)
+  solid(base,9,.3,5.5,0,top-.15,2.75)
+  solid(base,9,.3,1.5,0,top-.15,-5.75)
   for (const s of [-1,1]) {
-    box(base,2.1,.3,5,s*3.45,top-.15,-2.5)
+    solid(base,2.1,.3,5,s*3.45,top-.15,-2.5)
     add(railing(along(s*4.4,-6.4,5.4),top,frame))
     add(railing(along(s*2.4,-5,0),top,trim))
     const z = s*5.9-.5
@@ -159,7 +161,7 @@ export function watchtower(colors,{withCheckpoint=false}={}) {
   add(railing(across(-5,-2.4,2.4),top,trim))
   add(railing(across(0,-2.4,0),top,trim))
   add(railing(along(0,-3,0),top,trim))
-  box(frame,9.55,.35,12.7,0,top+3.3,-.5)
+  solid(frame,9.55,.35,12.7,0,top+3.3,-.5)
   box(colors.accent,9.61,.19,12.76,0,top+3.33,-.5)
   box(frame,.12,2.5,.12,-3,top+4.65,-4)
   box('warning-light',.23,.27,.23,-3,top+5.93,-4)

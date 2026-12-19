@@ -181,9 +181,10 @@ matching its home to `residenceId` and then execute `turnOff` or `turnOn` throug
 same action interface. The shared unit definitions in `apartments.js` drive the unit
 numbers, signage and population assignments. Circuit index zero means always-powered
 common space; indices 1–10 select the corresponding unit for fixtures and glazing.
-Keep those mappings aligned if changing the floor plan. The existing approximate
-lighting grid has no wall occlusion, so nearby fixtures and ambient light can still
-illuminate a switched-off room.
+Keep those mappings aligned if changing the floor plan. The light grid tests
+architectural blockers (including opaque doors in their current pose) before adding
+direct lamp light, so closed-off units are isolated from neighboring fixtures. Ambient
+light and light through genuine openings can still illuminate a switched-off room.
 
 Objects are derived on demand from the same world/site definitions and modules. The interaction catalogue does not duplicate objects in the island JSON. The working
 switch adds three box parts per circuit; snapshots carry only off-circuit IDs,

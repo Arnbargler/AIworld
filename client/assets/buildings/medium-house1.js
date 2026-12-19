@@ -72,20 +72,20 @@ house.parts.push(...atHeight(upper.parts,deckY),...atHeight(flight.parts,floorLi
 house.panes.push(...atHeight(upper.panes,deckY))
 house.doors.push(...upper.doors.map(d=>({...d,floorY:deckY})))
 house.interactions.push(...placeInteractions(upper.interactions,{y:deckY,prefix:'upper'}))
-house.box(base.colors.base,width+.28,.35,depth+.28,0,-.15,0)
-house.box(base.colors.floor,width,.055,depth,0,.035,0)
-house.box(base.colors.plaster,width,.13,depth,0,deckY+height+.055,0)
+house.solid(base.colors.base,width+.28,.35,depth+.28,0,-.15,0)
+house.solid(base.colors.floor,width,.055,depth,0,.035,0)
+house.solid(base.colors.plaster,width,.13,depth,0,deckY+height+.055,0)
 
 // Fit the upstairs slab around the stair opening.
 function floor(x0,x1,z0,z1) {
-  house.box('oak',x1-x0,.18,z1-z0,(x0+x1)/2,deckY-.09,(z0+z1)/2)
+  house.solid('oak',x1-x0,.18,z1-z0,(x0+x1)/2,deckY-.09,(z0+z1)/2)
   house.parts.at(-1).face = {normal:[0,-1,0],finish:'plaster'}
 }
 floor(-X,-stair.halfWidth,-Z,Z)
 floor(stair.halfWidth,X,-Z,Z)
 floor(-stair.halfWidth,stair.halfWidth,-Z,stairBack)
 floor(-stair.halfWidth,stair.halfWidth,stairFront,Z)
-house.box('plaster',.16,deckY+height,stair.run,0,(deckY+height)/2,stairFront-stair.run/2)
+house.solid('plaster',.16,deckY+height,stair.run,0,(deckY+height)/2,stairFront-stair.run/2)
 house.paint('porcelain',2.72,.014,1.97,wing,.0695,-2.845)
 house.paint('sandstone',2.72,.014,2.47,wing,.0695,-.44)
 for (const z of [-Z,Z]) house.box('cedar',width+.12,.16,.22,0,deckY+.14,z)
