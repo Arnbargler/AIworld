@@ -4,15 +4,17 @@ import { lampViewFade } from '../../night-lighting.js'
 
 // Metre-scaled detail is evaluated once per fragment across an entire
 // instanced batch. Filter the joints out when they get smaller than pixels.
-export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false,alwaysOn=false) {
+export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false,alwaysOn=false,unitCircuits=false) {
   const material = new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
-  material.customProgramCacheKey=()=> 'building-surface/'+(switched?'switchable':alwaysOn?'always-on':'automatic')
+  material.customProgramCacheKey=()=> 'building-surface/'+(unitCircuits?'unit-circuits':switched?'switchable':alwaysOn?'always-on':'automatic')
   material.onBeforeCompile = shader=>{
     shader.uniforms.lampLevel = lampLevel
     shader.uniforms.windowGlow = {value:glazed ? .65 : 0}
     shader.vertexShader = 'attribute vec3 surface; varying vec3 vSurface;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vSurface = surface;')
-    if (switched) shader.vertexShader = 'attribute float circuitPower; varying float vCircuitPower;\n'+shader.vertexShader
+    if (unitCircuits) shader.vertexShader = 'attribute float circuitMask; attribute float circuitUnit; varying float vCircuitPower;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vCircuitPower = circuitUnit < 0.5 ? 1.0 : mod(floor(circuitMask / exp2(circuitUnit - 1.0)), 2.0);')
+    else if (switched) shader.vertexShader = 'attribute float circuitPower; varying float vCircuitPower;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vCircuitPower = circuitPower;')
     shader.fragmentShader = `
       varying vec3 vSurface;

@@ -2,10 +2,26 @@ import { components } from './components.js'
 import { part } from '../shapes.js'
 import { assembleModules, compilePlan, atHeight, doorParts, stairStack } from './kit.js'
 import { placeInteractions } from './interaction-kit.js'
+import { lightSwitch } from './light-switch.js'
 
 const colors = {siding:'red-brick',base:'brown-brick',plaster:'plaster',trim:0xf4e6cb,
   frame:'steel',wood:'cedar',floor:'oak'}
 export const slab = .065, levels = 5, rise = 3.5, halfWidth = 10, halfDepth = 8, core = 2
+// Unit index 1..10 is also the per-vertex circuit selector. Zero is common
+// space, which is always powered. Numbers match the existing door signage
+// and population residence assignments.
+export const apartmentUnits=Object.freeze(Array.from({length:levels*2},(_,i)=>Object.freeze({
+  index:i+1,level:Math.floor(i/2),side:i%2===0?-1:1,number:(Math.floor(i/2)+1)*100+i%2+1
+})))
+export function apartmentUnitIndex(level,x) {return level*2+(x<0?1:2)}
+export function apartmentCircuit(site,index) {
+  const unit=apartmentUnits[index-1]
+  return unit?'apartments1/'+site.id+'/unit-'+unit.number:null
+}
+export function apartmentResidenceId(site,index) {
+  const unit=apartmentUnits[index-1]
+  return unit?'apartments1:'+site.id+':'+unit.number:null
+}
 const run = 5, steps = 10
 export const stairs = stairStack({halfWidth:core,run,depth:halfDepth,rise,steps,
   color:0xa39e96,rail:colors.wood},levels-1)
@@ -59,9 +75,25 @@ export const floors = Array.from({length:levels},(_,i)=>{
       {name:'foundation',options:{width:20.4,depth:16.4}}
     ])
   ],components)
-  floor.parts.push(...fixtures.parts)
+  // Assign the existing three private fixtures per unit, and leave the
+  // lobby fixture and entrance canopy on the permanently powered circuit.
+  floor.parts.push(...fixtures.parts.map(p=>Math.abs(p.position[0])>core
+    ? {...p,circuitUnit:apartmentUnitIndex(i,p.position[0])}:p))
+  floor.panes=floor.panes.map(p=>{
+    const [x,,z]=p.position
+    const privateUnit=Math.abs(x)>(z>4.5?5:core)
+    return privateUnit?{...p,circuitUnit:apartmentUnitIndex(i,x)}:p
+  })
   floor.walls.push(...fixtures.walls)
-  floor.interactions=fixtures.interactions
+  floor.interactions=[...fixtures.interactions]
+  for(const unit of apartmentUnits.filter(u=>u.level===i)) {
+    // Entry partition is 16 cm thick. Mount the switch on the inside,
+    // outside the door swing, next to the outer jamb of the unit's door.
+    const sw=assembleModules([{name:'lightSwitch',id:'unit-'+unit.number,x:unit.side*4.75,z:4.5-.08}],
+      {lightSwitch})
+    floor.parts.push(...sw.parts.map(p=>({...p,circuitUnit:unit.index})))
+    floor.interactions.push(...sw.interactions.map(o=>({...o,circuitUnit:unit.index,unit:unit.number})))
+  }
   return floor
 })
 export const apartmentInteractions=floors.flatMap((floor,level)=>
@@ -99,7 +131,7 @@ export function apartmentModel() {
     panes.push(...atHeight(floor.panes,y))
     // The floor slab doubles as the ceiling below. Leave the stair void open.
     for (const s of [-1,1]) {
-      sign(parts,(i+1)*100+(s<0?1:2),s*3.5,y+2.94,4.62)
+      sign(parts,apartmentUnits[apartmentUnitIndex(i,s)-1].number,s*3.5,y+2.94,4.62)
       box(colors.floor,8,.2,16,s*6,y-.1,0)
       parts.at(-1).face = {normal:[0,-1,0],finish:colors.plaster}
       box('porcelain',3.3,.015,4.8,s*3.7,y+.0075,-5.5)

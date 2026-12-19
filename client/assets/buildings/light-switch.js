@@ -2,10 +2,11 @@ import { assembly } from './kit.js'
 import { interactionObject } from './interaction-kit.js'
 
 // All locations are just inside the front door, on a solid section of wall.
-// One circuit per building (including the whole apartment block).
+// One circuit per single-family house or restaurant. Apartment switches
+// are authored per unit in apartments.js.
 const placements=Object.freeze({
   house:[1.02,4],house2:[-.85,3.5],house3:[-1.3,4],house4:[-.95,4],
-  mediumHouse1:[1.23,3.9],bungalow:[1.28,6],apartments1:[1.23,8],
+  mediumHouse1:[1.23,3.9],bungalow:[1.28,6],
   pub:[1.05,4],burgerWorld:[1.35,6]
 })
 export const switchedBuildingTypes=Object.freeze(Object.keys(placements))

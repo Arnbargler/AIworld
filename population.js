@@ -1,4 +1,4 @@
-import { levels } from './client/assets/buildings/apartments.js'
+import { apartmentUnits } from './client/assets/buildings/apartments.js'
 
 const work = {
   burgerWorld:[{role:'Counter worker',capacity:1}],
@@ -23,8 +23,7 @@ export function populationFor(world) {
       const village = site.village??null
       sites.set(building,site)
       if (capacity) {
-        const units = type==='apartments1' ? Array.from({length:levels*2},(_,i)=>
-          (Math.floor(i/2)+1)*100+i%2+1) : [null]
+        const units = type==='apartments1' ? apartmentUnits.map(unit=>unit.number) : [null]
         for (const unit of units) residences.push({
           id:unit===null ? building : building+':'+unit,building,village,unit,capacity
         })

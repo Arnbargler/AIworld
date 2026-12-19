@@ -2,7 +2,7 @@ import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
 import { prison, prisonLift } from './assets/buildings/prison.js'
-import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
+import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
 import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
@@ -236,7 +236,10 @@ export function siteInteractions(site) {
   const model=design?.model??(type==='prison'?prison:type==='apartments1'?null:bungalow)
   const doors=model?.doors??apartmentDoors
   const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
-  const objects=[...placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift}),
+  const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
+    .map(o=>type==='apartments1' && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
+      residenceId:apartmentResidenceId(site,o.circuitUnit)}:o)
+  const objects=[...installed,
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
   const siteId=type+'/'+site.id

@@ -8,7 +8,7 @@ import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
 import { model } from '../models.js'
 import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
-import { apartmentModel, slab, apartmentDoors, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
+import { apartmentModel, slab, apartmentDoors, apartmentUnits, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
 import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey } from '../../buildings.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
 
@@ -16,10 +16,10 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), alwaysOn=['hospital','policeStation'].includes(type)
-  function batch(label,parts,count=sites.length,switched=false) {
+  const sw=buildingSwitch(type), apartments=type==='apartments1', alwaysOn=['apartments1','hospital','policeStation'].includes(type)
+  function batch(label,parts,count=sites.length,switched=false,unitCircuits=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn)
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits)
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label
@@ -27,9 +27,16 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     root.add(mesh)
     return mesh
   }
-  const shell = batch(name,sw?[...design.parts,...sw.parts]:design.parts,sites.length,!!sw)
-  const glass = batch('windows',design.panes,sites.length,!!sw)
-  if (sw) {
+  const shell = batch(name,sw?[...design.parts,...sw.parts]:design.parts,sites.length,!!sw||apartments,apartments)
+  const glass = batch('windows',design.panes,sites.length,!!sw||apartments,apartments)
+  if (apartments) {
+    // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
+    // glazing in their existing single instanced batches.
+    const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(2**apartmentUnits.length-1),1)
+    shell.geometry.setAttribute('circuitMask',power)
+    glass.geometry.setAttribute('circuitMask',power)
+    lighting.circuits.push({sites,power,unitMask:true})
+  } else if (sw) {
     const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(1),1)
     shell.geometry.setAttribute('circuitPower',power)
     glass.geometry.setAttribute('circuitPower',power)
@@ -56,11 +63,15 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
       const {width:w,height:h} = first
       const pane = batch('patio-glass',[part('box','glass',w-.14,h-.22,.02,w/2,h/2,0)],count)
       pane.material.dispose()
-      pane.material = glass.material
-      if (sw) {
+      // Apartment glazing has per-vertex unit selectors; the moving patio
+      // pane has one unit per instance instead, so use the ordinary variant.
+      pane.material = apartments ? buildingMaterial(lighting.level,true,true,true) : glass.material
+      if(apartments) Object.assign(pane.material,{transparent:true,opacity:.28,depthWrite:false})
+      if (sw || apartments) {
         const power=new T.InstancedBufferAttribute(new Float32Array(count).fill(1),1)
         pane.geometry.setAttribute('circuitPower',power)
-        lighting.circuits.push({sites,power,perSite:list.length})
+        lighting.circuits.push({sites,power,perSite:list.length,
+          ...(apartments?{units:list.map(d=>apartmentUnitIndex(d.level,d.x))}:{})})
       }
       pane.castShadow = false
       pane.instanceMatrix = mesh.instanceMatrix
@@ -73,7 +84,8 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
     shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
     glass.setMatrixAt(id,matrix)
-    lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,circuit:buildingCircuit(site),alwaysOn})))
+    lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,
+      circuit:apartments?apartmentCircuit(site,lamp.circuitUnit):buildingCircuit(site),alwaysOn})))
   }
   return open=>{
     for (const {mesh,poses,pane} of fixtures) {
@@ -108,11 +120,12 @@ export function buildingScene(world,lampLevel) {
   return {
     root,fixtures:lighting.fixtures,
     syncLights(off) {
-      for (const {sites,power,perSite=1} of lighting.circuits) {
+      for (const {sites,power,perSite=1,unitMask,units} of lighting.circuits) {
         let changed=false
         for (const site of sites) {
-          const value=off.has(buildingCircuit(site))?0:1
           for (let i=0;i<perSite;i++) {
+            const value=unitMask?apartmentUnits.reduce((mask,u)=>mask+(off.has(apartmentCircuit(site,u.index))?0:2**(u.index-1)),0)
+              :off.has(units?apartmentCircuit(site,units[i]):buildingCircuit(site))?0:1
             const index=site.id*perSite+i
             if (power.getX(index)!==value) {power.setX(index,value);changed=true}
           }

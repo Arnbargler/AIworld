@@ -41,7 +41,8 @@ function primitive(shape, variant) {
 export function model(type,variant,parts=catalogue[type].parts) {
   const positions = [], colors = []
   const surface = parts.some(p=>typeof p.color==='string' || p.face) ? [] : null
-  for (const {shape,color,scale,position,tilt,yaw=0,face} of parts) {
+  const circuitUnits=parts.some(p=>p.circuitUnit!==undefined)?[]:null
+  for (const {shape,color,scale,position,tilt,yaw=0,face,circuitUnit=0} of parts) {
     const geometry = primitive(shape,variant)
     geometry.scale(...scale).rotateZ(tilt).rotateY(yaw).translate(...position)
     const points = geometry.attributes.position
@@ -61,6 +62,7 @@ export function model(type,variant,parts=catalogue[type].parts) {
       positions.push(points.getX(j),points.getY(j),points.getZ(j))
       const {tint,style} = face && n.fromBufferAttribute(normal,j).dot(direction)>.99 ? override : primary
       colors.push(tint.r,tint.g,tint.b)
+      if(circuitUnits) circuitUnits.push(circuitUnit)
       if (surface) {
         // Project the dominant face onto local metres before instancing.
         const x = points.getX(j), y = points.getY(j), z = points.getZ(j)
@@ -74,6 +76,7 @@ export function model(type,variant,parts=catalogue[type].parts) {
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   if (surface) geometry.setAttribute('surface',new T.Float32BufferAttribute(surface,3))
+  if(circuitUnits) geometry.setAttribute('circuitUnit',new T.Float32BufferAttribute(circuitUnits,1))
   return geometry
 }
 

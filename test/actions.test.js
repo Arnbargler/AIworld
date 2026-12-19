@@ -24,8 +24,8 @@ const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
 }
 const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
 
-test('one reachable master switch for every residence and restaurant, no switches for public safety buildings',()=>{
-  assert.equal(switchedBuildingTypes.length,9)
+test('one reachable master switch for every house and restaurant, no switches for public safety buildings',()=>{
+  assert.equal(switchedBuildingTypes.length,8)
   for(const type of switchedBuildingTypes) {
     const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
     const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')
@@ -41,6 +41,8 @@ test('one reachable master switch for every residence and restaurant, no switche
     const outside={...p,x:ax+(ax-p.x),z:az+(az-p.z)}
     assert.equal(nearbyInteraction(world,outside,object.id,'toggle'),undefined)
   }
+  assert.equal(buildingSwitch('apartments1'),null)
+  assert.equal(buildingCircuit(site('apartments1')),null)
   for(const type of ['hospital','policeStation','prison','school','furnitureStore']) {
     assert.equal(buildingCircuit(site(type)),null)
     assert.equal(switchAt(site(type)),undefined)
@@ -138,16 +140,16 @@ test('light state updates only the matching instance emissive attributes and fix
   assert.match(shader.fragmentShader,/vCircuitPower/)
   const data=shader.uniforms.lightFixtures.value.image.data
   const original=data.slice()
-  scene.syncLights(new Set(['house/0','apartments1/0']))
-  lighting.syncLights(new Set(['house/0','apartments1/0']))
+  scene.syncLights(new Set(['house/0','apartments1/0/unit-301']))
+  lighting.syncLights(new Set(['house/0','apartments1/0/unit-301']))
   assert.deepEqual([...power.array],[0,1])
   for(const mesh of scene.root.children.filter(m=>m.name==='patio-glass')) {
     assert.ok(mesh.material.transparent)
-    assert.ok(mesh.geometry.attributes.circuitPower.array.every(v=>v===0))
+    assert.equal([...mesh.geometry.attributes.circuitPower.array].filter(v=>v===0).length,1)
   }
   scene.fixtures.forEach((lamp,i)=>{
     const rgb=data.slice(i*12+8,i*12+11)
-    if(['house/0','apartments1/0'].includes(lamp.circuit)) assert.deepEqual([...rgb],[0,0,0])
+    if(['house/0','apartments1/0/unit-301'].includes(lamp.circuit)) assert.deepEqual([...rgb],[0,0,0])
     else assert.deepEqual(rgb,original.slice(i*12+8,i*12+11))
     if(['hospital','policeStation'].includes(lamp.site.type)) {
       assert.ok(lamp.alwaysOn)

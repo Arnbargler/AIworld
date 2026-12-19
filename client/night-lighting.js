@@ -28,7 +28,8 @@ export function emitters(parts) {
     const lip = Math.abs(direction.y)*part.scale[1]+Math.abs(direction.z)*part.scale[2]+Math.abs(direction.x)*part.scale[0]
     direction.applyAxisAngle(vertical,part.yaw??0)
     position.addScaledVector(direction,lip/2+.035)
-    lamps.push({position,direction,kind,color:coating.color,...profiles[kind]})
+    lamps.push({position,direction,kind,color:coating.color,...profiles[kind],
+      ...(part.circuitUnit!==undefined?{circuitUnit:part.circuitUnit}:{})})
   }
   return lamps
 }

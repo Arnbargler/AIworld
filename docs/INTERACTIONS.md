@@ -8,7 +8,7 @@ still future work.
 All 24 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
 through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
-Unfurnished residences expose their doors and new master switch without adding furniture.
+Unfurnished residences expose their doors and light switches without adding furniture.
 
 ## Object and slot format
 
@@ -164,15 +164,29 @@ continuous sit/stand transition. Other models using the same rig can consume the
 when NPC simulation is added.
 
 One front-entry master switch controls all lamps, signs and window glow on each house
-(including Medium Houses and whole apartment blocks), Pub and Burger World. Switchable
-fixtures stay on by default, including daytime; window glow still fades with dusk. Hospital
-and police fixtures remain powered at all times. School, furniture store, prison and
-street lighting retain their previous automatic dusk behavior. No schedules or automatic
+(including Medium Houses), Pub and Burger World. Apartments 1 instead has ten independent
+unit switches, two per floor, mounted inside their respective entry doors. Each controls
+its living-room, kitchen and bathroom fixtures as well as its window and patio-door glow.
+Shared lobby, stairwell and entrance lighting remains on; the former building-wide
+switch is removed. Switchable fixtures start on, including daytime; window glow still
+fades with dusk. Hospital and police fixtures remain powered at all times. School,
+furniture store, prison and street lighting retain their previous automatic dusk behavior. No schedules or automatic
 closing/sleep routines are implemented yet. The first player to act does not gain ownership
 or special permissions; those rules belong to a future simulation.
 
+Apartment switch objects carry `unit` (101–502) and `residenceId` (for example,
+`apartments1:3:201`), which matches the existing population residence ID. The circuit
+is `apartments1/3/unit-201` for this example. A future NPC can find its switch by
+matching its home to `residenceId` and then execute `turnOff` or `turnOn` through the
+same action interface. The shared unit definitions in `apartments.js` drive the unit
+numbers, signage and population assignments. Circuit index zero means always-powered
+common space; indices 1–10 select the corresponding unit for fixtures and glazing.
+Keep those mappings aligned if changing the floor plan. The existing approximate
+lighting grid has no wall occlusion, so nearby fixtures and ambient light can still
+illuminate a switched-off room.
+
 Objects are derived on demand from the same world/site definitions and modules. The interaction catalogue does not duplicate objects in the island JSON. The working
-switch adds three box parts per switched building; snapshots carry only off-circuit IDs,
+switch adds three box parts per circuit; snapshots carry only off-circuit IDs,
 active seats and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so a future
 unified executor can use existing door state instead of creating parallel door state.
 
@@ -183,6 +197,8 @@ resize and mount options, arbitrary site yaw, explicit identity, duplicate IDs, 
 building types, clear approach endpoints, ward floor elevation, apartment door IDs and a
 custom future switch. Action tests also cover all switch placements, aim selection of
 existing seats, live session state, reservation/exit, fixture-table isolation and shared rig
-pointing. The browser asset smoke test covers the new module imports. When
+pointing. Apartment-specific tests exercise ten private circuits, rotated approaches,
+residence IDs, multiple buildings, common-area lighting and the per-unit render attributes.
+The browser asset smoke test covers the new module imports. When
 adding objects to a layout, test the actual placed building and inspect it in a browser;
 endpoint tests cannot validate a future animation or NPC route.

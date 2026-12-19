@@ -51,14 +51,17 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
-## Master switches and seated interactions
+## Light circuits and seated interactions
 
-All six house designs, apartment blocks, Pub and Burger World have one low-poly front-entry
-master switch. Its three boxes and semantic slot share the same authored placement. Each
-building's lights and window glow use independent circuit state; hospital and police lights
-remain powered, other unswitched lights retain automatic dusk behavior. The instanced shell
-and glazing use a per-instance power attribute and the existing emitter texture receives
-only changed fixture colours. The shared day/night lighting and original F-key doors
+All six house designs, Pub and Burger World have one low-poly front-entry master
+switch. Apartments 1 has a private switch inside each of its ten unit entrances; its
+old lobby master switch is gone. Each switch powers the unit's three fixtures and
+window/patio glow. All shared lobby, stairwell and entrance lighting stays powered.
+The switches expose the matching existing population residence IDs for future NPC
+routines. Hospital and police lights also remain powered; other unswitched lights
+retain automatic dusk behavior. The instanced apartment shell and glazing use a
+ten-bit power mask and per-vertex unit selector, preserving the existing draw batches.
+The existing emitter texture receives only changed fixture colours. The shared day/night lighting and original F-key doors
 remain intact. In first-person pointer lock, aim at a nearby switch or seat and left-click.
 The session validates aim, range, approach and occupancy, synchronizes circuit/seat/gesture
 state, and supports click or movement to stand. The common human rig points its left arm and
