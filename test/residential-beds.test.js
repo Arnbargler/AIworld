@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { generate } from '../world.js'
+import { model } from '../client/assets/models.js'
+import { furniture } from '../client/assets/buildings/furniture.js'
+import { homeBeds,homeBedModule,homeBedBlocked } from '../client/assets/buildings/residential-beds.js'
+import { buildingScene } from '../client/assets/buildings/render.js'
+import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
+import { bungalow,bungalowPlan } from '../client/assets/buildings/bungalow.js'
+import { siteInteractions,siteBlocked,localPoint,doorId,walkingHeight } from '../client/buildings.js'
+import { gridRoute } from '../navigation.js'
+
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} != ${b}`)
+const types=['house','house2','house3','house4','mediumHouse1','bungalow']
+const keys=['houses','houses2','houses3','houses4','mediumHouses1','bungalows']
+
+test('three double beds share a footprint, customizable bedding and two independent sleep slots',()=>{
+  for(const [i,height,triangles] of [[1,1.1,132],[2,.95,84],[3,1.18,156]]) {
+    const name='domesticDoubleBed'+i,bed=furniture[name]()
+    const g=model(name,0,bed.parts)
+    g.computeBoundingBox()
+    assert.equal(g.attributes.position.count/3,triangles)
+    assert.deepEqual(bed.walls,[{x:0,z:0,hx:.825,hz:1.05}])
+    const {min,max}=g.boundingBox
+    for(const [actual,expected] of [[min.x,-.825],[max.x,.825],[min.y,0],[max.y,height],[min.z,-1.05],[max.z,1.05]]) close(actual,expected)
+    const slots=bed.interactions[0].slots
+    assert.equal(slots.length,2)
+    assert.notEqual(slots[0].id,slots[1].id)
+    assert.ok(slots[0].anchor[0]<0&&slots[1].anchor[0]>0)
+    for(const s of slots) {
+      assert.deepEqual(s.actions,['lieDown','sleep','getUp'])
+      assert.equal(s.pose,'lying')
+    }
+    const recolored=furniture[name]({finish:0x123456,width:3.3})
+    close(recolored.walls[0].hx,1.65)
+    close(recolored.interactions[0].slots[0].anchor[0],slots[0].anchor[0]*2)
+    assert.ok(recolored.parts.some(p=>p.color===0x123456))
+  }
+})
+
+test('each residential design has two accessible sleeping positions and clear room approaches',()=>{
+  for(const type of types) {
+    const site={type,id:0,x:0,y:0,z:0,turn:0}
+    const design=lowRiseDesigns[type]
+    const beds=homeBeds(site),plan=design?.plan??bungalowPlan
+    const objects=siteInteractions(site).filter(o=>o.model.startsWith('domestic'))
+    assert.equal(objects.length,beds.length,type)
+    assert.equal(objects.flatMap(o=>o.slots).length,2,type)
+    for(const bed of beds) {
+      assert.ok(homeBedBlocked(site,bed.x,bed.z,bed.level,.3))
+      if(bed.level===1) assert.ok(!homeBedBlocked(site,bed.x,bed.z,0,.3))
+      const walls=design?.storeys?.walls[bed.level]??(design?.model??bungalow).walls
+      for(const w of walls) assert.ok(Math.abs(bed.x-w.x)>=bed.width/2+w.hx||
+        Math.abs(bed.z-w.z)>=1.05+w.hz,type+' overlaps wall')
+      const open=new Set((design?.model??bungalow).doors.map((_,i)=>doorId(site,i)))
+      const check=([x,z])=>siteBlocked(site,x,z,bed.y,open,.3)?null:walkingHeight(site,x,z,bed.y)
+      const start=bed.level===1?[-2.76,1.7]:[0,2]
+      const object=objects.find(o=>o.id.endsWith('/'+bed.id))
+      for(const slot of object.slots) {
+        assert.ok(slot.approaches.some(([x,,z])=>gridRoute(start,[x,z],{
+          bounds:[-plan.width/2,-plan.depth/2,plan.width/2,plan.depth/2],spacing:.15,check,straight:true
+        })),type+'/'+bed.id+'/'+slot.id)
+      }
+    }
+  }
+})
+
+test('seeded home furniture varies independently by site, with matching rendered positions and capacity',()=>{
+  const options={spacing:4,...Object.fromEntries(keys.map(key=>[key,4])),apartments1:1,population:100}
+  const world=generate('Meadow',options),repeat=generate('Meadow',options)
+  const records=keys.flatMap(key=>world[key].map(site=>({site,beds:homeBeds(site)})))
+  for(const key of keys) assert.deepEqual(world[key].map(s=>s.beds),repeat[key].map(s=>s.beds))
+  assert.ok(world.apartments.every(s=>s.beds===undefined))
+  assert.equal(new Set(records.flatMap(r=>r.beds.map(b=>b.model))).size,7)
+  assert.ok(new Set(records.flatMap(r=>r.beds.map(b=>b.finish))).size>=5)
+  const scene=buildingScene(world)
+  const meshes=scene.root.children.filter(m=>m.name.startsWith('home-bed/'))
+  assert.equal(meshes.reduce((sum,m)=>sum+m.count,0),records.reduce((sum,r)=>sum+r.beds.length,0))
+  const matrix=new T.Matrix4()
+  for(const {site,beds} of records) {
+    const type=site.type??'bungalow'
+    const home=world.population.residences.find(r=>r.building===type+':'+site.id)
+    assert.equal(home.capacity,2)
+    for(const bed of beds) {
+      const mesh=meshes.find(m=>m.name==='home-bed/'+bed.model+'/'+bed.finish)
+      assert.ok(mesh?.isInstancedMesh)
+      assert.ok(homeBedModule(bed).parts.some(p=>p.color===bed.finish))
+      const points=Array.from({length:mesh.count},(_,i)=>{
+        mesh.getMatrixAt(i,matrix)
+        const p=new T.Vector3().setFromMatrixPosition(matrix)
+        const local=localPoint(site,p.x,p.z)
+        return Math.hypot(local.x-bed.x,p.y-site.y-bed.y,local.z-bed.z)
+      })
+      assert.ok(points.some(d=>d<1e-4),site.address+'/'+bed.id)
+      const object=siteInteractions(site).find(o=>o.id===type+'/'+site.id+'/'+bed.id)
+      assert.equal(object.model,bed.model)
+      assert.ok(object.slots.every(s=>s.approaches.length))
+    }
+  }
+})

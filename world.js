@@ -2,6 +2,7 @@ import { assignAddresses } from './addresses.js'
 import { populationFor } from './population.js'
 import { randomStream } from './random.js'
 import { previewLineup } from './npc-roster.js'
+import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
@@ -31,6 +32,10 @@ export function generate(seed,options) {
   }
   const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
   const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores]
+  for (const site of buildings) {
+    const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
+    if (beds.length) site.beds=beds
+  }
   const dirtPaths = connectStandaloneBuildings(buildings,villages,heights,levels)
   const onPath = pathClearance(dirtPaths)
   const biomes = habitats(heights,levels,b,c)
@@ -103,7 +108,7 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:46, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
+  const world = {version:47, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   assignAddresses(world)
   world.population = populationFor(world)

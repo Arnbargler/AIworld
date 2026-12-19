@@ -5,6 +5,7 @@ import { prison, prisonLift } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
+import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked } from './assets/buildings/residential-beds.js'
 import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
 
 const cos = [1,0,-1,0], sin = [0,1,0,-1]
@@ -141,6 +142,7 @@ export function siteBlocked(site,x,z,y,open,radius=.3) {
       feet<3.4 && prison.doors.some((d,i)=>doorHit(x,z,open?.has(doorId(site,i)),radius,d))
   }
   const design = lowRiseDesigns[site.type]
+  if (homeBedBlocked(site,x,z,design?.storeys?.levelAt(y)??0,radius)) return true
   if (design) {
     const storeys = design.storeys
     const walls = storeys ? storeys.walls[storeys.levelAt(y)] : design.model.walls
@@ -205,7 +207,7 @@ function hitsBuilding(site,x,y,z,openDoors) {
   const q = localPoint(site,x,z)
   const design = flightDesign(site)
   const height = y-site.y-design.lift
-  if (design.blocks(q.x,height,q.z)) return true
+  if (design.blocks(q.x,height,q.z) || homeBedFlightBlocked(site,q.x,y-site.y,q.z)) return true
   return design.doors.some((door,i)=>{
     if (!door.slide) return false
     const shift = openDoors?.has(doorId(site,i)) ? door.slide : 0
@@ -239,7 +241,7 @@ export function siteInteractions(site) {
   const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
     .map(o=>type==='apartments1' && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
       residenceId:apartmentResidenceId(site,o.circuitUnit)}:o)
-  const objects=[...installed,
+  const objects=[...installed,...homeBedInteractions(site),
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
   const siteId=type+'/'+site.id

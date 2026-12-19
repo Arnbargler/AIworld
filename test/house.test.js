@@ -38,7 +38,7 @@ test('walk through a shared front door into the main room, bedroom, bathroom and
   const id = island.join(), p = island.members.get(id).p
   const b = island.world.houses[0]
   const scene = buildingScene(island.world)
-  assert.equal(scene.root.children.length,3)
+  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,3)
   const move = (key,steps)=>{
     for (let i=0;i<steps;i++) {
       if (i%24===0) island.command(id,{revision:1,type:'input',keys:[key],pitch:0,yaw:0})
@@ -82,7 +82,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
   const scene = buildingScene(world)
   assert.equal(scene.root.getObjectByName('house1').count,1)
   assert.equal(scene.root.getObjectByName('house2').count,1)
-  assert.equal(scene.root.children.length,6)
+  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,6)
   assert.ok(blocksAircraft(world,second.x,second.y+2,second.z))
   assert.ok(!blocksAircraft(world,second.x,second.y+5,second.z))
   const {entryX,front} = houseSites.house2

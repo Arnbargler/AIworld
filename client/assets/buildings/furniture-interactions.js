@@ -11,6 +11,9 @@ const rest=(id,x,y,z,face,approaches)=>slot(id,sit,'seated',[x,y,z],face,approac
 const stand=(anchor,approaches,actions=use)=>slot('use',actions,'standing',anchor,minus,approaches)
 const bedSlot=(height,w,d,actions=lie)=>slot('bed',actions,'lying',[0,height,0],minus,
   [edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(-w/2,-d*.27,-1,0),edge(w/2,-d*.27,1,0)])
+const doubleBedSlots=(height,w=1.65,d=2.1)=>[-1,1].map((n,i)=>
+  slot('bed-'+(i+1),lie,'lying',[n*w*.24,height,0],minus,
+    [edge(n*w/2,0,n,0),edge(n*w/2,-d*.27,n,0),edge(n*w*.24,d/2,0,1)]))
 const chairSlot=(w,h,d)=>rest('seat',0,h,0,minus,
   [edge(0,-d/2,0,-1),edge(-w/2,0,-1,0),edge(w/2,0,1,0)])
 const benchSlots=(w,h,d,face)=>[-1,1].map((n,i)=>rest('seat-'+(i+1),n*w*.25,h,0,face,
@@ -40,6 +43,9 @@ const definitions={
   domesticBed2:[bedSlot(.525,1.05,2.1)],
   domesticBed3:[bedSlot(.655,1.05,2.1)],
   domesticBed4:[bedSlot(.675,1.05,2.1)],
+  domesticDoubleBed1:doubleBedSlots(.675),
+  domesticDoubleBed2:doubleBedSlots(.525),
+  domesticDoubleBed3:doubleBedSlots(.675),
   medicalCart:[stand([0,1.33,.014],[edge(0,.33,0,1),edge(0,.33,0,1,.7)],power)],
   diningBooth:[-1,1].flatMap(x=>[-1,1].map(z=>rest(
     'seat-'+(x<0?'left':'right')+'-'+(z<0?'rear':'front'),x*1.02,.51,z*.35,[-x,0,0],

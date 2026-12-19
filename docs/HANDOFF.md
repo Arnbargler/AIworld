@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v46 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v47 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -50,6 +50,22 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+
+## Residential beds (v47)
+
+Added Domestic Double Bed 1–3 (traditional timber, modern platform, padded
+divan) with a shared 1.65 × 2.10 m footprint and two independent sleeping slots.
+The showroom displays all 27 catalogue items and retains 21 compact expansion
+bays. All four small-house designs receive two single beds; both medium-house
+designs receive one double. The Medium House 2 capacity is now two, not four.
+Generated bed styles and eight cover colours vary independently by site seed.
+Stable bed IDs, floor-specific walking collision, aircraft bounds and bed
+interaction geometry share the room layouts in
+`client/assets/buildings/residential-beds.js`. Beds are grouped into shared
+instanced render batches, separate from the building shell/doors.
+Apartments, NPC sleeping, animation and per-resident bed assignment remain
+future work. See [Furniture](FURNITURE.md) for authoring and queries.
+Live Colossus rendering and frame-rate checks remain outstanding.
 
 ## Independent population and appearance catalogue (v46)
 

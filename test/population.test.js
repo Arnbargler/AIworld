@@ -13,11 +13,11 @@ test('residence capacity is per home or individual apartment unit',()=>{
   const {residences,jobs,npcs} = world.population
   assert.equal(residences.find(h=>h.building==='house:0').capacity,2)
   assert.equal(residences.find(h=>h.building==='house2:0').capacity,2)
-  assert.equal(residences.find(h=>h.building==='bungalow:0').capacity,4)
+  assert.equal(residences.find(h=>h.building==='bungalow:0').capacity,2)
   const apartments = residences.filter(h=>h.building==='apartments1:0')
   assert.deepEqual(apartments.map(h=>h.unit),[101,102,201,202,301,302,401,402,501,502])
   assert.ok(apartments.every(h=>h.capacity===1))
-  assert.equal(npcs.filter(n=>n.home).length,18)
+  assert.equal(npcs.filter(n=>n.home).length,16)
   assert.equal(jobs.find(j=>j.role==='Guard').capacity,4)
   assert.equal(jobs.find(j=>j.role==='Teacher').capacity,2)
   assert.equal(jobs.find(j=>j.role==='Student').capacity,10)

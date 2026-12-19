@@ -1,6 +1,6 @@
 # Building furniture
 
-Import `furniture` from `client/assets/buildings/furniture.js`. Each factory accepts an `options` object and returns a building module for `assembleModules()` or `assembly.add()`. The renderer bakes furniture into the building's existing opaque instance batch.
+Import `furniture` from `client/assets/buildings/furniture.js`. Each factory accepts an `options` object and returns a building module for `assembleModules()` or `assembly.add()`. The renderer bakes authored furniture into the building's existing opaque instance batch. Generated residential beds use separate shared instanced batches by model and finish.
 
 ## Interaction metadata
 
@@ -25,6 +25,9 @@ All factories accept `width`, `height` and `depth` in metres along local X, Y an
 | `domesticBed2` | 1.05 × 0.98 × 2.10 | Upholstered platform; `finish` `0x8eaa93`, `frame` `0x93908c`, `base` `0xe1d8bf`, `mattress` ivory, `pillow` plaster |
 | `domesticBed3` | 1.05 × 1.12 × 2.10 | Metal frame; `finish` `0x903b49`, `frame` and `base` `0x343638`, `mattress` ivory, `pillow` plaster |
 | `domesticBed4` | 1.05 × 1.02 × 2.10 | Divan with decorative drawers; `finish` `0x4e628a`, `frame` `0xf6f3eb`, `base` `0xe6e0d5`, `mattress` ivory, `pillow` plaster |
+| `domesticDoubleBed1` | 1.65 × 1.10 × 2.10 | Traditional timber frame; `finish` `0x91b5d7`, `frame` oak, `base` oak, `mattress` ivory, `pillow` plaster |
+| `domesticDoubleBed2` | 1.65 × 0.95 × 2.10 | Modern platform; `finish` `0x8eaa93`, `frame` cedar, `base` slate-metal, `mattress` ivory, `pillow` plaster |
+| `domesticDoubleBed3` | 1.65 × 1.18 × 2.10 | Padded divan; `finish` `0x4e628a`, `frame` `0x776e7a`, `base` `0xc4b9b0`, `mattress` ivory, `pillow` plaster |
 | `medicalCart` | 0.74 × 1.51 × 0.66 | `finish` zinc, `top` blue-siding, `drawers` ivory, `frame` steel, `screen` `0x61b6aa` |
 | `diningBooth` | 2.59 × 1.05 × 1.45 | `finish` red-siding (seats), `frame` steel, `top` ivory |
 | `serviceCounter` | 3.00 × 1.11 × 0.85 | `finish` red-siding, `top` slate-metal, `trim` zinc |
@@ -44,7 +47,7 @@ Mounted fittings also accept `baseY`, the height of their base above the module'
 
 ## Domestic beds
 
-Domestic Bed 1–4 are interchangeable single beds with the same centered 1.05 × 2.10 m walking footprint and the headboard at local −Z. Their default models use 120, 108, 180 and 120 triangles respectively. The divan's two drawer fronts face local +X and are decorative only. The original hospital `bed` and `examBed` are unchanged. Domestic beds are available as modules; existing building plans and generator placement are unchanged.
+Domestic Bed 1–4 are interchangeable single beds with the same centered 1.05 × 2.10 m walking footprint and the headboard at local −Z. Their default models use 120, 108, 180 and 120 triangles respectively. The divan's two drawer fronts face local +X and are decorative only. The original hospital `bed` and `examBed` are unchanged. Domestic Double Bed 1–3 share a 1.65 × 2.10 m footprint, with two pillows and two distinct lying slots. The three meshes use 132, 84 and 156 triangles. Both single and double beds are available as reusable modules.
 
 For example, to place a traditional bed against a bedroom wall with a green cover:
 
@@ -52,7 +55,9 @@ For example, to place a traditional bed against a bedroom wall with a green cove
 {name:'domesticBed1', x:-2, z:-3, turn:1, options:{finish:0x8eaa93}}
 ```
 
-All four accept the same dimensions and finish option names, so a layout can choose a different design without moving the bed.
+All seven accept the same dimension and finish option names. The styles within each size can be exchanged without moving the bed.
+
+Generated small houses contain two independent single beds, and medium houses contain one double bed. `residential-beds.js` defines the room-local locations, floor elevation, common walking footprint and stable placement IDs. Each generated site carries a `beds` array of seeded model IDs and cover finishes; matching render batches, walking collision and interaction slots use the same layout. Inspect a site's beds with `homeBeds(site)` or query the installed sleeping slots through `siteInteractions(site)`. Both medium types have capacity two. Apartment furniture, individual bed assignments, sleeping behavior and bed animations are not implemented by this change.
 
 ## Furniture showroom
 

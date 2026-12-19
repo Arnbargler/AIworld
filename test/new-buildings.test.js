@@ -43,7 +43,7 @@ test('all three designs have level pads, clear entrances and synchronized doors 
     assert.ok(site)
     const scene = buildingScene(w)
     assert.equal(scene.root.getObjectByName(label).count,1)
-    assert.equal(scene.root.children.length,3)
+    assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,3)
     assert.ok(scene.fixtures.some(f=>f.site===site && f.kind==='room'))
     const {plan} = lowRiseDesigns[type]
     for (const x of [-plan.width/2,plan.width/2]) for (const z of [-plan.depth/2,plan.depth/2]) {

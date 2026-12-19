@@ -3,6 +3,7 @@ import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
 import { buildingMaterial } from './surface.js'
+import { homeBeds,homeBedModule } from './residential-beds.js'
 import { buildingSwitch, buildingCircuit } from './light-switch.js'
 import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
@@ -108,6 +109,29 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   }
 }
 
+// Generated furnishings are separate instanced batches, so bed choices
+// need not duplicate the shared building shells or change door indices.
+function addResidentialBeds(root,world,lampLevel) {
+  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows]
+    .flatMap(list=>list??[])
+  const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
+    ({bed})=>bed.model+'/'+bed.finish)
+  const matrix=new T.Matrix4()
+  for(const [key,items] of batches) {
+    const geometry=model('home-bed',0,homeBedModule(items[0].bed).parts)
+    const mesh=new T.InstancedMesh(geometry,buildingMaterial(lampLevel),items.length)
+    mesh.name='home-bed/'+key
+    mesh.castShadow=mesh.receiveShadow=true
+    for(const [i,{site,bed}] of items.entries()) {
+      const yaw=site.yaw??(site.turn??0)*Math.PI/2
+      const c=Math.cos(yaw),s=Math.sin(yaw)
+      mesh.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(
+        site.x+c*bed.x+s*bed.z,site.y+bed.y,site.z+c*bed.z-s*bed.x))
+    }
+    root.add(mesh)
+  }
+}
+
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
   const lighting = {level:lampLevel,fixtures:[],circuits:[],occluders:[]}
@@ -123,6 +147,7 @@ export function buildingScene(world,lampLevel) {
     const {model,door} = lowRiseDesigns[type]
     updates.push(addDesign(root,sites,label,model,model.doors,{door},lighting))
   }
+  addResidentialBeds(root,world,lampLevel)
   for (const update of updates) update(open)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,

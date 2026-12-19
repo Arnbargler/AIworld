@@ -175,6 +175,49 @@ const domesticBed4 = domesticBed(1.02,0xf6f3eb,0xe6e0d5,0x4e628a,(out,spec)=>{
   domesticBedding(out,spec,.42)
 })
 
+// Double beds share a 1.65 × 2.10 m footprint and two pillows.
+function domesticDoubleBed(height,frame,base,finish,build) {
+  return sized(1.65,height,2.1,{frame,base,mattress:'ivory',finish,pillow:'plaster'},(out,spec)=>{
+    build(out,spec)
+    footprint(out,1.65,2.1)
+  })
+}
+function doubleBedding(out,{mattress,finish,pillow},bottom) {
+  out.box(mattress,1.55,.18,1.85,0,bottom+.09,0)
+  out.box(finish,1.56,.075,1.34,0,bottom+.2175,.235)
+  for (const x of [-.39,.39]) out.box(pillow,.67,.115,.39,x,bottom+.2375,-.69)
+}
+// Traditional solid timber panels with square posts.
+const domesticDoubleBed1 = domesticDoubleBed(1.1,'oak','oak',0x91b5d7,(out,spec)=>{
+  const {frame,base}=spec
+  for (const x of [-.775,.775]) for (const z of [-1,1]) {
+    const h=z<0?1.1:.57
+    out.box(frame,.1,h,.1,x,h/2,z)
+  }
+  out.box(frame,1.45,.47,.09,0,.815,-1)
+  out.box(frame,1.45,.30,.09,0,.38,1)
+  out.box(base,1.55,.15,1.9,0,.345,0)
+  doubleBedding(out,spec,.42)
+})
+// Low modern platform with a floating timber base.
+const domesticDoubleBed2 = domesticDoubleBed(.95,'cedar','slate-metal',0x8eaa93,(out,spec)=>{
+  const {frame,base}=spec
+  out.box(base,1.32,.12,1.76,0,.06,0)
+  out.box(frame,1.65,.15,2.1,0,.195,0)
+  out.box(frame,1.65,.68,.12,0,.61,-.99)
+  doubleBedding(out,spec,.27)
+})
+// Upholstered divan with a segmented padded headboard and small feet.
+const domesticDoubleBed3 = domesticDoubleBed(1.18,0x776e7a,0xc4b9b0,0x4e628a,(out,spec)=>{
+  const {frame,base}=spec
+  for (const x of [-.68,.68]) for (const z of [-.88,.88])
+    out.box('steel',.12,.09,.12,x,.045,z)
+  out.box(base,1.6,.33,2.1,0,.255,0)
+  out.box(base,1.65,.76,.12,0,.8,-.99)
+  for (const x of [-.54,0,.54]) out.box(frame,.51,.65,.055,x,.825,-.91)
+  doubleBedding(out,spec,.42)
+})
+
 const medicalCart = sized(.74,1.51,.66,{finish:'zinc',top:'blue-siding',drawers:'ivory',frame:'steel',screen:0x61b6aa},
   (out,{finish,top,drawers,frame,screen})=>{
     out.box(finish,.72,.77,.62,0,.49,0)
@@ -252,7 +295,8 @@ const windowCounter = sized(2.42,.13,1.03,{finish:'steel'},(out,{finish})=>{
 
 const models = {
   desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,
-  domesticBed1,domesticBed2,domesticBed3,domesticBed4,medicalCart,
+  domesticBed1,domesticBed2,domesticBed3,domesticBed4,
+  domesticDoubleBed1,domesticDoubleBed2,domesticDoubleBed3,medicalCart,
   diningBooth,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
   refrigerator,chalkboard,windowCounter
 }

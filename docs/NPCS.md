@@ -6,7 +6,7 @@ home/job assignments, preferences and individual appearances live in
 `world.population.npcs`; the 20 human avatar models are just reusable mesh templates.
 The requested population is not limited by housing: residents without a free home
 slot have `home:null`. Jobs still require an assigned home in the matching district.
-Generate reports the human count and housing shortfall.
+Generate reports the human count and housing shortfall. Each small house has two single beds; each medium house has one double bed and capacity two. Apartment units retain their existing capacity of one pending physical furniture placement. Bed ownership and sleeping behavior are deferred.
 
 The server publishes a bounded preview `world.spawnNpcs` drawn from the existing
 roster: at most 40 humans plus the two animals, in two rows on the spawn pad.

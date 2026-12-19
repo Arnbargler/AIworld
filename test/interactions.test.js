@@ -13,8 +13,8 @@ const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actua
 const vec=(actual,expected)=>actual.forEach((v,i)=>close(v,expected[i]))
 const site=(type,id=0,options={})=>({type,id,x:0,y:0,z:0,turn:0,...options})
 
-test('all 24 catalogue models publish independent serializable action slots',()=>{
-  assert.equal(Object.keys(furniture).length,24)
+test('all 27 catalogue models publish independent serializable action slots',()=>{
+  assert.equal(Object.keys(furniture).length,27)
   for (const [name,make] of Object.entries(furniture)) {
     const [object]=make().interactions
     assert.equal(object.model,name)
@@ -78,7 +78,7 @@ test('explicit placement namespaces survive relocation and assembly ordering; du
 
 test('all existing building models expose unique interaction IDs and collision-clear approach points',()=>{
   const types=[...Object.keys(lowRiseDesigns),'bungalow','apartments1','prison']
-  const counts={pub:4,burgerWorld:15,school:24,furnitureStore:24,policeStation:10,hospital:18,prison:1}
+  const counts={house:2,house2:2,house3:2,house4:2,mediumHouse1:1,bungalow:1,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:18,prison:1}
   const world={}
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})
@@ -110,7 +110,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   }
   const all=[...worldInteractions(world)]
   assert.equal(new Set(all.map(o=>o.id)).size,all.length)
-  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,192)
+  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,218)
 })
 
 test('ward furniture and apartment doors keep separate storey elevations',()=>{
