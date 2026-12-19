@@ -8,7 +8,7 @@ export const hospitalRise = 3.4, hospitalLevels = 4
 const lift = .0625, X = 11.75, Z = 8
 const towerLeft = 0, towerRight = X, towerFront = 4.5
 const coreX = 6, coreHalf = 1.8, stairFront = 0, stairDepth = 6.2, run = 4
-const stairBack = stairFront-stairDepth
+const stairBack = stairFront-stairDepth, wardFront = .65
 const colors = {siding:'ivory',trim:'ivory',frame:'steel',wood:'blue-siding',
   base:'buff-brick',floor:'porcelain',plaster:'plaster'}
 const window = (center,width)=>({kind:'window',center,width})
@@ -19,8 +19,10 @@ const along = (at,start,end,openings=[],exterior=false,finish)=>
   ({axis:'z',at,start,end,openings,exterior,finish})
 const light = (x,z)=>({x,z,height:hospitalRise-.13,width:1.5,light:'cool-light'})
 
-const stairWalls = [
-  along(coreX-coreHalf,-Z,stairFront),along(coreX+coreHalf,-Z,stairFront),
+// Extend the upper side walls all the way to the ward fronts so the
+// rooms cannot be seen or entered around the stairwell corners.
+const stairWalls = (sideEnd=stairFront)=>[
+  along(coreX-coreHalf,-Z,sideEnd),along(coreX+coreHalf,-Z,sideEnd),
   across(stairBack,coreX-coreHalf,coreX+coreHalf),
   along(coreX,-run,stairFront)
 ]
@@ -36,7 +38,7 @@ export const hospitalPlan = {
     across(-3,-X,-4),across(2,-X,-4),
     // Separate side entrance into the treatment area.
     along(X,-Z,Z,[window(-5.3,2.5),window(-.8,2.5),door(5)],true,'buff-brick'),
-    ...stairWalls,
+    ...stairWalls(),
     // No descending staircase at ground level.
     across(stairFront,coreX,coreX+coreHalf)
   ],
@@ -54,9 +56,9 @@ function wardPlan(level) {
       across(-Z,towerLeft,towerRight,[window(2.1,2.4),window(6,2.1),window(9.8,2.4)],true),
       along(towerLeft,-Z,towerFront,[window(-5,2.5),window(-1,2.5),window(2.7,2.1)],true),
       along(towerRight,-Z,towerFront,[window(-5,2.5),window(-1,2.5),window(2.7,2.1)],true),
-      ...stairWalls,
-      across(.65,towerLeft,coreX-coreHalf,[door(2.1)]),
-      across(.65,coreX+coreHalf,towerRight,[door(9.85)]),
+      ...stairWalls(wardFront),
+      across(wardFront,towerLeft,coreX-coreHalf,[door(2.1)]),
+      across(wardFront,coreX+coreHalf,towerRight,[door(9.85)]),
       // No ascending staircase above the final floor.
       ...(level===hospitalLevels-1 ? [across(stairFront,coreX-coreHalf,coreX)] : [])
     ],
@@ -76,6 +78,21 @@ function bed(exam=false) {
   out.box('plaster',w*.72,.11,.43,0,.795,-d*.32)
   if (!exam) out.box('steel',w,1,.09,0,.5,-d/2)
   out.walls.push({x:0,z:0,hx:w/2,hz:d/2})
+  return out
+}
+// Compact bedside crash cart/terminal: cabinet, drawer fronts, casters
+// and a small monitor. Keep it in the shared opaque building batch.
+function medicalCart() {
+  const out = assembly()
+  out.box('zinc',.72,.77,.62,0,.49,0)
+  out.box('blue-siding',.74,.09,.64,0,.92,0)
+  for (const y of [.28,.52,.75]) out.box('ivory',.61,.19,.035,0,y,.315)
+  for (const x of [-.24,.24]) for (const z of [-.19,.19])
+    out.box('steel',.12,.13,.12,x,.065,z)
+  out.box('steel',.12,.2,.12,0,1.06,-.08)
+  out.box('steel',.55,.36,.13,0,1.33,-.08)
+  out.box(0x61b6aa,.47,.27,.025,0,1.33,0)
+  out.walls.push({x:0,z:0,hx:.37,hz:.33})
   return out
 }
 function bench() {
@@ -102,8 +119,9 @@ const ground = assembleModules([
 const floors = [ground]
 for (let level=1;level<hospitalLevels;level++) {
   floors.push(assembleModules([{name:'shell'},
-    ...[1.05,10.7].flatMap(x=>[-5.6,-2.25].map(z=>({name:'bed',x,z})))
-  ],{shell:compilePlan(wardPlan(level)),bed:bed()}))
+    ...[1.05,10.7].map(x=>({name:'bed',x,z:-4.8})),
+    ...[3.15,8.8].map(x=>({name:'cart',x,z:-5.7}))
+  ],{shell:compilePlan(wardPlan(level)),bed:bed(),cart:medicalCart()}))
 }
 const stairs = stairStack({halfWidth:coreHalf,run,depth:stairDepth,rise:hospitalRise,steps:10,
   color:'concrete',rail:'steel'},hospitalLevels-1)

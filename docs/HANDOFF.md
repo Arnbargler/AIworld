@@ -28,7 +28,7 @@ Keep world data deterministic and JSON-serializable. Terrain collision must samp
 
 ## Generate categories
 
-Generator v42 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+Generator v43 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
 
 | Category | Designs | Default Urban | Default Rural |
 | --- | --- | ---: | ---: |
@@ -49,9 +49,9 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
-## Hospital (v42)
+## Hospital (v43)
 
-The hospital has a 23.5 × 16 m single-storey clinic and a four-storey rear-right patient tower. Reception, two examination rooms, and a side emergency entrance with a treatment bed share the ground level. The upper three floors each contain two two-bed wards and a central switchback stairwell. It has separate geometric HOSPITAL and EMERGENCY lettering, plus a high emissive blue H. Its job metadata offers two Doctor and four Nurse slots. Hospital is an independent Urban/Rural category (0–5 per slider, default zero); it uses existing instanced building batches, shared doors, lights, terrain grading and aircraft collision. The complete model uses 19,236 triangles (including glazing and ten moving leaves) in three instance batches. All 104 Node tests pass, including climbing and descending all tower floors, opening the side emergency door, and job assignment. Browser verification and target GPU performance checks are still outstanding.
+The hospital has a 23.5 × 16 m single-storey clinic and a four-storey rear-right patient tower. Reception, two examination rooms, and a side emergency entrance with a treatment bed share the ground level. The upper three floors each contain two private single-bed wards with medical carts and a central switchback stairwell whose side walls meet the ward fronts. It has separate geometric HOSPITAL and EMERGENCY lettering, plus a high emissive blue H. Its job metadata offers one Doctor, two Nurse, one Receptionist and six Patient slots; patients and students are assigned only after ordinary jobs. Hospital is an independent Urban/Rural category (0–5 per slider, default zero); it uses existing instanced building batches, shared doors, lights, terrain grading and aircraft collision. The complete model uses 19,668 triangles (including glazing and ten moving leaves) in three instance batches. All 106 Node tests pass, including climbing and descending all tower floors, opening the side emergency door, ward privacy and furniture collision, and job assignment priority. Assignments are metadata; NPC travel and routines are not implemented yet. Browser verification and target GPU performance checks are still outstanding.
 
 ## New building content (v41)
 

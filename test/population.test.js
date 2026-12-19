@@ -99,3 +99,17 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
   assert.ok(Math.abs(player.x-site.x-4.8)<.4)
   assert.ok(Math.abs(player.y-site.y-.0625)<1e-6)
 })
+
+test('patients and students are assigned only after ordinary jobs in the same village',()=>{
+  const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,smallVillages:1,
+    smallHouses:6,schools:1,hospitals:1})
+  const countRoles=({jobs,npcs})=>{
+    const roles=new Map(jobs.map(j=>[j.id,j.role]))
+    return Object.fromEntries([...Map.groupBy(npcs.filter(n=>n.job),n=>roles.get(n.job.id))]
+      .map(([role,people])=>[role,people.length]))
+  }
+  const people=w.spawnNpcs.filter(n=>n.species==='human')
+  const staff={Teacher:2,Doctor:1,Nurse:2,Receptionist:1}
+  assert.deepEqual(countRoles(populationFor({...w,spawnNpcs:people.slice(0,6)})),staff)
+  assert.deepEqual(countRoles(w.population),{...staff,Student:3,Patient:3})
+})

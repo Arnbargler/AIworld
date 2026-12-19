@@ -14,7 +14,7 @@ const localWorld=(site,x,z)=>{
   return [site.x+x*Math.cos(a)+z*Math.sin(a),site.z-x*Math.sin(a)+z*Math.cos(a)]
 }
 
-test('hospital has a separate configurable category, level lots, a lit high H and doctor/nurse jobs',()=>{
+test('hospital has a separate configurable category, level lots, a lit high H and staff/patient jobs',()=>{
   assert.equal(settings().hospitals,0)
   assert.throws(()=>settings({hospitals:6}),RangeError)
   assert.deepEqual(buildingCategories.hospitals.models,['hospitals'])
@@ -42,7 +42,7 @@ test('hospital has a separate configurable category, level lots, a lit high H an
     assert.ok(siteBlocked(site,11.75,5,0))
     assert.ok(!siteBlocked(site,11.75,5,0,new Set([doorId(site,3)])))
     assert.deepEqual(w.population.jobs.filter(j=>j.building==='hospital:0').map(j=>[j.role,j.capacity]),
-      [['Doctor',2],['Nurse',4]])
+      [['Doctor',1],['Nurse',2],['Receptionist',1],['Patient',6]])
   }
 
   const w=generate('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:6,hospitals:1,hospitalsPerVillage:true,hospitalsRural:1})
@@ -54,8 +54,8 @@ test('hospital has a separate configurable category, level lots, a lit high H an
     const q=localPoint(urban,p.x,p.z)
     return Math.abs(q.x-entryX)<.001 && Math.abs(q.z-p.length/2-doorZ)<.001
   }))
-  assert.equal(w.population.jobs.filter(j=>j.building==='hospital:'+urban.id).length,2)
-  assert.equal(w.population.npcs.filter(n=>n.job?.id.startsWith('hospital:'+urban.id+':')).length,6)
+  assert.equal(w.population.jobs.filter(j=>j.building==='hospital:'+urban.id).length,4)
+  assert.equal(w.population.npcs.filter(n=>n.job?.id.startsWith('hospital:'+urban.id+':')).length,10)
 })
 
 test('hospital door opens for guests, all ward levels are reachable, and stairs descend safely',()=>{
@@ -126,4 +126,24 @@ test('hospital door opens for guests, all ward levels are reachable, and stairs 
   assert.ok(siteBlocked(site,6.9,0,.0625))
   assert.ok(siteBlocked(site,5.1,0,.0625+3*hospitalRise))
   assert.equal(walkingHeight(site,-8,0,.0625+3*hospitalRise),.0625)
+})
+
+test('upper patient rooms have closed stairwell junctions, one bed and one medical cart each',()=>{
+  const site = {type:'hospital',id:0}
+  const covers = (p,x,y,z)=>p.shape==='box' && p.scale[1]===hospitalRise &&
+    [x,y,z].every((v,i)=>Math.abs(v-p.position[i])<p.scale[i]/2)
+  for (let level=1;level<hospitalLevels;level++) {
+    const y=.0625+level*hospitalRise
+    for (const x of [4.2,7.8]) for (const z of [.1,.3,.6]) {
+      assert.ok(siteBlocked(site,x,z,y,new Set(),0),'wall gap at '+[x,y,z])
+      assert.ok(hospital.parts.some(p=>covers(p,x,y+1.5,z)),'mesh gap at '+[x,y,z])
+    }
+    const pieces = hospital.parts.filter(p=>p.position[1]>y && p.position[1]<y+hospitalRise)
+    assert.equal(pieces.filter(p=>p.color==='ivory' && p.scale[0]===1.12 &&
+      p.scale[1]===.15 && p.scale[2]===2.22).length,2)
+    assert.equal(pieces.filter(p=>p.color===0x61b6aa).length,2)
+    for (const x of [1.05,10.7]) assert.ok(siteBlocked(site,x,-4.8,y))
+    for (const x of [3.15,8.8]) assert.ok(siteBlocked(site,x,-5.7,y))
+    for (const x of [2.1,9.7]) assert.ok(!siteBlocked(site,x,-4.8,y))
+  }
 })

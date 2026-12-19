@@ -5,7 +5,8 @@ const work = {
   pub:[{role:'Bartender',capacity:2}],
   prison:[{role:'Guard',capacity:4}],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
-  hospital:[{role:'Doctor',capacity:2},{role:'Nurse',capacity:4}]
+  hospital:[{role:'Doctor',capacity:1},{role:'Nurse',capacity:2},
+    {role:'Receptionist',capacity:1},{role:'Patient',capacity:6}]
 }
 
 export function populationFor(world) {
@@ -63,8 +64,8 @@ export function populationFor(world) {
 
   function assign(roles) {
     const limit = Math.max(0,...roles.map(job=>job.capacity))
-    // Fill one slot at each workplace before the second. Students are
-    // handled in a separate pass after all ordinary jobs.
+    // Fill one slot at each workplace before the second. Patients and
+    // students share a second pass after all ordinary jobs.
     for (let slot=0;slot<limit;slot++) for (const job of roles) {
       if (slot>=job.capacity) continue
       const workSite = sites.get(job.building)
@@ -81,7 +82,8 @@ export function populationFor(world) {
       if (closest) closest.job = {id:job.id,slot}
     }
   }
-  assign(jobs.filter(job=>job.role!=='Student'))
-  assign(jobs.filter(job=>job.role==='Student'))
+  const activity = job=>job.role==='Student' || job.role==='Patient'
+  assign(jobs.filter(job=>!activity(job)))
+  assign(jobs.filter(activity))
   return {residences,jobs,npcs}
 }

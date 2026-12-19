@@ -179,10 +179,12 @@ export function generationMenu(send) {
       let people = ''
       if (population?.npcs.length) {
         const studentIds = new Set(population.jobs.filter(job=>job.role==='Student').map(job=>job.id))
+        const patientIds = new Set(population.jobs.filter(job=>job.role==='Patient').map(job=>job.id))
         const housed = population.npcs.filter(npc=>npc.home).length
         const students = population.npcs.filter(npc=>studentIds.has(npc.job?.id)).length
-        const employed = population.npcs.filter(npc=>npc.job).length-students
-        people = ' NPCs · '+housed+' housed · '+employed+' employed · '+students+' students.'
+        const patients = population.npcs.filter(npc=>patientIds.has(npc.job?.id)).length
+        const employed = population.npcs.filter(npc=>npc.job).length-students-patients
+        people = ' NPCs · '+housed+' housed · '+employed+' employed · '+students+' students · '+patients+' patients.'
       }
       current = {seed,config:requested,summary:summary+note+scope+people}
       pending = false
