@@ -1,4 +1,6 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
+import { planPubTrip } from './navigation.js'
+import { tripActor,advanceTrip,tripSnapshot } from './npc-trip.js'
 import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
@@ -35,6 +37,9 @@ export class Island {
     this.openDoors.clear()
     this.offLights.clear()
     this.world = world
+    const demo=planPubTrip(world)
+    if(demo) world.npcDemo=demo
+    this.walker=tripActor(demo)
     this.fleet = new Fleet(world,this.openDoors)
     this.revision++
     this.json = JSON.stringify({...world,revision:this.revision})
@@ -110,16 +115,7 @@ export class Island {
       if(member.p.seated) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
       if (!target) return this.fleet.interact(id,member)
-      const {site,door} = target
-      const opening = !this.openDoors.has(target.id)
-      for (const {p} of this.members.values()) {
-        if (p.vehicleId || Math.abs(p.y-site.y-doorElevation(door))>1.3) continue
-        const point = localPoint(site,p.x,p.z)
-        if (doorHit(point.x,point.z,opening,.3,door)) return
-      }
-      if (opening) this.openDoors.add(target.id)
-      else this.openDoors.delete(target.id)
-      return
+      return this.setDoor(target,!this.openDoors.has(target.id))
     }
     if (!this.world || msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
       || !Array.isArray(msg.keys) || msg.keys.length>codes.size || !msg.keys.every(k=>codes.has(k))) return
@@ -131,10 +127,24 @@ export class Island {
     if(member.p.seated && (member.jump || ['KeyW','KeyA','KeyS','KeyD'].some(k=>member.keys.has(k)))) this.standUp(member)
   }
 
-  // Shared authoritative action path: a future NPC can supply the same
-  // target and slot after navigating to a nearby approach point.
+  actors() { return [...this.members.values(),...(this.walker?[this.walker]:[])] }
+
+  setDoor(target,opening) {
+    const {site,door}=target
+    if(this.openDoors.has(target.id)===opening) return true
+    for(const {p} of this.actors()) {
+      if(!p||p.vehicleId||Math.abs(p.y-site.y-doorElevation(door))>1.3) continue
+      const point=localPoint(site,p.x,p.z)
+      if(doorHit(point.x,point.z,opening,.3,door)) return false
+    }
+    if(opening) this.openDoors.add(target.id)
+    else this.openDoors.delete(target.id)
+    return true
+  }
+
+  // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
-    const member=this.members.get(id)
+    const member=this.members.get(id)??(this.walker?.id===id?this.walker:null)
     if(!member || !this.world) return false
     if(action==='standUp') return this.standUp(member)
     const target=nearbyInteraction(this.world,member.p,targetId,slotId,this.openDoors)
@@ -148,7 +158,7 @@ export class Island {
       member.point={target:[...slot.anchor],ticks:84}
       return true
     }
-    if(action!=='sit' || [...this.members.values()].some(m=>m.seat?.id===object.id && m.seat.slot===slot.id)) return false
+    if(action!=='sit' || this.actors().some(m=>m.seat?.id===object.id && m.seat.slot===slot.id)) return false
     const [x,y,z]=slot.anchor, floor=approaches[0][1]
     const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
     member.seat={id:object.id,slot:slot.id,site,approaches:[...approaches,...slot.approaches]}
@@ -188,6 +198,7 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members)
+    advanceTrip(this)
   }
 
   snapshot() {
@@ -205,6 +216,6 @@ export class Island {
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:tripSnapshot(this.walker)})}
   }
 }

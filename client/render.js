@@ -3,7 +3,8 @@ import { dirtPathMesh } from './assets/dirt-paths.js'
 import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
-import { spawnCharacters } from './npcs.js'
+import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
+import { spawnCharacters,roamingCharacter } from './npcs.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
@@ -167,8 +168,14 @@ export function landscape(world) {
   }
   const clamp = v=>Math.max(-edge,Math.min(edge,v))
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
-  const npcs = spawnCharacters(world.spawnNpcs??[],terrain)
+  const npcs = spawnCharacters((world.spawnNpcs??[]).filter(n=>n.npcId!==world.npcDemo?.id),terrain)
   scene.add(npcs.root)
+  const roamingSite=world.spawnNpcs?.find(n=>n.npcId===world.npcDemo?.id)
+  const roaming=roamingSite?roamingCharacter(roamingSite):null
+  if(roaming) scene.add(roaming.root)
+  const navigation=npcNavigationDebug(world.npcDemo)
+  scene.add(navigation.root)
+  let npcState
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   scene.add(human.root)
@@ -178,6 +185,7 @@ export function landscape(world) {
 
   let offLights=new Set()
   return {
+    syncNpc(state) {npcState=state},
     syncLights(ids=[]) {
       if(ids.length===offLights.size && ids.every(id=>offLights.has(id))) return
       offLights=new Set(ids)
@@ -229,7 +237,7 @@ export function landscape(world) {
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
       return {meshes,instances,bytes,shadow}
     },
-    draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0) {
+    draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,npcPoses=[]) {
       renderer.info.reset()
       if (dev.chunks && !tiles) {
         tiles = terrainTiles(land,world.heights)
@@ -250,6 +258,8 @@ export function landscape(world) {
       sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
+      roaming?.update(npcPoses[0],overhead,performance.now()/1000)
+      navigation.update(dev.nav,overhead,npcPoses[0],npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)

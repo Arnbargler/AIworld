@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. NPCs currently stay in the lineup.
+- Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. One human follows the Apartment 502 ↔ Pub demo route when a reachable pair exists; the others stay in the lineup.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -51,6 +51,37 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## First roaming NPC and readable addresses
+
+`addresses.js` assigns each site a deterministic district/design/instance address.
+Population residences include that address and, for apartments, the unit number;
+the stable building and residence IDs remain unchanged. These are instance labels,
+not a street-naming scheme.
+
+`navigation.js` plans one reusable round trip through Apartments 1 and Pub: local
+0.35 m A* grids use the existing collision bounds and test both door poses, explicit
+portal edges open the right doors, and `switchback`/`stairStack` expose centre-line
+routes derived from their tread layout. A local coarse outdoor grid prefers
+sidewalks, frontage paths and dirt routes and rejects blocked or wet terrain.
+`npc-trip.js` advances the resident at 1.8 m/s in the existing server tick with
+collision and floor-height queries; the normal session seat and door executor
+includes that actor. The selected resident actually owns Unit 502 without double
+assignments; if necessary the demo moves a resident to the vacant unit and drops
+an incompatible cross-district job. No other residents move.
+
+The static route is sent once in `world.npcDemo`; snapshots carry only the live
+actor pose/state, route index and direction. The browser removes the chosen resident
+from the baked lineup and animates his shared humanoid rig. **N** or **F3 → Show NPC
+navigation** displays the route, home/pub addresses, coordinates and trip count;
+**M** displays the coloured markers on the island map.
+
+Test coverage includes address determinism, wall routing, complete timed trips on
+rotated village and rural terrain, every stair/door, shared seat reservation, late
+joins, pause and regeneration. The first slice has no general all-building indoor
+routing, crowd avoidance, dynamic route replanning or NPC daily schedule. When the
+planned booth is occupied or a temporary obstacle blocks the route, he waits until
+clear. Live browser and Colossus performance inspection remain outstanding.
+
 ## Architectural lamp occlusion
 
 Direct fixture illumination now tests the segment from a shaded surface to the lamp
@@ -83,7 +114,7 @@ The existing emitter texture receives only changed fixture colours. The shared d
 remain intact. In first-person pointer lock, aim at a nearby switch or seat and left-click.
 The session validates aim, range, approach and occupancy, synchronizes circuit/seat/gesture
 state, and supports click or movement to stand. The common human rig points its left arm and
-adopts a seated pose; NPC movement/schedules, other appliance/bed actions, smooth seat transitions
+adopts a seated pose; General NPC schedules, other appliance/bed actions, smooth seat transitions
 and detailed inverse kinematics are not yet implemented. See [Interaction metadata](INTERACTIONS.md).
 
 ## Interaction metadata (previous checkpoint)

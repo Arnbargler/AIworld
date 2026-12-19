@@ -8,7 +8,7 @@ export function performancePanel(apply,gl) {
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -34,7 +34,7 @@ export function performancePanel(apply,gl) {
     shadow.dispatchEvent(new Event('input',{bubbles:true}))
     resetSamples()
   }
-  for (const key of ['lod','chunks','uncapped']) byId(key).onchange = event=>{
+  for (const key of ['lod','chunks','uncapped','nav']) byId(key).onchange = event=>{
     options[key] = event.target.checked
     resetSamples()
   }

@@ -32,6 +32,7 @@
 <span id="session">Connecting…</span>
 <button id="generate" hidden>Generate</button>
 </div>
+<aside id="npc-navigation-status" hidden></aside>
 <aside id="perf" hidden>
   <div class="bar"><strong>Performance</strong><button id="closePerf" aria-label="Close performance">×</button></div>
   <div id="rate"></div>
@@ -50,6 +51,7 @@
     <label>Uncapped render FPS <input id="uncapped" type="checkbox"></label>
     <label>Scenery LOD <input id="lod" type="checkbox"></label>
     <label>Terrain culling <input id="chunks" type="checkbox"></label>
+    <label>Show NPC navigation (N) <input id="nav" type="checkbox"></label>
     <label>Shadows <input id="devShadows" type="checkbox" checked></label>
     <small>¹ Camera frustum, including whole instance batches. Graph line = 33 ms (30 FPS).</small>
     <small>F3 toggles this panel. Esc releases the mouse. Uncapped counts renders submitted, which may exceed screen refresh.</small>

@@ -77,3 +77,18 @@ export function spawnCharacters(sites,terrain) {
   }
   return {root,labels}
 }
+
+// Animate only the selected roaming resident. Stationary roster entries
+// remain baked and cheap; this actor uses the same humanoid gait and seats.
+export function roamingCharacter(site) {
+  const root=new T.Group(),model=createNpcModel(site.model),label=nameTag(site)
+  root.name=site.name
+  root.add(model.root,label)
+  root.visible=false
+  return {root,update(p,overhead,time) {
+    root.visible=!!p&&!overhead
+    if(!root.visible) return
+    model.pose(p,false,()=>p.y,time)
+    label.position.set(p.x,p.y+(p.seated?p.seated.height+1.35:2.05),p.z)
+  }}
+}

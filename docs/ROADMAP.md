@@ -40,7 +40,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Data-only furniture and door interaction slots, placement IDs and world-space approach points.
 - [x] Player house/restaurant master switches, independent apartment unit switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
-- [ ] Navigation-friendly geometry and map inspection.
+- [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
+- [ ] General indoor navigation for all buildings, dynamic replanning and crowd avoidance.
 
 ## v0.5 — First AI inhabitant
 

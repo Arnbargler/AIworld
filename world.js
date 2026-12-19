@@ -1,3 +1,4 @@
+import { assignAddresses } from './addresses.js'
 import { populationFor } from './population.js'
 import { drawNpcNames } from './npc-names.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
@@ -113,6 +114,7 @@ export function generate(seed,options) {
   }
   const world = {version:45, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
+  assignAddresses(world)
   world.population = populationFor(world)
   return world
 }

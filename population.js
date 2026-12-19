@@ -25,7 +25,8 @@ export function populationFor(world) {
       if (capacity) {
         const units = type==='apartments1' ? apartmentUnits.map(unit=>unit.number) : [null]
         for (const unit of units) residences.push({
-          id:unit===null ? building : building+':'+unit,building,village,unit,capacity
+          id:unit===null ? building : building+':'+unit,building,village,unit,capacity,
+          address:(site.address??building)+(unit===null?'':' · Unit '+unit)
         })
       }
       for (const slot of work[type]??[]) jobs.push({

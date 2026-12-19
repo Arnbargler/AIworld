@@ -2,8 +2,8 @@
 
 Interaction metadata describes **what** a human player, scripted NPC or AI boss could do
 with an object, and **where** to do it. The first executable actions are building light switches and seating. Other declared
-actions remain metadata; NPC routines, navigation, sleeping and appliance execution are
-still future work.
+actions remain metadata. One demonstration NPC now navigates and uses doors and seating;
+general NPC routines, sleeping and appliance execution are future work.
 
 All 24 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
@@ -153,7 +153,7 @@ player command handler after aiming validation. It resolves the target through
 `nearbyInteraction` in `interaction-runtime.js`, checks proximity and walkable approach, and
 updates only server-owned state. Future NPC controllers should route an actor to the same
 approach and invoke this validation/execution path (currently actor lookup is the player member
-map; generalize it when NPC movement is added). Do not accept arbitrary instructions or
+map plus the single server-owned roaming NPC). Do not accept arbitrary instructions or
 positions from an LLM.
 
 The common articulated rig consumes a timed `point:{target,weight}` gesture and a

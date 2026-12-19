@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { generate } from '../world.js'
+import { Island } from '../session.js'
+import { buildingSites } from '../addresses.js'
+import { gridRoute } from '../navigation.js'
+import { npcSpeed } from '../npc-trip.js'
+import { tick } from '../client/movement.js'
+import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
+
+const village={spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2}
+const rural={spacing:4,lakes:0,apartments1:1,pubs:1,bungalows:0}
+
+test('every generated building has a unique repeatable address and unit addresses match residence IDs',()=>{
+  const a=generate('Meadow',village),b=generate('Meadow',village)
+  const addresses=w=>[...buildingSites(w)].map(({site})=>site.address)
+  assert.deepEqual(addresses(a),addresses(b))
+  assert.equal(new Set(addresses(a)).size,addresses(a).length)
+  const block=a.apartments[0],home=a.population.residences.find(h=>h.id==='apartments1:0:502')
+  assert.equal(home.address,block.address+' · Unit 502')
+  assert.match(block.address,/Village \d+ · Apartments 1 #\d+/)
+})
+
+test('A* walks around a partition without cutting the corner and rejects an impossible route',()=>{
+  const check=([x,z])=>x>=1.6&&x<=2.4&&z<1.2?null:0
+  const route=gridRoute([0,0],[4,0],{bounds:[-.5,-.5,4.5,2],spacing:.35,check})
+  assert.ok(route?.some(p=>p[1]>=1.2))
+  for(let i=1;i<route.length;i++) for(let j=0;j<=100;j++) {
+    const a=route[i-1],b=route[i],t=j/100
+    assert.notEqual(check([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]),null)
+  }
+  assert.equal(gridRoute([0,0],[4,0],{bounds:[-.5,-.5,4.5,2],spacing:.35,check:([x])=>x>=1.6&&x<=2.4?null:0}),undefined)
+})
+
+for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('NPC completes a full apartment ↔ pub trip on '+name,()=>{
+  const island=new Island()
+  island.build('Meadow',config)
+  const plan=island.world.npcDemo,actor=island.walker
+  assert.ok(plan&&actor)
+  assert.match(plan.homeAddress,/Unit 502$/)
+  assert.ok(plan.route.filter(p=>p.stair).length>=80)
+  assert.deepEqual(new Set(plan.route.filter(p=>p.door!==undefined).map(p=>p.door)),new Set(['a0:10','a0:0','pub/0:0']))
+  assert.equal(island.world.population.npcs.filter(n=>n.home?.id===plan.homeId).length,1)
+  assert.equal(island.world.population.npcs.find(n=>n.id===plan.id).home.id,plan.homeId)
+  const serialized=island.json
+  assert.ok(JSON.parse(serialized).npcDemo.route.length>30)
+  // No user present: demo pauses just like the shared clock.
+  const initial={...actor.p}
+  for(let i=0;i<20;i++) island.advance()
+  assert.deepEqual(actor.p,initial)
+  island.join()
+  let seatedTicks=0,everSeated=false,lateJoined=false,minY=Infinity
+  const doors=new Set()
+  for(let i=0;i<120*300&&!actor.cycles;i++) {
+    const previous={...actor.p}
+    island.advance()
+    for(const d of island.openDoors) doors.add(d)
+    const p=actor.p
+    minY=Math.min(minY,p.y)
+    if(p.seated) {seatedTicks++;everSeated=true}
+    if(!p.seated&&!previous.seated) {
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
+      assert.ok(Math.abs(p.y-previous.y)<=.45+1e-7)
+      if(i%17===0) {
+        const site=siteAt(island.world,p.x,p.z)
+        if(site) {
+          const q=localPoint(site,p.x,p.z)
+          assert.ok(!siteBlocked(site,q.x,q.z,p.y-site.y,island.openDoors),actor.state+' '+actor.index)
+        }
+      }
+    }
+    if(p.seated&&!lateJoined) {
+      const before=island.snapshot().npcs[0]
+      island.join()
+      assert.deepEqual(island.snapshot().npcs[0],before)
+      const player=[...island.members.keys()].at(-1),member=island.members.get(player)
+      const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
+      const slot=booth.slots.find(s=>s.id===plan.seat.slot)
+      const [x,y,z]=slot.approaches[0]
+      Object.assign(member.p,{x,y,z,grounded:true})
+      assert.equal(island.performAction(player,'sit',plan.seat.target,plan.seat.slot),false,'NPC reserves the actual seat')
+      lateJoined=true
+    }
+  }
+  assert.ok(everSeated)
+  assert.ok(seatedTicks>=30/tick&&seatedTicks<=30/tick+1)
+  assert.equal(actor.cycles,1,actor.state+' at '+actor.index)
+  assert.equal(actor.state,'At home')
+  assert.ok(minY<initial.y-10)
+  assert.ok(Math.hypot(actor.p.x-initial.x,actor.p.y-initial.y,actor.p.z-initial.z)<.03)
+  assert.deepEqual(doors,new Set(['a0:10','a0:0','pub/0:0']))
+  assert.equal(island.openDoors.size,0)
+  assert.equal(island.json,serialized)
+  assert.ok(!('route' in island.snapshot().npcs[0]),'route only sent in world payload')
+})
+
+test('worlds without a pub have no duplicate moving NPC, and regeneration resets the route',()=>{
+  const island=new Island()
+  island.build('Meadow',village);island.join()
+  assert.ok(island.walker)
+  island.advance()
+  island.build('Meadow',{...village,pubs:0})
+  assert.equal(island.walker,null)
+  assert.equal(island.world.npcDemo,undefined)
+  assert.deepEqual(island.snapshot().npcs,[])
+  assert.equal(island.world.spawnNpcs.length,22)
+  island.build('Meadow',village)
+  assert.equal(island.walker.index,0)
+  assert.equal(island.walker.cycles,0)
+})

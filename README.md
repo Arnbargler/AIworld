@@ -60,9 +60,35 @@ The visible sun crosses the sky during the 50-minute day and the moon crosses du
 
 Look down to see your body. Press **C** to switch between first-person and third-person chase views. On foot, **V** also lets you select the front-facing view. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
 
-Turn around at spawn to see the ten male models on one side of the lineup and the ten female models on the other. Each person stands beneath a floating tag showing their first and last name. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
+Turn around at spawn to see the male and female models in the lineup (one resident may be away on the pub trip). Each person stands beneath a floating tag showing their first and last name. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
 
 Dog1, an adult black Labrador, and Cat1, an adult calico, stand in the middle of the lineup. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
+
+## First roaming NPC
+
+Generate an island containing at least one Apartments 1 and one Pub. The server
+prefers a reachable pair in the same village, then nearby rural/other placements.
+One existing named resident occupies Unit 502 (a free unit is assigned to the demo
+resident if necessary). The other 19 humans and the animals remain the spawn preview.
+The resident walks at 1.8 m/s, opens and closes solid doors, walks down the real
+switchback stairs, uses sidewalks/paths when practical, sits at a validated pub
+booth for 30 seconds, returns upstairs, waits five seconds and repeats. If the
+chosen seat or a door is occupied, he waits rather than forcing the interaction.
+
+Press **N**, or open **Perf (F3) → Show NPC navigation**, to see the cyan route,
+waypoints, current state, home/pub addresses and GPS-like X/Z coordinates. **M**
+shows the same route on the overhead map: green home, amber pub, pink NPC and white
+next waypoint. Addresses are deterministic readable instance labels, e.g.
+`Village 1 · Apartments 1 #1 · Unit 502`, not yet named streets and house numbers.
+They remain stable for the same seed and generation settings. If no reachable
+apartment/pub pair exists, the debug panel explains that instead of inventing a route.
+
+The route is computed once per island from design-local 0.35 m A* grids, real
+door openings, stair centre-lines and a coarser outdoor grid weighted toward the
+generated sidewalks and dirt paths. For this first milestone only Apartments 1
+and Pub have indoor route integration; no general NPC scheduling, crowd avoidance
+or live route replanning is implemented. The server steps the actor and sends his
+pose in the normal snapshots; clients interpolate and animate the shared rig.
 
 ## Flying the gyrocopter
 

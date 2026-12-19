@@ -219,7 +219,14 @@ export function switchback({halfWidth,run,depth,rise,steps,color,rail}) {
     if (z<=-run) return rise/2
     return (x<0 ? i+1 : 2*steps-i)*riser
   }
-  return {parts,elevation}
+  // Centre-line route from bottom lobby to top lobby. The same rise,
+  // tread run and landing geometry drive navigation and player elevation.
+  const lane=halfWidth/2,landing=-(run+Math.min(.8,(depth-run)/2)),route=[[-lane,0,.6]]
+  for(let i=0;i<steps;i++) route.push([-lane,(i+1)*riser,-(i+.5)*tread])
+  route.push([-lane,rise/2,landing],[lane,rise/2,landing])
+  for(let i=steps-1;i>=0;i--) route.push([lane,(2*steps-i)*riser,-(i+.5)*tread])
+  route.push([lane,rise,.6])
+  return {parts,elevation,route}
 }
 
 // Combine modules in plan space. A placement moves the render parts,
@@ -284,7 +291,7 @@ export function stairStack(options,flights) {
     const index = Math.max(0,Math.min(flights-1,Math.round((y-h)/rise)))
     return index*rise+h
   }
-  return {parts,elevation}
+  return {parts,elevation,routes:Array.from({length:flights},(_,i)=>flight.route.map(([x,y,z])=>[x,y+i*rise,z]))}
 }
 
 // Only the placement list needs to be stored. The same named module can be

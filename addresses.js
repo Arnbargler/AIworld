@@ -1,0 +1,19 @@
+// Readable, deterministic addresses for this generated island. The model/id
+// pair is the durable instance key; no street-name system is implied yet.
+import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
+const designs={house:'House 1',house2:'House 2',house3:'House 3',house4:'House 4',
+  mediumHouse1:'Medium House 1',bungalow:'Medium House 2',apartments1:'Apartments 1',
+  burgerWorld:'Burger World',pub:'Pub',school:'School',hospital:'Hospital',
+  policeStation:'Police Station',furnitureStore:'Furniture Store',prison:'Prison'}
+const groups={...Object.fromEntries(Object.entries(lowRiseSites).map(([type,v])=>[type,v.key])),
+  bungalow:'bungalows',apartments1:'apartments',prison:'prisons'}
+export function* buildingSites(world) {
+  for(const [type,key] of Object.entries(groups))
+    for(const site of world[key]??[]) yield {type,site}
+}
+export function assignAddresses(world) {
+  for(const {type,site} of buildingSites(world)) {
+    const district=site.village===undefined?'Rural':'Village '+(site.village+1)
+    site.address=district+' · '+designs[type]+' #'+(site.id+1)
+  }
+}

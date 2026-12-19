@@ -1,6 +1,6 @@
 # Adding NPCs
 
-The server publishes the spawn lineup as `world.spawnNpcs`. Each browser draws that lineup and its name tags from the same island JSON. The current lineup has 20 humans, Dog1 and Cat1. Their positions stay at spawn while human home and job assignments live in `world.population`.
+The server publishes the spawn lineup as `world.spawnNpcs`. Each browser draws that lineup and its name tags from the same island JSON. The current lineup has 20 humans, Dog1 and Cat1. Human home and job assignments live in `world.population`. One existing human can leave the preview for the Apartment 502 ↔ Pub demonstration; every other roster entry remains at spawn.
 
 ## Add a character model
 
@@ -18,7 +18,7 @@ The server publishes the spawn lineup as `world.spawnNpcs`. Each browser draws t
 
 ## Render and validate
 
-`spawnCharacters` in `client/npcs.js` poses each stationary rig once and bakes its opaque parts into one vertex-coloured mesh per NPC. Name tags are canvas sprites and contact shadows are separate. Keep this path for stationary previews. When adding moving NPCs in a later task, keep their identity and movement state server-owned and reuse the joint rigs for presentation. The server's player snapshots currently drive player and vehicle movement.
+`spawnCharacters` in `client/npcs.js` poses each stationary rig once and bakes its opaque parts into one vertex-coloured mesh per NPC. Name tags are canvas sprites and contact shadows are separate. Keep this path for stationary previews. The selected moving resident is instead drawn by `roamingCharacter`, reusing the articulated rig and interpolated poses. His identity, route, door state and seat reservation are server-owned. See [the first NPC navigation handoff](HANDOFF.md#first-roaming-npc-and-readable-addresses) for the debug view and current limitations.
 
 - Run `npm test`. Update the roster expectations in `test/session.test.js` when the lineup changes. Tests there check the shared model keys, names and IDs. Use `test/avatar.test.js` for rig poses and `test/population.test.js` for residence and job slots.
 - Generate **Meadow** at **4 m** spacing. Turn around at spawn to inspect scale, feet or paws, clothing attachments and readable name tags. Open a guest tab and verify the same character and name at the same location.

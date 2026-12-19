@@ -16,7 +16,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
-let renderer, view, p, overhead = false, gait, others, send
+let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
 let walkingView = 0, flightView = 1
@@ -59,6 +59,8 @@ function enter(world,initial) {
   p = {...initial}
   gait = locomotion()
   others = remotePlayers()
+  npcTracks = remotePlayers()
+  npcState = null
   seed = world.seed
   menu.enter(world)
   dev.enter(world)
@@ -86,7 +88,10 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set(snapshot.players.filter(player=>player.seated).map(player=>player.seated.target+'/'+player.seated.slot))
+  occupiedSeats=new Set([...snapshot.players,...(snapshot.npcs??[])].filter(player=>player.seated).map(player=>player.seated.target+'/'+player.seated.slot))
+  npcTracks.update(snapshot.npcs??[])
+  npcState=snapshot.npcs?.[0]
+  view.syncNpc(npcState)
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
@@ -120,6 +125,7 @@ function update(snapshot,id) {
 function offline(full) {
   p = null
   $('#action-hint').hidden = true
+  $('#npc-navigation-status').hidden = true
   $('#flight').hidden = true
   document.body.classList.remove('flying')
   host = false
@@ -181,6 +187,7 @@ document.onkeydown = event => {
     if (!options.graph) $('#graph').click()
   }
   if (event.code==='KeyG') $('#graph').click()
+  if (event.code==='KeyN') {$('#nav').click();return}
   if (event.code==='KeyM') {
     overhead = !overhead
     document.body.classList.toggle("map",overhead)
@@ -249,7 +256,20 @@ function frame() {
     lastClockTick = clockTick
   }
   const playerView = avatar.vehicleId ? flightView : walkingView
-  view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime)
+  const nav=$('#npc-navigation-status'),demo=currentWorld.npcDemo
+  nav.hidden=!dev.options.nav
+  if(dev.options.nav) {
+    const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
+    const label=demo ? [
+      demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':''),
+      'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
+      'Pub (amber): '+demo.pubAddress+' · '+coords(demo.pubSite),
+      npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Trips '+npcState.cycles:'',
+      'Cyan route · white next point · M map · N hide'
+    ].filter(Boolean).join('\n') : 'NPC navigation · No reachable apartment/pub pair. Generate Apartments 1 and a Pub.'
+    if(nav.textContent!==label) nav.textContent=label
+  }
+  view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime,npcTracks.sample(alpha,dt))
   if (uncapped) renderer.getContext().flush()
   dev.frame(ms,renderer,view,traffic)
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'
