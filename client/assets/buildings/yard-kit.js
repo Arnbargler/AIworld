@@ -1,4 +1,5 @@
 import { assembly, ceilingFixture, compilePlan, stairStack } from './kit.js'
+import { furniture } from './furniture.js'
 
 // Horizontal runs use the same increasing X/Z convention as plan walls.
 function run(target,{axis,at,start,end},bottom,top,depth) {
@@ -85,7 +86,7 @@ export function checkpoint(colors,{stairAccess=false}={}) {
   const z = (6.85-canopy)/2
   result.box(colors.frame,6.65,.36,canopy,0,3.65,z)
   result.box(colors.trim,6.68,.08,canopy+.03,0,3.65,z)
-  result.box(colors.frame,2.42,.13,1.03,-1.6,.84,3.24)
+  result.add(furniture.windowCounter({finish:colors.frame,baseY:.775}),-1.6,3.24)
   result.box(colors.light,.38,.13,.17,1.2,2.95,3.22)
   result.parts.at(-1).lamp = {kind:'porch',aim:[0,-1,.35]}
   result.parts.push(...ceilingFixture(0,0,3.02,1.05,colors.frame,colors.light))

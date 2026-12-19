@@ -1,7 +1,8 @@
 import { part } from '../shapes.js'
 import { assembleModules, atHeight, compilePlan, doorParts } from './kit.js'
 import { components } from './components.js'
-import { diningBooth, serviceCounter, signText } from './restaurant-kit.js'
+import { furniture } from './furniture.js'
+import { signText } from './restaurant-kit.js'
 
 export const burgerWorldPlan = {
   width:14,depth:12,height:3.65,
@@ -28,14 +29,13 @@ export const burgerWorld = assembleModules([
   {name:'column',...sign,options:{width:.32,depth:.32,height:5.8,finish:'steel'}},
   {name:'foundation',...sign,options:{width:.9,depth:.9,height:.28}},
   ...lights,
-  {name:'counter',x:-1.6,z:-1.1},
-  {name:'prep',x:-1.7,z:-5.27},
-  {name:'island',x:-1.5,z:-3.52},
-  ...[-4.82,4.82].flatMap(x=>[1.13,3.65].map(z=>({name:'booth',x,z})))
+  {name:'serviceCounter',x:-1.6,z:-1.1,options:{width:9.35}},
+  {name:'serviceCounter',x:-1.7,z:-5.27,options:{width:8.9,depth:.7,finish:'zinc'}},
+  {name:'serviceCounter',x:-1.5,z:-3.52,options:{width:4.3,depth:.95,finish:'zinc'}},
+  ...[-4.82,4.82].flatMap(x=>[1.13,3.65].map(z=>({name:'diningBooth',x,z})))
 ],{
-  ...components,apron:{...apron,parts:atHeight(apron.parts,.026)},
-  shell:compilePlan(burgerWorldPlan),counter:serviceCounter(9.35),
-  prep:serviceCounter(8.9,.7,'zinc'),island:serviceCounter(4.3,.95,'zinc'),booth:diningBooth()
+  ...components,...furniture,apron:{...apron,parts:atHeight(apron.parts,.026)},
+  shell:compilePlan(burgerWorldPlan)
 })
 
 const b = burgerWorld
@@ -50,10 +50,8 @@ for (const x of [-7.04,7.04]) b.box('red-siding',.22,.2,12, x,3.82,0)
 // The counter separates the queue from the kitchen. A wide opening at
 // its right end keeps the prep line reachable from the dining area.
 b.paint('porcelain',13.72,.014,4.75,0,.0695,-3.48)
-for (const x of [-4.5,1.55]) {
-  b.box('steel',.42,.12,.37,x,1.17,-1.07)
-  b.box('slate-metal',.37,.28,.1,x,1.34,-1.27)
-}
+const register = furniture.cashRegister({baseY:1.11})
+for (const x of [-4.5,1.55]) b.add(register,x,-1.07)
 for (const x of [-4.2,-1.32,1.56]) {
   for (const side of [-1,1]) b.box('steel',.056,.44,.056,x+side*.92,3.43,-2.08)
   b.box('steel',2.66,.84,.12,x,2.81,-2.08)
@@ -64,13 +62,10 @@ for (const x of [-4.2,-1.32,1.56]) {
     b.box('red-siding',.21,.027,.034,x+.91,2.89-row*.13,-1.985)
   }
 }
-b.box('zinc',4.6,.41,1.03,-1.5,2.96,-5.39)
-b.box('zinc',.75,.55,.55,-1.5,3.4,-5.6)
-for (const x of [-3.4,-2.7,-2,-1.3]) b.box('steel',.53,.035,.52,x,1.14,-5.25)
-b.box('zinc',1.66,2.35,.98,5.63,1.175,-5.34)
-b.box('steel',1.58,.035,.035,5.63,1.66,-4.836)
-b.box('steel',.05,.62,.08,5.1,1.3,-4.814)
-b.walls.push({x:5.63,z:-5.34,hx:.83,hz:.49})
+b.add(furniture.rangeHood({baseY:2.755}),-1.5,-5.39)
+const cooktop = furniture.cooktop({baseY:1.1225})
+for (const x of [-3.4,-2.7,-2,-1.3]) b.add(cooktop,x,-5.25)
+b.add(furniture.refrigerator(),5.63,-5.34)
 
 // Both sides of the roadside sign carry the name under a sculpted burger.
 b.box('steel',4.45,2.01,.43,sign.x,6.62,sign.z)

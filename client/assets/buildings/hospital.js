@@ -1,6 +1,7 @@
 import { assembly, assembleModules, atHeight, compilePlan, doorParts, stairStack } from './kit.js'
 import { components } from './components.js'
-import { serviceCounter, signText } from './restaurant-kit.js'
+import { furniture } from './furniture.js'
+import { signText } from './restaurant-kit.js'
 
 // One-storey clinic occupies the full ground plan; the right-rear ward
 // tower rises three more storeys. Keep the foundation within the 24 m pads.
@@ -66,62 +67,23 @@ function wardPlan(level) {
   }
 }
 
-// Low-poly shared fixture definitions. A bed is solid for walking, but
-// the mattress and pillow are simple coloured boxes.
-function bed(exam=false) {
-  const out = assembly()
-  const w = 1.12, d = exam ? 2.05 : 2.22
-  out.box('steel',w*.84,.46,d*.85,0,.23,0)
-  out.box('zinc',w,.13,d,0,.525,0)
-  out.box('ivory',w,.15,d,0,.665,0)
-  out.box('blue-siding',w,.055,d*.61,0,.765,d*.18)
-  out.box('plaster',w*.72,.11,.43,0,.795,-d*.32)
-  if (!exam) out.box('steel',w,1,.09,0,.5,-d/2)
-  out.walls.push({x:0,z:0,hx:w/2,hz:d/2})
-  return out
-}
-// Compact bedside crash cart/terminal: cabinet, drawer fronts, casters
-// and a small monitor. Keep it in the shared opaque building batch.
-function medicalCart() {
-  const out = assembly()
-  out.box('zinc',.72,.77,.62,0,.49,0)
-  out.box('blue-siding',.74,.09,.64,0,.92,0)
-  for (const y of [.28,.52,.75]) out.box('ivory',.61,.19,.035,0,y,.315)
-  for (const x of [-.24,.24]) for (const z of [-.19,.19])
-    out.box('steel',.12,.13,.12,x,.065,z)
-  out.box('steel',.12,.2,.12,0,1.06,-.08)
-  out.box('steel',.55,.36,.13,0,1.33,-.08)
-  out.box(0x61b6aa,.47,.27,.025,0,1.33,0)
-  out.walls.push({x:0,z:0,hx:.37,hz:.33})
-  return out
-}
-function bench() {
-  const out = assembly()
-  out.box('steel',2.25,.32,.42,0,.16,0)
-  out.box('blue-siding',2.45,.15,.6,0,.4,0)
-  out.box('blue-siding',2.45,.56,.11,0,.69,-.25)
-  out.walls.push({x:0,z:0,hx:1.225,hz:.3})
-  return out
-}
-
 const ground = assembleModules([
   {name:'shell'},
   {name:'awning',x:-1.5,z:Z,options:{width:6.2,depth:1.65,clearance:2.8,finish:'slate-metal',lining:'ivory'}},
-  {name:'reception',x:-7.6,z:3.45},
+  {name:'receptionCounter',x:-7.6,z:3.45},
   {name:'bench',x:-8.8,z:6.7,turn:2},
   {name:'bench',x:7,z:6.7,turn:2},
-  {name:'exam',x:-8.5,z:-5.5},
-  {name:'exam',x:-8.5,z:-.5},
-  {name:'exam',x:10.2,z:2.2}
-],{...components,shell:compilePlan(hospitalPlan),reception:serviceCounter(4.5,.85,'sage-siding'),
-  bench:bench(),exam:bed(true)})
+  {name:'examBed',x:-8.5,z:-5.5},
+  {name:'examBed',x:-8.5,z:-.5},
+  {name:'examBed',x:10.2,z:2.2}
+],{...components,...furniture,shell:compilePlan(hospitalPlan)})
 
 const floors = [ground]
 for (let level=1;level<hospitalLevels;level++) {
   floors.push(assembleModules([{name:'shell'},
     ...[1.05,10.7].map(x=>({name:'bed',x,z:-4.8})),
-    ...[3.15,8.8].map(x=>({name:'cart',x,z:-5.7}))
-  ],{shell:compilePlan(wardPlan(level)),bed:bed(),cart:medicalCart()}))
+    ...[3.15,8.8].map(x=>({name:'medicalCart',x,z:-5.7}))
+  ],{...furniture,shell:compilePlan(wardPlan(level))}))
 }
 const stairs = stairStack({halfWidth:coreHalf,run,depth:stairDepth,rise:hospitalRise,steps:10,
   color:'concrete',rail:'steel'},hospitalLevels-1)

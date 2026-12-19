@@ -1,0 +1,60 @@
+# Building furniture
+
+Import `furniture` from `client/assets/buildings/furniture.js`. Each factory accepts an `options` object and returns a building module for `assembleModules()` or `assembly.add()`. The renderer bakes furniture into the building's existing opaque instance batch.
+
+## Catalogue
+
+All factories accept `width`, `height` and `depth` in metres along local X, Y and Z. The table gives the default dimensions. These are nominal sizes, with clearance and overhangs derived from the original model. For example, the counter options size the body in X and Z, and the worktop adds 0.10 m in width and 0.12 m in depth. A chair's depth sizes its seat. Finish options accept a [named building finish](../client/assets/buildings/finishes.js) or a hex colour integer such as `0x28466b`.
+
+| Module | Default width × height × depth (m) | Finish options and defaults |
+| --- | --- | --- |
+| `desk` | 1.17 × 0.81 × 0.52 | `finish` cedar, `frame` steel |
+| `pedestalDesk` | 1.77 × 0.791 × 0.85 | `finish` oak, `frame` dark-concrete |
+| `chair` | 0.42 × 0.78 × 0.42 | `finish` blue-siding |
+| `officeChair` | 0.48 × 0.93 × 0.48 | `finish` `0x28466b` |
+| `bench` | 2.45 × 0.97 × 0.60 | `finish` blue-siding, `frame` steel |
+| `waitingBench` | 2.40 × 0.92 × 0.60 | `finish` `0x28466b`, `frame` steel |
+| `backlessBench` | 0.80 × 0.535 × 2.15 | `finish` zinc, `frame` dark-concrete |
+| `bed` | 1.12 × 1.00 × 2.22 | `finish` blue-siding (cover), `frame` steel, `base` zinc, `mattress` ivory, `pillow` plaster |
+| `examBed` | 1.12 × 0.85 × 2.05 | Same options and finishes as `bed` |
+| `medicalCart` | 0.74 × 1.51 × 0.66 | `finish` zinc, `top` blue-siding, `drawers` ivory, `frame` steel, `screen` `0x61b6aa` |
+| `diningBooth` | 2.59 × 1.05 × 1.45 | `finish` red-siding (seats), `frame` steel, `top` ivory |
+| `serviceCounter` | 3.00 × 1.11 × 0.85 | `finish` red-siding, `top` slate-metal, `trim` zinc |
+| `receptionCounter` | 4.50 × 1.11 × 0.85 | `finish` sage-siding, `top` slate-metal, `trim` zinc |
+| `refrigerator` | 1.66 × 2.35 × 0.98 | `finish` zinc, `trim` steel |
+
+Mounted fittings also accept `baseY`, the height of their base above the module's origin. It defaults to 0. They use the supporting furniture or wall for walking collision. Their mesh parts contribute to flight collision through the building kit.
+
+| Mounted module | Default width × height × depth (m) | Finish options and defaults |
+| --- | --- | --- |
+| `computerTerminal` | 0.54 × 0.49 × 0.395 | `frame` steel, `screen` `0x547d8e`, `keyboard` zinc |
+| `cashRegister` | 0.42 × 0.37 × 0.435 | `finish` steel, `display` slate-metal |
+| `rangeHood` | 4.60 × 0.92 × 1.03 | `finish` zinc |
+| `cooktop` | 0.53 × 0.035 × 0.52 | `finish` steel |
+| `chalkboard` | 3.75 × 1.17 × 0.285 | `frame` cedar, `finish` `0x32604e` |
+| `windowCounter` | 2.42 × 0.13 × 1.03 | `finish` steel |
+
+## Placement
+
+Place furniture by its local X/Z pivot. Floor furniture starts at Y = 0 in its storey. Desk and seat pivots are centred on their body. Chair backs are on +Z, the `bench` back is on −Z, the `waitingBench` back is on +Z, and the bed headboard is on −Z. A booth has benches on either side of its table along X. Use `turn` values 0–3 for quarter turns. One turn maps local +Z to +X. Walking bounds travel with the parts, including the separate seat and table footprints of a booth.
+
+For a layout in `client/assets/buildings/`, combine furniture, structural components and a compiled shell in the same assembly.
+
+```js
+import { components } from './components.js'
+import { furniture } from './furniture.js'
+import { assembleModules, compilePlan } from './kit.js'
+
+const reception = assembleModules([
+  {name:'receptionCounter', options:{width:3.45, finish:'slate-metal'}},
+  {name:'computerTerminal', x:-.8, options:{baseY:1.11}}
+], furniture)
+
+const furnishedBuilding = assembleModules([
+  {name:'shell'},
+  {name:'reception', x:-5.9, z:-.15, turn:2},
+  {name:'waitingBench', x:-8.35, z:2.9, turn:3, options:{finish:'sage-siding'}}
+], {...components, ...furniture, shell:compilePlan(plan), reception})
+```
+
+Assemble furniture for an upper floor with that floor's shell and keep its walking bounds in the corresponding storey. See [the hospital](../client/assets/buildings/hospital.js) for the floor elevation and collision setup.

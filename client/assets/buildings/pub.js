@@ -1,6 +1,7 @@
 import { compilePlan, assembleModules, doorParts } from './kit.js'
 import { components } from './components.js'
-import { diningBooth, serviceCounter, signText } from './restaurant-kit.js'
+import { furniture } from './furniture.js'
+import { signText } from './restaurant-kit.js'
 
 const window = (center,width)=>({kind:'window',center,width})
 export const pubPlan = {
@@ -26,12 +27,11 @@ export const pubPlan = {
 export const pub = assembleModules([
   {name:'shell'},
   {name:'awning',z:4,options:{width:2.6,depth:1.05,clearance:2.68,finish:'slate-metal'}},
-  {name:'bar',x:-.95,z:-1.35},
-  {name:'backBar',x:-.95,z:-3.4},
-  {name:'booth',x:-2.65,z:1.65},
-  {name:'booth',x:2.65,z:1.65}
-],{...components,shell:compilePlan(pubPlan),bar:serviceCounter(5.6,.8,'cedar'),
-  backBar:serviceCounter(5.6,.65,'cedar'),booth:diningBooth()})
+  {name:'serviceCounter',x:-.95,z:-1.35,options:{width:5.6,depth:.8,finish:'cedar'}},
+  {name:'serviceCounter',x:-.95,z:-3.4,options:{width:5.6,depth:.65,finish:'cedar'}},
+  {name:'diningBooth',x:-2.65,z:1.65},
+  {name:'diningBooth',x:2.65,z:1.65}
+],{...components,...furniture,shell:compilePlan(pubPlan)})
 
 // Raised left volume, lower brick wing and simple dark roof slabs.
 pub.box('cream-siding',5.65,.7,8,-1.675,3.5,0)

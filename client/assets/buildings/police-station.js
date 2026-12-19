@@ -1,7 +1,8 @@
 import { part } from '../shapes.js'
-import { assembly, assembleModules, compilePlan, barParts } from './kit.js'
+import { assembleModules, compilePlan, barParts } from './kit.js'
 import { components } from './components.js'
-import { serviceCounter, signText } from './restaurant-kit.js'
+import { furniture } from './furniture.js'
+import { signText } from './restaurant-kit.js'
 
 // Design 4: cream and charcoal civic station, high entrance bay and a
 // single roof plane falling from left to right. +Z faces the street.
@@ -31,46 +32,23 @@ export const policeStationPlan={
   ceilingLights:[cool(-6,2.7),cool(-6,-3),cool(.5,2.7),cool(.5,-3),cool(6.8,2.7),cool(6.8,-3.7)]
 }
 
-function solid(out,color,w,h,d,x,z) {
-  out.box(color,w,h,d,x,h/2,z)
-  out.walls.push({x,z,hx:w/2,hz:d/2})
-}
-function terminal(out,x,y,z) {
-  out.box('steel',.36,.05,.31,x,y+.03,z)
-  out.box('steel',.08,.19,.09,x,y+.14,z-.09)
-  out.box('steel',.54,.34,.09,x,y+.32,z-.09)
-  out.box(0x547d8e,.47,.27,.02,x,y+.32,z-.035)
-  out.box('zinc',.39,.035,.14,x,y+.025,z+.17)
-}
-function desk() {
-  const out=assembly()
-  solid(out,'dark-concrete',1.65,.72,.76,0,0)
-  out.box('oak',1.77,.07,.85,0,.756,0)
-  out.walls[0]={x:0,z:0,hx:.885,hz:.425}
-  terminal(out,0,.8,0)
-  solid(out,navy,.48,.48,.48,0,.86)
-  out.box(navy,.48,.48,.09,0,.69,1.055)
-  return out
-}
-function bench() {
-  const out=assembly()
-  solid(out,'steel',2.25,.34,.48,0,0)
-  out.box(navy,2.4,.12,.6,0,.4,0)
-  out.box(navy,2.4,.5,.12,0,.67,.24)
-  out.walls[0]={x:0,z:0,hx:1.2,hz:.3}
-  return out
-}
-
-const reception=serviceCounter(3.45,.85,'slate-metal')
-terminal(reception,-.8,1.11,0)
+const reception = assembleModules([
+  {name:'receptionCounter',options:{width:3.45,finish:'slate-metal'}},
+  {name:'computerTerminal',x:-.8,options:{baseY:1.11}}
+],furniture)
+const workstation = assembleModules([
+  {name:'pedestalDesk'},
+  {name:'computerTerminal',options:{baseY:.8}},
+  {name:'officeChair',z:.86}
+],furniture)
 export const policeStation=assembleModules([
   {name:'shell'},
   {name:'awning',x:entrance,z:Z,options:{width:4.4,depth:1.25,clearance:2.72,finish:'ivory',lining:'ivory'}},
   {name:'reception',x:-5.9,z:-.15,turn:2},
-  {name:'bench',x:-8.35,z:2.9,turn:3},
-  {name:'desk',x:1.25,z:2.4},
-  {name:'desk',x:5.75,z:2.4}
-],{...components,shell:compilePlan(policeStationPlan),reception,bench:bench(),desk:desk()})
+  {name:'waitingBench',x:-8.35,z:2.9,turn:3},
+  {name:'workstation',x:1.25,z:2.4},
+  {name:'workstation',x:5.75,z:2.4}
+],{...components,...furniture,shell:compilePlan(policeStationPlan),reception,workstation})
 
 const p=policeStation
 // The holding cell uses real solid collision across its fixed bars, and a
@@ -86,8 +64,7 @@ for (const [a,b] of [[cellLeft,cellDoor.x],[cellDoor.x+cellDoor.width,X]]) {
 p.box('steel',cellDoor.width,H-cellDoor.height,.12,cellDoor.x+cellDoor.width/2,
   (H+cellDoor.height)/2,cellFront)
 p.doors.push(cellDoor)
-solid(p,'dark-concrete',.78,.46,2.12,8.23,-3.8)
-p.box('zinc',.8,.09,2.15,8.23,.49,-3.8)
+p.add(furniture.backlessBench(),8.23,-3.8)
 
 // Closed shed roof and dark vertical accents at the tall entrance.
 const rise=2.05,overhang=.28,pitch=Math.atan2(rise,2*X)

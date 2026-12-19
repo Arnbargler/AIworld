@@ -1,30 +1,3 @@
-import { assembly } from './kit.js'
-
-function solid(target,color,w,h,d,x,z) {
-  target.box(color,w,h,d,x,h/2,z)
-  target.walls.push({x,z,hx:w/2,hz:d/2})
-}
-
-export function serviceCounter(width,depth=.85,finish='red-siding') {
-  const target = assembly()
-  solid(target,finish,width,1.03,depth,0,0)
-  target.box('slate-metal',width+.1,.08,depth+.12,0,1.07,0)
-  target.box('zinc',width,.12,.03,0,.2,depth/2)
-  return target
-}
-
-export function diningBooth() {
-  const target = assembly()
-  for (const x of [-1.02,1.02]) {
-    solid(target,'red-siding',.52,.51,1.45,x,0)
-    target.box('red-siding',.17,.56,1.45,x+Math.sign(x)*.19,.77,0)
-  }
-  solid(target,'steel',.14,.75,.14,0,0)
-  target.box('ivory',.84,.07,1.33,0,.79,0)
-  target.walls.push({x:0,z:0,hx:.42,hz:.665})
-  return target
-}
-
 // A small geometric alphabet keeps the lettering in the same building
 // batch as the sign. Each character is five columns, top row first.
 const letters = {

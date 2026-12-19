@@ -50,6 +50,12 @@ Add designs to an existing category in `client/settings.js`. Generate builds the
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
 4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
+## Furniture catalogue
+
+Use the [furniture catalogue](FURNITURE.md) for desks, seating, beds, carts, counters and other fittings. Place them through the building kit so walking bounds and render parts share the same offsets and quarter turns.
+
+All 114 Node tests pass, including furniture resizing, rotated walking and aircraft collision, and building batch reuse. The refactored designs match their previous baked mesh attributes and walking bounds. Live browser and Colossus checks remain outstanding.
+
 ## Police Station (v44)
 
 Design 4 from the concept sheet: 18 × 11 m single-storey station with an asymmetric shed roof, charcoal/cream finishes, low recessed ribbon windows and geometric POLICE lettering. The roughly 18.7 × 17.1 m site includes two 3 × 5.4 m asphalt parking bays with painted white lines. Urban sites connect the forecourt to the sidewalk with an asphalt driveway, with no foliage or streetlights in the bays. Reception, two officer desks and one barred holding cell are walkable. Shared door state controls the barred cell door as well as the exterior and staff doors. No actual vehicle driving, access permissions or NPC schedules are added. Police Station is a separate 0–5 Urban/Rural category with a Per village checkbox and default zero; one Receptionist and two Officer job slots per station. The model uses 3,976 triangles including doors and glazing in four instance batches. All 110 Node tests pass, including the new window geometry, marked bays, generation and shared doors. Browser visual and target GPU performance checks remain outstanding.
