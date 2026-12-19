@@ -1,3 +1,4 @@
+import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { edge, ground } from './client/ground.js'
 import { tick } from './client/movement.js'
 
@@ -18,7 +19,7 @@ function blocked(p,x,y,z,radius) {
   return false
 }
 
-function fly(v,world,{p,keys}) {
+function fly(v,world,{p,keys},openDoors) {
   v.yaw = p.yaw
   const forward = keys.has('KeyW')-keys.has('KeyS')
   const side = keys.has('KeyD')-keys.has('KeyA')
@@ -31,17 +32,19 @@ function fly(v,world,{p,keys}) {
   v.vy = approach(v.vy,climb*10)
   const bound = n=>Math.max(4-edge,Math.min(edge-4,n))
   const x = bound(v.x+v.vx*tick), z = bound(v.z+v.vz*tick)
-  if (!blocked(p,x,v.y,z,1.6)) {
+  if (!blocked(p,x,v.y,z,1.6) && !blocksAircraft(world,x,v.y,z,openDoors)) {
     v.x = x
     v.z = z
   } else v.vx = v.vz = 0
-  const floor = ground(world.heights,v.x,v.z)
+  const terrain = ground(world.heights,v.x,v.z)
+  const floor = landingHeight(world,v.x,v.z,terrain)
   const water = ground(world.levels,v.x,v.z)
-  const dry = floor>water
+  const dry = terrain>water
   const minimum = dry ? floor : water+1
   const next = Math.min(250,v.y+v.vy*tick)
-  v.y = Math.max(minimum,next)
-  if (blocked(p,v.x,v.y,v.z,1.6)) v.y = Math.max(v.y,p.y)
+  // Resolve ascent as well as descent, including under projecting decks.
+  const y = Math.max(minimum,next)
+  if (!blocked(p,v.x,y,v.z,1.6) && !blocksAircraft(world,v.x,y,v.z,openDoors)) v.y = y
   v.grounded = dry && v.y===floor
   if (v.grounded) v.vx = v.vz = 0
   if (v.y!==next || v.y===250) v.vy = 0
@@ -51,7 +54,8 @@ function fly(v,world,{p,keys}) {
 const types = {gyro:{create:gyro,step:fly}}
 
 export class Fleet {
-  constructor(world) {
+  constructor(world,openDoors=new Set()) {
+    this.openDoors = openDoors
     this.world = world
     this.vehicles = [types.gyro.create(world,1)]
   }
@@ -74,8 +78,15 @@ export class Fleet {
       for (let i=0;i<12;i++) {
         const angle = v.yaw+(role==='pilot' ? Math.PI : 0)+i*Math.PI/6
         const x = v.x+2.5*Math.cos(angle), z = v.z-2.5*Math.sin(angle)
-        const y = ground(this.world.heights,x,z)
-        if (y<=ground(this.world.levels,x,z) || Math.abs(y-v.y)>1.5 || blocked(p,x,y,z,.4)) continue
+        let y = ground(this.world.heights,x,z)
+        if (y<=ground(this.world.levels,x,z) || blocked(p,x,y,z,.4)) continue
+        const site = siteAt(this.world,x,z)
+        if (site) {
+          const q = localPoint(site,x,z)
+          y += walkingHeight(site,q.x,q.z,v.y-site.y)
+          if (siteBlocked(site,q.x,q.z,y-site.y,this.openDoors,.4)) continue
+        }
+        if (Math.abs(y-v.y)>1.5) continue
         v[role] = null
         Object.assign(p,{x,y,z,vehicleId:null,grounded:true,vy:0})
         break
@@ -102,7 +113,7 @@ export class Fleet {
       const passenger = members.get(v.passenger)
       if (!passenger) v.passenger = null
       if (pilot) {
-        types[v.type].step(v,this.world,pilot)
+        types[v.type].step(v,this.world,pilot,this.openDoors)
         this.sync(pilot.p,v)
       } else if (v.pilot) {
         // Return a stranded passenger with the aircraft on pilot disconnect.

@@ -46,6 +46,20 @@ export function relief({spacing,mountains,hills,roughness,island,coast},random) 
   return {heights,b,c}
 }
 
+// Extend the clearing behind spawn after carving, where a large lake can
+// otherwise lower the edge of the lineup. Blend into the surrounding slope.
+export function gradeSpawnLineup(heights,levels) {
+  const {spacing,stride} = grid(heights)
+  const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
+  const pad = heights[index(0,32)]
+  for (let x=-24;x<=24;x+=spacing) for (let z=32;z<=56;z+=spacing) {
+    const i = index(x,z)
+    if (levels[i]>0) continue
+    const blend = 1-Math.max(0,Math.abs(x)-16,40-z,z-48)/8
+    heights[i] = Math.fround(heights[i]+blend*(pad-heights[i]))
+  }
+}
+
 // Reserve separate drainage directions. Compare low sites on the same
 // 4 m lattice at every resolution so changing grid detail keeps the lakes.
 function lakeSites(heights,{island,lakes,lakeSize},random) {

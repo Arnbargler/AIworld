@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { generate } from '../world.js'
+import { Island } from '../session.js'
+import { buildingScene } from '../client/assets/buildings/render.js'
+import { doorId, siteBlocked } from '../client/buildings.js'
+import { settings } from '../client/settings.js'
+import { populationFor } from '../population.js'
+
+test('residence capacity is per home or individual apartment unit',()=>{
+  const world = generate('Meadow',{spacing:4,houses:1,houses2:1,bungalows:1,apartments1:1,
+    prisons:1,schools:1,burgerWorlds:1})
+  const {residences,jobs,npcs} = world.population
+  assert.equal(residences.find(h=>h.building==='house:0').capacity,2)
+  assert.equal(residences.find(h=>h.building==='house2:0').capacity,2)
+  assert.equal(residences.find(h=>h.building==='bungalow:0').capacity,4)
+  const apartments = residences.filter(h=>h.building==='apartments1:0')
+  assert.deepEqual(apartments.map(h=>h.unit),[101,102,201,202,301,302,401,402,501,502])
+  assert.ok(apartments.every(h=>h.capacity===1))
+  assert.equal(npcs.filter(n=>n.home).length,18)
+  assert.equal(jobs.find(j=>j.role==='Guard').capacity,4)
+  assert.equal(jobs.find(j=>j.role==='Teacher').capacity,2)
+  assert.equal(jobs.find(j=>j.role==='Student').capacity,10)
+})
+
+test('per-village quotas and regular jobs are reserved before assigning students',()=>{
+  const options = {spacing:4,bungalows:0,smallVillages:2,houses:6,schools:1,
+    prisons:1,burgerWorlds:2,housesPerVillage:true,schoolsPerVillage:'1',
+    prisonsPerVillage:true,burgerWorldsPerVillage:true}
+  assert.equal(settings(options).schoolsPerVillage,true)
+  assert.throws(()=>settings({schoolsPerVillage:'yes'}),RangeError)
+  const island = new Island()
+  island.build('Meadow',options)
+  const world = island.world
+  assert.equal(world.villages.length,2)
+  for (const village of world.villages) {
+    assert.equal(world.houses.filter(s=>s.village===village.id).length,6)
+    assert.equal(world.schools.filter(s=>s.village===village.id).length,1)
+    assert.equal(world.prisons.filter(s=>s.village===village.id).length,1)
+    assert.equal(world.burgerWorlds.filter(s=>s.village===village.id).length,2)
+  }
+  const largeRoster = Array.from({length:30},(_,i)=>({...world.spawnNpcs[i%10],npcId:'test:'+i}))
+  const {residences,jobs,npcs} = populationFor({...world,spawnNpcs:largeRoster})
+  const homes = new Map(residences.map(h=>[h.id,h])), roles = new Map(jobs.map(j=>[j.id,j]))
+  const claimed = new Set()
+  const tally = {}
+  for (const npc of npcs) {
+    if (npc.home) {
+      assert.ok(npc.home.slot<homes.get(npc.home.id).capacity)
+      const id = 'home/'+npc.home.id+'/'+npc.home.slot
+      assert.ok(!claimed.has(id))
+      claimed.add(id)
+    }
+    if (npc.job) {
+      const job = roles.get(npc.job.id)
+      assert.equal(job.village,homes.get(npc.home.id).village)
+      assert.ok(npc.job.slot<job.capacity)
+      const id = 'job/'+npc.job.id+'/'+npc.job.slot
+      assert.ok(!claimed.has(id))
+      claimed.add(id)
+      tally[job.role] = (tally[job.role]??0)+1
+    }
+  }
+  assert.deepEqual(tally,{'Guard':8,'Counter worker':4,'Teacher':4,'Student':8})
+  const serialized = island.json
+  island.join()
+  island.join()
+  assert.equal(island.json,serialized)
+  assert.deepEqual(JSON.parse(serialized).population,generate('Meadow',options).population)
+
+  const wholeIsland = generate('Meadow',{...options,burgerWorldsPerVillage:false})
+  assert.equal(wholeIsland.burgerWorlds.length,2)
+  const noVillages = generate('Meadow',{...options,smallVillages:0})
+  assert.equal(noVillages.burgerWorlds.length,2)
+})
+
+test('school is lit and walkable from the lobby into either classroom',()=>{
+  const island = new Island()
+  island.build('Meadow',{spacing:4,bungalows:0,schools:1})
+  const site = island.world.schools[0]
+  const scene = buildingScene(island.world)
+  assert.equal(scene.root.getObjectByName('school').count,1)
+  assert.ok(scene.fixtures.some(light=>light.site===site && light.kind==='room'))
+  assert.ok(siteBlocked(site,0,-1,0))
+  const id = island.join(), player = island.members.get(id).p
+  Object.assign(player,{x:site.x,y:site.y,z:site.z+7.4})
+  island.command(id,{type:'interact',revision:1})
+  assert.deepEqual(island.snapshot().openDoors,[doorId(site,0)])
+  const move = (key,n)=>{
+    for (let i=0;i<n;i++) {
+      if (i%24===0) island.command(id,{type:'input',revision:1,keys:[key],yaw:0,pitch:0})
+      island.advance()
+    }
+  }
+  move('KeyW',90)
+  move('KeyD',115)
+  move('KeyW',127)
+  assert.ok(player.z<site.z-1.5)
+  assert.ok(Math.abs(player.x-site.x-4.8)<.4)
+  assert.ok(Math.abs(player.y-site.y-.0625)<1e-6)
+})

@@ -1,22 +1,38 @@
+import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
+import { daySeconds } from './client/day-cycle.js'
 
 const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'])
 
 export class Island {
   members = new Map()
   revision = 0
+  openDoors = new Set()
   nextId = 1
+  clockElapsed = 0
+  clockStarted = null
+
+  constructor(now=()=>performance.now()) {
+    this.now = now
+  }
+
+  worldTime() {
+    const running = this.clockStarted===null ? 0 : this.now()-this.clockStarted
+    return daySeconds+(this.clockElapsed+running)/1000
+  }
 
   get host() { return this.members.keys().next().value }
 
   build(seed,config) {
     const world = generate(seed,config)
-    this.walkerStart = performance.now()
+    this.clockElapsed = 0
+    this.clockStarted = this.members.size ? this.now() : null
+    this.openDoors.clear()
     this.world = world
-    this.fleet = new Fleet(world)
+    this.fleet = new Fleet(world,this.openDoors)
     this.revision++
     this.json = JSON.stringify({...world,revision:this.revision})
     const ids = [...this.members.keys()]
@@ -26,9 +42,18 @@ export class Island {
 
   join() {
     const id = this.nextId++
-    if (this.world) this.spawn(id)
+    if (this.world) {
+      if (!this.members.size) this.clockStarted = this.now()
+      this.spawn(id)
+    }
     else this.members.set(id,{})
     return id
+  }
+
+  leave(id) {
+    if (!this.members.delete(id) || this.members.size || this.clockStarted===null) return
+    this.clockElapsed += this.now()-this.clockStarted
+    this.clockStarted = null
   }
 
   spawn(id) {
@@ -43,7 +68,13 @@ export class Island {
           const angle = base.yaw + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/8
           const x = base.x-Math.sin(angle)*radius, z = base.z-Math.cos(angle)*radius
           if (Math.max(Math.abs(x),Math.abs(z))>edge-1) continue
-          const y = ground(this.world.heights,x,z)
+          let y = ground(this.world.heights,x,z)
+          const site = siteAt(this.world,x,z)
+          if (site) {
+            const point = localPoint(site,x,z)
+            y += walkingHeight(site,point.x,point.z,base.y-site.y)
+            if (siteBlocked(site,point.x,point.z,y-site.y,this.openDoors)) continue
+          }
           if (y<=ground(this.world.levels,x,z) || Math.abs(y-base.y)>2) continue
           if (this.fleet.overlaps(x,y,z)) continue
           if (others.some(o=>Math.hypot(o.x-x,o.z-z)<1.5)) continue
@@ -65,7 +96,20 @@ export class Island {
       this.build(msg.seed.trim(),msg.config)
       return
     }
-    if (this.world && msg.type==='interact') return this.fleet.interact(id,member)
+    if (this.world && msg.type==='interact') {
+      const target = nearbyDoor(this.world,member.p)
+      if (!target) return this.fleet.interact(id,member)
+      const {site,door} = target
+      const opening = !this.openDoors.has(target.id)
+      for (const {p} of this.members.values()) {
+        if (p.vehicleId || Math.abs(p.y-site.y-doorElevation(door))>1.3) continue
+        const point = localPoint(site,p.x,p.z)
+        if (doorHit(point.x,point.z,opening,.3,door)) return
+      }
+      if (opening) this.openDoors.add(target.id)
+      else this.openDoors.delete(target.id)
+      return
+    }
     if (!this.world || msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
       || !Array.isArray(msg.keys) || msg.keys.length>codes.size || !msg.keys.every(k=>codes.has(k))) return
     member.keys = new Set(msg.keys)
@@ -81,7 +125,7 @@ export class Island {
       if (++m.age>60) m.keys.clear()
       if (!m.p.vehicleId) {
         const {x,z} = m.p
-        step(m.p,this.world,m.keys,m.jump)
+        step(m.p,this.world,m.keys,m.jump,this.openDoors)
         if (this.fleet.overlaps(m.p.x,m.p.y,m.p.z) && !this.fleet.overlaps(x,m.p.y,z)) {
           Object.assign(m.p,{x,z})
           if (m.p.grounded) m.p.y = ground(this.world.heights,x,z)
@@ -99,10 +143,13 @@ export class Island {
       const {x,y,z,yaw,pitch,grounded} = p
       const nearby = !p.vehicleId && this.fleet.nearby(p)
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
-      players.push({id,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs})
+      const site = nearbyDoor(this.world,p)
+      const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
+      players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs})
     }
     return {revision:this.revision,host:this.host,players,
-      ...(this.world?.walkers.length && {walkerTime:(performance.now()-this.walkerStart)/1000}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.schools?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles})}
   }
 }

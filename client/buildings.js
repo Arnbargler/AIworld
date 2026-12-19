@@ -1,0 +1,203 @@
+import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
+import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
+import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
+import { prison, prisonLift } from './assets/buildings/prison.js'
+import { onBalcony, apartmentModel, slab, apartmentDoors, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
+import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
+
+const cos = [1,0,-1,0], sin = [0,1,0,-1]
+export function localPoint(b,x,z) {
+  const c = b.yaw===undefined ? cos[b.turn??0] : Math.cos(b.yaw)
+  const s = b.yaw===undefined ? sin[b.turn??0] : Math.sin(b.yaw)
+  return {x:(x-b.x)*c-(z-b.z)*s,z:(x-b.x)*s+(z-b.z)*c}
+}
+
+// Index immutable sites once per island. A rotor can overlap two lots.
+const indexes = new WeakMap()
+const cell = value=>Math.floor(value/16)
+const key = (i,j)=>i*128+j
+function nearbySites(world,x,z) {
+  let index = indexes.get(world)
+  if (!index) {
+    index = new Map()
+    for (const sites of [world.houses,world.houses2,world.mediumHouses1,world.burgerWorlds,world.schools,world.prisons,world.apartments,world.bungalows]) {
+      for (const site of sites??[]) {
+        const radius = siteRadius(site)*(site.yaw===undefined ? 1 : Math.SQRT2)+3.6
+        for (let i=cell(site.x-radius);i<=cell(site.x+radius);i++)
+          for (let j=cell(site.z-radius);j<=cell(site.z+radius);j++) {
+            const id = key(i,j)
+            if (!index.has(id)) index.set(id,[])
+            index.get(id).push(site)
+          }
+      }
+    }
+    indexes.set(world,index)
+  }
+  return index.get(key(cell(x),cell(z)))
+}
+
+function siteRadius(site) {
+  return houseSites[site.type] ? 6 : site.type==='prison' ? 20 : 12
+}
+
+export function siteAt(world,x,z,margin=0) {
+  let nearest, best = Infinity
+  for (const site of nearbySites(world,x,z)??[]) {
+    const q = localPoint(site,x,z)
+    if (Math.max(Math.abs(q.x),Math.abs(q.z))>=siteRadius(site)+margin) continue
+    // Prefer the building whose footprint contains the point when their
+    // interaction ranges overlap on a street.
+    const [width,front,back] = lowRiseSites[site.type]?.footprint ?? (site.type==='apartments1' ? [10.4,11.8,8.3] :
+      site.type==='prison' ? [16,12,12] : [8,8.4,6])
+    const distance = Math.max(Math.abs(q.x)-width,q.z-front,-q.z-back)
+    if (distance<best) {
+      nearest = site
+      best = distance
+    }
+  }
+  return nearest
+}
+
+export function inside(x,z,plan=bungalowPlan) {
+  return Math.abs(x)<plan.width/2 && Math.abs(z)<plan.depth/2
+}
+
+export function floorOffset(x,z) {
+  if (inside(x,z)) return .0625
+  const porch = bungalowPlan.porch
+  return Math.abs(x-porch.center)<porch.width/2 && z>=bungalowPlan.depth/2 && z<bungalowPlan.depth/2+porch.depth ? .075 : 0
+}
+
+// Door swings inward around its left jamb. Keep both poses solid.
+export function doorHit(x,z,open,radius=.3,door=entry) {
+  const {x:u,z:v} = localPoint(door,x,z)
+  if (door.slide) {
+    const start = open?door.slide:0
+    return u>start-radius && u<start+door.width+radius && Math.abs(v)<radius+.09
+  }
+  const along = open ? -v : u
+  const across = open ? u : v
+  return Math.abs(across)<radius+.045 && along>-radius && along<door.width+radius
+}
+
+export function blockedAt(x,z,open,radius=.3) {
+  return doorHit(x,z,open,radius) || bungalow.walls.some(w=>
+    Math.abs(x-w.x)<w.hx+radius && Math.abs(z-w.z)<w.hz+radius)
+}
+
+export function doorId(site,index) {
+  if (site.type==='house') return 'h'+site.id+':'+index
+  if (site.type==='mediumHouse1') return 'mh1/'+site.id+':'+index
+  if (site.type==='house2') return 'h2/'+site.id+':'+index
+  if (site.type==='school') return 's'+site.id+':'+index
+  if (site.type==='burgerWorld') return 'bw'+site.id+':'+index
+  if (site.type==='prison') return 'p'+site.id+':'+index
+  return site.type==='apartments1' ? 'a'+site.id+':'+index : site.id
+}
+
+export function doorElevation(door) {
+  return door.floorY??(door.level??0)*rise
+}
+
+export function storey(y) {
+  return Math.max(0,Math.min(levels-1,Math.round(y/rise)))
+}
+
+// Select the nearest copy of a repeating stair tread at the player's height.
+// Opposing flights meet at the half-storey landing behind the divider.
+export function walkingHeight(site,x,z,y) {
+  if (site.type==='prison') {
+    if (Math.abs(x)>16 || Math.abs(z)>12) return 0
+    return prisonLift+prison.elevation(x,z,y-prisonLift)
+  }
+  const design = lowRiseDesigns[site.type]
+  if (design) return inside(x,z,design.plan) ? (design.storeys?.heightAt(x,z,y)??.0625) : 0
+  if (site.type!=='apartments1') return floorOffset(x,z)
+  if (storey(y-slab)>0 && onBalcony(x,z)) return slab+storey(y-slab)*rise
+  if (Math.abs(x)>halfWidth || Math.abs(z)>halfDepth) return 0
+  if (Math.abs(x)<core && z<0) return slab+stairs.elevation(x,z,y-slab)
+  return slab+storey(y-slab)*rise
+}
+
+export function siteBlocked(site,x,z,y,open,radius=.3) {
+  if (site.type==='prison') {
+    const feet = y-prisonLift
+    // Allow the last 17.5 cm stair riser to meet the slab over a wall.
+    return prison.walls.some(w=>feet>=(w.bottom??0)-.5 && feet<(w.top??Infinity)-.22 &&
+      Math.abs(x-w.x)<w.hx+radius && Math.abs(z-w.z)<w.hz+radius) ||
+      feet<3.4 && prison.doors.some((d,i)=>doorHit(x,z,open?.has(doorId(site,i)),radius,d))
+  }
+  const design = lowRiseDesigns[site.type]
+  if (design) {
+    const storeys = design.storeys
+    const walls = storeys ? storeys.walls[storeys.levelAt(y)] : design.model.walls
+    return walls.some(w=>Math.abs(x-w.x)<w.hx+radius && Math.abs(z-w.z)<w.hz+radius) ||
+      design.model.doors.some((d,i)=>(!storeys || storeys.levelAt(doorElevation(d))===storeys.levelAt(y)) &&
+        doorHit(x,z,open?.has(doorId(site,i)),radius,d))
+  }
+  if (site.type!=='apartments1') return blockedAt(x,z,open?.has(site.id),radius)
+  const level = storey(y)
+  if (floors[level].walls.some(w=>
+    Math.abs(x-w.x)<w.hx+radius && Math.abs(z-w.z)<w.hz+radius)) return true
+  return apartmentDoors.some((d,i)=>d.level===level &&
+    doorHit(x,z,open?.has(doorId(site,i)),radius,d))
+}
+
+export function nearbyDoor(world,p) {
+  if (p.vehicleId) return
+  const site = siteAt(world,p.x,p.z)
+  if (!site) return
+  const {x,z} = localPoint(site,p.x,p.z)
+  const doors = lowRiseDesigns[site.type]?.model.doors ??
+    (site.type==='prison' ? prison.doors : site.type==='apartments1' ? apartmentDoors : [entry])
+  let nearest, range = 2.6
+  doors.forEach((door,index)=>{
+    const point = localPoint(door,x,z)
+    const dx = Math.abs(point.x-door.width/2)
+    const distance = Math.hypot(door.slide ? Math.max(0,dx-door.width/2) : dx,point.z)
+    if (distance<range && Math.abs(p.y-site.y-doorElevation(door))<1.3) {
+      nearest = {site,door,id:doorId(site,index)}
+      range = distance
+    }
+  })
+  return nearest
+}
+
+// Build once per design on first use, independent of the number of sites.
+const flightDesigns = new Map()
+function flightDesign(site) {
+  if (!flightDesigns.has(site.type)) {
+    const model = lowRiseDesigns[site.type]?.model ?? (site.type==='prison' ? prison :
+      site.type==='apartments1' ? apartmentModel() : bungalow)
+    const lift = site.type==='prison' ? prisonLift : site.type==='apartments1' ? slab : 0
+    flightDesigns.set(site.type,{...flightGeometry(model),lift,doors:model.doors??[]})
+  }
+  return flightDesigns.get(site.type)
+}
+
+export function landingHeight(world,x,z,terrain) {
+  const site = siteAt(world,x,z)
+  if (!site) return terrain
+  const q = localPoint(site,x,z)
+  const design = flightDesign(site)
+  const pad = design.landing(q.x,q.z)
+  return pad===undefined ? terrain : Math.max(terrain,site.y+design.lift+pad)
+}
+
+export function blocksAircraft(world,x,y,z,openDoors) {
+  return nearbySites(world,x,z)?.some(site=>hitsBuilding(site,x,y,z,openDoors)) ?? false
+}
+
+function hitsBuilding(site,x,y,z,openDoors) {
+  const q = localPoint(site,x,z)
+  const design = flightDesign(site)
+  const height = y-site.y-design.lift
+  if (design.blocks(q.x,height,q.z)) return true
+  return design.doors.some((door,i)=>{
+    if (!door.slide) return false
+    const shift = openDoors?.has(doorId(site,i)) ? door.slide : 0
+    const point = localPoint(door,q.x,q.z)
+    return aircraftHit({x:door.width/2+shift,z:0,hx:door.width/2,hz:.09,
+      bottom:0,top:door.height},point.x,height-doorElevation(door),point.z)
+  })
+}

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { locomotion } from '../client/avatar.js'
 import { explorer } from '../client/assets/people/explorer.js'
+import { createNpcModel } from '../client/npcs.js'
 import { gyro } from '../client/assets/vehicles/gyro.js'
 
 const start = {x:0,y:0,z:0,pitch:0,yaw:0}
+const models = ['female','male'].flatMap(gender=>Array.from({length:10},(_,i)=>gender+(i+1)))
 
 test('stride tracks actual motion, strafing, sprint, stopping and jumping',()=>{
   const gait = locomotion()
@@ -25,30 +27,89 @@ test('stride tracks actual motion, strafing, sprint, stopping and jumping',()=>{
   assert.ok(gait(right,true,.5).air<.01)
 })
 
-test('shared player and walker model stays within 1800 triangles',()=>{
-  let triangles = 0
-  explorer().root.traverse(({geometry})=>{
-    if (geometry) triangles += (geometry.index ?? geometry.attributes.position).count/3
-  })
-  assert.ok(triangles<=1800, `Explorer uses ${triangles} triangles`)
+test('all 20 articulated character models stay within 1800 triangles',()=>{
+  for (const id of models) {
+    let triangles = 0
+    createNpcModel(id).root.traverse(({geometry})=>{
+      if (geometry) triangles += (geometry.index ?? geometry.attributes.position).count/3
+    })
+    assert.ok(triangles<=1800, `${id} uses ${triangles} triangles`)
+  }
 })
 
-test('explorer stands at ground level with an articulated, finite pose',()=>{
-  const model = explorer()
-  const gait = locomotion()
-  model.pose(gait(start,true,0),false,()=>0,0)
-  const bounds = new T.Box3().setFromObject(model.root)
-  assert.ok(Math.abs(bounds.min.y)<.001)
-  assert.ok(bounds.max.y>1.7 && bounds.max.y<2)
-  const knee = model.root.getObjectByName('rightKnee')
-  const head = model.root.getObjectByName('head')
-  assert.ok(head.visible)
-  const previous = knee.rotation.x
-  model.pose(gait({...start,z:-.2},true,.04),true,()=>0,1)
-  model.root.updateMatrixWorld()
-  assert.notEqual(previous,knee.rotation.x)
-  assert.equal(head.visible,false)
-  model.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)))
+test('all models stand at ground level and articulate through walking and sitting',()=>{
+  for (const id of models) {
+    const model = createNpcModel(id)
+    const gait = locomotion()
+    model.pose(gait(start,true,0),false,()=>0,0)
+    const bounds = new T.Box3().setFromObject(model.root)
+    assert.ok(Math.abs(bounds.min.y)<.001)
+    assert.ok(bounds.max.y>1.65 && bounds.max.y<2.05)
+    const knee = model.root.getObjectByName('rightKnee')
+    const head = model.root.getObjectByName('head')
+    assert.ok(head.visible)
+    const previous = knee.rotation.x
+    model.pose(gait({...start,z:-.2},true,.04),true,()=>0,1)
+    model.root.updateMatrixWorld()
+    assert.notEqual(previous,knee.rotation.x)
+    assert.equal(head.visible,false)
+    model.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)))
+    model.sit(start,true)
+    model.root.updateMatrixWorld()
+    assert.equal(knee.rotation.x,-Math.PI/2)
+    assert.ok(head.visible)
+    assert.ok(!model.shadow.visible)
+  }
+})
+
+test('new NPC skin tones meet the Female1 reference and two new men have beards',()=>{
+  const face = id=>createNpcModel(id).root.getObjectByName('head')
+  const reference = face('female1').children[0].material.color
+  const beards = []
+  for (const id of models.filter(id=>Number(id.replace(/^[a-z]+/,''))>5)) {
+    const head = face(id)
+    const {r,g,b} = head.children[0].material.color
+    assert.ok(r>=reference.r && g>=reference.g && b>=reference.b,id)
+    if (head.getObjectByName('beard')) beards.push(id)
+  }
+  assert.deepEqual(beards,['male6','male8'])
+})
+
+test('the shared quadruped rig grounds four paws and poses diagonal strides, head and tail',()=>{
+  for (const id of ['dog1','cat1']) {
+    const animal = createNpcModel(id)
+    const {root,legs,head,tail} = animal
+    animal.pose(start,false,()=>0)
+    const bounds = new T.Box3().setFromObject(root)
+    assert.ok(Math.abs(bounds.min.y)<.001)
+    assert.equal(legs.length,4)
+    for (const {upper,bend,ankle,paw} of legs) {
+      assert.equal(bend.parent,upper)
+      assert.equal(ankle.parent,bend)
+      assert.equal(paw.parent,ankle)
+      const height = paw.getWorldPosition(new T.Vector3()).y
+      assert.ok(height>0 && height<.04)
+    }
+    assert.equal(tail[1].pivot.parent,tail[0].pivot)
+    assert.equal(tail[2].pivot.parent,tail[1].pivot)
+    animal.pose({...start,phase:.6,forward:2,pitch:.2,lookYaw:.4,tailYaw:.5},false,()=>0)
+    root.updateMatrixWorld()
+    const [foreLeft,hindLeft,foreRight,hindRight] = legs
+    assert.equal(foreLeft.upper.rotation.x,hindRight.upper.rotation.x)
+    assert.equal(foreRight.upper.rotation.x,hindLeft.upper.rotation.x)
+    assert.ok(foreLeft.upper.rotation.x*foreRight.upper.rotation.x<0)
+    assert.equal(head.rotation.y,.4)
+    assert.equal(tail[0].pivot.rotation.y,.5)
+    let triangles = 0
+    root.traverse(obj=>{
+      assert.ok(obj.matrixWorld.elements.every(Number.isFinite))
+      if (obj.isMesh) triangles += (obj.geometry.index??obj.geometry.attributes.position).count/3
+    })
+    assert.ok(triangles<1800)
+    animal.pose(start,false,()=>0)
+    assert.ok(foreLeft.upper.rotation.x===0)
+    assert.ok(Math.abs(new T.Box3().setFromObject(root).min.y)<.001)
+  }
 })
 
 test('open gyro seats hold visible riders and restore walking poses on exit',()=>{

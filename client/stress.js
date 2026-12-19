@@ -1,3 +1,4 @@
+import { siteAt } from './buildings.js'
 import { scenery } from './assets/models.js'
 import { ground } from './ground.js'
 
@@ -9,6 +10,7 @@ function placements(world,count,seed,origin,range) {
   for (let i=0;i<count*40 && result.length<count;i++) {
     const x = origin.x+(random()*2-1)*range, z = origin.z+(random()*2-1)*range
     if (Math.max(Math.abs(x),Math.abs(z))>490 || Math.hypot(x-origin.x,z-origin.z)<7) continue
+    if (siteAt(world,x,z) || world.villages?.some(v=>Math.abs(x-v.x)<v.hx && Math.abs(z-v.z)<v.hz)) continue
     const y = ground(world.heights,x,z)
     if (y>ground(world.levels,x,z)) result.push({x,y,z,angle:random()*Math.PI*2})
   }

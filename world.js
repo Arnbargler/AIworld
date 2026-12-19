@@ -1,6 +1,10 @@
+import { populationFor } from './population.js'
+import { drawNpcNames } from './npc-names.js'
+import { houseSites } from './client/assets/buildings/low-rise-sites.js'
+import { buildingLots } from './lots.js'
 import { catalogue } from './client/assets/catalogue.js'
 import { settings } from './client/settings.js'
-import { relief, carve, habitats } from './geography.js'
+import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
 import { edge, grid, ground } from './client/ground.js'
 
 function randomStream(seed) {
@@ -17,6 +21,7 @@ export function generate(seed,options) {
   const random = randomStream(seed)
   const {heights,b,c} = relief(config,random)
   const {levels,rivers} = carve(heights,config,randomStream(seed+"-lakes"))
+  gradeSpawnLineup(heights,levels)
   // Keep river surfaces and beds aligned when setting the summit elevation.
   if (config.mountains) {
     const scale = config.mountains/heights.reduce((a,b)=>Math.max(a,b))
@@ -30,10 +35,12 @@ export function generate(seed,options) {
     for (const river of rivers) for (const sample of river.path)
       sample.level = Math.fround(sample.level*scale)
   }
+  const {villages,houses,houses2,mediumHouses1,burgerWorlds,schools,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
   const biomes = habitats(heights,levels,b,c)
   const {stride,spacing} = grid(heights)
   const habitat = (x,z) => biomes[Math.round((z+edge)/spacing)*stride+Math.round((x+edge)/spacing)]
   const spawn = { x:0, z:32, y:ground(heights,0,32) }
+  const spawnNpcs = lineup(spawn,heights,randomStream(seed+'-npc-names'))
   const props = []
   const appearance = randomStream(seed+"-appearance")
   function place(type,x,z,angle = appearance()*2*Math.PI) {
@@ -63,7 +70,7 @@ export function generate(seed,options) {
       const rocky = biome==='rock' || biome==='highland'
       const density = biome==='forest' ? .82 : biome==='meadow' ? .17 : .32
       const slope = Math.hypot(ground(heights,x+1,z)-y,ground(heights,x,z+1)-y)
-      const clear = Math.abs(x)<18 && Math.abs(z-26)<14
+      const clear = Math.abs(x)<18 && z>12 && z<50
       if (!clear && y>0.7) {
         const roll = random()
         const rock = random()<.13+slope*.65 || y<2 || rocky
@@ -88,19 +95,53 @@ export function generate(seed,options) {
       }
     }
   }
-  const world = {version:11, seed, config, biomes, levels, rivers, heights, water:0, spawn, props, walkers:[]}
-  if (config.houses || config.cars) placeBuildings(world,randomStream(seed+'-lots'))
-  if (config.walkers) placeWalkers(world,randomStream(seed+'-walkers'))
+  for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
+  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...mediumHouses1,...burgerWorlds,...schools]
+  const scenery = buildings.length ? props.filter(p=>!villages.some(v=>Math.abs(p.x-v.x)<v.hx && Math.abs(p.z-v.z)<v.hz) && !buildings.some(b=>
+    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='prison'?19:houseSites[b.type]?6:12))) : props
+  for (const village of villages) {
+    for (const lamp of village.lamps)
+      scenery.push({...lamp,y:village.y,type:'streetlight',size:1,radius:catalogue.streetlight.radius,variant:0})
+    for (const tree of village.trees) {
+      if (appearance()>config.forest*config.birch/10000) continue
+      const size = 5+appearance()
+      scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
+    }
+  }
+  const world = {version:30, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'))
+  world.population = populationFor(world)
   return world
 }
 
-// Each lot fits a rotated house. Prefer flatter dry ground and leave the
-// spawn clearing and the nearby walking routes open.
-function placeBuildings(world,random) {
+// One of every model along the open side of the spawn clearing.
+function lineup(spawn,heights,random) {
+  const people = gender=>drawNpcNames(gender,10,random).map((person,i)=>
+    ({...person,model:gender+(i+1),species:'human',gender}))
+  const row = [
+    ...people('female'),
+    {name:'Dog1',model:'dog1',species:'dog',gender:null},
+    {name:'Cat1',model:'cat1',species:'cat',gender:null},
+    ...people('male')
+  ]
+  const midpoint = (row.length-1)/2
+  return row.map((npc,i)=>{
+    const offset = (midpoint-i)*1.4
+    const x = spawn.x+offset, z = spawn.z+13.2
+    return {...npc,npcId:'npc:'+npc.model,x,y:ground(heights,x,z),z,
+      yaw:Math.atan2(offset,z-spawn.z)}
+  })
+}
+
+// Prefer flatter dry ground and leave the spawn clearing open.
+function placeCars(world,sites,random) {
   const {config,spawn,heights,levels} = world
   const lots = []
-  for (let x=-480;x<=480;x+=13) for (let z=-480;z<=480;z+=13) {
+  const pitch = sites.length ? 12 : 13
+  for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (Math.hypot(x-spawn.x,z-spawn.z)<55) continue
+    if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
+    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='prison' ? 24 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0
@@ -113,30 +154,13 @@ function placeBuildings(world,random) {
   }
   lots.sort((a,b)=>a.score-b.score)
   const occupied = new Map()
-  const key = (x,z)=>Math.round((x+480)/13)*100+Math.round((z+480)/13)
-  const buildings = []
-  for (const [type,count] of [['house',config.houses],['car',config.cars]]) {
-    for (const {x,y,z,angle} of lots.slice(buildings.length,buildings.length+count)) {
-      occupied.set(key(x,z),{x,z,clearance:type==='house'?6.4:3})
-      buildings.push({type,x,y,z,angle,size:1,variant:0,radius:catalogue[type].radius})
-    }
-  }
+  const key = (x,z)=>Math.round((x+480)/pitch)*100+Math.round((z+480)/pitch)
+  const cars = lots.slice(0,config.cars).map(({x,y,z,angle})=>{
+    occupied.set(key(x,z),{x,z})
+    return {type:'car',x,y,z,angle,size:1,variant:0,radius:catalogue.car.radius}
+  })
   world.props = world.props.filter(p=>{
     const lot = occupied.get(key(p.x,p.z))
-    return !lot || Math.hypot(p.x-lot.x,p.z-lot.z)>lot.clearance
-  }).concat(buildings)
-}
-
-function placeWalkers({config,spawn,heights,levels,walkers},random) {
-  for (let i=0;i<config.walkers*40 && walkers.length<config.walkers;i++) {
-    const x = spawn.x+(random()*2-1)*43, z = spawn.z+(random()*2-1)*43
-    const distance = Math.hypot(x-spawn.x,z-spawn.z)
-    if (distance<7 || distance>43) continue
-    let dry = true
-    for (let j=0;j<12;j++) {
-      const a = j*Math.PI/6, u = x+3*Math.cos(a), v = z-3*Math.sin(a)
-      if (ground(heights,u,v)<=ground(levels,u,v)) { dry=false; break }
-    }
-    if (dry) walkers.push({x,z,angle:random()*2*Math.PI})
-  }
+    return !lot || Math.hypot(p.x-lot.x,p.z-lot.z)>3
+  }).concat(cars)
 }

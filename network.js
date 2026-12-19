@@ -13,7 +13,7 @@ export function connect(server,island) {
     socket.alive = true
     socket.on('pong',()=>{socket.alive=true})
     socket.on('error',()=>socket.terminate())
-    socket.on('close',()=>island.members.delete(id))
+    socket.on('close',()=>island.leave(id))
     socket.on('message',data=>{
       try { island.command(id,JSON.parse(data)) }
       catch (error) {

@@ -1,50 +1,5 @@
 import * as T from 'three'
-
-// Profiles run from bottom to top. Each ring gives height, half-width,
-// half-depth and optional fore/aft offset. Local forward is negative Z.
-function profile(rows,n=6) {
-  const points = [], triangles = []
-  for (const [y,w,d,z=0] of rows) {
-    const start = points.length/3
-    for (let i=0;i<n;i++) {
-      const t = 2*Math.PI*(i+.5)/n
-      points.push(w*Math.sin(t),y,z-d*Math.cos(t))
-      const a = start+i, b = start+(i+1)%n
-      if (start) triangles.push(a-n,a,b, b,b-n,a-n)
-    }
-  }
-  const top = points.length/3-n
-  for (let i=1;i<n-1;i++) triangles.push(0,i,i+1,top,top+i+1,top+i)
-  const shape = new T.BufferGeometry()
-  shape.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  shape.setIndex(triangles)
-  shape.computeVertexNormals()
-  return shape
-}
-
-function joint(parent,x,y,z=0) {
-  const pivot = new T.Group()
-  parent.add(pivot)
-  pivot.position.set(x,y,z)
-  return pivot
-}
-
-function piece(parent,color,shape,x=0,y=0,z=0) {
-  const m = new T.Mesh(shape,new T.MeshStandardMaterial({color,flatShading:true}))
-  m.position.set(x,y,z)
-  m.receiveShadow = true
-  parent.add(m)
-  return m
-}
-
-function oval(parent,color,x,y,z,w,h,d,segments=6,rings=4) {
-  const shape = new T.SphereGeometry(1,segments,rings)
-  return piece(parent,color,shape.scale(w,h,d),x,y,z)
-}
-
-function strip(parent,color,x,y,z,w,h,d) {
-  return piece(parent,color,new T.BoxGeometry(w,h,d),x,y,z)
-}
+import { articulatedPerson, joint, oval, piece, profile, strip } from './rig.js'
 
 const skin=0xb96b46, hair=0x32252a, ink=0x1b2834, boot=0x394455
 const jacket=0x197c80, trim=0x104e59, pants=0x354358, gold=0xf7ae41, cream=0xffedce
@@ -110,66 +65,5 @@ export function explorer() {
   const head = face(chest)
   head.name = "head"
   const limbs = [-1,1].map(s=>limb(body,chest,s))
-  const shadow = new T.Mesh(new T.CircleGeometry(.29,20),
-    new T.MeshBasicMaterial({color:0x14222a,transparent:true,opacity:.32,depthWrite:false}))
-  shadow.geometry.rotateX(-Math.PI/2)
-  const base = shadow.geometry.attributes.position
-  root.add(shadow)
-
-  function pose(p,firstPerson,terrain,time) {
-    shadow.visible = true
-    const {phase,forward,side,air} = p
-    const speed = Math.hypot(forward,side)
-    const run = T.MathUtils.clamp((speed-5)/5,0,1)
-    const weight = Math.min(1,speed/4)*(1-air)
-    const swing = Math.sin(phase)
-    root.position.set(p.x,p.y,p.z)
-    root.rotation.y = p.yaw
-    head.visible = !firstPerson
-    head.rotation.x = p.pitch*.47
-    const floor = terrain(p.x,p.z)
-    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
-    for (let i=0;i<base.count;i++) {
-      const x = base.getX(i), z = base.getZ(i)
-      const y = terrain(p.x+x*cos+z*sin,p.z-x*sin+z*cos)
-      base.setY(i,y-floor)
-    }
-    base.needsUpdate = true
-    shadow.position.y = floor-p.y+.016
-    shadow.material.opacity = .32/(1+Math.max(0,p.y-floor)*2)
-    chest.rotation.y = .11*weight*swing
-    chest.rotation.x = -.05*weight-.16*run-.09*air
-    chest.position.y = .004*Math.sin(time*2.6)
-    body.position.y = .92-(.11+.07*run)*weight*swing*swing+.018*run
-    for (const {s,hip,knee,foot,shoulder,elbow} of limbs) {
-      const stride = s*swing*weight
-      const lift = Math.max(0,s*Math.cos(phase))*weight
-      const bend = lift*(.65+.56*run)+air*(.86+.29*s)
-      hip.rotation.x = stride*forward/(speed||1)*(.56+.34*run)+bend*.48+air*s*.34
-      hip.rotation.z = stride*side/(speed||1)*.48
-      knee.rotation.x = -bend
-      foot.rotation.x = -hip.rotation.x+bend*.79
-      shoulder.rotation.z = s*(.105+air*.68+Math.abs(side)*.02)
-      shoulder.rotation.x = -stride*(forward<0?-1:1)*(.54+.31*run)-.13+air*(.32-s*.46)
-      elbow.rotation.x = .21+.28*weight+.63*run+air*.42
-    }
-  }
-  function sit(p,pilot) {
-    root.position.set(0,0,0)
-    root.rotation.y = 0
-    shadow.visible = false
-    head.visible = true
-    head.rotation.x = p.pitch*.35
-    body.position.y = 0
-    chest.position.y = 0
-    chest.rotation.set(pilot ? -.08 : .03,0,0)
-    for (const {hip,knee,foot,shoulder,elbow} of limbs) {
-      hip.rotation.set(Math.PI/2,0,0)
-      knee.rotation.x = -Math.PI/2
-      foot.rotation.x = 0
-      shoulder.rotation.set(pilot ? .45 : .24,0,0)
-      elbow.rotation.x = pilot ? 1.15 : .95
-    }
-  }
-  return {root,pose,sit,shadow}
+  return articulatedPerson(root,body,chest,head,limbs)
 }

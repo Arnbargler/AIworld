@@ -132,7 +132,7 @@ test('seeded coastlines vary and the full perimeter is submerged',()=>{
 })
 
 test('walking into the ocean stops in the shallows and permits returning',()=>{
-  const fixture = {...world,props:[]}
+  const fixture = {...world,props:[],bungalows:[]}
   const p = player(fixture)
   const keys = new Set(['KeyW','ShiftLeft'])
   for (let i=0;i<7000;i++) step(p,fixture,keys,false)
@@ -144,9 +144,10 @@ test('walking into the ocean stops in the shallows and permits returning',()=>{
 })
 
 test('generation accepts slider strings and rejects malformed settings safely',()=>{
-  assert.deepEqual(settings({walkers:'100',houses:'0',cars:'25'}),settings({walkers:100,houses:0,cars:25}))
+  assert.deepEqual(settings({houses:'0',cars:'25'}),settings({houses:0,cars:25}))
+  assert.deepEqual(settings({walkers:100}),settings())
   for (const value of [null,false,'',[],[10],{toString:null},101,-1,1.5])
-    assert.throws(()=>settings({walkers:value}),RangeError)
+    assert.throws(()=>settings({cars:value}),RangeError)
   assert.throws(()=>settings([]),RangeError)
 })
 
@@ -180,6 +181,16 @@ test('all grids carry descending channels from springs to sea level',()=>{
         assert.equal(w.biomes[index],'water')
         previous = level
       }
+    }
+  }
+})
+
+test('the spawn lineup stays level and dry beside a large lake',()=>{
+  for (const spacing of [1,2,4]) {
+    const island = generate('Meadow',{spacing,island:350,coast:100,lakeSize:5})
+    for (const npc of island.spawnNpcs) {
+      assert.ok(Math.abs(npc.y-island.spawn.y)<1e-6)
+      assert.ok(npc.y>ground(island.levels,npc.x,npc.z))
     }
   }
 })

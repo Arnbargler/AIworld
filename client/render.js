@@ -1,5 +1,7 @@
+import { villageRoads } from './assets/roads.js'
+import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
-import { walkers } from './walkers.js'
+import { spawnCharacters } from './npcs.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
@@ -8,6 +10,8 @@ import { FXAAShader } from './FXAAShader.js'
 import { scenery } from './assets/models.js'
 import { waterSurface } from './water.js'
 import { terrainBuffers, edge, ground } from './ground.js'
+import streetlight from './assets/structures/streetlight.js'
+import { daylightRig, emitters, nightLighting, placeEmitters } from './night-lighting.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true})
@@ -71,7 +75,8 @@ export function landscape(world) {
   // Static scenery only needs a new shadow map when leaving the central patch.
   sun.shadow.autoUpdate = false
   sun.shadow.needsUpdate = true
-  scene.add(sun,sun.target,new T.HemisphereLight(0xe4f4ff,0xffdfba,1.65))
+  const fill = new T.HemisphereLight(0xe4f4ff,0xffdfba,1.65)
+  scene.add(sun,sun.target,fill)
 
   const {positions,indices} = terrainBuffers(world.heights)
   const geometry = new T.BufferGeometry()
@@ -92,12 +97,18 @@ export function landscape(world) {
   land.receiveShadow = true
   const water = waterSurface(world)
   scene.add(land,water)
+  if (world.villages.length) scene.add(villageRoads(world.villages))
 
-  const props = scenery(world.props)
+  const lampLevel = {value:0}
+  const props = scenery(world.props,lampLevel)
   scene.add(props)
-  const crowd = world.walkers.length ? walkers(world) : null
-  if (crowd) scene.add(crowd.root)
-  let walkerStart = Infinity
+  const homes = world.houses.length || world.houses2?.length || world.mediumHouses1?.length || world.burgerWorlds?.length || world.schools?.length || world.bungalows.length || world.apartments.length || world.prisons.length ? buildingScene(world,lampLevel) : null
+  if (homes) scene.add(homes.root)
+  const streetLamps = emitters(streetlight.parts)
+  const fixtures = world.props.filter(p=>p.type==='streetlight')
+    .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
+  const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel)
+  const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel)
   let tiles, detail, load, stressDetail, activeCamera
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
@@ -106,6 +117,7 @@ export function landscape(world) {
     for (const v of states) {
       if (!vehicles.has(v.id)) {
         const model = models[v.type]()
+        lightFixtures.apply(model.root)
         scene.add(model.root)
         vehicles.set(v.id,model)
       }
@@ -114,7 +126,8 @@ export function landscape(world) {
     }
   }
   function disposeObject(obj) {
-    obj.geometry?.dispose()
+    if (obj.isSprite) obj.material.map?.dispose()
+    else obj.geometry?.dispose()
     obj.material?.dispose()
     obj.dispose?.()
   }
@@ -137,6 +150,7 @@ export function landscape(world) {
     for (const pose of poses) {
       if (!visitors.has(pose.id)) {
         const model = explorer()
+        lightFixtures.apply(model.root)
         scene.add(model.root)
         visitors.set(pose.id,model)
       }
@@ -146,14 +160,16 @@ export function landscape(world) {
   }
   const clamp = v=>Math.max(-edge,Math.min(edge,v))
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
+  const npcs = spawnCharacters(world.spawnNpcs??[],terrain)
+  scene.add(npcs.root)
   scene.add(human.root)
   const marker = new T.Mesh(new T.ConeGeometry(12,36,3),new T.MeshBasicMaterial({color:0xff452a}))
   scene.add(marker)
+  lightFixtures.apply(scene)
 
   return {
-    syncWalkers(time) {
-      // Use the least delayed snapshot to recover from slow island downloads.
-      if (crowd) walkerStart = Math.min(walkerStart,performance.now()/1000-time)
+    syncDoors(ids) {
+      if (homes?.sync(ids)) sun.shadow.needsUpdate = true
     },
     stress(count) {
       if (load) {
@@ -162,7 +178,10 @@ export function landscape(world) {
       }
       load = count ? extraTrees(world,count) : null
       stressDetail = null
-      if (load) scene.add(load)
+      if (load) {
+        lightFixtures.apply(load)
+        scene.add(load)
+      }
       sun.shadow.needsUpdate = true
     },
     stats() {
@@ -191,7 +210,7 @@ export function landscape(world) {
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
       return {meshes,instances,bytes,shadow}
     },
-    draw(renderer,p,overhead,options,mode,poses,states,dt,dev) {
+    draw(renderer,p,overhead,options,mode,poses,states,dt,dev,worldTime=0) {
       renderer.info.reset()
       if (dev.chunks && !tiles) {
         tiles = terrainTiles(land,world.heights)
@@ -210,17 +229,13 @@ export function landscape(world) {
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
       marker.visible = overhead
+      npcs.labels.visible = !overhead
       posePlayer(human,p,states,mode.view===0,overhead)
-      sun.castShadow = !overhead && options.shadows>0
+      lightSky(worldTime,p,!overhead && options.shadows>0)
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
         sun.shadow.map = null
         sun.shadow.mapSize.setScalar(options.shadows)
-        sun.shadow.needsUpdate = true
-      }
-      if (sun.target.position.distanceTo(p) > 15) {
-        sun.target.position.set(p.x,p.y,p.z)
-        sun.position.copy(sun.target.position).add(new T.Vector3(65,110,45))
         sun.shadow.needsUpdate = true
       }
       if (overhead) {
@@ -235,7 +250,6 @@ export function landscape(world) {
         eye.fov = options.fov
         eye.far = options.distance
         mist.density = Math.max(.0026,2.25/eye.far)
-        water.material.uniforms.hazeDensity.value = mist.density
         eye.aspect = aspect
         eye.updateProjectionMatrix()
         if (p.vehicleId) {
@@ -259,14 +273,20 @@ export function landscape(world) {
           const x = p.x+Math.sin(angle)*offset, z = p.z+Math.cos(angle)*offset
           const surface = terrain(x,z)
           eye.position.set(x,Math.max(surface+.25,world.water+.15,p.y+1+Math.sin(tilt)*distance),z)
-          eye.lookAt(p.x,p.y+1,p.z)
+          if (homes?.limitCamera(p,eye.position)) {
+            human.root.getObjectByName('head').visible = false
+            eye.position.set(p.x,p.y+1.7,p.z)
+            eye.rotation.set(p.pitch,p.yaw,0,'YXZ')
+          } else eye.lookAt(p.x,p.y+1,p.z)
         }
+        // Thin the night mist so distant lit roads and windows stay legible.
+        mist.density *= 1-.6*lampLevel.value
+        water.material.uniforms.hazeDensity.value = mist.density
       }
       water.material.uniforms.time.value = performance.now()/1000
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
-      crowd?.update(performance.now()/1000-walkerStart,camera)
       const timing = dev.gpu?.begin(performance.now())
       try {
         if (options.aa==='FXAA') {
@@ -284,6 +304,7 @@ export function landscape(world) {
     dispose() {
       filter?.dispose()
       scene.traverse(disposeObject)
+      lightFixtures.dispose()
       sun.shadow.dispose()
     }
   }

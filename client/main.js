@@ -1,3 +1,4 @@
+import { clockAngle, clockText, daySeconds } from './day-cycle.js'
 import { performancePanel } from './performance.js'
 import { locomotion } from './avatar.js'
 import { session, remotePlayers } from './shared.js'
@@ -8,11 +9,15 @@ import { createRenderer, landscape } from './render.js'
 
 
 const $ = selector => document.querySelector(selector)
-const canvas = $('canvas'), hint = $('#hint')
+const canvas = $('canvas'), hint = $('#hint'), clock = $('#world-clock')
+const clockHand = $('#clock-hand')
+clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
+clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = []
 let renderer, view, p, overhead = false, gait, others, send
 let last = 0, received = 0, host = false, seed
+let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
 const cameraMode = {view:0, angle:0, tilt:.13, distance:2.65}
 const motion = cameraMotion()
 const meter = frameMeter()
@@ -42,6 +47,8 @@ function instructions() {
 }
 function enter(world,initial) {
   const nextView = landscape(world)
+  worldTime = drawnTime = daySeconds
+  lastClockTick = -1
   view?.dispose()
   view = nextView
   p = {...initial}
@@ -67,10 +74,12 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
-  view.syncWalkers(snapshot.walkerTime)
+  view.syncDoors(snapshot.openDoors)
+  worldTime = snapshot.worldTime
+  clockReceive = performance.now()
   vehicles = snapshot.vehicles
   p.id = id
   const changed = vehicleId!==p.vehicleId
@@ -80,7 +89,7 @@ function update(snapshot,id) {
     reset()
   }
   const flight = $('#flight')
-  let message = boardAs ? 'F · Board as '+boardAs : ''
+  let message = door ? 'F · '+door+' '+(fixture??'door') : boardAs ? 'F · Board as '+boardAs : ''
   if (vehicleId) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
@@ -102,6 +111,8 @@ function offline(full) {
   menu.offline()
   dev.offline()
   $('#session').textContent = 'Offline'
+  clock.removeAttribute('title')
+  clock.setAttribute('aria-label','Game clock unavailable')
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
 canvas.onclick = () => {
@@ -177,7 +188,18 @@ function frame() {
   const avatar = gait(camera,p.grounded,dt)
   avatar.id = p.id
   avatar.vehicleId = p.vehicleId
-  view.draw(renderer,avatar,overhead,options,cameraMode,others.sample(alpha,dt),vehicles,dt,dev.options)
+  drawnTime = Math.max(drawnTime,worldTime+Math.max(0,Math.min(.25,(now-clockReceive)/1000)))
+  const clockTick = Math.floor(drawnTime*2)
+  if (clockTick!==lastClockTick) {
+    const label = clockText(drawnTime)
+    clockHand.style.setProperty('--hand-angle',clockAngle(drawnTime)+'deg')
+    if (clock.title!==label) {
+      clock.title = label
+      clock.setAttribute('aria-label','Game clock · '+label)
+    }
+    lastClockTick = clockTick
+  }
+  view.draw(renderer,avatar,overhead,options,cameraMode,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime)
   if (uncapped) renderer.getContext().flush()
   dev.frame(ms,renderer,view,traffic)
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'

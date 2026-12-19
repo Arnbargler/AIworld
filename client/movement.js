@@ -1,3 +1,4 @@
+import { siteAt, localPoint, siteBlocked, walkingHeight } from './buildings.js'
 import { ground, edge } from './ground.js'
 
 export const tick = 1/120
@@ -12,7 +13,7 @@ export function player(world) {
   return {...world.spawn, yaw:0, pitch:-0.13, vy:0, grounded:true, nearby}
 }
 
-export function step(p, world, keys, jump) {
+export function step(p, world, keys, jump, openDoors) {
   const forward = keys.has('KeyW') - keys.has('KeyS')
   const side = keys.has('KeyD') - keys.has('KeyA')
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
@@ -36,6 +37,22 @@ export function step(p, world, keys, jump) {
       }
     }
   }
+  const site = siteAt(world,p.x,p.z)
+  let offset = 0
+  if (site) {
+    // A jump down a flight can put the feet nearer the stairs overhead.
+    // Follow the previous supporting surface until the player lands.
+    const support = (p.grounded ? p.y : p.supportY??p.y)-site.y
+    const blocked = (x,z)=>{
+      const point = localPoint(site,x,z)
+      return siteBlocked(site,point.x,point.z,support,openDoors)
+    }
+    // Resolve axes independently so diagonal movement slides along walls.
+    if (blocked(p.x,oldZ)) p.x = oldX
+    if (blocked(p.x,p.z)) p.z = oldZ
+    const point = localPoint(site,p.x,p.z)
+    offset = walkingHeight(site,point.x,point.z,support)
+  }
   // Keep shallow lakes walkable and stop at the deep-water contour.
   if (ground(world.heights,p.x,p.z) < world.water - 1.15) {
     p.x = oldX
@@ -45,9 +62,14 @@ export function step(p, world, keys, jump) {
     p.vy = 6
     p.grounded = false
   }
-  const floor = ground(world.heights,p.x,p.z)
+  const floor = ground(world.heights,p.x,p.z)+offset
+  p.supportY = floor
   p.vy -= 16*tick
   p.y += p.vy*tick
+  if ((site?.type==='apartments1' || site?.type==='prison' || site?.type==='mediumHouse1') && offset>0 && p.y>floor+1.25) {
+    p.y = floor+1.25
+    p.vy = Math.min(0,p.vy)
+  }
   p.grounded = p.grounded || p.y <= floor
   if (p.grounded) {
     p.y = floor

@@ -51,7 +51,11 @@ export function waterSurface({heights,water,levels,rivers}) {
   geometry.setAttribute('depthBelow',new T.BufferAttribute(depths,1))
   geometry.setIndex(new T.BufferAttribute(indices.subarray(0,count),1))
   const material = new T.ShaderMaterial({
-    uniforms:{hazeDensity:{value:.0026}, time:{value:0}, overhead:{value:false}},
+    uniforms:{
+      hazeDensity:{value:.0026},time:{value:0},overhead:{value:false},daylight:{value:1},
+      sunDirection:{value:new T.Vector3(65,110,45).normalize()},
+      skyTint:{value:new T.Color(0x9bd5f4)},hazeColor:{value:new T.Color(0xd8edee)}
+    },
     vertexShader:`
       attribute float depthBelow;
       attribute vec2 flow;
@@ -69,6 +73,10 @@ export function waterSurface({heights,water,levels,rivers}) {
       uniform float hazeDensity;
       uniform float time;
       uniform bool overhead;
+      uniform float daylight;
+      uniform vec3 sunDirection;
+      uniform vec3 skyTint;
+      uniform vec3 hazeColor;
       varying vec2 current;
       varying float depth;
       varying vec3 point;
@@ -94,16 +102,16 @@ export function waterSurface({heights,water,levels,rivers}) {
         color *= 1.+.055*swell+.035*crossWave;
         if (!overhead) {
           float fresnel = pow(1.-clamp(dot(view,normal),0.,1.),4.);
-          color = mix(color,vec3(.54,.83,.96),.53*fresnel);
-          vec3 sun = normalize(vec3(65.,110.,45.));
-          float shine = max(dot(reflect(-view,normal),sun),0.);
-          color += vec3(1.,.91,.67)*pow(shine,155.);
+          color = mix(color,skyTint,.53*fresnel);
+          float shine = max(dot(reflect(-view,normal),sunDirection),0.);
+          color += vec3(1.,.91,.67)*pow(shine,155.)*daylight;
         }
         float foam = 1.-smoothstep(.025,.125,depth+.055*swell+.04*crossWave);
         color = mix(color,vec3(.86,.98,.92),foam*.87);
+        color *= .16+.84*daylight;
         if (!overhead) {
           float haze = 1.-exp(-pow(distanceToEye*hazeDensity,2.));
-          color = mix(color,vec3(.687,.847,.855),haze);
+          color = mix(color,hazeColor,haze);
         }
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>

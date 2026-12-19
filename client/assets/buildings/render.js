@@ -1,0 +1,132 @@
+import { lowRiseDesigns } from './low-rise-designs.js'
+import { lowRiseSites } from './low-rise-sites.js'
+import { part } from '../shapes.js'
+import { sliderParts } from './kit.js'
+import { buildingMaterial } from './surface.js'
+import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
+import * as T from 'three'
+import { model } from '../models.js'
+import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
+import { apartmentModel, slab, apartmentDoors, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
+import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey } from '../../buildings.js'
+import { emitters, placeEmitters } from '../../night-lighting.js'
+
+// One shell, glazing and door batch per design. A door's instance index
+// stays local to the batch while its network ID is unique across designs.
+function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
+  function batch(label,parts,count=sites.length) {
+    const geometry = model(label,0,parts)
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows')
+      : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
+    const mesh = new T.InstancedMesh(geometry,material,count)
+    mesh.name = label
+    mesh.castShadow = mesh.receiveShadow = true
+    root.add(mesh)
+    return mesh
+  }
+  const shell = batch(name,design.parts)
+  const glass = batch('windows',design.panes)
+  glass.castShadow = false
+  Object.assign(glass.material,{transparent:true,opacity:.28,depthWrite:false})
+  const matrix = new T.Matrix4()
+  const kindOf = d=>d.leaf??(d.slide ? 'gate' : 'door')
+  const groups = Map.groupBy(hinges,d=>[kindOf(d),d.width,d.height].join('/'))
+  const fixtures = []
+  for (const list of groups.values()) {
+    const first = list[0], kind = kindOf(first), count = sites.length*list.length
+    const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door'}[kind]
+    const mesh = batch(name,kind==='slider' ? sliderParts(first) : leaves[kind],count)
+    const poses = list.map(d=>{
+      const closed = new T.Matrix4().makeRotationY((d.turn??0)*Math.PI/2).setPosition(d.x,doorElevation(d),d.z)
+      const motion = d.slide ? new T.Matrix4().makeTranslation(d.slide,0,0)
+        : new T.Matrix4().makeRotationY(Math.PI/2)
+      return {index:hinges.indexOf(d),closed,opened:closed.clone().multiply(motion)}
+    })
+    fixtures.push({mesh,poses})
+    if (kind==='slider') {
+      const {width:w,height:h} = first
+      const pane = batch('patio-glass',[part('box','glass',w-.14,h-.22,.02,w/2,h/2,0)],count)
+      pane.material.dispose()
+      pane.material = glass.material
+      pane.castShadow = false
+      pane.instanceMatrix = mesh.instanceMatrix
+      // Both meshes use the same transforms and must refresh their bounds.
+      fixtures.at(-1).pane = pane
+    }
+  }
+  const bulbs = emitters(design.parts)
+  for (const site of sites) {
+    const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
+    shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
+    glass.setMatrixAt(id,matrix)
+    lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift))
+  }
+  return open=>{
+    for (const {mesh,poses,pane} of fixtures) {
+      for (const site of sites) poses.forEach(({index,closed,opened},i)=>{
+        shell.getMatrixAt(site.id,matrix)
+        matrix.multiply(open.has(doorId(site,index)) ? opened : closed)
+        mesh.setMatrixAt(site.id*poses.length+i,matrix)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.boundingSphere = null
+      if (pane) pane.boundingSphere = null
+    }
+  }
+}
+
+export function buildingScene(world,lampLevel) {
+  const root = new T.Group(), open = new Set(), updates = []
+  const lighting = {level:lampLevel,fixtures:[]}
+  if (world.bungalows.length)
+    updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
+  if (world.apartments.length)
+    updates.push(addDesign(root,world.apartments,'apartments1',apartmentModel(),apartmentDoors,{door:unitDoor},lighting,slab))
+  if (world.prisons.length)
+    updates.push(addDesign(root,world.prisons,'prison',prison,prison.doors,{door:checkpointDoor,gate:gateLeaf},lighting,prisonLift))
+  for (const [type,{key,label}] of Object.entries(lowRiseSites)) {
+    const sites = world[key]
+    if (!sites?.length) continue
+    const {model,door} = lowRiseDesigns[type]
+    updates.push(addDesign(root,sites,label,model,model.doors,{door},lighting))
+  }
+  for (const update of updates) update(open)
+  return {
+    root,fixtures:lighting.fixtures,
+    sync(ids) {
+      if (ids.length===open.size && ids.every(id=>open.has(id))) return false
+      open.clear()
+      for (const id of ids) open.add(id)
+      for (const update of updates) update(open)
+      return true
+    },
+    // Keep the chase camera on the player's side of walls and ceilings.
+    limitCamera(p,eye) {
+      const site = siteAt(world,p.x,p.z)
+      if (!site) return false
+      const dx = eye.x-p.x, dy = eye.y-p.y-1, dz = eye.z-p.z
+      const n = Math.ceil(Math.hypot(dx,dy,dz)/.1)
+      const multi = site.type==='apartments1'
+      const yard = site.type==='prison'
+      const design = lowRiseDesigns[site.type]
+      const feet = p.y-site.y, base = multi ? storey(feet)*rise : design?.storeys?.floorY(feet)??0
+      const plan = design?.plan ?? bungalowPlan
+      const ceiling = multi ? rise-.3 : plan.height-.2
+      for (let i=1;i<=n;i++) {
+        const {x,z} = localPoint(site,p.x+dx*i/n,p.z+dz*i/n)
+        const y = p.y+1+dy*i/n-site.y-base
+        const indoors = multi ? Math.abs(x)<halfWidth && Math.abs(z)<halfDepth : inside(x,z,plan)
+        const stairwell = multi ? Math.abs(x)<core && z<0 : design?.storeys?.isStair(x,z)
+        const clipped = yard ? prison.cameraBlocked(x,z,y-prisonLift,feet-prisonLift)
+          : indoors && (stairwell || y>ceiling || y<.2)
+        if (clipped || siteBlocked(site,x,z,feet,open,.2)) {
+          if (i<10) return true
+          const t = (i-1)/n
+          eye.set(p.x+dx*t,p.y+1+dy*t,p.z+dz*t)
+          break
+        }
+      }
+      return false
+    }
+  }
+}

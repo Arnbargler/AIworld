@@ -28,18 +28,20 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Text chat, identity and basic session/permission handling.
 - [ ] SQLite persistence for world definition, player state and durable changes.
 - [ ] Restart recovery, backup strategy and deliberate chat retention policy.
-- [ ] Stable IDs/versioned state and basic world time.
+- [x] Shared day/night time and analog clock.
+- [ ] Durable identities and versioned saves.
 - [ ] Native service deployment on Colossus; Nginx if useful.
 
 ## v0.4 — Environments
 
-- [ ] Terrain refinement and first curated low-poly asset collection.
+- [x] Terrain refinement and a procedural low-poly scenery collection.
 - [ ] Semantic asset catalogue; consistent collision and scale.
-- [ ] Roads, settlements and modern buildings with sensible placement.
+- [x] Seeded villages with mixed street angles and modular enterable buildings.
 - [ ] Navigation-friendly geometry and map inspection.
 
 ## v0.5 — First AI inhabitant
 
+- [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [ ] Validated actions, navigation and simple routines.

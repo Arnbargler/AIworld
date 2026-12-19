@@ -48,9 +48,19 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 Node starts without an island, generates one on the first host request and once per subsequent revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 
+## Game clock and lighting
+
+The AIworld title box shows a single-hand clock. One turn takes one real hour, with dawn at the top and a blue 10-minute night segment at the end. Day runs from 06:00 to 20:00 in 50 real minutes, and night runs from 20:00 to 06:00 in 10 real minutes. Dawn and dusk fit inside those intervals. A newly generated island starts at 20:00 so the lights come on shortly after you join. Hover over the clock for the exact in-game time. Time pauses when the last player leaves and resumes when someone joins.
+
+The sun, sky, fog and water change through the cycle. After dusk, fixtures throughout the island illuminate nearby surfaces, and windows glow. The renderer looks up lights near each surface in a fixed map-wide grid, so illumination stays on as you approach a village or fly away. Artificial light fades gradually from full strength at 20 m to half strength at 1 km before fog. Night mist thins to keep distant lights visible. Artificial lights use diffuse illumination without their own shadow maps.
+
 ## Player body
 
 Look down to see your body. Press **V** to cycle between first-person, chase and front views. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
+
+Turn around at spawn to see the ten male models on one side of the lineup and the ten female models on the other. Each person stands beneath a floating tag showing their first and last name. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
+
+Dog1, an adult black Labrador, and Cat1, an adult calico, stand in the middle of the lineup. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
 
 ## Flying the gyrocopter
 
@@ -60,7 +70,7 @@ Click the landscape and press **F** within five metres of the orange gyrocopter 
 - Release movement keys to slow to a hover. Hold **Shift** to descend. Land on clear, dry ground and press **F** to step out. The aircraft stays where you parked it. If the pilot disconnects in flight, it returns to spawn with the passenger still seated.
 - **M** toggles the map. Esc releases the mouse. Click again to resume.
 
-The server owns vehicle positions and seats in `vehicles.js`. The browser draws the model in `client/assets/vehicles/gyro.js`. Collision uses simplified body clearance. Rotor tips and the tail can clip scenery.
+The server owns vehicle positions and seats in `vehicles.js`. The browser draws the model in `client/assets/vehicles/gyro.js`. The building kit checks the cabin and main rotor separately. The tail and rotor tilt are approximate, and trees and other scenery still use body clearance.
 
 ## Camera and graphics
 
@@ -88,9 +98,19 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. Defaults resets only the sliders. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v11 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v30 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
-- **Shared island** sets the number of houses (0–1,000), parked cars (0–100) and walkers (0–100). All default to zero. The server saves their seeded placements with the island in memory. Joining downloads this same island without regenerating it. Walkers follow circular routes near spawn using the island clock. Houses, cars and walkers are decorative and have no collision or AI.
+- **Small villages**, **Medium villages** and **Large villages** each have a count slider. Small villages have 1 street and up to 10 residential buildings. Medium villages have 2–5 streets and up to 20 buildings. Large villages have 6–10 streets and up to 30 buildings. Set all three counts to zero for scattered placement. Building density controls the average gap. Layout randomness varies the gaps along a street and the distance from it. Junction angles vary within villages. Medium villages use 30°, 45°, 60°, 75° and 90°, and large villages use 60°, 75° and 90°. **Road to houses** sets a target from 100% to 500% of the road length needed to serve the lots. Extra road creates vacant frontage and extends streets that already serve homes beyond a junction. Crossing streets end at the junction when there are no homes on the far side. Dry land can limit the extra length. Villages rotate independently and roads are 6 m wide, with a sidewalk along each edge. Prisons with island-wide counts stay separate from villages.
+- For a first flight try **Meadow**, one village of each size, 50 houses, 8 bungalows and 2 apartment buildings. Village counts and residential sliders are upper limits. Where dry land is scarce the generator tries smaller groups, then skips sites that cannot fit. The generator uses the island-wide mix of residential types when the inventory exceeds village capacity. It leaves excess homes unbuilt.
+- **Prisons** adds 0–5 walled yards, default 0. Look northwest of spawn near X −40, Z 0. Approach from the south and press **F** at the sliding gate or the separate checkpoint door. The tower sits above the checkpoint beside the gate. Enter from the street or through the side opening facing the yard. Take the stairs at the back of the room and turn at each landing to reach the covered observation deck. Fly over the wall to land on the open west side of the yard, clear of the projecting lookout. The 5 m gate is too narrow for the main rotor. The yard has no cells or zombie population.
+- **Apartments 1** adds 0–20 five-storey buildings, default 0. With bungalows enabled, look 32 m east of the first bungalow. With bungalows off, the first apartment building takes the spot facing spawn. Use **F** for the entrance, individual unit doors and sliding glass doors to the eight upper balconies. Walk up the left flight, turn at the landing and return on the other flight. Units 101–502 have a main room, kitchen and bathroom.
+- **Bungalows** adds 0–100 enterable homes, default 1. From spawn walk around the gyrocopter and through the fence opening. The first bungalow faces you on the far side. Press **F** by the front door to open or close it. All players share door state. The three interior openings stay clear. Regeneration resets doors. See [the building kit](docs/BUILDINGS.md).
+- **House1** adds the 8 × 8 m blue house with a pitched roof. **House2** adds a 7.4 × 7 m flat-roof home with a combined living room and kitchen, a bedroom and a bathroom. Each design has its own count from 0 to 1,000. Press **F** at either front door. Outside village mode, the first compact house faces spawn at Z 4 on suitable ground. Look at X 0 with both larger residential designs off, X 24 with one enabled or X 56 with both enabled. When both compact houses are selected, House2 can appear 16 m east of House1. Available dry land can limit the count.
+- **Medium house 1** adds 0–100 two-storey homes. The 8.4 × 7.8 m footprint includes a living room, kitchen and bathroom downstairs. The stairs lead to a shared landing and two bedrooms. Press **F** at the front, bathroom or bedroom doors. The new double-hung windows have divided upper sashes.
+- **Burger World** adds 0–20 single-storey fast-food restaurants, default 0. Press **F** at the entrance. Booths face the service counter, and a passage on the right leads into the kitchen. Look for the burger on the tall red roadside sign. Restaurants use the same street frontage planning as other buildings in village mode.
+- **School** adds 0–20 single-storey schools with two classrooms. Each school has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
+- Check **Per village** beside a building count to reserve that many copies in each village. Unchecked counts apply across the island. Village capacity and suitable land can limit placement. With all village counts set to zero, building counts apply island-wide.
+- **Shared island** sets the number of parked cars (0–100), default zero. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
 - Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
 - Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Each lake sits above sea level and drains through exactly one river to the ocean. Zero lakes also removes all rivers. The shader animates downstream flow without simulating fluid dynamics.
 - All trees sets overall density. Pine, oak, birch and dead trees each have a separate percentage multiplier. Rocks and ground cover also scale independently. Zero disables that group. Elevation, slope, water depth and seeded moisture patterns determine the ground palette and where trees, rock, grass and reeds grow.
@@ -98,9 +118,17 @@ Generator v11 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 
 `geography.js` builds the relief, channels and habitats. `world.js` adds scenery and spawn. The shader in `client/water.js` uses the same grid diagonals as the terrain for shorelines and sloping water.
 
+## NPC homes and jobs
+
+After generation the server builds a roster of 20 people and two animals. Each record includes a name, model, species and gender. The island data includes the residence and job lists plus the human NPCs’ assignments. House1, House2 and Medium house 1 hold two residents each, bungalows hold four, and each apartment unit holds one.
+
+Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
+
+Burger World offers one counter job, prisons offer four Guard jobs, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Those without jobs can take a Student place in the same village. Unassigned places remain available. Later joins use the same roster. The NPCs stand at spawn while their assignments are stored in the island data.
+
 ## Adding scenery
 
-At spawn, two short fences and daytime streetlight models frame the clearing. Their lamps do not emit light. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
+At spawn, two short fences and streetlights frame the clearing. Streetlights illuminate the NPC lineup and the path to the bungalow after dusk. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
 
 1. Add a plain JavaScript model under `client/assets/trees`, `rocks`, `vegetation` or `structures`. Use `shapes.js` to describe coloured parts relative to a ground-level origin. The catalogue size range scales the whole model. A positive radius defines a solid circle at unit scale. Only X-aligned fence sections use a half-length.
 2. Register the model in `client/assets/catalogue.js`. Keep definitions serializable and independent of Three.js. The server picks up nested asset modules on restart.
@@ -109,7 +137,9 @@ At spawn, two short fences and daytime streetlight models frame the clearing. Th
 
 ## Documentation
 
+- [Current checkpoint and handoff](docs/HANDOFF.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Modular buildings](docs/BUILDINGS.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Development guidance](AGENTS.md)
 

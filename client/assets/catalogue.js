@@ -12,10 +12,10 @@ import reeds from './vegetation/reeds.js'
 import fence from './structures/fence.js'
 import streetlight from './structures/streetlight.js'
 
-import { housing } from './structures/housing.js'
+import car from './structures/car.js'
 
 export const catalogue = {
-  ...housing,
+  car,
   pine, oak, birch, 'dead-tree':deadTree, boulder, granite, sandstone,
   bush, grass, flowers, reeds, fence, streetlight
 }

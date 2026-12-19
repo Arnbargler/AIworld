@@ -12,7 +12,7 @@ const files = new Map()
 files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
   './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
 const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
-for (const file of ['index.html','style.css','main.js','generation.js','shared.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','walkers.js','detail.js','ground.js','movement.js','render.js','water.js','settings.js',
+for (const file of ['index.html','style.css','main.js','generation.js','shared.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','npcs.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','day-cycle.js','night-lighting.js',
   'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
