@@ -1,6 +1,7 @@
 import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { edge, ground } from './client/ground.js'
 import { tick } from './client/movement.js'
+import { flightCeiling } from './client/settings.js'
 
 function gyro(world,id) {
   const x = 1, z = 28
@@ -41,13 +42,13 @@ function fly(v,world,{p,keys},openDoors) {
   const water = ground(world.levels,v.x,v.z)
   const dry = terrain>water
   const minimum = dry ? floor : water+1
-  const next = Math.min(250,v.y+v.vy*tick)
+  const next = Math.min(flightCeiling,v.y+v.vy*tick)
   // Resolve ascent as well as descent, including under projecting decks.
   const y = Math.max(minimum,next)
   if (!blocked(p,v.x,y,v.z,1.6) && !blocksAircraft(world,v.x,y,v.z,openDoors)) v.y = y
   v.grounded = dry && v.y===floor
   if (v.grounded) v.vx = v.vz = 0
-  if (v.y!==next || v.y===250) v.vy = 0
+  if (v.y!==next || v.y===flightCeiling) v.vy = 0
 }
 
 // Vehicle types own their motion. Seat assignment and safe exits are shared.

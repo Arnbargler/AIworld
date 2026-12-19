@@ -41,13 +41,15 @@ Use plain modules with no dependency on Three.js in the world-generation and sim
 - The server publishes the world definition. Clients either receive canonical generated data or reconstruct from an identical versioned generator and verify consistency before entering. Start with server-generated terrain and prop data; avoid unnecessary duplicated simulation.
 - Keep terrain height queries consistent with the actual mesh triangles.
 - Keep data generation independent of rendering, networking, and player state.
-- Later select settlement sites, plan roads, reserve lots and generate building placements before final detail scattering.
+- Select settlement sites, plan roads, reserve lots and grade building pads before final detail scattering. The shared settings define building categories. The seeded server generator resolves each lot to a design and publishes the resulting model-specific lists.
 - Use stable IDs for locations, objects and characters. Never use transient array order or local mesh IDs as durable identity.
 - In a shared game, regeneration is a privileged server operation, not a client key that resets the world for everyone.
 
 ## Rendering and controls
 
 Use Three.js WebGLRenderer, native ES modules, locally served dependencies, mesh batching/instancing for scenery, simple materials, and a limited number of shadow-casting lights. Use pointer lock, WASD, sprint, jump, an overhead camera and a compact debug HUD. Handle release and recapture gracefully. Native HTML/CSS UI for chat and settings.
+
+`client/day-cycle.js` derives the visible sun and moon directions and horizon fades from the shared clock. The lighting rig in `client/night-lighting.js` uses that state for the atmosphere, directional light, fog and water highlights. `client/assets/atmosphere.js` draws the sky at far depth and instances 49 low-poly clouds. Their seeded positions drift with clock time above the 250 m flight ceiling. The overhead camera hides both meshes. The sky and clouds are derived on the client without adding objects to the world payload.
 
 Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
 

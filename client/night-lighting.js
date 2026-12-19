@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dayLight } from './day-cycle.js'
+import { dayLight, celestialDirection } from './day-cycle.js'
 import { finish } from './assets/buildings/finishes.js'
 
 // Apply the same gradual fade to lit surfaces and to the fixtures themselves.
@@ -197,7 +197,7 @@ export function nightLighting(fixtures,level) {
   }
 }
 
-export function daylightRig(scene,mist,sun,fill,water,lampLevel) {
+export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
   const darkSky = new T.Color(0x09142e), blueSky = new T.Color(0x9bd5f4)
   const warmSky = new T.Color(0xe4aa8a)
   const darkMist = new T.Color(0x111e36), lightMist = new T.Color(0xd8edee)
@@ -206,12 +206,12 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel) {
   const orange = new T.Color(0xffad70), daylightColor = new T.Color(0xffebca)
   const moon = new T.Color(0xabcaff)
   const direction = new T.Vector3(), sunlight = new T.Vector3()
-  let last = -Infinity, shadowAngle = -1
+  let last = -Infinity, shadowAngle = -1, shadowEligible = false
   return (seconds,p,shadows)=>{
     if (Math.abs(seconds-last)>=.075) {
       last = seconds
       const state = dayLight(seconds)
-      const {daylight,twilight,night,progress,lamps} = state
+      const {daylight,twilight,night,progress,lamps,celestialVisibility} = state
       lampLevel.value = lamps
       scene.background.copy(darkSky).lerp(blueSky,daylight).lerp(warmSky,twilight*.66)
       mist.color.copy(darkMist).lerp(lightMist,daylight).lerp(warmSky,twilight*.35)
@@ -219,27 +219,28 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel) {
       fill.groundColor.copy(darkGround).lerp(lightGround,daylight)
       fill.intensity = .52+1.13*daylight
       sun.color.copy(moon).lerp(orange,Math.min(1,4*daylight)).lerp(daylightColor,daylight)
-      sun.intensity = .22+2.13*daylight
-      sun.castShadow = shadows && daylight>.16
-      const arc = night ? Math.PI-progress*Math.PI : progress*Math.PI
-      direction.set(Math.cos(arc),.2+Math.sin(arc)*1.18,
-        night ? .44-.88*Math.sin(Math.PI*progress) : .44).normalize()
+      sun.intensity = (.22+2.13*daylight)*celestialVisibility
+      shadowEligible = daylight>.16 && celestialVisibility>.2
+      direction.fromArray(celestialDirection(progress,night))
+      sky.update(seconds,state,direction)
       water.material.uniforms.sunDirection.value.copy(direction)
+      water.material.uniforms.sunVisibility.value = celestialVisibility
       water.material.uniforms.daylight.value = daylight
       water.material.uniforms.skyTint.value.copy(scene.background)
       water.material.uniforms.hazeColor.value.copy(mist.color)
       // Changing the shadow angle every frame would continuously redraw
       // static scenery. Update it in small steps as the sun moves.
-      const angle = Math.floor(arc*45)+(night?200:0)
+      const angle = Math.floor(progress*142)+(night?200:0)
       if (angle!==shadowAngle) {
         shadowAngle = angle
-        sunlight.copy(direction).multiplyScalar(140)
+        sunlight.copy(direction)
+        sunlight.y = Math.max(.12,sunlight.y)
+        sunlight.normalize().multiplyScalar(140)
         sun.position.copy(sun.target.position).add(sunlight)
         sun.shadow.needsUpdate = true
       }
-    } else {
-      sun.castShadow = shadows && water.material.uniforms.daylight.value>.16
     }
+    sun.castShadow = shadows && shadowEligible
     if (sun.target.position.distanceTo(p)>15) {
       sun.target.position.set(p.x,p.y,p.z)
       sun.position.copy(sun.target.position).add(sunlight)

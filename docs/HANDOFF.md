@@ -7,8 +7,8 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for each of the eight building types. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
-- The analog clock starts at dusk and runs a 50-minute day and 10-minute night. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for six categories, with seeded selection among their eight designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Turn around at spawn to inspect 20 named humans, Dog1 and Cat1. Humans and quadrupeds have reusable joint rigs. The renderer bakes each stationary NPC's standing pose into one opaque mesh. The server assigns human names, residence slots and jobs during generation. NPCs currently stay in the lineup.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
@@ -22,16 +22,31 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
 | NPC records and names | `world.spawnNpcs` in the island JSON, `population.js`, `npc-names.js` |
 | NPC meshes and poses | [Adding NPCs](NPCS.md), `client/npcs.js`, `client/assets/people/`, `client/assets/animals/` |
-| Rendering and clock | `client/render.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
+| Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Generate categories
+
+Generator v40 picks a building design from its category for each lot using the world seed. **Per village** applies the Urban count to each village. Rural counts always apply across the island. The preset also requests one village of each size and zero lakes.
+
+| Category | Designs | Default Urban | Default Rural |
+| --- | --- | ---: | ---: |
+| Small Houses | House1, House2 | 110 | 20 |
+| Medium Houses | Medium House 1, Medium House 2 | 27 | 8 |
+| Small Apartments | Apartments 1 | 10 | 0 |
+| Restaurants | Burger World | 1 per village | 0 |
+| School | School | 1 per village | 0 |
+| Prisons | Prison | 0 | 0 |
+
+Add designs to an existing category in `client/settings.js`. Generate builds the sliders from `buildingCategories`. The generator still accepts explicit model counts for fixtures and older configurations. Medium House 2 keeps the `bungalows` world list and model count key so existing runtime lookups still work. Follow the [building registration checklist](BUILDINGS.md#adding-a-building-type) for placement, collision, doors and population.
 
 ## Pick up the checkpoint
 
 1. Run `npm ci` and `npm test` on Node 22. Start locally with `npm start` and open `http://127.0.0.1:8090` in a WebGL 2 browser.
 2. Generate seed `Meadow` using **Defaults** and 4 m terrain for a fast smoke test. For a new building, generate it by itself as a Rural building with villages off, then try it in an Urban lot.
 3. Open a guest tab. Check that both clients see the same lineup names and time, then open a door with **F** and check it on both clients. Turn around at spawn to inspect the human and animal models.
-4. Check dusk lighting and GPU time with **F3**. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
+4. A fresh island starts at dusk. Check that fixture lighting stays visible as you fly away, then look for the moon and moving clouds. Press **M** to check the overhead map, which hides the sky and clouds. Press **F3** for GPU time where supported. For landing tests, set one Rural prison with villages disabled and bring the gyrocopter down inside the open yard. **C** switches between the cockpit and chase views. Use the [README](../README.md#flying-the-gyrocopter) for flight controls.
 
 ## Performance baseline
 
@@ -39,11 +54,13 @@ On the local Node 22.22.1 process, the Generate preset for `Meadow` placed 4 vil
 
 | Terrain grid | Generation | World JSON size |
 | --- | ---: | ---: |
-| 4 m | 71 ms | 1.9 MiB |
-| 2 m | 129 ms | 6.0 MiB |
-| 1 m | 432 ms | 22.5 MiB |
+| 4 m | 72 ms | 1.9 MiB |
+| 2 m | 132 ms | 6.0 MiB |
+| 1 m | 451 ms | 22.4 MiB |
 
 The preset produces 23 building instance batches across shells, glazing and moving door parts. Standing NPCs use a baked body mesh, a contact shadow and a name sprite per character. These counts support adding a few new designs with the current rendering paths. Measure GPU average and p95 with **F3** on the target machine at a fixed view, render scale and shadow setting. Capture daylight over a village and a dusk view with its lights on. Use the [performance walkthrough](../README.md#performance-and-stress-testing) for comparisons.
+
+Local Chromium smoke checks covered the category form and placement, sun and moon, dusk fade, cloud drift and overhead camera. The atmosphere adds one sky draw and one instanced cloud draw in the normal view, with no cloud shadow pass. GPU frame time for this checkpoint still needs a measurement on the target hardware.
 
 If a later milestone increases the number of NPC copies substantially, profile the lineup's draw calls and tags first. If a new building makes a dense district slower at night, compare day and dusk timings before changing the lighting system. The 4 m grid is useful for faster iteration and smaller world downloads. Follow the README for private LAN testing on Colossus.
 

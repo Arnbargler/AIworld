@@ -1,5 +1,6 @@
 import { villageRoads } from './assets/roads.js'
 import { dirtPathMesh } from './assets/dirt-paths.js'
+import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { spawnCharacters } from './npcs.js'
@@ -63,6 +64,8 @@ export function landscape(world) {
   const scene = new T.Scene()
   scene.background = new T.Color(0x9bd5f4)
   const mist = new T.FogExp2(0xd8edee,0.0026)
+  const sky = atmosphere(world.seed,scene.background,mist.color)
+  scene.add(sky.root)
   const eye = new T.PerspectiveCamera(72,1,0.08,1800)
   const map = new T.OrthographicCamera(-1,1,1,-1,1,1400)
   map.position.y = 900
@@ -110,7 +113,7 @@ export function landscape(world) {
   const fixtures = world.props.filter(p=>p.type==='streetlight')
     .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
   const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel)
-  const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel)
+  const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel,sky)
   let tiles, detail, load, stressDetail, activeCamera
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
@@ -231,6 +234,7 @@ export function landscape(world) {
       showVisitors(poses,overhead,states)
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
+      sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
       const firstPerson = playerView===0

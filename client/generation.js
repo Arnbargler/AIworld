@@ -1,14 +1,13 @@
-import { controls, villageSizes, gridSpacings, settings, buildingCountKeys, ruralKey, perVillageKey } from './settings.js'
+import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
+  villageSizes, gridSpacings, settings, ruralKey, perVillageKey } from './settings.js'
 
 const defaults = {
   smallVillages:1, mediumVillages:1, largeVillages:1, hugeVillages:1,
   lakes:0,
-  bungalows:12, bungalowsRural:3,
-  apartments1:10, apartments1Rural:0,
-  houses:55, housesRural:10,
-  houses2:55, houses2Rural:10,
-  mediumHouses1:15, mediumHouses1Rural:5,
-  burgerWorlds:1, burgerWorldsRural:0, burgerWorldsPerVillage:true,
+  smallHouses:110, smallHousesRural:20,
+  mediumHouses:27, mediumHousesRural:8,
+  smallApartments:10, smallApartmentsRural:0,
+  restaurants:1, restaurantsRural:0, restaurantsPerVillage:true,
   schools:1, schoolsRural:0, schoolsPerVillage:true,
   prisons:0, prisonsRural:0
 }
@@ -63,12 +62,18 @@ export function generationMenu(send) {
   buildings.className = 'building-controls'
   buildings.innerHTML = '<strong>Buildings</strong><div class="building-grid"></div>'
   const buildingGrid = buildings.lastElementChild
-  for (const key of buildingCountKeys) {
+  for (const [key,{label,models}] of Object.entries(buildingCategories)) {
     const group = document.createElement('div')
     const name = document.createElement('h3')
-    name.textContent = controls[key][0]
+    name.textContent = label
     group.append(name)
-    slider(group,key,controls[key],'Urban')
+    if (models.length>1 || controls[models[0]][0]!==label) {
+      const names = document.createElement('small')
+      names.className = 'building-models'
+      names.textContent = models.map(model=>controls[model][0]).join(' · ')
+      group.append(names)
+    }
+    slider(group,key,categoryControls[key],'Urban')
     const scope = document.createElement('label')
     scope.className = 'per-village'
     const checkbox = document.createElement('input')
@@ -76,7 +81,7 @@ export function generationMenu(send) {
     checkbox.setAttribute('aria-label',name.textContent+' Urban per village')
     scope.append(checkbox,'Per village')
     group.append(scope)
-    slider(group,ruralKey(key),controls[key],'Rural')
+    slider(group,ruralKey(key),categoryControls[key],'Rural')
     buildingGrid.append(group)
   }
   panel.append(buildings)
@@ -84,7 +89,7 @@ export function generationMenu(send) {
     const value = key=>Number(form.elements.namedItem(key).value)
     const count = villageSizes.reduce((total,size)=>total+value(size.key),0)
     const capacity = villageSizes.reduce((total,size)=>total+value(size.key)*size.capacity,0)
-    const urban = buildingCountKeys.reduce((sum,key)=>sum+
+    const urban = categoryKeys.reduce((sum,key)=>sum+
       value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
     form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require villages. Rural buildings use standalone lots.' :
       !urban ? 'Set an Urban building count to populate villages.' :
@@ -140,6 +145,7 @@ export function generationMenu(send) {
     wait(host) { if (!pending) show(host) },
     enter({seed,config,villages,houses,houses2=[],mediumHouses1=[],burgerWorlds=[],schools=[],prisons=[],bungalows,apartments,population}) {
       const requested = settings(config)
+      const categorical = usesBuildingCategories(requested)
       const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
       const villageSummary = villages.some(v=>v.size) ?
         counts.map((count,i)=>count+' '+villageSizes[i].label.toLowerCase()).join(', ')+' villages' :
@@ -148,16 +154,20 @@ export function generationMenu(send) {
       const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these villages.' : ''
       const lists = {bungalows,apartments1:apartments,houses,houses2,mediumHouses1,burgerWorlds,schools,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
-      for (const key of buildingCountKeys) {
-        const inside = lists[key].filter(site=>site.village!==undefined).length
-        const outside = lists[key].length-inside
+      for (const [key,{models}] of Object.entries(buildingCategories)) {
+        const sites = models.flatMap(model=>lists[model])
+        const inside = sites.filter(site=>site.village!==undefined).length
+        const outside = sites.length-inside
         urban += inside
         rural += outside
         const ruralField = ruralKey(key), perVillage = perVillageKey(key)
-        if (requested[ruralField]===undefined) {
-          requested[key] = inside
-          requested[ruralField] = outside
-          requested[perVillage] = false
+        if (!categorical) {
+          const sharedScope = requested[perVillageKey(models[0])]
+          const canCombine = models.every(model=>requested[ruralKey(model)]!==undefined &&
+            requested[perVillageKey(model)]===sharedScope)
+          requested[key] = canCombine ? models.reduce((sum,model)=>sum+requested[model],0) : inside
+          requested[ruralField] = canCombine ? models.reduce((sum,model)=>sum+requested[ruralKey(model)],0) : outside
+          requested[perVillage] = canCombine && sharedScope
         }
         missingUrban += Math.max(0,requested[key]*(requested[perVillage] ? Math.max(1,villages.length) : 1)-inside)
         missingRural += Math.max(0,requested[ruralField]-outside)

@@ -69,6 +69,37 @@ test('Urban and Rural counts stay separate and only Urban can be Per village',()
     assert.throws(()=>settings(config),RangeError)
 })
 
+test('building categories share seeded designs and keep their Urban and Rural quotas',()=>{
+  const options = {spacing:4,island:435,coast:0,lakes:0,smallVillages:2,
+    smallHouses:3,smallHousesPerVillage:true,smallHousesRural:15,
+    mediumHouses:2,mediumHousesPerVillage:true,mediumHousesRural:12,
+    smallApartments:2,smallApartmentsRural:0,restaurants:1,restaurantsPerVillage:true,
+    schools:1,schoolsPerVillage:true,prisons:0,prisonsRural:1}
+  const w = generate('Meadow',options)
+  const small = [...w.houses,...w.houses2], medium = [...w.mediumHouses1,...w.bungalows]
+  assert.equal(w.villages.length,2)
+  for (const {id} of w.villages) {
+    assert.equal(small.filter(b=>b.village===id).length,3)
+    assert.equal(medium.filter(b=>b.village===id).length,2)
+    assert.equal(w.burgerWorlds.filter(b=>b.village===id).length,1)
+    assert.equal(w.schools.filter(b=>b.village===id).length,1)
+  }
+  assert.equal(small.filter(b=>b.village===undefined).length,15)
+  assert.equal(medium.filter(b=>b.village===undefined).length,12)
+  for (const designs of [w.houses,w.houses2,w.mediumHouses1,w.bungalows])
+    assert.ok(designs.some(b=>b.village===undefined))
+  assert.equal(w.apartments.length,2)
+  assert.ok(w.apartments.every(b=>b.village!==undefined))
+  assert.equal(w.prisons.length,1)
+  assert.equal(w.prisons[0].village,undefined)
+  assert.deepEqual(settings(w.config),w.config)
+  const repeated = generate('Meadow',w.config)
+  assert.deepEqual(small,[...repeated.houses,...repeated.houses2])
+  assert.deepEqual(medium,[...repeated.mediumHouses1,...repeated.bungalows])
+  assert.throws(()=>settings({smallHouses:2001}),RangeError)
+  assert.throws(()=>settings({smallApartmentsRural:21}),RangeError)
+})
+
 test('every building type can use a dry standalone lot outside the village apron',()=>{
   const w = generate('Meadow',{spacing:4,smallVillages:2,houses:12,housesPerVillage:true,
     schools:2,schoolsPerVillage:true,prisons:2,prisonsPerVillage:true,

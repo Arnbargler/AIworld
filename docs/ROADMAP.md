@@ -28,15 +28,16 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Text chat, identity and basic session/permission handling.
 - [ ] SQLite persistence for world definition, player state and durable changes.
 - [ ] Restart recovery, backup strategy and deliberate chat retention policy.
-- [x] Shared day/night time and analog clock.
+- [x] Shared day/night time, analog clock, and visible sun and moon.
 - [ ] Durable identities and versioned saves.
 - [ ] Native service deployment on Colossus; Nginx if useful.
 
 ## v0.4 — Environments
 
 - [x] Terrain refinement and a procedural low-poly scenery collection.
+- [x] Slowly drifting low-poly clouds above flight height.
 - [ ] Semantic asset catalogue; consistent collision and scale.
-- [x] Seeded villages with mixed street angles and modular enterable buildings.
+- [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [ ] Navigation-friendly geometry and map inspection.
 
 ## v0.5 — First AI inhabitant

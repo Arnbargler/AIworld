@@ -27,6 +27,16 @@ function ease(x) {
   return a*a*(3-2*a)
 }
 
+// Both bodies rise on the eastern horizon and set on the western horizon.
+export function celestialDirection(progress,night) {
+  const arc = Math.PI*progress
+  const peak = (night ? 52 : 67)*Math.PI/180
+  const east = Math.cos(arc)
+  const north = Math.sin(arc)*Math.cos(peak)
+  return [east*Math.cos(.35)+north*Math.sin(.35),Math.sin(arc)*Math.sin(peak),
+    east*Math.sin(.35)-north*Math.cos(.35)]
+}
+
 // Twilight fits inside the two phases. The dawn and dusk endpoints
 // share the same light level on either side of the clock boundary.
 export function dayLight(seconds) {
@@ -37,6 +47,7 @@ export function dayLight(seconds) {
   const daylight = night ? .25*(1-ease(edge/28)) : .25+.75*ease(edge/105)
   return {
     night,progress,daylight,
+    celestialVisibility:ease(edge/(night ? 22 : 36)),
     twilight:ease(daylight/.25)*(1-ease((daylight-.25)/.75)),
     lamps:1-ease((daylight-.1)/.33)
   }

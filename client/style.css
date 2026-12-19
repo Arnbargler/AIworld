@@ -91,6 +91,7 @@ dialog button[type=button]:hover { background:#396168 }
 .building-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px 24px; margin-top:10px }
 .building-grid>div { padding:10px 12px; background:#19363d; border-radius:8px }
 .building-grid h3 { margin:0; font-size:14px }
+.building-models { display:block; color:#bcd4d5; margin-top:3px }
 #controls .building-grid label:not(.per-village) { grid-template-columns:48px 1fr 36px; gap:6px; margin-top:7px }
 #controls .per-village { display:flex; align-items:center; justify-content:flex-end;
   gap:5px; margin-top:3px; color:#bcd4d5; font-size:12px }

@@ -1,13 +1,15 @@
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { placeVillages, villageApron } from './villages.js'
 import { gradeBuildingTerrain } from './grading.js'
-import { buildingCountKeys, ruralCount, ruralKey, perVillageKey, ruralLinkDistance, villageSizes } from './client/settings.js'
+import { buildingCountKeys, categoryKeys, pickBuilding, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance, villageSizes } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
   const result = {villages:[],houses:[],houses2:[],mediumHouses1:[],burgerWorlds:[],schools:[],bungalows:[],apartments:[],prisons:[]}
-  if (!buildingCountKeys.some(key=>config[key] || config[ruralKey(key)])) return result
+  const categorical = usesBuildingCategories(config)
+  const countKeys = categorical ? categoryKeys : buildingCountKeys
+  if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
   const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,schools,prisons} = result
   const pads = []
   const clusterPads = []
@@ -111,10 +113,17 @@ export function buildingLots(heights,levels,config,random) {
   }
   if (ruralPrisons) placePrisons([[-40,0]],ruralPrisons)
   if (villagesEnabled) placeVillages(result,heights,levels,config,random,pads)
+  // Draw a design for every Rural request and distribute the designs across
+  // the available lots. Keep pad selection based on the building's size.
+  const ruralModels = categorical ? categoryKeys.flatMap(category=>
+    Array.from({length:config[ruralKey(category)]},()=>({key:pickBuilding(category,random),order:random()}))
+  ).sort((a,b)=>a.order-b.order).map(({key})=>key) : null
+  const plannedCounts = ruralModels && Map.groupBy(ruralModels,key=>key)
   const targets = Object.fromEntries(buildingCountKeys.map(key=>{
     const sites = result[key==='apartments1' ? 'apartments' : key]
     const placedUrban = sites.filter(site=>site.village!==undefined).length
-    return [key,placedUrban+ruralCount(config,key,villages.length,placedUrban)]
+    const rural = categorical ? plannedCounts.get(key)?.length??0 : ruralCount(config,key,villages.length,placedUrban)
+    return [key,placedUrban+rural]
   }))
   const target = key=>targets[key]
   const remainingPrisons = target('prisons')-prisons.length
@@ -123,12 +132,13 @@ export function buildingLots(heights,levels,config,random) {
 
   // Use the rural budget for dry standalone pads after reserving villages.
   const large = [
-    {sites:bungalows,count:target('bungalows')},
-    {sites:apartments,count:target('apartments1'),type:'apartments1'},
-    {sites:mediumHouses1,count:target('mediumHouses1'),type:'mediumHouse1'},
-    {sites:burgerWorlds,count:target('burgerWorlds'),type:'burgerWorld'},
-    {sites:schools,count:target('schools'),type:'school'}
-  ].filter(({sites,count})=>sites.length<count)
+    {key:'bungalows',sites:bungalows},
+    {key:'apartments1',sites:apartments,type:'apartments1'},
+    {key:'mediumHouses1',sites:mediumHouses1,type:'mediumHouse1'},
+    {key:'burgerWorlds',sites:burgerWorlds,type:'burgerWorld'},
+    {key:'schools',sites:schools,type:'school'}
+  ].map(design=>({...design,count:target(design.key)})).filter(({sites,count})=>sites.length<count)
+  const largeOrder = ruralModels?.filter(key=>large.some(design=>design.key===key))
   const count = large.reduce((sum,design)=>sum+design.count-design.sites.length,0)
   const compactCount = target('houses')-result.houses.length+target('houses2')-result.houses2.length
   const requestedArea = count*40**2+compactCount*12**2
@@ -140,14 +150,17 @@ export function buildingLots(heights,levels,config,random) {
     if (heights[k]>0 && levels[k]===0 && outsideVillages(x,z,0)) dryArea+=16**2
   }
   const preferred = villages.length ? [] : large.map((_,i)=>[i*32,4])
-  for (const lot of candidates(16,preferred,count,requestedArea<dryArea)) {
+  for (const [i,lot] of candidates(16,preferred,count,requestedArea<dryArea).entries()) {
     const index = preferred.findIndex(([x,z])=>lot.x===x && lot.z===z)
-    const design = large[index] ?? [...large].reverse().find(d=>d.sites.length<d.count)
+    const design = largeOrder ? large.find(d=>d.key===largeOrder[i]) :
+      large[index] ?? [...large].reverse().find(d=>d.sites.length<d.count)
     const {sites,type} = design
     sites.push({...lot,id:sites.length,...(type && {type})})
   }
   const compact = Object.entries(houseSites).filter(([,design])=>result[design.key].length<target(design.key))
   if (compact.length) {
+    const compactOrder = ruralModels?.filter(key=>compact.some(([,design])=>design.key===key))
+    let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
     const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...schools,...prisons]
@@ -186,13 +199,16 @@ export function buildingLots(heights,levels,config,random) {
       // Allocate scarce lots in proportion to the two requested counts.
       const available = compact.filter(([,d])=>result[d.key].length<target(d.key))
       if (!available.length) return false
-      const [design,info] = available.find(([name])=>name===type) ??
+      const requested = compactOrder ? available.find(([,d])=>d.key===compactOrder[placed]) :
+        available.find(([name])=>name===type)
+      const [design,info] = requested ??
         available.reduce((a,b)=>result[a[1].key].length/target(a[1].key)<=
           result[b[1].key].length/target(b[1].key) ? a : b)
       const sites = result[info.key]
       const orientation = ruralCluster===undefined ? {turn} : {yaw,ruralCluster}
       if (ruralCluster===undefined) pads.push({x,y,z,hx:4,hz:4,apron:12})
       sites.push({x,y,z,...orientation,id:sites.length,type:design})
+      placed++
       return true
     }
     for (const lot of [...previews,...grouped,...scattered]) if (!addHouse(lot)) break

@@ -111,7 +111,7 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:39, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
+  const world = {version:40, villages, houses, houses2, mediumHouses1, burgerWorlds, schools, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, spawnNpcs, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.population = populationFor(world)
   return world

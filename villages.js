@@ -1,7 +1,7 @@
 import { roadStrip } from './client/assets/road-surface.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
-import { villageSizes, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
+import { categoryKeys, pickBuilding, usesBuildingCategories, villageSizes, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
 // Width and depth include roof overhangs and projecting entrances.
 const designs = {
@@ -225,9 +225,11 @@ function findPad(heights,levels,result,plan,random) {
 }
 
 export function placeVillages(result,heights,levels,config,random,pads) {
+  const categorical = usesBuildingCategories(config)
+  const keys = categorical ? categoryKeys : Object.keys(designs)
   function inventory(perVillage,limit) {
     const offers = []
-    for (const name of Object.keys(designs)) {
+    for (const name of keys) {
       const key = name==='apartments' ? 'apartments1' : name
       if (config[perVillageKey(key)]!==perVillage) continue
       const count = urbanCount(config,key)
@@ -264,14 +266,14 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     if (remaining===before) break
   }
   const allocated = selected.slice(0,selected.length-remaining)
+  // Category offers are already interleaved by priority. Preserve that mix
+  // when sharing buildings across villages, including the smaller ones.
+  const distribution = categorical ? allocated : keys.flatMap(name=>allocated.filter(item=>item.name===name))
   let next = 0
-  for (const name of Object.keys(designs)) {
-    for (const item of allocated) {
-      if (item.name!==name) continue
-      while (active[next].names.length>=active[next].target) next = (next+1)%active.length
-      active[next].names.push(name)
-      next = (next+1)%active.length
-    }
+  for (const {name} of distribution) {
+    while (active[next].names.length>=active[next].target) next = (next+1)%active.length
+    active[next].names.push(name)
+    next = (next+1)%active.length
   }
   // Vary the first junction angle across villages as well as within them.
   const mix = [...junctionAngles]
@@ -300,12 +302,20 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       const choices = fresh.length ? fresh : eligible.filter(angle=>angle!==angles.at(-1))
       angles.push(choices[Math.floor(random()*choices.length)])
     }
+    function resolveModels(requests) {
+      if (!categorical) return requests
+      return requests.map(category=>{
+        const model = pickBuilding(category,random)
+        return model==='apartments1' ? 'apartments' : model
+      })
+    }
+    const reservedModels = resolveModels(reserved), models = resolveModels(names)
     let plan, pad, roadRatio
-    for (let n=names.length+reserved.length;n>=minHomes && !pad;) {
+    for (let n=models.length+reservedModels.length;n>=minHomes && !pad;) {
       const maxStreets = huge ? requested : Math.min(requested,Math.max(size.minStreets,n+2))
       for (let streets=maxStreets;streets>=size.minStreets && !pad;streets--) {
-        const reservedCount = Math.min(reserved.length,n)
-        const selected = [...reserved.slice(0,reservedCount),...names.slice(names.length-(n-reservedCount))]
+        const reservedCount = Math.min(reservedModels.length,n)
+        const selected = [...reservedModels.slice(0,reservedCount),...models.slice(models.length-(n-reservedCount))]
         const rowCount = small ? 1 : size.key==='mediumVillages' ? streets
           : huge ? Math.ceil(streets/2) : streets-2
         const connectors = huge ? streets-rowCount-2 : 0

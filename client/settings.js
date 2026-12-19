@@ -10,9 +10,25 @@ export const roadWidth = 6
 export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
+export const flightCeiling = 250
 export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','mediumHouses1','burgerWorlds','schools','prisons']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
+export const buildingCategories = {
+  smallHouses:{label:'Small Houses',models:['houses','houses2']},
+  mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows']},
+  smallApartments:{label:'Small Apartments',models:['apartments1']},
+  restaurants:{label:'Restaurants',models:['burgerWorlds']},
+  schools:{label:'School',models:['schools']},
+  prisons:{label:'Prisons',models:['prisons']}
+}
+export const categoryKeys = Object.keys(buildingCategories)
+export const usesBuildingCategories = config=>categoryKeys.some(key=>!buildingCountKeys.includes(key) &&
+  [key,ruralKey(key),perVillageKey(key)].some(field=>Object.hasOwn(config,field)))
+export function pickBuilding(category,random) {
+  const {models} = buildingCategories[category]
+  return models.length===1 ? models[0] : models[Math.floor(random()*models.length)]
+}
 export const urbanCount = (config,key)=>
   key==='prisons' && config[ruralKey(key)]===undefined && !config[perVillageKey(key)] ? 0 : config[key]
 export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey(key)] ??
@@ -29,10 +45,10 @@ export const controls = {
   layoutRandomness: ['Layout randomness',0,100,50,1],
   prisons: ['Prisons',0,5,0,1],
   apartments1: ['Apartments 1',0,20,0,1],
-  bungalows: ['Bungalows',0,100,1,1],
+  bungalows: ['Medium House 2',0,100,1,1],
   houses: ['House1',0,1000,0,1],
   houses2: ['House2',0,1000,0,1],
-  mediumHouses1: ['Medium house 1',0,100,0,1],
+  mediumHouses1: ['Medium House 1',0,100,0,1],
   burgerWorlds: ['Burger World',0,20,0,1],
   schools: ['School',0,20,0,1],
   cars: ['Parked cars',0,100,0,1],
@@ -52,6 +68,9 @@ export const controls = {
   lakeSize: ['Max lake size', 1, 5, 1, 1],
   spacing: ['Grid spacing (m)', 1, 4, 2, 1]
 }
+
+export const categoryControls = Object.fromEntries(Object.entries(buildingCategories).map(([key,{label,models}])=>
+  [key,[label,0,models.reduce((max,model)=>max+controls[model][2],0),0,1]]))
 
 export function settings(values={}) {
   if (!values || typeof values!=='object' || Array.isArray(values)) throw new RangeError('Invalid settings')
@@ -75,18 +94,24 @@ export function settings(values={}) {
     return value
   }
   // Older presets only have a combined count and may spill into rural lots.
-  // The Generate form always sends both counts for every building.
-  const legacy = !buildingCountKeys.some(key=>Object.hasOwn(values,ruralKey(key))) &&
+  // The Generate form sends both counts for every category.
+  const categorical = usesBuildingCategories(values)
+  const legacy = !categorical && !buildingCountKeys.some(key=>Object.hasOwn(values,ruralKey(key))) &&
     buildingCountKeys.some(key=>Object.hasOwn(values,key) || Object.hasOwn(values,perVillageKey(key)))
   for (const [key,spec] of Object.entries(controls)) {
     const building = buildingCountKeys.includes(key)
+    if (categorical && building) continue
     result[key] = slider(key,spec,building && !legacy ? 0 : spec[3])
     if (building && !legacy) {
       const rural = ruralKey(key)
       result[rural] = slider(rural,spec,Object.hasOwn(values,key) ? 0 : spec[3])
     }
   }
-  for (const count of buildingCountKeys) {
+  if (categorical) for (const [key,spec] of Object.entries(categoryControls)) {
+    result[key] = slider(key,spec)
+    result[ruralKey(key)] = slider(ruralKey(key),spec)
+  }
+  for (const count of categorical ? categoryKeys : buildingCountKeys) {
     const key = perVillageKey(count)
     const value = Object.hasOwn(values,key) ? values[key] : false
     if (![true,false,1,0,'1','0'].includes(value)) throw new RangeError('Invalid '+key)

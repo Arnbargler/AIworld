@@ -54,6 +54,7 @@ export function waterSurface({heights,water,levels,rivers}) {
     uniforms:{
       hazeDensity:{value:.0026},time:{value:0},overhead:{value:false},daylight:{value:1},
       sunDirection:{value:new T.Vector3(65,110,45).normalize()},
+      sunVisibility:{value:1},
       skyTint:{value:new T.Color(0x9bd5f4)},hazeColor:{value:new T.Color(0xd8edee)}
     },
     vertexShader:`
@@ -75,6 +76,7 @@ export function waterSurface({heights,water,levels,rivers}) {
       uniform bool overhead;
       uniform float daylight;
       uniform vec3 sunDirection;
+      uniform float sunVisibility;
       uniform vec3 skyTint;
       uniform vec3 hazeColor;
       varying vec2 current;
@@ -104,7 +106,8 @@ export function waterSurface({heights,water,levels,rivers}) {
           float fresnel = pow(1.-clamp(dot(view,normal),0.,1.),4.);
           color = mix(color,skyTint,.53*fresnel);
           float shine = max(dot(reflect(-view,normal),sunDirection),0.);
-          color += vec3(1.,.91,.67)*pow(shine,155.)*daylight;
+          vec3 reflectedLight = mix(vec3(.24,.33,.52),vec3(1.,.91,.67),daylight);
+          color += reflectedLight*pow(shine,155.)*sunVisibility;
         }
         float foam = 1.-smoothstep(.025,.125,depth+.055*swell+.04*crossWave);
         color = mix(color,vec3(.86,.98,.92),foam*.87);
