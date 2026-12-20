@@ -14,7 +14,7 @@ export function shellParts(design,type) {
 export function interiorPlan(parts,type) {
   const exterior=[],groups=new Map()
   const storey=type==='apartments1'?rise:lowRiseDesigns[type]?.storeys?lowRiseDesigns[type].plan.height:Infinity
-  const outdoor=type==='pocketPark'||type==='townSquare'
+  const outdoor=type==='pocketPark'
   for(const [i,p] of parts.entries()) {
     if(!p.interior||outdoor) {exterior.push(i);continue}
     const [x,y,z]=p.position

@@ -26,6 +26,21 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Deco Fitness and Recreation (v99)
+
+The Recreation Generate category replaces Small/Medium Parks: it contains
+Pocket Park and the new 16 × 12 m Deco Fitness gym. Medium Park geometry,
+placement, controls and runtime registration were removed. The seeded
+balanced picker alternates the designs within each urban request group and
+rural group, subject to available lots. Defaults remain zero.
+Twelve functional workout stations share the ordinary leisure itinerary,
+worker, exclusive occupation and return-home systems. The gym is idle
+leisure only; parks remain eligible for lunch. No fitness need, gym jobs
+or new network protocol were added. Workout poses use existing articulated
+joints and LOD; model and gameplay tests cover rotation, clear access,
+reservation, route worker, activity completion and pose transitions.
+See [BEHAVIOURS](BEHAVIOURS.md#exercise-stations-v99).
+
 ## Idle inspection and curtains (v98)
 
 Reusable idle inspection tours use the pathfinding worker, seeded 60–180 civil-minute

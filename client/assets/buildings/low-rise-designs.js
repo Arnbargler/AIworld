@@ -16,12 +16,13 @@ import { hospital,hospitalPlan,hospitalDoor,hospitalStoreys } from './hospital.j
 
 import { mediumHouse1, mediumHouse1Plan, mediumHouse1Door, mediumHouse1Storeys } from './medium-house1.js'
 
-import { pocketPark,townSquare } from "./parks.js"
+import { gym,gymPlan,gymDoor } from "./gym.js"
+import { pocketPark } from "./parks.js"
 
 import { apartments2,apartments2Plan,apartments2Door,apartments2Storeys } from "./apartments2.js"
 
 export const lowRiseDesigns = Object.freeze({
-  pocketPark,townSquare,
+  pocketPark,gym:{model:gym,plan:gymPlan,door:gymDoor},
   ...apartmentVariantDesigns,
   ...mediumHouseDesigns,
   ...smallHouseDesigns,

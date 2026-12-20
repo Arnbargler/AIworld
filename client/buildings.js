@@ -28,7 +28,7 @@ const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,...smallHouseKeys.map(key=>world[key]),world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
     world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.hospitals,world.policeStations,
-    world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
+    world.furnitureStores,world.pocketParks,world.gyms,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
   let index = indexes.get(world)
@@ -51,7 +51,7 @@ function nearbySites(world,x,z) {
 }
 
 function siteRadius(site) {
-  return site.type==="townSquare"?20:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='furnitureStore') ? 16 : 12
+  return site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='furnitureStore') ? 16 : 12
 }
 
 export function siteAt(world,x,z,margin=0) {

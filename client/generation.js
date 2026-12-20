@@ -232,14 +232,14 @@ export function generationMenu(send) {
         else if(wasPending&&!failed) notice.textContent=host?'Create the first island for everyone in this session.':'Waiting for the host to create an island…'
       }
     },
-    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],townSquares=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],gyms=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const villageSummary=villages.length+' '+(villages.length===1?'city':'cities')
       const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
       const note=(villages.length<requested.cities?' Some requested cities could not fit.':'')+
         (reduced?' Dry land limited the size of '+reduced+' cities.':'')
-      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
+      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,gyms,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])

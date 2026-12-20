@@ -18,7 +18,7 @@ export const lowRiseSites = Object.freeze({
   ...Object.fromEntries(apartmentVariantTypes.map(type=>[type,variantSite(type)])),
   apartments2:{key:"apartments2",label:"apartments2",halfWidth:6.3,front:8,back:6.8,doorZ:6.5,oldRadius:12,entryX:.2,footprint:[6.3,8,6.8]},
   pocketPark:{key:"pocketParks",label:"pocket-park",halfWidth:6,front:6,back:6,oldRadius:9,entryX:0,footprint:[6,6,6]},
-  townSquare:{key:"townSquares",label:"town-square",halfWidth:16,front:14,back:14,oldRadius:20,entryX:0,footprint:[16,14,14]},
+  gym:{key:"gyms",label:"gym",halfWidth:8.25,front:7.1,back:6.25,doorZ:6.24,oldRadius:13,entryX:0,footprint:[8.25,7.1,6.25]},
   burgerWorld:{
     key:'burgerWorlds',label:'burger-world',halfWidth:10.4,front:9,back:6.3,
     doorZ:6,oldRadius:12,entryX:0,footprint:[10.2,9,6.3]

@@ -67,6 +67,50 @@ export function articulatedPerson(root,body,chest,head,limbs) {
   }
   function pose(p,firstPerson,terrain,time=0) {
     if(p.lying) {lyingPose(p,firstPerson);return}
+    if(p.seated?.exercise) {
+      const station=p.seated,phase=time*4+(p.x+p.z)*.23
+      if(station.stance==='seated') {
+        seatedPose(p,firstPerson)
+        if(station.exercise==='exerciseBike') {
+          chest.rotation.x=-.17
+          for(const {s,hip,knee,foot,shoulder,elbow} of limbs) {
+            const pedal=Math.sin(phase+s*Math.PI/2)
+            hip.rotation.x=1.04+.43*pedal
+            knee.rotation.x=-1.42-.44*pedal
+            foot.rotation.x=.23*pedal
+            shoulder.rotation.x=.75;elbow.rotation.x=.64
+          }
+        } else { // seated resistance/arm exercise
+          for(const {shoulder,elbow} of limbs) {
+            shoulder.rotation.x=.18+.27*(1+Math.sin(phase*.55))
+            elbow.rotation.x=.85+.65*Math.sin(phase*.55)
+          }
+        }
+      } else {
+        // Reuse normal locomotion for a treadmill without changing the
+        // authoritative position. Squats and mat stretches only pose joints.
+        const walking=station.exercise==='treadmill'
+        pose({...p,yaw:station.yaw,seated:null,phase,forward:walking?3.8:0,side:0,air:0},firstPerson,terrain,time)
+        body.position.y+=station.height
+        if(station.exercise==='squatRack') {
+          const bend=.5+.5*Math.sin(phase*.5)
+          body.position.y-=.34*bend
+          chest.rotation.x=-.24*bend
+          for(const {hip,knee,foot,shoulder,elbow} of limbs) {
+            hip.rotation.x=.82*bend;knee.rotation.x=-1.48*bend;foot.rotation.x=.66*bend
+            shoulder.rotation.x=.85;elbow.rotation.x=.65
+          }
+        } else if(station.exercise==='exerciseMat') {
+          const stretch=Math.sin(phase*.37)
+          chest.rotation.z=.22*stretch
+          for(const {s,shoulder,elbow} of limbs) {
+            shoulder.rotation.z=s*(.65+.57*(1+s*stretch))
+            elbow.rotation.x=.32
+          }
+        }
+      }
+      return
+    }
     if(p.seated) {seatedPose(p,firstPerson);return}
     const {phase=0,forward=0,side=0,air=0,pitch=0} = p
     const speed = Math.hypot(forward,side)
@@ -79,6 +123,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     head.rotation.set(pitch*.47,0,0)
     projectShadow(terrain)
     chest.rotation.y = .11*weight*swing
+    chest.rotation.z = 0
     chest.rotation.x = -.05*weight-.16*run-.09*air
     chest.position.y = .004*Math.sin(time*2.6)
     body.rotation.set(0,0,0)

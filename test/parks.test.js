@@ -14,16 +14,16 @@ import { npcActions } from '../npc-actions.js'
 import { advanceNeeds } from '../npc-needs.js'
 import { tick } from '../client/movement.js'
 
-test('both park categories generate urban and rural lots with real seats, level floors and no glazing or jobs',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallParks:1,mediumParks:1,
-    smallParksRural:1,mediumParksRural:1,population:0})
+test('Pocket Parks generate urban and rural lots with real seats, level floors and no glazing or jobs',()=>{
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,pocketParks:1,
+    pocketParksRural:1,bungalows:0,population:0})
   const scene=buildingScene(world)
-  for(const [key,type,label,n] of [['pocketParks','pocketPark','pocket-park',12],['townSquares','townSquare','town-square',24]]) {
+  for(const [key,type,label,n] of [['pocketParks','pocketPark','pocket-park',12]]) {
     assert.equal(world[key].length,2)
     assert.ok(world[key].some(p=>p.village===undefined)&&world[key].some(p=>p.village!==undefined))
     assert.equal(scene.root.getObjectByName(label).count,2)
     for(const site of world[key]) {
-      assert.ok(site.address.includes(type==='pocketPark'?'Pocket Park':'Town Square'))
+      assert.ok(site.address.includes('Pocket Park'))
       const {plan}=lowRiseDesigns[type],objects=siteInteractions(site)
       assert.equal(objects.flatMap(o=>o.slots).length,n)
       for(const x of [-plan.width/2,plan.width/2]) for(const z of [-plan.depth/2,plan.depth/2]) {
@@ -52,7 +52,7 @@ test('both park categories generate urban and rural lots with real seats, level 
 test('resident chooses a park in free time, walks there, sits, reduces comfort need and returns to assigned home',async t=>{
   let now=secondsAtMinute(500)
   const island=new Island(()=>0)
-  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,smallParks:2,mediumParks:1,population:16})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,recreation:6,population:16})
   t.after(()=>island.close())
   island.worldTime=()=>now
   const request={activities:['visitPark'],draw:0,exclude:[]}
@@ -76,7 +76,7 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
   for(let i=0;i<120*400;i++) {
     now+=tick
     advanceNpc(island,actor)
-    if(actor.p.seated?.target?.match(/^(pocketPark|townSquare)\//)) sat=true
+    if(actor.p.seated?.target?.match(/^pocketPark\//)) sat=true
     if(actor.needs.comfort<90) rested=true
     if(actor.cycles>0) break
   }
@@ -89,7 +89,7 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
 })
 
 test('park meals use real work-to-park round trips and relax is idempotent, including standing visitors',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,recreation:6,population:16})
   const meals=mealPlanner(world)
   const destination=[...world.pubs,...world.burgerWorlds,...restaurantTypes.flatMap(type=>world[type])].flatMap(work=>{
     const station=workplaceStation(work,work.type==='pub'?'Bartender':'Cook',0)
@@ -138,7 +138,7 @@ test('park fallback respects work, sleep, medical overrides, and the next obliga
 test('an ordinary worker takes a real park lunch and returns to its held work approach',async()=>{
   const {beginLunch,runLunch}=await import('../npc-lunch.js')
   const island=new Island(()=>0)
-  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,recreation:6,population:16})
   const worker=[...island.npcActors.values()].find(a=>a.opportunities[0].bindings.meals?.some(m=>m.kind==='park'))
   assert.ok(worker)
   const {station,meals}=worker.opportunities[0].bindings,park=meals.find(m=>m.kind==='park')

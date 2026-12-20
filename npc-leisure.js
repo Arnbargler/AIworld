@@ -72,7 +72,7 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
   return {option:{activity:trip.activity},activity,bindings}
 }
 
-// Run the same visit for a pub, restaurant or park. If an indoor venue is
+// Run the same visit for any registered leisure destination. If an indoor venue is
 // full after a short wait, walk directly to another venue with a validated
 // return route. Never reserve seats before arrival or teleport to reroute.
 export function runLeisure(context,actions) {
@@ -93,10 +93,10 @@ export function runLeisure(context,actions) {
     return 'running'
   }
   if(memory.phase==='seat') {
-    const result=now>=memory.seatUntil?'done':invoke('sit',{seat:'seat',seats:'seats',range:policy.seatRequired?20:undefined},
+    const result=now>=memory.seatUntil?'done':invoke('sit',{seat:'seat',seats:'seats',range:policy.seatRequired?20:undefined,verb:policy.verb},
       {seat:trip.seat,seats:trip.seats})
     if(result==='running') return result
-    // Outdoor visits can relax standing; indoor meals require a seat.
+    // Outdoor visits can relax standing; indoor venues require an activation slot.
     if(!p.seated&&policy.seatRequired) {
       memory.full=true
       phase('align')
@@ -109,7 +109,7 @@ export function runLeisure(context,actions) {
     return 'running'
   }
   if(memory.phase==='stay') {
-    actor.state=(policy.effect==='relax'?'Relaxing at ':policy.effect==='eat'?'Eating at ':'Visiting ')+trip.address
+    actor.state=(policy.effect==='relax'?'Relaxing at ':policy.effect==='eat'?'Eating at ':policy.effect==='exercise'?'Working out at ':'Visiting ')+trip.address
     const result=policy.effect==='relax'?
       invoke('relax',{until:'until'},{until:scheduleClock(memory.until).absolute}):
       policy.effect==='eat'&&memory.dwell>0?invoke('eat',{seconds:Math.max(minDwell,memory.dwell),deadline:'until'},{until:memory.until}):

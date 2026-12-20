@@ -47,8 +47,8 @@ export function generate(seed,options,workplaceRoles) {
       sample.level = Math.fround(sample.level*scale)
   }
   const lots=buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
-  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,bungalows,apartments,apartments2,prisons} = lots
-  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...townSquares]
+  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,gyms,bungalows,apartments,apartments2,prisons} = lots
+  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...gyms]
   for (const site of buildings) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
     if (beds.length) site.beds=beds
@@ -107,7 +107,7 @@ export function generate(seed,options,workplaceRoles) {
     }
   }
   const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
-    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='townSquare'?20:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
+    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='gym'?13:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
       scenery.push({...lamp,y:village.y,type:'streetlight',size:1,radius:catalogue.streetlight.radius,variant:0})
@@ -117,7 +117,7 @@ export function generate(seed,options,workplaceRoles) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, props:scenery}
+  const world = {version:64, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, gyms, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.spawn = groundSpawn(world)
   assignAddresses(world)
@@ -133,7 +133,7 @@ function placeCars(world,sites,random,onPath) {
   const pitch = sites.length ? 12 : 13
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
-    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='townSquare'?24:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
+    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0

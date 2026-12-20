@@ -2,7 +2,7 @@
 // Approach points are on the floor; facing is a horizontal unit vector.
 export const interactionActions=Object.freeze([
   'sit','standUp','lieDown','sleep','getUp','use','inspect','cook',
-  'turnOn','turnOff','open','close','work'
+  'turnOn','turnOff','open','close','work','exercise'
 ])
 
 export function interactionObject(id,model,slots,initialState={}) {

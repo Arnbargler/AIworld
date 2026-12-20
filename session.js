@@ -410,14 +410,18 @@ export class Island {
       return true
     }
     const lying=slot.pose==='lying' && (action==='lieDown'||action==='sleep')
-    if(member.seat||(action!=='sit'&&!lying) || this.seatOccupied(object.id,slot.id,member)) return false
+    const exercising=action==='exercise'&&!!slot.exercise
+    if(member.seat||(action!=='sit'&&!lying&&!exercising) || this.seatOccupied(object.id,slot.id,member)) return false
     const [x,y,z]=slot.anchor, floor=approaches[0][1]
     const yaw=Math.atan2(-slot.facing[0],-slot.facing[2])
     const exit=lying?slot.exit:approaches[0]
     if(!exit || !clearApproach(site,exit,this.openDoors)) return false
     member.seat={id:object.id,slot:slot.id,site,canSleep:slot.actions.includes('sleep'),
       approaches:lying?[exit]:[...approaches,...slot.approaches]}
-    const pose={target:object.id,slot:slot.id,height:y-floor,yaw,approach:[...exit]}
+    // Exercise uses the existing exclusive rest-slot lifecycle; stance tells
+    // the renderer whether to animate at standing or seated height.
+    const pose={target:object.id,slot:slot.id,height:exercising?Math.max(0,y-floor):y-floor,yaw,approach:[...exit],
+      ...(exercising?{exercise:slot.exercise,stance:slot.pose}:{})}
     // Lying faces toward the headboard; body rig points its head in that
     // direction with the actor centred on the mattress.
     Object.assign(p,{x,y:floor,z,yaw,vy:0,grounded:true,supportY:floor,
@@ -490,7 +494,7 @@ export class Island {
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
-      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

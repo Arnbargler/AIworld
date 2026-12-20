@@ -581,10 +581,11 @@ The original Unit 502 pub route and fixed pub evening slot have been removed.
 `world.npcFocus` is only an ordinary resident's debug route. It has no
 effect on activity selection.
 
-Add a leisure activity using the shared `leisure(label,seatRequired,effect)`
-recipe in npc-activities.js. The effect is wait, eat or relax. Register
-its venue in `mealDestinationProviders` with the world array key, preference
-ID, kind and validated entry resolver. The same worker planner and
+Add a leisure activity using the shared `leisure(label,seatRequired,effect,verb)`
+recipe in npc-activities.js. The effect is wait, eat, relax or exercise. Register
+its venue in `leisureDestinationProviders` with the world array key, preference
+ID, kind and validated entry resolver. Only lunch-eligible providers belong
+in `mealDestinationProviders` (automatically included in leisure). The same worker planner and
 controller handle any registered venue, including off-duty shift workers.
 No per-character or per-building activity scripts are needed.
 
@@ -609,6 +610,24 @@ are polled at civil-minute intervals, and visits are followed by a
 overrides retain precedence. Visits use real walking speeds, 45–75 seconds
 of dwell and conservative round-trip time budgets. Parks permit standing
 relaxation and restaurant visits use the shared hunger relief effect.
+
+
+### Exercise stations (v99)
+
+`visitGym` is a seeded personal interest and ordinary idle leisure visit.
+It uses the same worker, three-nearest-destinations choice, time budget,
+arrival-only reservation, ten-second full-venue wait, redirection and
+return-home logic. It never interrupts a job, sleep or temporary override
+and is not a lunch destination. No independent fitness need is added yet.
+
+A gym entry returns the same route and slot list used by dining venues;
+the leisure recipe sets `verb: 'exercise'`. The shared slot reservation
+and release action handles equipment exactly like seating. The reserved
+pose carries an exercise ID and stance through the existing snapshot and
+delta channels; standing/seated workout animations reuse the articulated
+rig and distance-based animation LOD. Players can use the same slot by
+clicking it and release it by moving or clicking again. Equipment motion
+is visual joint animation only, not a physics simulation.
 
 Comfort is a deprivation measure, 0 satisfied and 100 urgent. Seeded
 initial values are 15–45, awake increase is 5 per civil hour, sleeping

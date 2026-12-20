@@ -164,7 +164,7 @@ canvas.onclick = () => {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=slot.jobRole?'work':object.model==='curtain'?(curtainClosed(currentWorld.seed,object,curtainMasks)?'open':'close'):object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
+        const action=slot.jobRole?'work':object.model==='curtain'?(curtainClosed(currentWorld.seed,object,curtainMasks)?'open':'close'):object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.exercise?'exercise':slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -253,12 +253,12 @@ function frame() {
   if(document.pointerLockElement && !overhead && !p.vehicleId) {
     if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click, F or move to stop'
     else if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
-    else if(p.seated) actionText='Click or move · Stand up'
+    else if(p.seated) actionText=p.seated.exercise?'Working out · Click or move to stop':'Click or move · Stand up'
     else if(walkingView===0) {
       const hit=aimedInteraction(currentWorld,p,openDoors)
       if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='curtain'?(curtainClosed(currentWorld.seed,hit.object,curtainMasks)?'Click · Open curtain':'Click · Close curtain'):hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
-        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.pose==='lying'?(hit.object.model==='bed'||!hit.slot.actions.includes('sleep')?'Click · Lie down':'Click · Sleep'):'Click · Sit')
+        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.exercise?'Station occupied':hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.exercise?'Click · Work out':hit.slot.pose==='lying'?(hit.object.model==='bed'||!hit.slot.actions.includes('sleep')?'Click · Lie down':'Click · Sleep'):'Click · Sit')
     }
   }
   if(prompt.textContent!==actionText) prompt.textContent=actionText

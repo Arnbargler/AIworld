@@ -3,7 +3,7 @@ import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners } from '.
 import { pruneUnusedRoads } from './road-cleanup.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
-import { categoryKeys, pickBuilding, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
+import { categoryKeys, buildingPicker, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
 // Width and depth include roof overhangs and projecting entrances.
 const designs = {
@@ -284,8 +284,9 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const direction=phase+index*Math.PI*2/groups.length
     const ux=Math.cos(direction),uz=Math.sin(direction)
     const preferredCenter=groups.length>1?{x:ux*config.island*.5,z:uz*config.island*.5,ux,uz}:{x:0,z:0,ux:0,uz:0}
+    const pick=buildingPicker(random)
     const resolve=(name,reserved)=>{
-      const model=categorical?pickBuilding(name,random):name
+      const model=categorical?pick(name):name
       return {name:model==='apartments1'?'apartments':model,reserved}
     }
     const requests=[...reserved.map(({name})=>resolve(name,true)),...names.map(name=>resolve(name,false))]

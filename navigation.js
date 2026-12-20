@@ -552,13 +552,27 @@ export function parkEntry(site,index=0) {
 }
 
 // All public destinations share a provider catalogue. Adding a venue needs
-// an entry route and its real seating metadata; occupancy is evaluated only
+// an entry route and its real activation-slot metadata; occupancy is evaluated only
 // by the simulation on arrival.
 export const mealDestinationProviders=[
   {key:'burgerWorlds',kind:'restaurant',preference:'visitRestaurant',entry:diningEntry},
   ...restaurantTypes.map(key=>({key,kind:'restaurant',preference:'visitRestaurant',entry:diningEntry})),
   {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry},
   ...parkTypes.map(type=>({key:lowRiseSites[type].key,kind:'park',preference:'visitPark',entry:parkEntry}))
+]
+// Exercise stations use the same installed interaction approaches as all
+// furniture, with an entry route to a station and alternatives on arrival.
+export function gymEntry(site) {
+  const stations=siteInteractions(site).flatMap(object=>object.slots.filter(s=>s.actions.includes('exercise')&&s.approaches.length)
+    .map(slot=>({object,slot})))
+  const seats=stations.map(({object,slot})=>({target:object.id,slot:slot.id}))
+  for(const {object,slot} of stations) for(const approach of slot.approaches) {
+    const route=buildingEntry(site,{x:approach[0],y:approach[1],z:approach[2]})
+    if(route) return {route,seat:{target:object.id,slot:slot.id},seats}
+  }
+}
+export const leisureDestinationProviders=[
+  ...mealDestinationProviders,{key:'gyms',kind:'gym',preference:'visitGym',entry:gymEntry}
 ]
 export const destinationId=site=>site.type+':'+site.id
 export function nearestDestinations(venues,origin) {
@@ -580,7 +594,7 @@ function destinationEntries() {
 
 // This function lives in the route worker. Route geometry is cached by
 // entrance pair, never by a resident's preference or last chosen venue.
-export function leisurePlanner(world,residents,providers=mealDestinationProviders) {
+export function leisurePlanner(world,residents,providers=leisureDestinationProviders) {
   const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
   const people=new Map(residents.map(r=>[r.record.id,r])),byVenue=new Map(venues.map(v=>[destinationId(v.site),v]))
   const entryFor=destinationEntries(),exits=new Map(),connections=new Map()
@@ -809,12 +823,12 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
 // Choose the nearest unoccupied seat with a reachable standing approach.
 // Occupancy is checked again by the authoritative action on arrival.
 export const seatSearchRadius=8
-export function planNearbySeat(world,p,openDoors,occupied,range=seatSearchRadius) {
+export function planNearbySeat(world,p,openDoors,occupied,range=seatSearchRadius,verb='sit') {
   const site=siteAt(world,p.x,p.z)
   if(!site) return
   const candidates=[]
   for(const object of siteInteractions(site)) for(const slot of object.slots) {
-    if(!slot.actions.includes('sit')) continue
+    if(!slot.actions.includes(verb)) continue
     const d=Math.hypot(slot.anchor[0]-p.x,slot.anchor[2]-p.z)
     if(d>range||!slot.approaches.some(a=>Math.abs(a[1]-p.y)<=.2)||occupied(object.id,slot.id)) continue
     candidates.push({object,slot,d})

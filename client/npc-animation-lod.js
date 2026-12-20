@@ -24,7 +24,7 @@ export function npcPoseSampler(id) {
       const nextRate=npcPoseRate(p,eye)
       if(!nextRate) {rate=0;return true}
       const rest=p.lying??p.seated
-      const nextMode=p.lying?'lying':p.seated?'seated':((p.forward??0)**2+(p.side??0)**2>.15**2||(p.air??0)>.1)?'moving':'idle'
+      const nextMode=p.lying?'lying':p.seated?(p.seated.exercise??'seated'):((p.forward??0)**2+(p.side??0)**2>.15**2||(p.air??0)>.1)?'moving':'idle'
       const nextBucket=Math.floor(time*nextRate+offset)
       const point=!!p.point?.weight
       const due=rate!==nextRate||bucket!==nextBucket||mode!==nextMode||

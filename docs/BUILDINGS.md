@@ -12,6 +12,19 @@ Use [House2](../client/assets/buildings/house2.js) for a compact home with an of
 4. **Connect rendering, collision and door state.** Include the list in the building-scene check in `client/render.js`. `client/assets/buildings/render.js` reads both low-rise registries and creates instance batches for the shell, glazing and working doors. Include the list in the spatial index in `client/buildings.js` and give `doorId` a unique type prefix. Check that the site lookup radius covers the entrance and exterior fixtures. Include the list in the `openDoors` snapshot gate in `session.js`. Keep `site.id` stable within its type and equal to its position in that type's array, which also indexes its render instance. Keep the door opening order stable across placements. For multistorey designs, use the `storeys` interface in Medium house 1 and check the upper-floor movement rule in `client/movement.js`.
 5. **Set any population capacity.** Add the type and its world list to `population.js` if it provides homes or jobs. Choose a residence capacity or define the named roles and their slot counts. For individual units, give each unit its own stable residence ID. Add coverage in `test/population.test.js` when the new type contributes assignments.
 
+### Recreation and Deco Fitness
+
+`gym.js` assembles a 16 × 12 m Art Deco gym from a compiled shell, ribbon
+windows, stepped parapet and a tiled entrance. It contains twelve
+exercise stations (three treadmills, three bicycles, two benches, two squat
+racks and two mats), a changing area, lockers, a bench and a dumbbell rack.
+The separate `exercise-equipment.js` catalogue is reusable in other
+recreation designs without changing the furniture store inventory.
+Each machine supplies an `exercise` activation, a contact anchor, facing,
+collision footprint and floor approaches. There are no new employee roles.
+The Recreation category mixes gym and Pocket Park using the seeded
+balanced model picker, accepting 0–50 urban/rural lots.
+
 ### Outdoor public parks
 
 `parks.js` demonstrates a doorless outdoor design. Register its real

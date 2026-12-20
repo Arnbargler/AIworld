@@ -79,7 +79,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.
 - [x] Hospital lobby waiting, reserved bench seats, capacity-gated ward transfers via the route worker (v86).
 - [ ] General absence/relief staffing, prison sentences and other temporary routines.
-- [x] Park lunch and free-time destinations, comfort need and reusable Small/Medium park categories (v70).
+- [x] Park lunch and free-time destinations and comfort need (v70).
+- [x] Recreation category with Pocket Park and Deco Fitness gym, reusable workout stations and idle-only exercise visits; medium park removed (v99).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
 - [x] Background world/city generation and initial routine planning; atomic revision swap and reuse of generation thread for runtime routes (v72).
 - [x] City shape control with road-first irregular blocks, rounded turns, shorter streets and footprint-checked building placement on curves (v81; supersedes v80).

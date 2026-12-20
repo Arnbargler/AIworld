@@ -148,12 +148,13 @@ export function npcBodyBounds(p,envelope,box=new T.Box3(),transform=new T.Matrix
     transform.makeRotationY(p.lying.yaw+Math.PI).setPosition(p.x,p.y+p.lying.height,p.z)
     return box.copy(envelope.lying).applyMatrix4(transform)
   }
-  const r=envelope.radius, y=p.y+(p.seated?p.seated.height+.06:envelope.hipHeight)
+  const exercise=p.seated?.exercise,standing=p.seated?.stance==='standing'
+  const r=envelope.radius+(exercise?.2:0), y=p.y+(p.seated?p.seated.height+(standing?envelope.hipHeight:.06):envelope.hipHeight)
   // Walking hip offsets vary with stride and running; the contact shadow
   // is also within this envelope (or absent when seated).
   box.min.set(p.x-r,y-r-(p.seated?0:.2),p.z-r)
   box.max.set(p.x+r,y+r+(p.seated?0:.03),p.z+r)
-  if(!p.seated) {
+  if(!p.seated||standing) {
     box.min.y=Math.min(box.min.y,p.y)
     box.max.y=Math.max(box.max.y,p.y+.016)
   }
@@ -189,12 +190,12 @@ export function npcVisibility(boxes=[]) {
       up.setFromMatrixColumn(camera.matrixWorld,1)
     },
     classify(p,envelope,label,wantsTag=true) {
-      const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height
+      const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height,exercise=p.seated?.exercise
       // Exact reuse only while eye/projection, door state and the relevant
       // interpolated pose are unchanged. Never reuse stale occlusion after
       // moving, turning, opening a door or changing posture.
       if(previous?.revision===revision&&previous.x===p.x&&previous.y===p.y&&previous.z===p.z&&
-        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.envelope===envelope&&previous.wantsTag===wantsTag)
+        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.exercise===exercise&&previous.envelope===envelope&&previous.wantsTag===wantsTag)
         return previous.result
       const body=envelope?classify(npcBodyBounds(p,envelope,bodyBox,transform),previous?.bodyBlocker):{state:'visible'}
       // The tag is a depth-tested camera-facing sprite with its origin at
@@ -213,7 +214,7 @@ export function npcVisibility(boxes=[]) {
         tag=classify(tagBox,previous?.tagBlocker)
       }
       const result={body:body.state,label:tag.state}
-      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,envelope,wantsTag,
+      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,exercise,envelope,wantsTag,
         result,bodyBlocker:body.blocker,tagBlocker:tag.blocker})
       return result
     }

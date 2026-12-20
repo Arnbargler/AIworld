@@ -14,7 +14,7 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','gyms']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
@@ -27,8 +27,7 @@ export const buildingCategories = {
   policeStations:{disperse:true,label:'Police Station',models:['policeStations']},
   furnitureStores:{disperse:true,label:'Furniture Store',models:['furnitureStores']},
   prisons:{disperse:true,label:'Prisons',models:['prisons']},
-  smallParks:{label:'Small Parks',models:['pocketParks']},
-  mediumParks:{label:'Medium Parks',models:['townSquares']}
+  recreation:{mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50}
 }
 export const categoryKeys = Object.keys(buildingCategories)
 // Models in the same workplace category share a spacing preference,
@@ -41,6 +40,18 @@ export const usesBuildingCategories = config=>categoryKeys.some(key=>!buildingCo
 export function pickBuilding(category,random) {
   const {models} = buildingCategories[category]
   return models.length===1 ? models[0] : models[Math.floor(random()*models.length)]
+}
+// Balanced mixed categories guarantee diversity when two or more lots
+// are requested, while still picking their starting design by seed.
+export function buildingPicker(random) {
+  const next=new Map()
+  return category=>{
+    const {models,mixEvenly}=buildingCategories[category]
+    if(!mixEvenly) return pickBuilding(category,random)
+    const index=next.get(category)??Math.floor(random()*models.length)
+    next.set(category,(index+1)%models.length)
+    return models[index]
+  }
 }
 export const urbanCount = (config,key)=>
   key==='prisons' && config[ruralKey(key)]===undefined && !config[perVillageKey(key)] ? 0 : config[key]
@@ -75,7 +86,7 @@ export const controls = {
   policeStations: ['Police Station',0,5,0,1],
   furnitureStores: ['Furniture Store',0,5,0,1],
   pocketParks: ['Pocket Park',0,30,0,1],
-  townSquares: ['Town Square',0,20,0,1],
+  gyms: ['Deco Fitness Gym',0,25,0,1],
   population: ['Population',0,1000,20,1],
   cars: ['Parked cars',0,100,0,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],

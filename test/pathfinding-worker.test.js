@@ -11,7 +11,7 @@ import { overrideReady } from '../npc-overrides.js'
 import { scheduleClock } from '../npc-schedule.js'
 import { serverTiming } from '../server-timing.js'
 
-const config={spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,smallParks:2,mediumParks:1,hospitals:1,population:24}
+const config={spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,recreation:4,hospitals:1,population:24}
 
 test('dedicated route worker preserves direct route geometry and limits queue; no main-thread result before yielding',async t=>{
   const world=generate('Meadow',config),residents=residentHomes(world)
@@ -56,7 +56,7 @@ test('regeneration cancels outstanding tickets; new world owns an independent wo
   const old=island.pathfinding,id=[...island.npcActors.keys()][0]
   const ticket=old.request('leisureTrip',{activities:['visitPark'],residentId:id})
   assert.equal(ticket.state,'pending')
-  island.build('Meadow',{...config,smallParks:1})
+  island.build('Meadow',{...config,recreation:2})
   assert.notEqual(island.pathfinding,old)
   assert.equal(old.closed,true)
   assert.equal(ticket.state,'cancelled')

@@ -5,13 +5,14 @@ const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
   {action:'waitUntil',until:'untilMinute',label:'Outside'},
   {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
 ]})
-const leisure=(label,seatRequired,effect)=>({label,leisure:{seatRequired,effect},completionLabel:'At home',steps:[
+const leisure=(label,seatRequired,effect,verb='sit')=>({label,leisure:{seatRequired,effect,verb},completionLabel:'At home',steps:[
   {action:'leisureVisit',label:'Going out'}
 ]})
 export const npcActivities = {
   visitPub:leisure('Visit pub',true,'wait'),
   visitRestaurant:leisure('Visit restaurant',true,'eat'),
   visitPark:leisure('Visit park',false,'relax'),
+  visitGym:leisure('Work out',true,'exercise','exercise'),
   goForWalk:outing('Go for a walk','Walking outside'),
   workShift:{
     label:'Attend assigned job',completionLabel:'At home',steps:[

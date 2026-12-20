@@ -2,7 +2,7 @@
 // most one transferred request at a time. Callers poll handles at simulation
 // boundaries; a worker response never changes authoritative state.
 import { Worker } from 'node:worker_threads'
-import { mealDestinationProviders } from './navigation.js'
+import { leisureDestinationProviders } from './navigation.js'
 
 export const routeQueueLimit=64
 
@@ -128,7 +128,7 @@ export class PathfindingQueue {
 // One outstanding leisure ticket per actor. A returned plan is consumed;
 // subsequent choices make a fresh seeded draw. Geometry caching is in the worker.
 export function queuedLeisurePlanner(pathfinding,world) {
-  const activities=[...new Set(mealDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference))]
+  const activities=[...new Set(leisureDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference))]
   if(!activities.length) return
   const tickets=new Map()
   const plan=(actor,request)=>{

@@ -101,7 +101,8 @@ export const npcActions = {
       if(step.maxWaitSeconds&&island.worldTime()-memory.started>=step.maxWaitSeconds) return 'done'
       if(delayed(memory)) return 'running'
       const preferred=bound(bindings,step.seat),allowed=bound(bindings,step.seats)
-      const sit=seat=>island.performAction(actor.id,'sit',seat.target,seat.slot)
+      const verb=step.verb??'sit',station=verb==='exercise'?'workout station':'seat'
+      const sit=seat=>island.performAction(actor.id,verb,seat.target,seat.slot)
       if(actor.p.seated||actor.p.lying) return 'failed'
       // Reconsider the alternative if someone arrived before us.
       const seat=memory.detour?.seat
@@ -109,16 +110,16 @@ export const npcActions = {
       if(!memory.detour) {
         if(sit(preferred)) return 'done'
         memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
-          (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),step.range)
-        if(!memory.detour) return delay(actor,memory,'Waiting for seat')
+          (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),step.range,verb)
+        if(!memory.detour) return delay(actor,memory,'Waiting for '+station)
       }
-      actor.state='Walking to another seat'
+      actor.state='Walking to another '+station
       const route=memory.detour
       actor.next=route.route[route.index]
       const result=walkPoint(island,actor,actor.next)
-      if(result==='blocked') return delay(actor,memory,'Waiting for seat')
+      if(result==='blocked') return delay(actor,memory,'Waiting for '+station)
       if(result!=='reached'||++route.index<route.route.length) return 'running'
-      return sit(route.seat)?'done':delay(actor,memory,'Waiting for seat')
+      return sit(route.seat)?'done':delay(actor,memory,'Waiting for '+station)
     }
   },
   wait:{
