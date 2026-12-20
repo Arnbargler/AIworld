@@ -1,5 +1,5 @@
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
-import { placeVillages, villageApron } from './villages.js'
+import { placeVillages, villageApron, maskHitsRect } from './villages.js'
 import { gradeBuildingTerrain } from './grading.js'
 import { buildingCountKeys, categoryKeys, pickBuilding, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
@@ -11,14 +11,19 @@ export function buildingLots(heights,levels,config,random) {
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
   const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons} = result
-  const pads = []
+  const pads = [],cityPads=[]
   const clusterPads = [],parkPads=[]
   let nextCluster = 0
   const {stride,spacing} = grid(heights)
   const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
-  // Protect the village's level pad and the terrain that slopes into it.
-  const outsideVillages = (x,z,radius)=>villages.every(v=>
-    Math.abs(x-v.x)>=v.hx+villageApron+radius || Math.abs(z-v.z)>=v.hz+villageApron+radius)
+  // Protect the actual graded city footprint, not its empty corner land.
+  // The fit mask already contains a 12 m margin; add the remainder of
+  // the city apron for rural pads so their solid cores cannot collide.
+  const outsideVillages = (x,z,radius)=>cityPads.every(p=>{
+    if(Math.abs(x-p.x)>=p.hx+villageApron+radius||Math.abs(z-p.z)>=p.hz+villageApron+radius)return true
+    const r=radius+villageApron-12
+    return !maskHitsRect(p.fitMask,p.x,p.z,x-r,x+r,z-r,z+r)
+  })
   function dryPad(x,z,radius,y=heights[index(x,z)]) {
     if (Math.max(Math.abs(x),Math.abs(z))+radius>edge || !outsideVillages(x,z,radius)) return
     let slope = 0
@@ -58,7 +63,7 @@ export function buildingLots(heights,levels,config,random) {
         const reach = radius+(random()-.5)*6
         const u = reach*Math.cos(angle)*stretch, v = reach*Math.sin(angle)
         const x = snap(cx+u*c-v*s), z = snap(cz+u*s+v*c)
-        if (pads.some(p=>overlaps(x,z,half,p)) ||
+        if (pads.some(p=>p.village===undefined&&overlaps(x,z,half,p)) ||
             reserved.some(p=>overlaps(x,z,half,p)) || ring.some(p=>overlaps(x,z,half,p))) break
         const terrain = dryPad(x,z,half)
         if (!terrain) break
@@ -113,7 +118,10 @@ export function buildingLots(heights,levels,config,random) {
       prisons.push({...lot,id:prisons.length,type:'prison'})
   }
   // Cities have first claim on land; rural prisons no longer reserve the centre.
-  if (villagesEnabled) placeVillages(result,heights,levels,config,random,pads)
+  if (villagesEnabled) {
+    placeVillages(result,heights,levels,config,random,pads)
+    cityPads.push(...pads)
+  }
   if (ruralPrisons) placePrisons(villages.length ? [] : [[-40,0]],ruralPrisons)
   // Draw a design for every Rural request and distribute the designs across
   // the available lots. Keep pad selection based on the building's size.

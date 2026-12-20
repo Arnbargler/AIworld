@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- All settlements use one city layout. Generate requests 0–20 cities and a common size 1–10, from a 96 m single-street town to 90% of island diameter. Curved roads, cul-de-sacs, density and seeded building categories remain. Terrain may limit the number or extent of cities. The internal world.villages and perVillage keys remain for compatibility with existing navigation, jobs and multiplayer state; every generated settlement is a City. Rural clusters and shared dirt paths remain independent.
+- All settlements use one city layout. Generate requests 0–20 cities and a common diameter setting 1–10, from a 96 m single-street town to 90% of island diameter. Curved roads, cul-de-sacs, density and seeded building categories remain. Terrain may limit the number or extent of cities. The internal world.villages and perVillage keys remain for compatibility with existing navigation, jobs and multiplayer state; every generated settlement is a City. Rural clusters and shared dirt paths remain independent.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 find safe natural ground near the centre. Generate reports requested and actual bed and job capacity.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,10 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Rounded city diameters (v85)
+
+The same road graph now fills a circular-envelope arrangement of connected blocks rather than a rectangular strip. Zero shape maintains regular orthogonal streets; Wonky introduces perimeter variations, rounded road curves and staggered blocks. Size targets the maximum extent across the broad district in street-grid coordinates; orientation, perimeter and actual terrain make it approximate rather than a perfect circle. Single-city placements favour the island centre, try a round or mildly oval layout, and reduce diameter rather than forcing a narrow strip. The Generate diameter slider is count-limited in both client and server, with actual generated diameter shown after placement. Rural lots use the actual padded city mask rather than the whole bounding rectangle, so unused corner land remains available with clearance from city pavement. All existing road, sidewalk, building, NPC and collision checks remain.
 
 ## Central city land and aerial spawn (v84)
 

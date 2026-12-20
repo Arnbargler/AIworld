@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateDefaults } from '../client/generation.js'
-import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,citySpan } from '../client/settings.js'
+import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,citySpan,maxCitySize } from '../client/settings.js'
 
 test('Generate startup and Defaults share the specified city preset, with 302 urban buildings and 1011 requested beds',()=>{
   const config=settings(generateDefaults)
@@ -24,7 +24,7 @@ test('Generate startup and Defaults share the specified city preset, with 302 ur
   assert.equal(settings().culDeSacs,0)
   assert.equal(settings({culDeSacs:'10'}).culDeSacs,10)
   for(const culDeSacs of [-1,11,1.5,true]) assert.throws(()=>settings({culDeSacs}),RangeError)
-  assert.equal(settings().cityShape,0,'older API presets keep their rectangular cities')
+  assert.equal(settings().cityShape,0,'older API presets keep regular orthogonal streets')
   assert.equal(settings({cityShape:'100'}).cityShape,100)
   for(const cityShape of [-1,101,1.5,true]) assert.throws(()=>settings({cityShape}),RangeError)
   assert.equal(settings().population,20,'legacy server fallback is not the UI preset')
@@ -38,4 +38,12 @@ test('requested jobs count shifts and per-city workers separately from student p
   assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:1})),{jobs:53,students:30})
   assert.deepEqual(jobCapacity(workplaceRoles.hospital),{jobs:8,students:0})
   assert.deepEqual(jobCapacity(workplaceRoles.school),{jobs:2,students:10})
+})
+
+test('city count constrains diameter consistently for UI and server',()=>{
+  for(const [count,max] of [[0,10],[1,10],[2,5],[4,4],[7,3],[12,2],[20,1]]) {
+    assert.equal(maxCitySize(count),max)
+    assert.equal(settings({cities:count,citySize:10}).citySize,max)
+  }
+  assert.equal(settings({cities:2,citySize:3}).citySize,3)
 })

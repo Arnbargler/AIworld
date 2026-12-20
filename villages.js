@@ -79,8 +79,8 @@ function cityMask(plan,orientation,step,margin) {
     ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb))]
   for(const poly of polys) {
     const points=poly.map(p=>orientation.local(p.x,p.z))
-    const l=Math.floor((Math.min(...points.map(p=>p.x))-margin)/step)*step
-    const r=Math.ceil((Math.max(...points.map(p=>p.x))+margin)/step)*step
+    const l=Math.floor((Math.min(...points.map(p=>p.x))-margin)/step)*step||0
+    const r=Math.ceil((Math.max(...points.map(p=>p.x))+margin)/step)*step||0
     const a=Math.max(0,Math.floor((Math.min(...points.map(p=>p.z))-margin-firstZ)/step))
     const b=Math.min(rows.length-1,Math.ceil((Math.max(...points.map(p=>p.z))+margin-firstZ)/step))
     for(let j=a;j<=b;j++)rows[j].push([l,r])
@@ -96,7 +96,7 @@ function cityMask(plan,orientation,step,margin) {
   return {step,firstZ,rows}
 }
 
-function maskHitsRect(mask,x,z,l,r,b,t) {
+export function maskHitsRect(mask,x,z,l,r,b,t) {
   const {rows,step,firstZ}=mask
   const lo=Math.max(0,Math.ceil((b-z-firstZ)/step)),hi=Math.min(rows.length-1,Math.floor((t-z-firstZ)/step))
   for(let j=lo;j<=hi;j++)for(let i=0;i<rows[j].length;i+=2)
@@ -152,7 +152,7 @@ function findOrganicPad(heights,levels,result,plan,random,pads,preferred) {
         // orienting their longest axes tangentially. This is a soft fit
         // preference, not another central exclusion or reserved parcel.
         const packing=preferred?Math.hypot(x-preferred.x,z-preferred.z)*.12+
-          (Math.abs(preferred.ux)*hx+Math.abs(preferred.uz)*hz)*.16:0
+          (Math.abs(preferred.ux)*hx+Math.abs(preferred.uz)*hz)*.04:0
         candidates.push({x,y,z,hx,hz,orientation,fitMask:mask,score:slope+random()*3+packing})
       }
     }
@@ -282,7 +282,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     phase??=Math.round(angle/(Math.PI/2))*Math.PI/2
     const direction=phase+index*Math.PI*2/groups.length
     const ux=Math.cos(direction),uz=Math.sin(direction)
-    const preferredCenter=groups.length>1?{x:ux*config.island*.5,z:uz*config.island*.5,ux,uz}:undefined
+    const preferredCenter=groups.length>1?{x:ux*config.island*.5,z:uz*config.island*.5,ux,uz}:{x:0,z:0,ux:0,uz:0}
     const resolve=(name,reserved)=>{
       const model=categorical?pickBuilding(name,random):name
       return {name:model==='apartments1'?'apartments':model,reserved}
@@ -290,22 +290,18 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const requests=[...reserved.map(({name})=>resolve(name,true)),...names.map(name=>resolve(name,false))]
     const template=cityTemplate(requests,config,designs,random,frontageSpacing(config),angle)
     let plan,pad
-    const preferred=Math.min(.95,.72+(config.roadRatio-100)/400*.23)
-    const aspects=[...new Set([preferred,.6,.46,.32,.22,.14].filter(a=>a<=preferred))]
-    // First try the selected size at increasingly narrow proportions. A
-    // lesser size is only considered when no dry, connected site fits.
-    const spans=[...new Set([1,.88,.76,.64,.52,.4,.28,.16].map(f=>Math.max(96,Math.round(targetSpan*f))))]
+    // Try round footprints first, then mildly oval ones. Reduce diameter
+    // rather than turn a city into a long narrow strip. The smallest
+    // settlement remains a single street and can fit a narrow peninsula.
+    const aspects=groups.length===1?[1,.9]:[1,.86,.74]
+    const spans=[...new Set([1,.97,.94,.9,.85,.78,.68,.56,.44,.32,.2,.12].map(f=>Math.max(96,Math.round(targetSpan*f))))]
     for(const span of spans) {
       const small=span<=110
       let best
-      // If neighbouring cities restrict width, try another organic outline
-      // before sacrificing lots. The inventory, span and shape setting stay
-      // fixed; only the seeded outline and candidate orientations change.
-      const tries=!small&&groups.length>1&&template.shape>0?4:1
+      const tries=!small&&template.shape>0?3:1
       for(let retry=0;retry<tries;retry++) {
-        if(retry&&(!best||best.plan.lots.length<requests.length*.75))break
         const rotation=(angle+retry*Math.PI/4)%(Math.PI*2)
-        const variant=retry?{...template,seed:Math.floor(rotation*1e8)}:template
+        const variant=retry?{...template,seed:Math.floor(rotation*1e8),pitch:template.pitch*[1,.94,1.06][retry]}:template
         for(const aspect of small?[0]:aspects) {
           const candidate=cityPlan(variant,designs,span,aspect,small)
           if(!candidate)continue
@@ -386,6 +382,6 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         if(obstructions.some(poly=>close(trees[i],poly)))trees.splice(i,1)
     }
     const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)})
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)})
   }
 }

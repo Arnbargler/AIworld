@@ -1,5 +1,5 @@
-// Road-first city generation. Only the zero-shape legacy grid assigns
-// buildings to predetermined rows. Here every verge is a potential lot.
+// Road-first city generation. A rounded district outline contains a connected
+// street graph; every verge is a potential building lot.
 import { roadWidth,sidewalkWidth } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 
@@ -74,23 +74,18 @@ function network(nx,nz,pitch,shape,seed,culDeSacs=0) {
   })))
   const at=(i,j)=>nodes[j*(nx+1)+i]
   const cells=[]
-  // Sculpt whole rows of blocks rather than merely trimming corners.
-  // A seeded silhouette has a narrow tail, a broad centre and an offset
-  // shoulder. Adjacent rows overlap so the city is one connected district.
-  // The amplitude grows with Wonky; the rectangular endpoint is exact.
-  const mirror=noise(seed,1,2,7)<.5
+  // Select connected rows from a roughly circular envelope. The regular
+  // endpoint still has rectangular blocks, not a rectangular city. Wonky
+  // perturbs the perimeter and the street nodes without elongating the city.
   const phase=noise(seed,2,3,7)*Math.PI*2
   let previous
   for(let j=0;j<nz;j++) {
-    const t=nz>1?j/(nz-1):.5
-    const u=mirror?1-t:t
-    const shoulder=.5+.5*Math.sin(Math.PI*u)
-    const taper=1-shape*(.56*(1-shoulder)*2+.07*Math.sin(Math.PI*u)**2)
-    const width=clamp(Math.round(nx*taper),1,nx)
-    // Shift the centre of entire rows to form a bent/tapered outline,
-    // rather than maintaining a common long straight outside edge.
-    const swing=.5+.5*Math.sin(phase+u*Math.PI*1.35)
-    let start=clamp(Math.round((nx-width)*lerp(.5,swing,shape)),0,nx-width)
+    const t=2*(j+.5)/nz-1
+    const half=Math.sqrt(1-Math.min(.999,Math.abs(t)+.55/nz)**2)
+    const variation=1+shape*.13*Math.sin(phase+t*Math.PI*1.6)
+    const width=clamp(Math.round(nx*half*variation),1,nx)
+    const swing=.5+.32*shape*Math.sin(phase+t*Math.PI)
+    let start=clamp(Math.round((nx-width)*swing),0,nx-width)
     if(previous)start=clamp(start,Math.max(0,previous.start-width+1),Math.min(nx-width,previous.end-1))
     const end=start+width
     for(let i=start;i<end;i++)cells.push([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)])
@@ -369,8 +364,8 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
     ratio:config.roadRatio}
 }
 
-// Size fixes the longest intended axis, not a building or street quota.
-// The aspect ratio controls how broad the connected block network is.
+// Size specifies the target diameter across the rounded street district,
+// not a building or street quota. A broad oval is allowed for terrain fit.
 // Roads are laid out even when the user requests no buildings.
 export function cityPlan(template,designs,span,aspect=1,small=false) {
   const {shape,seed,requests,meanDepth,culDeSacs,ratio}=template
@@ -378,12 +373,12 @@ export function cityPlan(template,designs,span,aspect=1,small=false) {
   // narrow/small town has fewer blocks, not compressed roads or buildings.
   const reserve=small?12:Math.max(28,Math.min(56,meanDepth*2))
   const run=Math.max(42,span-reserve)
-  const long=small?1:Math.max(1,Math.round(run/template.pitch))
-  const short=small?0:Math.max(1,Math.round(long*aspect))
+  const long=small?1:Math.max(2,Math.round(run/(template.pitch*(1-.18*Math.min(1,(ratio-100)/400)))))
+  const short=small?0:Math.max(2,Math.round(long*aspect))
   let pitch=small?run*(.85+.15*Math.min(1,(ratio-100)/400)):run/long
   // Roads and lots must stay inside the requested span. Shape variation
   // and perimeter bulbs can increase it, so re-fit the road scale if needed.
-  for(let attempt=0;attempt<3;attempt++) {
+  for(let attempt=0;attempt<5;attempt++) {
     const plan=network(small?1:short,small?0:long,pitch,shape,seed,small?0:culDeSacs)
     const lots=populate(plan.roads,requests,designs,seed)
     const corners=[...plan.roads.flatMap(r=>roadStrip(r,2*curb))]
@@ -392,8 +387,9 @@ export function cityPlan(template,designs,span,aspect=1,small=false) {
       corners.push(...box(lot.x-s*shift,lot.z+c*shift,lot.angle,d.halfWidth,(d.front+d.back)/2))
     }
     const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
-    const actual=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))
-    if(actual<=span+.01)return {...plan,lots,span:actual}
+    const width=Math.max(...xs)-Math.min(...xs),depth=Math.max(...zs)-Math.min(...zs)
+    const actual=Math.max(width,depth)
+    if(actual<=span+.01)return {...plan,lots,span:actual,width,depth}
     pitch*=Math.max(.8,(span-4)/actual)
   }
   return null

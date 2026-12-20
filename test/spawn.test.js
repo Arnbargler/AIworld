@@ -13,7 +13,8 @@ test('one broad Wonky city can occupy the old spawn reserve; actual jobs use the
   const [city]=w.villages
   assert.equal(w.villages.length,1)
   assert.ok(city.span>=740)
-  assert.ok(Math.min(city.hx,city.hz)>=100,'city may use the central land instead of a narrow edge strip')
+  assert.ok(Math.min(city.hx,city.hz)>=300,'one city occupies most of the island in both axes')
+  assert.ok(Math.min(city.width,city.depth)>=city.diameter*.8,'no long and narrow size-10 fallback')
   assert.ok(inSettlement(city,0,32),'the former clearing can be part of the city')
   assert.ok(w.props.every(p=>p.type!=='fence'))
   assert.equal(w.prisons.length,1)

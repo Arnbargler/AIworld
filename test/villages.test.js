@@ -384,7 +384,7 @@ function separatePolygons(a,b) {
   }))
 }
 
-test('city shape slider preserves rectangular mode and creates connected mitred curves with safe junctions and lots',()=>{
+test('city shape slider preserves regular orthogonal streets and creates connected mitred curves with safe junctions and lots',()=>{
   const options={spacing:2,lakes:0,cities:1,island:435,coast:0,density:100,smallHouses:120,
     smallApartments:12,restaurants:4,schools:1,hospitals:1,policeStations:1,population:0}
   const baseline=generate('Meadow',options)
@@ -514,19 +514,15 @@ test('cul-de-sac slider produces connected circular dead ends, clear rotated lot
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
   mesh.geometry.dispose();mesh.material.dispose()
   assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
-  // Project into the settlement's grid axis to quantify its whole silhouette.
-  // The outer cross-section near each end is much narrower than the widest.
-  const local=normal.map(r=>project(normal[0],r.x,r.z))
-  const measure=axis=>{
-    const other=axis==='along'?'across':'along'
-    const min=Math.min(...local.map(p=>p[axis])),max=Math.max(...local.map(p=>p[axis]))
-    const widths=Array.from({length:5},(_,i)=>{
-      const span=local.filter(p=>p[axis]>=min+(max-min)*i/5&&p[axis]<=min+(max-min)*(i+1)/5).map(p=>p[other])
-      return span.length?Math.max(...span)-Math.min(...span):0
-    })
-    return Math.min(widths[0],widths.at(-1))/Math.max(...widths)
-  }
-  assert.ok(Math.min(measure('along'),measure('across'))<.78,'max Wonky tapers complete street rows')
+  // The footprint tapers in world-aligned slices and occupies substantially
+  // less than its bounding rectangle, but remains broad in both directions.
+  const {rows,step}=city.footprint
+  const widths=rows.map(row=>row.length?row.at(-1)-row[0]:0)
+  const area=rows.reduce((sum,row)=>sum+row.reduce((n,v,i)=>i%2?n+v-row[i-1]:n,0),0)*step
+  assert.ok(Math.min(city.width,city.depth)>=city.diameter*.7)
+  assert.ok(area/(4*city.hx*city.hz)<.85,'city has an organically rounded outer footprint')
+  assert.ok(widths[Math.floor(widths.length*.12)]<Math.max(...widths)*.75,'outer road rows taper')
+
 })
 
 test('max Wonky Meadow preset fits 1000 residents, with foliage in the unoccupied corners',()=>{
@@ -571,6 +567,7 @@ test('size scale grows physical city extent independently of inventory and reach
   assert.ok(small.span<medium.span&&medium.span<largest.span)
   assert.equal(largest.targetSpan,783)
   assert.ok(largest.span<=783&&largest.span>=740)
+  assert.ok(Math.min(largest.width,largest.depth)>=700,'a size-10 city on open land is broad in both axes')
   assert.ok(largest.roads.length>medium.roads.length)
   checkStreetEnds(largest)
   const empty=make(5,0)
@@ -585,7 +582,7 @@ test('late join reuses the village plan and open doors',()=>{
   const plan = JSON.parse(island.json).villages
   assert.deepEqual(plan,generate('Meadow',w.config).villages)
   for (const prison of w.prisons) for (const v of plan)
-    assert.ok(Math.abs(prison.x-v.x)>v.hx+24 || Math.abs(prison.z-v.z)>v.hz+24)
+    assert.ok(!inSettlement(v,prison.x,prison.z,40))
   const id = joinGround(island), b = w.houses[0]
   const p = island.members.get(id).p
   const angle = b.yaw

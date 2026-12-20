@@ -1,7 +1,10 @@
 export const gridSpacings = [1,2,4]
 
-// Requested longest city axis, before terrain or other cities limit it.
+// Requested city diameter, before terrain or other cities limit it.
 export const citySpan=(size,radius)=>Math.round(96+(radius*1.8-96)*(size-1)/9)
+// Conservative equal-size packing limits for broad footprints. These are
+// planning limits; coastal geometry and lakes may further constrain fit.
+export const maxCitySize=count=>count<=1?10:count===2?5:count<=4?4:count<=7?3:count<=12?2:1
 export const roadWidth = 6
 export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
@@ -38,11 +41,11 @@ export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey
 // Label, minimum, maximum, default and step. The server accepts only these values.
 export const controls = {
   cities: ['Cities',0,20,0,1],
-  citySize: ['City size',1,10,5,1],
+  citySize: ['City diameter',1,10,5,1],
   roadRatio: ['Road to houses',100,500,100,5],
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
-  cityShape: ['Rectangular ↔ Wonky',0,100,0,1],
+  cityShape: ['Regular ↔ Wonky',0,100,0,1],
   culDeSacs: ['Cul-de-sacs',0,10,0,1],
   prisons: ['Prisons',0,5,0,1],
   apartments1: ['Apartments 1',0,50,0,1],
@@ -132,6 +135,7 @@ export function settings(values={}) {
       result[rural] = slider(rural,spec,Object.hasOwn(values,key) ? 0 : spec[3])
     }
   }
+  result.citySize=Math.min(result.citySize,maxCitySize(result.cities))
   if (categorical) for (const [key,spec] of Object.entries(categoryControls)) {
     result[key] = slider(key,spec)
     result[ruralKey(key)] = slider(ruralKey(key),spec)

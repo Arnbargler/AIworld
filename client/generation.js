@@ -1,5 +1,5 @@
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
-  citySpan, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
+  citySpan, maxCitySize, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
 import { requestedJobCapacity } from './job-capacity.js'
 import { jobCapacity } from './workplace-shifts.js'
 
@@ -48,10 +48,10 @@ export function generationMenu(send) {
     Object.assign(input,{type:'range',name:key,min,max,value,step})
     if (label!==name) input.setAttribute('aria-label',name+' '+label)
     if(key==='cityShape') {
-      input.setAttribute('aria-label','City shape: Rectangular to Wonky')
-      row.title='City footprint and road curvature.'
+      input.setAttribute('aria-label','City shape: Regular to Wonky')
+      row.title='Round overall footprint; adjust perimeter irregularity and street curves.'
     }
-    if(key==='citySize') row.title='1: a single small street. 10: up to 90% of the island diameter, terrain permitting.'
+    if(key==='citySize') row.title='1: a single small street. 10: up to 90% of the island diameter, terrain permitting. Maximum size decreases as city count increases.'
     if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{
@@ -114,6 +114,10 @@ export function generationMenu(send) {
   function villageInfo() {
     const value = key=>Number(form.elements.namedItem(key).value)
     const count = value('cities')
+    const sizeField=form.elements.namedItem('citySize')
+    sizeField.max=maxCitySize(count)
+    sizeField.value=Math.min(Number(sizeField.value),maxCitySize(count))
+    sizeField.oninput()
     const urban = categoryKeys.reduce((sum,key)=>sum+
       value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
@@ -124,8 +128,8 @@ export function generationMenu(send) {
     const jobs=requestedJobCapacity(config)
     form.querySelector('#jobInfo').textContent='Requested jobs: '+jobs.jobs+' · '+jobs.students+' student places. Includes all shifts; actual capacity depends on lots that fit.'
     form.querySelector('#villageInfo').textContent = !count ? 'No cities requested. Rural buildings use standalone lots.' :
-      count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m across each · '+
-      urban+' Urban buildings requested. Actual size depends on dry land.'
+      count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m requested diameter each · '+
+      urban+' Urban buildings requested. Max size '+maxCitySize(count)+' for this city count; actual diameter depends on dry land.'
 
   }
   form.addEventListener('input',villageInfo)
@@ -251,7 +255,9 @@ export function generationMenu(send) {
         missingUrban += Math.max(0,requested[key]*(requested[perVillage] ? requested.cities : 1)-inside)
         missingRural += Math.max(0,requested[ruralField]-outside)
       }
-      const summary = 'Current island · '+villageSummary+' · '+urban+' Urban · '+rural+' Rural.'
+      const diameters=villages.map(v=>Math.round(v.diameter??v.span)).filter(Number.isFinite)
+      const actualSize=diameters.length?' · '+Math.min(...diameters)+(Math.max(...diameters)!==Math.min(...diameters)?'–'+Math.max(...diameters):'')+' m diameter':''
+      const summary = 'Current island · '+villageSummary+actualSize+' · '+urban+' Urban · '+rural+' Rural.'
       const scope = (missingUrban ? ' '+missingUrban+' Urban buildings could not fit.' : '')+
         (missingRural ? ' '+missingRural+' Rural buildings could not fit.' : '')
       let people = ''
