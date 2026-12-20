@@ -27,7 +27,8 @@ Browser (Three.js, UI, input, local visual interpolation)
         | HTTP and later WebSocket
 Colossus: Node.js server
         | authoritative simulation and world data
-        +-- Dedicated pathfinding worker (one per active island)
+        +-- Island generation / pathfinding worker (one per active island)
+        +-- Replacement island worker (only while Generate is running)
         +-- SQLite (later: persistence)
         +-- Local llama.cpp API (later: character intelligence)
 ```
@@ -53,6 +54,20 @@ the dialog.
 - Select settlement sites, plan roads, reserve lots and grade building pads before final detail scattering. The shared settings define building categories. The seeded server generator resolves each lot to a design and publishes the resulting model-specific lists. Cities use the same district IDs and frontage metadata as villages but size their block grid from requested inventory, subject to a dry terrain fit rather than preset road/lot limits.
 - Use stable IDs for locations, objects and characters. Never use transient array order or local mesh IDs as durable identity.
 - In a shared game, regeneration is a privileged server operation, not a client key that resets the world for everyone.
+- Since v72, the host's Generate request starts one replacement worker.
+  `prepareIsland` in `island-generation.js` computes the terrain, settlements,
+  population, residence/job assignment, initial commute and meal routes,
+  and serializes the next revision's downloadable JSON. No live state is
+  mutated. While the worker runs, snapshots, interactions, clock and runtime
+  pathfinding continue on the old island. The first island has no live state
+  until it is ready. Progress and errors are included in snapshots.
+- The main thread stages actors, reservations, fleet and current membership,
+  then installs the prepared world, JSON and revision together, retires the
+  old route queue and adopts the prepared worker for live pathfinding.
+  New joins and host handoffs during generation are respected. Duplicate
+  requests are ignored until completion; errors leave the old island intact.
+  Closing the session cancels pending generation. The single worker runs
+  initial route planning sequentially; no parallel planner pool is used.
 
 ## Rendering and controls
 
@@ -227,8 +242,8 @@ See [authoring temporary events](BEHAVIOURS.md#temporary-routine-overrides-and-h
 ### Runtime pathfinding (v71)
 
 The expensive dynamic park and hospital commute searches run on a dedicated
-Node worker thread. Generation creates a worker per active island revision
-with a structured-cloned immutable world/resident snapshot. The worker
+Node worker thread. Since v72, the generation worker becomes the route worker for the active
+island revision, retaining its static geometry and resident data. The worker
 reuses the existing navigation algorithms (including door/stair endpoints
 and sidewalk-preserving smoothing), geometry indices and lazy static route
 caches. The main simulation never waits for it: `PathfindingQueue` accepts
@@ -239,11 +254,13 @@ consumed at simulation boundaries after checking current state. Worker
 errors do not fall back to blocking A*. Old workers/tickets are cancelled
 on regeneration, and the world clock is started after generation completes.
 
-Generation-time commute/lunch preplanning and short interactive local
-detours are still synchronous. See [authoring route jobs](BEHAVIOURS.md#background-pathfinding-v71)
+Generation-time commute/lunch preplanning runs in the generation thread;
+short interactive local detours remain synchronous on the server. See [authoring route jobs](BEHAVIOURS.md#background-pathfinding-v71)
 for the reusable interface for future destinations and AI intentions.
 F3 reports recent (approximately 10 seconds) peak single simulation step,
 whole main-thread network update (including snapshot serialization/sends),
 inter-update start gap, map-lifetime peak update, and independent worker
-work/queue timings. Startup map generation time is excluded. The network
+work/queue timings. Generation elapsed, worker preparation and main-thread installation times
+are reported separately in F3. Message transfer/deserialization and browser
+scene rebuild still have a cost; generation is not guaranteed to finish faster. The network
 update publishes completed previous-callback samples, not unfinished timing.

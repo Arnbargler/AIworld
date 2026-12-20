@@ -1,11 +1,11 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
-import { planResidentRoutines,workplaceStation,localWalkRoute } from './navigation.js'
+import { workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
 import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
-import { residentHomes } from './resident-homes.js'
 import { Fleet } from './vehicles.js'
-import { generate } from './world.js'
+import { Worker } from 'node:worker_threads'
+import { prepareIsland } from './island-generation.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
 import { hospitalAdmissions } from './npc-admissions.js'
@@ -40,57 +40,110 @@ export class Island {
 
   get host() { return this.members.keys().next().value }
 
+  // Synchronous helper for deterministic fixtures. Live Generate commands
+  // always use requestGeneration; never do heavy generation on the server loop.
   build(seed,config) {
-    this.pathfinding?.stop()
-    const world = generate(seed,config,this.workplaceRoles)
-    this.clockElapsed = 0
-    this.clockStarted = null
-    this.openDoors.clear()
-    this.offLights.clear()
-    this.world = world
-    const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
-    // Prepare the worker during generation, not on the first live request.
-    this.pathfinding=plans.length?new PathfindingQueue(world,residents):null
-    const parkOpportunity=this.pathfinding&&queuedParkPlanner(this.pathfinding,world)
-    this.npcActors.clear()
-    this.overrideReservations.clear()
-    this.dormantBeds=new Set()
-    this.admissions=hospitalAdmissions(world,residents)
-    world.hospitalBedCapacity=this.admissions.capacity
-    this.workplaceTeams=new Map()
-    this.needsMinute=scheduleClock(daySeconds).absolute
-    // Preserve the existing debug overlay on the first route; the rest of
-    // the active actors share the same generic controller and snapshots.
-    world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
-      destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
-    if(plans.length) world.npcDemo=plans[0]
+    this.cancelGeneration()
+    this.install(prepareIsland(seed,config,this.workplaceRoles,this.revision+1))
+    this.generation=undefined
+  }
+
+  install({world,residents,plans,revision,json},worker) {
+    // Stage a complete replacement before touching the old island or worker.
+    // The live membership may have changed while generation was running.
+    const next=new Island(this.now,this.workplaceRoles)
+    next.world=world
+    next.revision=revision
+    next.json=json
+    next.nextId=this.nextId
+    next.dormantBeds=new Set()
+    next.admissions=hospitalAdmissions(world,residents)
+    next.workplaceTeams=new Map()
+    next.needsMinute=scheduleClock(daySeconds).absolute
+    const records=new Map(world.population.npcs.map(n=>[n.id,n]))
     for(const plan of plans) {
-      const record=world.population.npcs.find(n=>n.id===plan.id)
-      const [start,next]=plan.route
-      const yaw=Math.atan2(start.x-next.x,start.z-next.z)
+      const record=records.get(plan.id)
+      const [start,following]=plan.route
+      const yaw=Math.atan2(start.x-following.x,start.z-following.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
-      actor.parkOpportunity=parkOpportunity
-      this.npcActors.set(record.id,actor)
+      next.npcActors.set(record.id,actor)
       if(plan.activity==='workShift'&&record.job?.shift) {
         const key=record.job.id.slice(0,record.job.id.lastIndexOf(':'))
         actor.workplaceTeam=key
-        if(!this.workplaceTeams.has(key)) this.workplaceTeams.set(key,[])
-        this.workplaceTeams.get(key).push(actor)
+        if(!next.workplaceTeams.has(key)) next.workplaceTeams.set(key,[])
+        next.workplaceTeams.get(key).push(actor)
       }
-      if(plan.shift) beginOnDuty(this,actor,daySeconds)
+      if(plan.shift) beginOnDuty(next,actor,daySeconds)
     }
-    world.spawnNpcs=world.spawnNpcs.filter(n=>!this.npcActors.has(n.npcId))
-    this.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
-    this.fleet = new Fleet(world,this.openDoors)
-    this.revision++
-    this.json = JSON.stringify({...world,revision:this.revision})
-    const ids = [...this.members.keys()]
-    this.members.clear()
-    for (const id of ids) this.spawn(id)
-    this.clockStarted = this.members.size ? this.now() : null
+    next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
+    next.fleet=new Fleet(world,next.openDoors)
+    for(const id of this.members.keys()) next.spawn(id)
+    next.pathfinding=plans.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
+    if(!next.pathfinding) worker?.terminate()
+    const parkOpportunity=next.pathfinding&&queuedParkPlanner(next.pathfinding,world)
+    for(const actor of next.npcActors.values()) actor.parkOpportunity=parkOpportunity
+    next.clockStarted=next.members.size?this.now():null
+    this.pathfinding?.stop()
+    Object.assign(this,next)
   }
 
-  close() { this.pathfinding?.stop() }
+  requestGeneration(seed,config) {
+    if(this.generationJob) return false
+    const started=performance.now()
+    const id=(this.generation?.id??0)+1
+    this.generation={id,state:'building',stage:'starting',started}
+    return new Promise(resolve=>{
+      let worker
+      try {
+        worker=new Worker(new URL('./pathfinding-worker.js',import.meta.url),{
+          workerData:{generation:{seed,config,workplaceRoles:this.workplaceRoles,revision:this.revision+1}}})
+      } catch(error) {
+        this.generation={id,state:'failed',elapsedMs:performance.now()-started}
+        console.error('Island generation failed:',error.message)
+        resolve(false)
+        return
+      }
+      const job={worker,cancel:()=>finish(false)}
+      this.generationJob=job
+      const cleanup=()=>{
+        worker.off('message',message)
+        worker.off('error',fail)
+        worker.off('exit',exit)
+        this.generationJob=undefined
+      }
+      const finish=(success,error,result)=>{
+        if(this.generationJob!==job) return
+        if(error) console.error('Island generation failed:',error.message)
+        cleanup()
+        if(!success) worker.terminate()
+        this.generation=success?{id,state:'ready',elapsedMs:performance.now()-started,...result}:
+          {id,state:'failed',elapsedMs:performance.now()-started}
+        resolve(success)
+      }
+      const fail=error=>finish(false,error)
+      const exit=code=>fail(new Error('Generation worker exited: '+code))
+      const message=data=>{
+        if(this.generationJob!==job) return
+        if(data.stage) this.generation.stage=data.stage
+        if(!data.prepared) return
+        const installStarted=performance.now()
+        try {
+          this.install(data.prepared,worker)
+          finish(true,undefined,{workerMs:data.workerMs,installMs:performance.now()-installStarted})
+        } catch(error) {fail(error)}
+      }
+      worker.on('message',message)
+      worker.on('error',fail)
+      worker.on('exit',exit)
+    })
+  }
+
+  cancelGeneration() { this.generationJob?.cancel() }
+
+  close() {
+    this.cancelGeneration()
+    this.pathfinding?.stop()
+  }
 
   join() {
     const id = this.nextId++
@@ -145,8 +198,7 @@ export class Island {
     if (msg.type==='generate') {
       if (id!==this.host || typeof msg.seed!=='string' || !msg.seed.trim() ||
         msg.seed.length>64 || !msg.config || typeof msg.config!=='object') return
-      this.build(msg.seed.trim(),msg.config)
-      return
+      return this.requestGeneration(msg.seed.trim(),msg.config)
     }
     if (this.world && msg.type==='action') {
       if(member.manualWork) return msg.action==='stopWork'||msg.action==='standUp'||msg.action==='getUp'?this.stopManualWork(member):false
@@ -398,6 +450,9 @@ export class Island {
         ...(work?{work}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
+      ...(this.generation&&{generation:this.generation.state==='building'?
+        {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
+        this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}

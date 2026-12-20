@@ -74,10 +74,10 @@ function enter(world,initial) {
 }
 function update(snapshot,id) {
   host = snapshot.host===id
+  menu.update(host,snapshot.generation)
   if (!snapshot.revision) {
     $('#session').textContent = host ? 'Host' : 'Waiting for host'
     hint.textContent = ''
-    menu.wait(host)
     return
   }
   $('#generate').hidden = !host

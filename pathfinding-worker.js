@@ -1,7 +1,15 @@
 import { parentPort,workerData } from 'node:worker_threads'
 import { routeJobs } from './route-jobs.js'
+import { prepareIsland } from './island-generation.js'
 
-const jobs=routeJobs(workerData.world,workerData.residents)
+const started=performance.now()
+const task=workerData.generation
+// In generation mode this thread builds its own static geometry and keeps
+// it for later route requests rather than cloning the island back into a
+// second worker. An uncaught generation error is handled by the main thread.
+let prepared=task&&prepareIsland(task.seed,task.config,task.workplaceRoles,task.revision,
+  stage=>parentPort.postMessage({stage}))
+const jobs=routeJobs(prepared?.world??workerData.world,prepared?.residents??workerData.residents)
 parentPort.on('message',({id,kind,data})=>{
   const start=performance.now()
   try {
@@ -12,4 +20,8 @@ parentPort.on('message',({id,kind,data})=>{
     parentPort.postMessage({id,error:String(error),ms:performance.now()-start})
   }
 })
-parentPort.postMessage({ready:true})
+if(prepared) {
+  parentPort.postMessage({prepared,workerMs:performance.now()-started})
+  prepared=null // runtime jobs retain only the static maps they need
+}
+else parentPort.postMessage({ready:true})

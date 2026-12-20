@@ -1,0 +1,21 @@
+// Static world preparation: pure, deterministic data, no live session state.
+// Used by the generation worker (and synchronous test fixtures).
+import { generate } from './world.js'
+import { residentHomes } from './resident-homes.js'
+import { planResidentRoutines } from './navigation.js'
+import { hospitalAdmissions } from './npc-admissions.js'
+
+export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{}) {
+  progress('terrain')
+  const world=generate(seed,config,workplaceRoles)
+  progress('routes')
+  const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
+  world.hospitalBedCapacity=hospitalAdmissions(world,residents).capacity
+  world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
+    destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
+  if(plans.length) world.npcDemo=plans[0]
+  const active=new Set(plans.map(p=>p.id))
+  world.spawnNpcs=world.spawnNpcs.filter(n=>!active.has(n.npcId))
+  progress('packaging')
+  return {world,residents,plans,revision,json:JSON.stringify({...world,revision})}
+}

@@ -6,12 +6,12 @@ import { Worker } from 'node:worker_threads'
 export const routeQueueLimit=64
 
 export class PathfindingQueue {
-  constructor(world,residents,{limit=routeQueueLimit}={}) {
+  constructor(world,residents,{limit=routeQueueLimit,worker,ready=false}={}) {
     this.limit=limit
     this.queue=[]
     this.active=null
     this.nextId=1
-    this.ready=false
+    this.ready=ready
     this.closed=false
     this.completed=0
     this.failed=0
@@ -19,7 +19,7 @@ export class PathfindingQueue {
     this.rejected=0
     this.peakMs=0
     this.lastMs=0
-    this.worker=new Worker(new URL('./pathfinding-worker.js',import.meta.url),{workerData:{world,residents}})
+    this.worker=worker??new Worker(new URL('./pathfinding-worker.js',import.meta.url),{workerData:{world,residents}})
     this.worker.on('message',message=>this.receive(message))
     this.worker.on('error',error=>this.stop(error))
     this.worker.on('exit',code=>this.stop(new Error('Route worker exited: '+code)))

@@ -29,7 +29,8 @@ export function generationMenu(send) {
   const launch = document.querySelector('#generate')
   const cancel = form.querySelector('#cancel')
   const notice = form.querySelector('#notice')
-  let current, pending = false
+  const status = document.querySelector('#generation-status')
+  let current, pending = false, lastJobId, awaitingUntil=0
   const groups = {
     Terrain:['hills','mountains','roughness','spacing'],
     'Coast & water':['island','coast','lakes','lakeSize'],
@@ -154,14 +155,62 @@ export function generationMenu(send) {
     if (current && !confirm('Replace the island for everyone and return all players to spawn?')) return
     const config = Object.fromEntries(new FormData(form))
     config.spacing = gridSpacings[config.spacing]
-    send({type:'generate',seed:seed.value.trim(),config})
+    if(!send({type:'generate',seed:seed.value.trim(),config})) {
+      notice.textContent='Connection busy. Please try again.'
+      return
+    }
     pending = true
+    awaitingUntil=performance.now()+3000
     fields.disabled = true
+    launch.disabled = true
     notice.textContent = 'Building island…'
+    if(current) {
+      status.textContent='Starting generation…'
+      status.hidden=false
+      dialog.close()
+    }
   }
   return {
     get open() { return dialog.open },
-    wait(host) { if (!pending) show(host) },
+    update(host,job) {
+      // Ignore pre-request snapshots already in flight, but unlock if the
+      // request was rejected without starting a new job.
+      if(awaitingUntil&&host&&job?.id===lastJobId&&performance.now()<awaitingUntil) return
+      awaitingUntil=0
+      lastJobId=job?.id
+      if(job?.state==='building') {
+        pending=true
+        launch.disabled=true
+        const stage={starting:'Starting worker',terrain:'Building terrain & settlements',
+          routes:'Planning resident routes',packaging:'Preparing island download'}[job.stage]??'Building island'
+        const label=stage+' · '+Math.floor(job.elapsedMs/1000)+'s'
+        if(current) {
+          if(dialog.open) dialog.close()
+          if(status.textContent!==label) status.textContent=label
+          status.hidden=false
+        } else {
+          if(!dialog.open) show(host)
+          fields.disabled=true
+          if(notice.textContent!==label) notice.textContent=label
+        }
+        return
+      }
+      const wasPending=pending
+      pending=false
+      launch.disabled=false
+      const failed=job?.state==='failed'
+      const message='Island generation failed. '+(current?'Current island unchanged. ':'')+'Try Generate again.'
+      if(current) {
+        status.hidden=!failed
+        if(failed&&status.textContent!==message) status.textContent=message
+      } else {
+        if(wasPending&&dialog.open) fields.disabled=!host
+        else show(host)
+        const failedNotice=host?message:'Island generation failed. Waiting for the host to retry…'
+        if(failed&&notice.textContent!==failedNotice) notice.textContent=failedNotice
+        else if(wasPending&&!failed) notice.textContent=host?'Create the first island for everyone in this session.':'Waiting for the host to create an island…'
+      }
+    },
     enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],townSquares=[],prisons=[],bungalows,apartments,population,hospitalBedCapacity}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
@@ -207,12 +256,19 @@ export function generationMenu(send) {
       }
       current = {seed,config:requested,summary:summary+note+scope+people}
       pending = false
+      awaitingUntil=0
+      launch.disabled=false
+      status.hidden=true
       dialog.close()
     },
     offline() {
       current = null
       pending = false
+      awaitingUntil=0
+      lastJobId=undefined
       launch.hidden = true
+      launch.disabled=false
+      status.hidden=true
       dialog.close()
     }
   }

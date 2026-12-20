@@ -18,7 +18,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 
 Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. In first person, look at a nearby wall switch, seat or bed and left-click to use it; click again or move to stand up or wake up at the foot of the bed. F continues to operate doors and vehicles. Click the landscape again to resume.
 
-Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming replaces the island and moves everyone to spawn. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then everyone moves to spawn. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
 ## Run on Colossus
 
@@ -48,7 +48,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Player light switching and sitting are implemented; other furniture actions are still declarations.
 
-Node starts without an island, generates one on the first host request and once per subsequent revision and serves the cached JSON at `/world`. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
+Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 
 ## Game clock and lighting
 
@@ -194,10 +194,9 @@ The GPU row samples elapsed WebGL time for the scene and any shadow or FXAA pass
 supplemented by recent single-step, complete server update and update-gap
 peaks (approximately the last ten seconds), plus the highest server update
 since Generate. Complete updates include authoritative ticks and snapshot
-encoding/sends; the expected update interval is about 33 ms. Map generation
-itself is excluded. The independent **Path worker** rows show queue activity,
+encoding/sends; the expected update interval is about 33 ms. Generation work and the brief main-thread installation are timed separately: **Island generation** shows total elapsed time; **Gen worker / install** separates worker preparation from the server-side swap. The browser still has to download and construct the replacement scene. The independent **Path worker** rows show queue activity,
 completed/error counts and last/maximum route calculation time. Dynamic park
-leisure and hospital admission routes run on a dedicated Node worker; neither
+leisure and hospital admission routes run on the same Node worker that generated the active island; neither
 a long search nor a slow background job should stop the main simulation.
 See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
 

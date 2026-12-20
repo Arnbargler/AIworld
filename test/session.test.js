@@ -29,7 +29,7 @@ test('joins reuse terrain, preserve existing players and spawn apart',()=>{
   assert.equal(island.members.get(b).keys.size,0)
 })
 
-test('host handoff, regeneration for everyone and stale input rejection',()=>{
+test('host handoff, regeneration for everyone and stale input rejection',async()=>{
   const island = new Island()
   island.build('Meadow',{})
   const a = island.join(), b = island.join()
@@ -39,7 +39,7 @@ test('host handoff, regeneration for everyone and stale input rejection',()=>{
   island.members.delete(a)
   assert.equal(island.host,b)
   const c = island.join()
-  island.command(b,change)
+  await island.command(b,change)
   assert.equal(island.revision,2)
   assert.equal(island.world.seed,'Together')
   assert.equal(island.world.config.spacing,4)
@@ -63,7 +63,7 @@ test('remote avatars exclude self, interpolate and disappear on leave',()=>{
   assert.deepEqual(tracks.sample(1,.016),[])
 })
 
-test('empty session waits for the current host before spawning anyone',()=>{
+test('empty session waits for the current host before spawning anyone',async()=>{
   const island = new Island()
   const first = island.join(), second = island.join()
   const create = {revision:0,type:'generate',seed:'First',config:{spacing:4,oak:0}}
@@ -73,7 +73,7 @@ test('empty session waits for the current host before spawning anyone',()=>{
   assert.deepEqual(island.snapshot(),{revision:0,host:first,players:[]})
   island.members.delete(first)
   const third = island.join()
-  island.command(second,create)
+  await island.command(second,create)
   assert.equal(island.world.config.oak,0)
   assert.deepEqual(island.snapshot().players.map(p=>p.id),[second,third])
   island.command(second,create)
@@ -187,11 +187,11 @@ test('passenger rides without steering, a third player stays outside, and seats 
   assert.equal(v.passenger,null)
 })
 
-test('late joins and host changes reuse generated scenery and the home residents and active routines',()=>{
+test('late joins and host changes reuse generated scenery and the home residents and active routines',async()=>{
   const island = new Island()
   const host = island.join()
   const config = {spacing:4,houses:1000,cars:100}
-  island.command(host,{type:'generate',revision:0,seed:'Shared',config})
+  await island.command(host,{type:'generate',revision:0,seed:'Shared',config})
   const {world,json} = island
   const guest = island.join()
   island.command(guest,{type:'generate',revision:1,seed:'Other',config:{}})

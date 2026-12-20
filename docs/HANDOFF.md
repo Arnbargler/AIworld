@@ -26,6 +26,16 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Background world generation (v72)
+
+Generate builds the replacement world in a worker while the current island
+keeps running. Terrain, lots, bed/job assignment, resident routine and meal
+routes, and the downloadable JSON are prepared off the main thread. The
+worker then becomes the new island's dedicated runtime route worker.
+Only the host can request generation; one request at a time. A failed
+generation leaves the old island intact. Players still respawn on the new
+island when it is ready.
+
 ## Background pathfinding and peak timing (v71)
 
 A dedicated Node worker runs expensive live park and hospital routes.
@@ -34,7 +44,7 @@ one search at a time, with admission priority. Static route caches live in
 the worker. Results never mutate authoritative state; the simulation
 rechecks actor/bed/schedule eligibility before starting a routine. Map
 regeneration cancels pending routes and terminates the previous worker.
-Generation-time planning and short interaction detours remain synchronous.
+Short interaction detours remain synchronous; generation-time planning moves to the worker in v72.
 See [background pathfinding](BEHAVIOURS.md#background-pathfinding-v71) for future
 providers. F3 now exposes 10-second step/update/gap peaks, the map-lifetime
 peak update, and worker running/queued, result counts and calculation times.

@@ -549,13 +549,14 @@ continues to retry). Unhoused and dormant residents are not simulated.
 Use the island's **one reusable route queue** for expensive runtime
 navigation. Do not call outdoor A* or build multi-floor trips synchronously
 from a behaviour, and do not use an async function or Promise as a substitute
-for a worker thread. The existing generation-time routine/meal planning and
-short local collision/interaction detours remain synchronous for now.
+for a worker thread. Since v72 the initial routine/meal planning also runs
+in the generation worker; short local collision/interaction detours remain
+synchronous on the server for now.
 
 `island.pathfinding.request(kind, data, {priority:false})` returns a ticket
 or `null` if the queue is full/unavailable. Payloads are small serializable
-values (immutable world geometry and resident home data are sent once
-during generation). Current jobs in [route-jobs.js](../route-jobs.js):
+values (immutable world geometry and resident home data are retained by the
+worker that generated the island). Current jobs in [route-jobs.js](../route-jobs.js):
 
 | Kind | Data | Ready result |
 | --- | --- | --- |

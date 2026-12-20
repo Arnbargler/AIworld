@@ -72,7 +72,9 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       const data = JSON.stringify({...message,revision})
       up += message.type==='generate' ? new TextEncoder().encode(data).length : data.length
       socket.send(data)
+      return true
     }
+    return false
   }
 }
 

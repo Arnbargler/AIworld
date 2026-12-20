@@ -132,3 +132,8 @@ body:not(.locked) #action-hint,.map #action-hint,.flying #action-hint { display:
   background:#11282cee; border-radius:12px; white-space:pre-line; line-height:1.5;
   font-variant-numeric:tabular-nums; pointer-events:none; max-width:calc(100vw - 64px); z-index:1 }
 body.map #npc-navigation-status { bottom:60px }
+
+/* Visible while playing, including pointer lock. Does not block movement. */
+#generation-status { position:fixed; bottom:136px; left:50%; transform:translateX(-50%); z-index:1;
+  pointer-events:none; background:#11282cde; color:#c4f5ac;
+  padding:8px 12px; border-radius:10px; font-variant-numeric:tabular-nums }
