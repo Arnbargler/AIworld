@@ -1,3 +1,4 @@
+import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
@@ -9,6 +10,7 @@ import { scheduleClock,scheduleWindow,recurringWindow } from './npc-schedule.js'
 export function createNpcActor(record,pose,opportunities,seed) {
   const {x,y,z,yaw=0}=pose
   return {id:record.id,record,seed,opportunities,
+    ...(record.species==='human'?{needs:initialNeeds(seed,record.id)}:{}),
     p:{x,y,z,yaw,pitch:0,grounded:true,vy:0,supportY:y},keys:new Set(),jump:false,
     activity:null,stepIndex:0,actionState:{},state:'Idle',cycles:0,index:0,direction:1,
     choiceCount:0,cooldown:0,activityId:null,activityLabel:null,action:null,next:null,scheduledDays:{}}
@@ -180,6 +182,8 @@ export function npcSnapshots(actors) {
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
       ...(actor.scheduleNext?{scheduleNext:actor.scheduleNext}:{}),
       ...(actor.work?{work:actor.work}:{}),
+      ...(actor.needs?{needs:needsSnapshot(actor)}:{}),
+      ...(actor.lunch?{lunch:actor.lunch}:{}),
       ...(['waitUntil','doWork'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })

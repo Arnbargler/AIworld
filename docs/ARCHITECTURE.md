@@ -191,3 +191,17 @@ Godot is not part of this project. AI decisions will not control animation or ea
 ## Deployment
 
 During the prototype, serve the application with a single Node process, directly on a chosen free LAN port, with no CDN dependency. Check the existing services on Colossus before binding a port. Use a systemd service and optional Nginx reverse proxy once requirements are established. Serve static assets with correct MIME types and no directory traversal. Do not claim a deployment is active before testing it from another LAN machine.
+
+### Lunch and needs
+
+The authoritative shift executor interrupts `doWork` for one seeded lunch
+window per occurrence, reuses the validated route walker, seated interaction
+and eat action, and returns to the reserved station. Restaurant/pub routes
+are planned and cached at generation per workplace/destination and per physical
+station rather than searched each tick. Generic explicit shift teams coordinate
+a single off-site break at a time with a real covering worker. Inadequate
+coverage or an unavailable destination leads to an on-site meal. Needs advance
+once per changed absolute civil minute in the session; only active humans
+are simulated. Five-point quantized hunger, lunch phase and away/on-duty
+status use the existing per-connection interest and delta protocols. No
+client-side AI, meal physics, economics, or new service is required.

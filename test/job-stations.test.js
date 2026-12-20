@@ -229,7 +229,7 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,1000)
   const interest=npcInterest(player), context=npcSnapshotContext(snapshot,island.world)
   const near=interest.snapshot(snapshot,context)
-  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44})
+  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44,lunching:0,awayAtLunch:0})
   assert.ok(near.npcs.length<1000,'proximity streaming excludes distant active NPCs')
   assert.equal(near.npcs.length,snapshot.npcs.filter(n=>Math.hypot(n.x-snapshot.players[0].x,n.z-snapshot.players[0].z)<=near.npcStream.radius).length)
   interest.setEnabled(false)

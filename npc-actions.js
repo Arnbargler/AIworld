@@ -1,3 +1,5 @@
+import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
+import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { scheduleClock } from './npc-schedule.js'
 import { nearbyDoor } from './client/buildings.js'
@@ -85,7 +87,7 @@ export const npcActions = {
       // route normally instead of waiting through the night.
       if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       if(delayed(memory)) return 'running'
-      const preferred=bound(bindings,step.seat)
+      const preferred=bound(bindings,step.seat),allowed=bound(bindings,step.seats)
       const sit=seat=>island.performAction(actor.id,'sit',seat.target,seat.slot)
       if(actor.p.seated||actor.p.lying) return 'failed'
       // Reconsider the alternative if someone arrived before us.
@@ -94,7 +96,7 @@ export const npcActions = {
       if(!memory.detour) {
         if(sit(preferred)) return 'done'
         memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
-          (target,id)=>island.seatOccupied(target,id))
+          (target,id)=>island.seatOccupied(target,id)||!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id))
         if(!memory.detour) return delay(actor,memory,'Waiting for seat')
       }
       actor.state='Walking to another seat'
@@ -119,6 +121,23 @@ export const npcActions = {
     ready:(step,bindings)=>Number.isFinite(bound(bindings,step.until)),
     run({island,step,bindings}) {
       return scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)?'done':'running'
+    }
+  },
+  eat:{
+    ready:(step,bindings)=>Number.isFinite(step.seconds)&&step.seconds>0&&
+      (!step.deadline||Number.isFinite(bound(bindings,step.deadline))),
+    run({island,actor,step,bindings,memory}) {
+      const now=island.worldTime()
+      memory.start??=now
+      const duration=Math.max(0,Math.min(step.seconds,(bound(bindings,step.deadline)??Infinity)-memory.start))
+      if(now-memory.start<duration) return 'running'
+      // Consume a meal once, when it finishes; a truncated break still
+      // satisfies hunger proportionally to time available.
+      if(!memory.fed) {
+        satisfyNeed(actor,'hunger',needDefinitions.hunger.mealRelief*Math.min(1,duration/step.seconds))
+        memory.fed=true
+      }
+      return 'done'
     }
   },
   standUp:{
@@ -223,6 +242,17 @@ export const npcActions = {
         if(delayed(memory)) return 'running'
         if(!island.reserveWork(actor,station)) return delay(actor,memory,'Waiting for work station')
       }
+      if(memory.phase==='break') {
+        const result=runLunch(context,npcActions)
+        if(result==='running') return result
+        delete actor.work.away
+        actor.lunch=null
+        memory.break=null;memory.lunchDone=true;memory.phase=null
+        // On-site seated/lying breaks never stand up. Keep the existing
+        // pose rather than trying to reserve or sit in the same seat again.
+        if(actor.p.seated||actor.p.lying) {memory.phase='base';memory.pause=secondsToTicks(5);memory.leg=0}
+        return result==='failed'?'failed':'running'
+      }
       // A short handover grace period covers a delayed relief commute. Don't
       // keep a sole employee on duty forever if the other shift is unfilled.
       const expired=step.until&&minute>=until&&!island.waitForShiftRelief?.(actor,minute,until)
@@ -246,6 +276,7 @@ export const npcActions = {
         status('At assigned workplace')
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
+        if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) return 'running'
         if(!station.rounds?.length||--memory.pause>0) return 'running'
         memory.phase='round';memory.walk={}
       }
@@ -265,7 +296,7 @@ export const npcActions = {
       }
       if(memory.phase==='ward') {
         status('Checking ward')
-        if(expired) {memory.phase='return';memory.walk={}}
+        if(expired||step.until&&lunchDue(actor,memory,until,minute)) {memory.phase='return';memory.walk={}}
         else if(--memory.pause<=0) {memory.phase='round';memory.leg++;memory.walk={}}
       }
       return 'running'

@@ -24,7 +24,7 @@ test('independent horizontal interest, global counts/debug and reserved remote w
   const first=a.snapshot(snapshot,context),second=b.snapshot(snapshot,context)
   assert.deepEqual(ids(first),['near','edge'])
   assert.deepEqual(ids(second),['far'])
-  assert.deepEqual(first.npcSummary,{total:4,staff:1,onDuty:1})
+  assert.deepEqual(first.npcSummary,{total:4,staff:1,onDuty:1,lunching:0,awayAtLunch:0})
   assert.deepEqual(second.npcSummary,first.npcSummary)
   assert.deepEqual(first.npcDebug,snapshot.npcs[3])
   assert.ok(!('npcDebug' in second))

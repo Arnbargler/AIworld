@@ -1,7 +1,7 @@
 // Fixed, seeded personal timetables. Times are civil minutes after midnight.
 // They are independent of avatar colour, route generation and preferences.
 import { npcRandom } from './npc-personality.js'
-import { dayClock } from './client/day-cycle.js'
+import { dayClock,daySeconds,cycleSeconds } from './client/day-cycle.js'
 
 export function residentSchedule(seed,id,role,shift) {
   const pick=(key,min,max)=>min+Math.floor(npcRandom(seed,id,'schedule:'+key)*(max-min+1))
@@ -12,12 +12,22 @@ export function residentSchedule(seed,id,role,shift) {
   const work=role?role==='Bartender'?
     {depart:pick('workDepart',810,870),end:pick('workEnd',1245,1290)}:
     {depart:pick('workDepart',465,540),end:pick('workEnd',945,1050)}:null
+  const lunchFor=work=>{
+    if(!work) return null
+    const midpoint=Math.floor((work.depart+work.end)/2)
+    // Stagger across the middle of each individual shift, including midnight.
+    const depart=midpoint+pick('lunchOffset',-45,45)
+    const margin=Math.min(30,Math.floor((work.end-work.depart)/4))
+    const start=Math.max(work.depart+margin,Math.min(depart,work.end-margin-1))
+    return {depart:start,end:Math.max(start,Math.min(work.end-1,midpoint+180)),seconds:pick('lunchSeconds',60,90)}
+  }
   // Explicit shifts use generic civil-minute ranges, including overnight.
-  if(shift) return {shift:shift.id,wake:pick('wake',...shift.wake),
-    bed:pick('bed',...shift.bed),
-    work:{depart:pick('workDepart',...shift.depart),end:pick('workEnd',...shift.end)},
-    walk:{depart:walk,end:walk+pick('walkDuration',45,90)},pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
-  return {wake,bed,work,walk:{depart:walk,end:walk+pick('walkDuration',45,90)},
+  if(shift) {
+    const work={depart:pick('workDepart',...shift.depart),end:pick('workEnd',...shift.end)}
+    return {shift:shift.id,wake:pick('wake',...shift.wake),bed:pick('bed',...shift.bed),work,lunch:lunchFor(work),
+      walk:{depart:walk,end:walk+pick('walkDuration',45,90)},pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
+  }
+  return {wake,bed,work,lunch:lunchFor(work),walk:{depart:walk,end:walk+pick('walkDuration',45,90)},
     pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
 }
 
@@ -43,4 +53,16 @@ export function recurringWindow(window,absolute) {
   const cycle=Math.floor((absolute-window.depart)/1440)
   const start=cycle*1440+window.depart,end=cycle*1440+window.end
   return {day:cycle+1,start,end,active:absolute>=start&&absolute<end,next:start+1440}
+}
+
+// Convert absolute civil-minute boundaries to the actual running world clock.
+// Dawn is the cycle origin and night civil minutes run faster.
+export function secondsAtMinute(absolute) {
+  const day=Math.floor((absolute-360)/1440),local=absolute-day*1440
+  return day*cycleSeconds+(local<=1200?(local-360)*daySeconds/840:daySeconds+(local-1200))
+}
+export function lunchWindow(schedule,until) {
+  if(!schedule?.lunch||!schedule.work||!Number.isFinite(until)) return
+  const base=until-schedule.work.end
+  return {...schedule.lunch,depart:base+schedule.lunch.depart,end:base+schedule.lunch.end}
 }

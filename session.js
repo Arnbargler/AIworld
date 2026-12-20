@@ -8,6 +8,8 @@ import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
+import { advanceNeeds } from './npc-needs.js'
+import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { daySeconds } from './client/day-cycle.js'
 import { aimedInteraction,nearbyInteraction,clearApproach } from './client/assets/buildings/interaction-runtime.js'
 
@@ -44,6 +46,8 @@ export class Island {
     this.world = world
     const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
     this.npcActors.clear()
+    this.workplaceTeams=new Map()
+    this.needsMinute=scheduleClock(daySeconds).absolute
     // Preserve the existing debug overlay on the first route; the rest of
     // the active actors share the same generic controller and snapshots.
     world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
@@ -55,6 +59,12 @@ export class Island {
       const yaw=Math.atan2(start.x-next.x,start.z-next.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
       this.npcActors.set(record.id,actor)
+      if(plan.activity==='workShift'&&record.job?.shift) {
+        const key=record.job.id.slice(0,record.job.id.lastIndexOf(':'))
+        actor.workplaceTeam=key
+        if(!this.workplaceTeams.has(key)) this.workplaceTeams.set(key,[])
+        this.workplaceTeams.get(key).push(actor)
+      }
       if(plan.shift) beginOnDuty(this,actor,daySeconds)
     }
     world.spawnNpcs=world.spawnNpcs.filter(n=>!this.npcActors.has(n.npcId))
@@ -189,6 +199,18 @@ export class Island {
     return true
   }
 
+  // General coverage rule for explicitly scheduled shift teams: allow
+  // one off-site break only when another actual coworker can remain on duty
+  // until the planned return. On-site meals count as available/on-call.
+  lunchCoverage(actor,returnAt) {
+    if(!actor.record?.job?.shift) return 'allowed'
+    const team=this.workplaceTeams?.get(actor.workplaceTeam)??[]
+    if(team.some(other=>other!==actor&&other.work?.away)) return 'wait'
+    const covered=team.some(other=>other!==actor&&other.action==='doWork'&&other.work&&!other.work.away&&
+      other.actionState.phase&&secondsAtMinute(other.activity?.bindings.untilMinute)>=returnAt)
+    return covered?'allowed':'onsite'
+  }
+
   waitForShiftRelief(actor,minute,until) {
     const job=actor.record?.job
     if(job?.reliefSlot===undefined||minute>=until+job.handoverMinutes) return false
@@ -199,7 +221,7 @@ export class Island {
     // At a shared station the successor cannot reserve until the incumbent
     // releases. Arrival at its work step is enough to authorize handover.
     if(job.sharedStation&&relief.record.job.station===job.station) return false
-    return !(relief.work&&relief.actionState.phase)
+    return !(relief.work&&!relief.work.away&&relief.actionState.phase)
   }
 
   releaseWork(member) {
@@ -323,7 +345,15 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members)
-    if(this.members.size) for(const actor of this.npcActors.values()) advanceNpc(this,actor)
+    if(this.members.size) {
+      const minute=scheduleClock(this.worldTime()).absolute
+      if(minute>this.needsMinute) {
+        const elapsed=minute-this.needsMinute
+        for(const actor of this.npcActors.values()) advanceNeeds(actor,elapsed)
+        this.needsMinute=minute
+      }
+      for(const actor of this.npcActors.values()) advanceNpc(this,actor)
+    }
   }
 
   snapshot() {

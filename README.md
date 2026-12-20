@@ -90,6 +90,21 @@ and turn the lights back on. Late arrivals still finish at the scheduled time,
 and a full pub is abandoned at the end of the visit window. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
+Each assigned shift includes a seeded, staggered lunch near its midpoint.
+Workers leave their stations, walk to a nearby Burger World or pub, use a real
+dining seat when available, eat for 60–90 running-world seconds, and walk back
+to resume the same job. Night-shift lunch timing crosses midnight correctly.
+Explicit shift teams allow only one off-site lunch at a time and require
+another available coworker until the estimated return. A blocked/full/absent
+restaurant or inadequate coverage results in a workplace meal instead.
+Patients take bedside meals. Hunger is a server-side need from 0 (satisfied)
+to 100 (hungry); it rises with world time, slower while sleeping, and meals
+reduce it. Idle hungry residents can eat an abstract meal at home. No food
+inventory, payment or food animation yet. In the **N** debug panel, **H** is
+hunger, lunching/away counts are global, and lunching streamed residents are
+listed first. The cyan route still represents the selected resident's main
+commute/outing; its next waypoint follows the current action.
+
 Workers reserve furniture interaction slots before commuting, or on arrival when successive shifts share a station. Receptionists,
 bartenders, counter workers, cooks, furniture salesmen, teachers and guards stand at their stations; officers
 and students sit at their desks, patients lie in their assigned hospital beds.

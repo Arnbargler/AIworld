@@ -36,7 +36,7 @@ get up at the foot and turn lights back on.
 ## Daily timetables
 
 `npc-schedule.js` supplies every human record with `schedule`:
-`{wake,bed,work,walk,pub}`. Times are civil minutes since midnight; each
+`{wake,bed,work,lunch,walk,pub}`. Times are civil minutes since midnight; each
 outing window is `{depart,end}`, and `work` is null for people without jobs.
 Stable salted draws vary wake, commute, end and bedtime without altering
 identities, preferences or the world seed stream. Bartenders have later shifts.
@@ -322,3 +322,76 @@ collision-validated `route`, facing `anchor` and (between stops) a validated
 stop, pauses, and loops. At a shift deadline it completes the current leg then
 uses that stop's return route instead of finishing the entire circuit. Keep
 movement and door actions in the shared walker, never teleport between floors.
+
+
+## Lunch breaks and needs (v68)
+
+Every resident with a work window (including school and patient roles) has
+a seeded `schedule.lunch:{depart,end,seconds}`. The start is the work
+window midpoint with up to 45 civil minutes of individual variation, bounded
+inside the shift; the start window extends up to 180 civil minutes past the
+midpoint. The meal lasts 60–90 **running-world seconds** (the world clock
+advances faster at night). `lunchWindow(schedule,until)` anchors it to the
+actual work occurrence, even when civil minutes extend across midnight.
+Missed lunch windows are not replayed; a requested but queued lunch can
+fallback to an on-site meal. Breaks are not started with under 20 real
+seconds left in the shift. Patients receive a bedside meal.
+
+[`npc-lunch.js`](../npc-lunch.js) interrupts the generic `doWork` action
+once per occurrence, returning roaming staff to their base before the lunch
+trip and reinstating their previous station pose/rounds afterwards. The
+station reservation remains held throughout. Manual player work does not
+have a schedule and does not automatically take lunch. The separate
+`eat` action supports `{action:'eat',seconds:60}` and optional
+`deadline` binding (absolute running-world seconds). It satisfies hunger
+once when the meal completes, proportionally if truncated.
+
+**Destinations:** `mealDestinationProviders` in navigation.js registers
+a world array key, meal kind, preference key and entry resolver
+`entry(site) -> {route,seat,seats?}`. The route starts outside the venue
+and ends at the validated seat approach; `seat` is the preferred
+`{target,slot}` binding and `seats` lists other allowable dining seats.
+A destination with no seat can supply a validated standing approach. Burger
+World and Pub use existing dining-booth interactions. Add a future park
+provider here, with its own bench approaches/preferences; no change to the
+shift or needs scheduler is required. The provider caches the closest
+reachable destination of each kind within 100 m of the workplace, including
+the outdoor route once per workplace/venue and the connected route once
+per physical station. Full routes over 150 m are excluded. Same-workplace
+dining uses an indoor route. Actor choice weights existing seeded
+preferences by route distance, checks currently free dining slots and
+budgets walking, eating and a margin before the shift end. The route is
+reused in reverse. Seat selection is revalidated on arrival, nearby
+registered seats can be tried for ten seconds, and a standing meal is
+the fallback if they all become occupied after departure. If no reachable
+or available venue fits the break, eat at the station.
+
+**Coverage:** every explicitly scheduled shift team, irrespective of
+building type or job title, is grouped by actual workplace instance.
+`Island.lunchCoverage` admits at most one off-site break per workplace,
+only if another active coworker is on duty with a shift deadline beyond
+the estimated return. A queued worker retries once per running second;
+if the start window expires or coverage is unavailable they eat at the
+workplace, considered on-call. This maintains building-level staffing, not
+guaranteed uninterrupted coverage of each individual specialty or desk
+(e.g. the sole doctor may be away while nurses remain). A genuinely
+unfilled workplace has no artificial extra employees. Off-site workers
+retain their reserved job slot but are excluded from on-duty counts.
+Handover still follows the established bounded relief mechanism.
+As with existing walks, moving doors or vehicles can temporarily obstruct
+a validated route; general dynamic replanning remains future work.
+
+**Needs:** [`npc-needs.js`](../npc-needs.js) defines a registry with
+seeded initial ranges, awake/asleep accumulation rates and relief amounts.
+Hunger is the first need, starting at 25–45, increasing eight points per
+awake civil hour or three asleep, and decreasing by up to 70 per meal.
+Values clamp to 0–100 (higher means greater need); this is an abstract
+game mechanic, not a medical or nutritional model. `advanceNeeds` runs
+once per changed civil minute for active human actors, pauses with the
+island and accounts for elapsed minutes. An idle awake resident at home
+with hunger at least 70 has an abstract home meal, so nonworkers also
+manage hunger while we postpone kitchens/food inventory. Add other needs
+with a definition and extend the relevant satisfying action. No needs
+simulation for dormant/unhoused residents, persistence or real food yet.
+Hunger is transmitted in five-point bins via existing snapshot deltas.
+The N HUD displays hunger and lists streamed lunching actors first.

@@ -26,6 +26,36 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Lunch breaks and resident needs (v68)
+
+All ordinary and explicit work shifts have a seeded lunch window near the
+midpoint, including overnight shifts. The generic work action runs a nested
+break, then resumes its original seat/standing pose or ward rounds. Restaurant
+and pub meal destinations are registered in navigation.js; one nearest
+reachable venue per kind is cached per workplace, with station-specific
+route connectors. Choices weigh individual preference and route distance,
+current seat availability and enough time to return. Meals last 60–90 running
+seconds with the clock's existing day/night acceleration. Actual dining
+seats are claimed by the existing interaction system, with nearby seat fallback;
+if occupied on arrival and no alternative is found in ten seconds, the
+resident eats standing. If no appropriate destination, insufficient shift
+time, or no coworker can provide coverage, eat at the station. Patients eat
+at their beds. Explicit shift teams allow at most one off-site break per
+building and check actual colleagues' scheduled availability. This preserves
+building-level coverage, not continuous staffing of every specialty.
+Work reservations remain held; off-site breaks don't count as on duty.
+
+The new server-side `npc-needs.js` registry includes hunger (0–100;
+higher means hungrier). Active humans accrue hunger once per changed world
+minute, more slowly asleep, and eating reduces it. Idle hungry residents
+may eat an abstract meal at home. Needs pause with the simulation;
+snapshots use five-point hunger bins and only changed lunch state is sent
+by deltas. N debug includes hunger, lunch destination/status and global
+lunching/away counts, listing streamed lunching residents first. The original
+cyan route remains the main commute/outing. No economy, food props,
+nutritional modelling or eating animation yet. See BEHAVIOURS.md for the
+park destination provider contract.
+
 ## NPC name-tag culling and three-person medium homes (v67)
 
 **F3 → NPC name-tag distance culling** defaults on. NPC names are eligible

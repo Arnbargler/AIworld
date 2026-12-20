@@ -189,21 +189,23 @@ function apartmentExit(site,unit,start=[unit.side*6.85,1.8]) {
   route.push(worldPoint(site,entryX,0,entrance.z+1.2))
   return route
 }
-function pubEntry(site) {
-  const entrance=pub.doors[0],x=entrance.x+entrance.width/2,z=entrance.z
+function diningEntry(site) {
+  const entrance=lowRiseDesigns[site.type]?.model.doors[0]??pub.doors[0],x=entrance.x+entrance.width/2,z=entrance.z
   const route=[worldPoint(site,x,0,z+.95),worldPoint(site,x,.0625,z+.85)]
   if(!throughDoor(route,site,0,x,z-.85,.0625)) return
   for(const object of siteInteractions(site)) for(const slot of object.slots) {
     if(object.model!=='diningBooth'||!slot.actions.includes('sit')) continue
     for(const approach of slot.approaches) {
       const q=localPoint(site,approach[0],approach[2])
-      const points=indoor('pub',0,[x,z-.85],[q.x,q.z])
+      const points=indoor(site.type??'pub',0,[x,z-.85],[q.x,q.z])
       if(!points) continue
       appendPath(route,site,points,.0625)
       return {route,seat:{target:object.id,slot:slot.id}}
     }
   }
 }
+
+const pubEntry=diningEntry
 
 function spatialIndex(items,bounds,width=12) {
   const cells=new Map(),key=(x,z)=>x*10000+z
@@ -471,6 +473,62 @@ export function workplaceStation(site,role,index) {
   }
   cache.set(key,null)
 }
+// Destination providers resolve reachable meal approaches independently of
+// the shift runner. A future park can supply its own entry, seat list and
+// preference without changing a worker or its shift.
+export const mealDestinationProviders=[
+  {key:'burgerWorlds',kind:'restaurant',preference:'visitRestaurant',entry:diningEntry},
+  {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry}
+]
+export function mealPlanner(world,providers=mealDestinationProviders) {
+  const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
+  const entries=new Map(),trips=new Map(),stations=new WeakMap()
+  const entryFor=venue=>{
+    if(!entries.has(venue)) {
+      const result=venue.provider.entry(venue.site)
+      const seats=result?.seats??siteInteractions(venue.site).filter(o=>o.model==='diningBooth')
+        .flatMap(o=>o.slots.filter(s=>s.actions.includes('sit')).map(s=>({target:o.id,slot:s.id})))
+      entries.set(venue,result&&{...result,seats})
+    }
+    return entries.get(venue)
+  }
+  function connections(work,entry) {
+    if(trips.has(work)) return trips.get(work)
+    const candidates=venues.filter(v=>Math.hypot(v.site.x-work.x,v.site.z-work.z)<=100)
+      .sort((a,b)=>Math.hypot(a.site.x-work.x,a.site.z-work.z)-Math.hypot(b.site.x-work.x,b.site.z-work.z))
+    const options=[],kinds=new Set()
+    for(const venue of candidates) {
+      if(kinds.has(venue.provider.kind)) continue
+      const destination=entryFor(venue)
+      if(!destination?.route?.length) continue
+      // A cook or bartender may dine at their own restaurant. Use its
+      // indoor connector instead of leaving and re-entering the front door.
+      const same=venue.site===work
+      const outside=same?null:outdoorRoute(world,entry[0],destination.route[0],
+        work.village!==undefined&&work.village===venue.site.village)
+      if(!same&&!outside) continue
+      options.push({venue,destination,outside,same})
+      kinds.add(venue.provider.kind)
+    }
+    trips.set(work,options)
+    return options
+  }
+  return (work,station)=>{
+    if(stations.has(station)) return stations.get(station)
+    const options=[]
+    for(const {venue,destination,outside,same} of connections(work,station.entry)) {
+      const route=same?workplaceRoute(work,station.point,destination.route.at(-1)):
+        [...reverseRoute(station.entry),...outside.slice(1),...destination.route.slice(1)]
+      if(!route||route.length<2) continue
+      const length=lengthOf(route)
+      if(length>150) continue
+      options.push({address:venue.site.address,kind:venue.provider.kind,preference:venue.provider.preference,
+        route,seat:destination.seat,seats:destination.seats,onsite:same,length})
+    }
+    stations.set(station,options)
+    return options
+  }
+}
 export const activeResidentLimit=1000
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],used=new Set(),homes=new Set()
@@ -478,6 +536,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     plans.push(plan);used.add(plan.id);homes.add(resident.home.id)
   }}
   const jobs=new Map(world.population.jobs.map(job=>[job.id,job]))
+  const meals=mealPlanner(world)
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
   const assignment=resident=>jobs.get(resident.record.job?.id)
   function commute(resident,exit) {
@@ -491,7 +550,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     const station=base&&employment.sharedStation?{...base,shared:true}:base
     const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
     if(outside) return planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',
-      {role:job.role,station,...(employment.shift?{shift:employment.shift}:{})})
+      {role:job.role,station,meals:job.role==='Patient'?[]:meals(work,base),...(employment.shift?{shift:employment.shift}:{})})
   }
   const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
   if(demo) add(demo,residents.find(r=>r.record.id===demo.id))

@@ -70,7 +70,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
 - [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
-- [ ] Unhoused-resident routines, job-specific tasks, needs, homeless shelter and more executable activities.
+- [x] Reusable, staggered mid-shift lunch breaks with restaurant/pub visits, workplace coverage and basic hunger needs.
+- [ ] Park lunch destinations, additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [ ] Validated actions, navigation and simple routines.

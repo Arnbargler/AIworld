@@ -28,7 +28,7 @@ are removed from this static list and their poses appear in shared snapshots;
 only active actors execute it. Each apartment is its own household; multiple
 residents may be active in the same household. See [NPC actions and behaviours](BEHAVIOURS.md).
 
-For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation.
+For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation. Active humans have authoritative needs (hunger first), with a reusable mid-shift lunch break, real dining-seat interactions and staggered workplace coverage. See [Lunch breaks and needs](BEHAVIOURS.md#lunch-breaks-and-needs-v68).
 
 ## Add a character model
 

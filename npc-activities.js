@@ -46,7 +46,7 @@ export const npcActivities = {
 // outing and sleep activities; the scheduler chooses when each is eligible.
 export function routineOpportunity(plan) {
   return {activity:plan.activity??'visitPub',scheduled:true,bindings:{trip:plan.route,pubSeat:plan.seat,
-    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station}}
+    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station,meals:plan.meals}}
 }
 
 export function residentOpportunities(plan) {
