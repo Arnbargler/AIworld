@@ -17,6 +17,15 @@ export function ceilingFixture(x,z,height,width=1.2,frame='steel',light='warm-li
   ].map(p=>({...p,interior:true}))
 }
 
+// Mount on a wall face pointing toward +Z; the backplate touches the wall.
+export function wallFixture(x,z,height,width=.8,frame='steel',light='warm-light') {
+  return [
+    {...part('box',frame,width,.22,.08,x,height,z+.04),interior:true},
+    {...part('box',light,width*.88,.15,.06,x,height,z+.11),interior:true,
+      lamp:{kind:'room',aim:[0,-.75,1]}}
+  ]
+}
+
 // Runs go in increasing X or Z. Cut visible panels and collision rectangles
 // from the same ordered list of openings, all in local metres.
 export function compilePlan(plan) {

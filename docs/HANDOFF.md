@@ -26,6 +26,15 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Apartments 2 stair lighting and residential seating (v75)
+
+Mount the open stairwell fixtures on the rear wall instead of unsupported
+ceiling positions. Replace the living-room chair with a compact wall bench.
+Add a reusable low-priority stay-at-home activity for reachable private
+seats, with prevalidated round trips, ordinary seat occupancy and
+clock-bounded relaxation. Work, sleep, park visits and temporary routines
+retain priority.
+
 ## Apartments 2 — Art Deco (v74)
 
 Add the compact six-storey design chosen by the user: a common ground lobby

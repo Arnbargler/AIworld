@@ -1,4 +1,4 @@
-import { assembly,assembleModules,atHeight,compilePlan,doorParts,stairStack } from './kit.js'
+import { assembly,assembleModules,atHeight,compilePlan,doorParts,stairStack,wallFixture } from './kit.js'
 import { furniture } from './furniture.js'
 import { lightSwitch } from './light-switch.js'
 import { placeInteractions } from './interaction-kit.js'
@@ -39,13 +39,16 @@ function floorPlan(level) {
         along(1.5,-Z,-2.1)
       ]:[])
     ],
-    ceilingLights:level?[light(-4,3.6),light(-4,-4.9,.8),light(1.5,2.8),light(3.7,-4.1),light(-.25,-4.4,.8)]:
-      [light(-4,3.6),light(-4,-4.9,.8),light(.6,3.3),light(3.8,-2.8)]
+    ceilingLights:level?[light(-4,3.6),light(1.5,2.8),light(3.7,-4.1),light(-.25,-4.4,.8)]:
+      [light(-4,3.6),light(.6,3.3),light(3.8,-2.8)]
   }
 }
 export const apartments2Plan=floorPlan(0)
 const floors=Array.from({length:apartments2Levels},(_,level)=>{
   const shell=compilePlan(floorPlan(level))
+  // The rear wall is solid even where the stairwell has no ceiling slab.
+  // The small sconce projects only 14 cm into the stairwell.
+  shell.parts.push(...wallFixture(-4,back+.08,2.95,.8,dark))
   // Stairwell/common windows and fixtures never use a private circuit.
   if(level) {
     shell.panes= shell.panes.map(p=>p.position[0]>-2?{...p,circuitUnit:level}:p)
@@ -54,7 +57,7 @@ const floors=Array.from({length:apartments2Levels},(_,level)=>{
   }
   const f=assembleModules([{name:'shell'},...(level?[
     {name:'bench',id:'living-seat',x:3.85,z:5.55,turn:2,options:{finish:green,frame:dark}},
-    {name:'chair',id:'living-chair',x:2.2,z:1.3,turn:1},
+    {name:'bench',id:'living-wall-seat',x:1.72,z:-1.70,options:{width:1.85,finish:green,frame:dark}},
     {name:'serviceCounter',id:'kitchen-counter',x:5.36,z:1.85,turn:3,options:{width:2.25,depth:.75,finish:green}},
     {name:'refrigerator',id:'kitchen-fridge',x:5.25,z:-.95,turn:3,options:{width:.85,height:1.85,depth:.7}},
     {name:'lightSwitch',id:'unit-switch',x:-1.92,z:4.65,turn:3}
@@ -63,8 +66,8 @@ const floors=Array.from({length:apartments2Levels},(_,level)=>{
     {name:'bench',id:'lobby-rear',x:3.9,z:-5.35,options:{finish:green,frame:dark}}
   ])],{shell,...furniture,lightSwitch})
   if(level) {
-    f.interactions=f.interactions.map(o=>o.model==='lightSwitch'?
-      {...o,circuitUnit:level,unit:apartments2Units[level-1].number}:o)
+    f.interactions=f.interactions.map(o=>({...o,unit:apartments2Units[level-1].number,
+      ...(o.model==='lightSwitch'?{circuitUnit:level}:{})}))
     // The switch rocker shares the apartment's circuit selector.
     f.parts=f.parts.map(p=>p.color==='switch-rocker'?{...p,circuitUnit:level}:p)
   }

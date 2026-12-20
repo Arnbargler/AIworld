@@ -29,7 +29,9 @@ A resident may have interests without working mechanics; entries with no steps
 cannot be chosen. The runnable home activities are `visitPub`, `workShift`
 (reserve and attend an assigned furniture work station; medical staff make rounds), `goForWalk` and
 `sleepAtHome`. Each outing follows its route, waits until the scheduled end,
-then walks home. Sleep is a separate nightly obligation: follow the switch
+then walks home. `stayHome` is a low-priority executable preference: relax
+in an available private seat between scheduled obligations. Sleep is a
+separate nightly obligation: follow the switch
 route if available, turn off lights, sleep in the assigned bed until wake-up,
 get up at the foot and turn lights back on.
 
@@ -60,6 +62,29 @@ no clock-based opening hours, role-specific tasks or general crowd navigation
 yet. A missing work route may yield a walk instead; a pub visitor is selected
 from unemployed residents so a reachable assigned shift isn't displaced.
 
+### Residential leisure
+
+The generation worker calls `homeSeatRoutes` to discover the installed
+`sit` slots in each residence, on the bed's storey, with collision-checked
+routes from the home route origin. Apartment furniture must carry the
+matching `residenceId`; unscoped lobby furniture is excluded. Houses can
+supply ordinary private seats. The reusable `restAtSeat` action consumes
+these precomputed routes without any runtime path search. It selects an
+unoccupied slot, walks to the approach, sits and relieves comfort need,
+stands up and follows the route backwards. If the seat is taken before
+arrival, it returns rather than teleporting or wandering to a different unit.
+No opportunity is supplied if there is no reachable seat.
+
+After work, sleep and park/outing checks, the scheduler fills free time with
+30–90 civil minutes of relaxation based on the resident's existing
+`stayHome` preference. It shortens the session to allow a walk back before
+the next scheduled commitment and leaves a brief idle interval between
+sessions so temporary routine providers can admit residents at their home
+route origin. A pending park route is allowed to finish before starting
+home relaxation. Homes with no private seating keep the previous idle
+fallback. The player and NPCs share the same seat occupancy and posing
+rules.
+
 ## Available actions
 
 The registered IDs are the vocabulary for trusted server-authored activities.
@@ -74,6 +99,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
 | `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
+| `restAtSeat` | `seats`, `until` bindings | Follow a prepared private-seat route, use the shared sit/relax/stand actions, then reverse the route; retry only at the next idle opportunity |
 | `standUp` | none | Release the seat via the session's validated standing exit; wait if blocked |
 | `useObject` | `target` binding, `verb:'turnOn'`, `'turnOff'`, `'sleep'` or `'lieDown'` | Use a reachable switch or reserve a reachable bed slot via the shared executor |
 | `homeLight` | `verb: 'turnOn'` or `'turnOff'`, optional light binding plus homePoint | Follow the validated round trip to the home switch, operate it, and return to the bed foot; bedtime does not switch off while another active housemate is awake; no-op when unavailable |

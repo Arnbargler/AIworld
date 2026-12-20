@@ -56,6 +56,7 @@ function choosePark(actor,seconds,deadline,catalogue,actions) {
   // A pending worker ticket is polled at the next idle schedule check.
   // Completed plans (including no route) keep the normal leisure interval.
   actor.parkNextCheck=absolute+(trip===undefined?1:30)
+  actor.parkPlanning=trip===undefined
   if(!trip) return null
   const walk=trip.length/1.8+15
   const dwell=45+Math.floor(npcRandom(actor.seed,actor.id,'park-duration:'+day)*31)
@@ -67,6 +68,26 @@ function choosePark(actor,seconds,deadline,catalogue,actions) {
   actor.scheduledDays.visitPark=day
   actor.scheduleNext=null
   return {option:{activity:'visitPark'},activity,bindings}
+}
+
+// Fill genuine gaps in the timetable, after obligations and outings. Rest
+// sessions are bounded so idle residents remain available for admissions,
+// park opportunities and future temporary activities.
+function chooseHomeRest(actor,seconds,deadline,catalogue,actions) {
+  if(!overrideReady(actor)||actor.parkPlanning||seconds<(actor.homeRestNext??0)) return null
+  const option=actor.opportunities.find(o=>o.activity==='stayHome'),activity=catalogue.stayHome
+  const seats=option?.bindings.homeSeats,weight=actor.record.preferences?.stayHome??0
+  if(!seats?.length||weight<=0) return null
+  const now=scheduleClock(seconds).absolute
+  const travel=Math.max(...seats.map(s=>s.length))/1.8+3
+  // Leave time to walk back to the home-route origin before the next event.
+  const untilMinute=Math.min(now+30+Math.floor(weight*.6),
+    scheduleClock(Math.max(seconds,secondsAtMinute(deadline)-travel)).absolute)
+  if(secondsAtMinute(untilMinute)-seconds<2*travel+10) return null
+  const bindings={...option.bindings,untilMinute}
+  if(!activity?.steps?.every(step=>validAction(step,bindings,actions))) return null
+  actor.scheduleNext=null
+  return {option,activity,bindings}
 }
 
 // Scheduled opportunities are separate from the generic weighted selector.
@@ -97,7 +118,8 @@ export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,ac
     actor.scheduleNext=[{minute:work.next,label:'Attend assigned job'},{minute:sleep.next,label:'Bedtime'}]
       .sort((a,b)=>a.minute-b.minute)[0]
     if(!work.active&&!sleep.active)
-      return choosePark(actor,seconds,Math.min(work.next,sleep.next),catalogue,actions)
+      return choosePark(actor,seconds,Math.min(work.next,sleep.next),catalogue,actions)??
+        chooseHomeRest(actor,seconds,Math.min(work.next,sleep.next),catalogue,actions)
     return null
   }
   const sleeping=local<schedule.wake||local>=schedule.bed
@@ -133,7 +155,7 @@ export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,ac
     return chosen
   }
   actor.scheduleNext=future.sort((a,b)=>a.minute-b.minute)[0]??null
-  return null
+  return !sleeping?chooseHomeRest(actor,seconds,Math.min(obligation,...future.map(o=>o.minute)),catalogue,actions):null
 }
 
 function beginStep(actor) {
@@ -148,6 +170,9 @@ function beginStep(actor) {
 function finish(island,actor,success) {
   const definition=actor.activity.activity
   if(success) actor.cycles++
+  // Leave a short idle window without delaying a due shift/outing, so
+  // temporary routine providers can select a resident at the route origin.
+  if(actor.activityId==='stayHome') actor.homeRestNext=island.worldTime()+8
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
   if(actor.activity.temporary) {
@@ -223,7 +248,7 @@ export function npcSnapshots(actors) {
       ...(actor.lunch?{lunch:actor.lunch}:{}),
       ...(actor.activity?.bindings.parkAddress?{parkAddress:actor.activity.bindings.parkAddress}:{}),
       ...(actor.override?{override:overrideSnapshot(actor)}:{}),
-      ...(['waitUntil','doWork','relax'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
+      ...(['waitUntil','doWork','relax','restAtSeat'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })
 }

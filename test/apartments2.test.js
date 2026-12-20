@@ -50,6 +50,29 @@ test('Apartments 2 has five double-bed units above the ground lobby and each sid
   }
 })
 
+test('each stairwell lamp is attached to the rear wall and each upper living room has two private benches',()=>{
+  const building=site(),objects=siteInteractions(building)
+  const back=-5.75,wallFace=back+.08
+  for(let level=0;level<6;level++) {
+    const y=apartments2Lift+level*apartments2Rise+2.95
+    const frame=apartments2.parts.find(p=>p.interior&&p.color===0x294a41&&
+      Math.abs(p.position[1]-y)<1e-8&&Math.abs(p.position[2]-(wallFace+.04))<1e-8&&p.position[0]===-4)
+    assert.ok(frame,'stairwell backplate on floor '+level)
+    assert.ok(Math.abs(frame.position[2]-frame.scale[2]/2-wallFace)<1e-8)
+    const lamp=apartments2.parts.find(p=>p.lamp?.kind==='room'&&
+      Math.abs(p.position[1]-y)<1e-8&&p.position[0]===-4)
+    assert.ok(lamp&&Math.abs(lamp.position[2]-lamp.scale[2]/2-(frame.position[2]+frame.scale[2]/2))<1e-8)
+  }
+  assert.ok(!objects.some(o=>o.model==='chair'))
+  for(const unit of apartments2Units) {
+    const benches=objects.filter(o=>o.model==='bench'&&o.residenceId===apartmentResidenceId(building,unit.index))
+    assert.equal(benches.length,2)
+    assert.equal(benches.flatMap(o=>o.slots).length,4)
+    assert.ok(benches.flatMap(o=>o.slots).every(s=>s.approaches.length))
+  }
+  assert.equal(objects.filter(o=>o.model==='bench'&&!o.residenceId).length,2)
+})
+
 test('generated Apartments 2 buildings house real residents with distinct bed slots, stable addresses and gender-safe sharing',()=>{
   const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,apartments2:1,population:100})
   assert.equal(w.apartments2.length,1)

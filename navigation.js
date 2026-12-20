@@ -700,12 +700,17 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
       add(ordinaryPlan(resident),resident)
     }
   }
-  // Select a switch with a validated round trip, following the home stair route if needed.
+  // Prepare private home seating and switch routes in the generation worker.
+  // No per-tick local path search is needed when resting at home.
+  const byId=new Map(residents.map(r=>[r.record.id,r])),objectsBySite=new Map()
   for(const plan of plans) {
-    const resident=residents.find(r=>r.record.id===plan.id)
-    const options=siteInteractions(resident.site).filter(o=>o.model==='lightSwitch'&&
+    const resident=byId.get(plan.id)
+    if(!objectsBySite.has(resident.site)) objectsBySite.set(resident.site,siteInteractions(resident.site))
+    const objects=objectsBySite.get(resident.site)
+    const options=objects.filter(o=>o.model==='lightSwitch'&&
       (!o.residenceId||o.residenceId===resident.home.id))
     const start=plan.route[0]
+    plan.homeSeats=homeSeatRoutes(world,resident,start,objects)
     for(const object of options) for(const slot of object.slots) for(const [x,y,z] of slot.approaches) {
       const p={x,y,z,grounded:true}
       if(plan.light||!nearbyInteraction(world,p,object.id,slot.id,new Set())) continue
@@ -723,6 +728,32 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     }
   }
   return plans
+}
+
+// Only private seats on the resident's own storey qualify. For apartments,
+// unscoped furniture is common space, not part of a resident's home.
+export function homeSeatRoutes(world,resident,start,objects=siteInteractions(resident.site)) {
+  const closed=new Set(),seats=[]
+  for(const object of objects) {
+    if(object.residenceId?object.residenceId!==resident.home.id:resident.home.unit!=null) continue
+    for(const slot of object.slots) {
+      if(slot.jobRole||!slot.actions.includes('sit')) continue
+      for(const [x,y,z] of slot.approaches) {
+        if(Math.abs(y-start.y)>.2) continue
+        const end={x,y,z,grounded:true}
+        if(!nearbyInteraction(world,end,object.id,slot.id,closed)) continue
+        const path=localWalkRoute(world,start,end,closed)
+        if(!path) continue
+        // Sitting at the exact approach makes the shared stand-up action
+        // restore this endpoint, so the same path can be reversed safely.
+        const route=[start,...path]
+        const length=path.reduce((sum,p,i)=>sum+Math.hypot(p.x-route[i].x,p.z-route[i].z),0)
+        seats.push({target:object.id,slot:slot.id,route,length})
+        break
+      }
+    }
+  }
+  return seats.sort((a,b)=>a.length-b.length)
 }
 
 // Short, same-storey detours for interaction targets. Use the current door

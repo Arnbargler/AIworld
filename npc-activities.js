@@ -58,7 +58,10 @@ export const npcActivities = {
     ]
   },
   socialize:{label:'Socialize'},
-  stayHome:{label:'Stay home'},
+  stayHome:{
+    label:'Relax at home',completionLabel:'At home',
+    steps:[{action:'restAtSeat',seats:'homeSeats',until:'untilMinute',label:'Finding a seat at home'}]
+  },
   shop:{label:'Shopping'}
 }
 
@@ -66,10 +69,11 @@ export const npcActivities = {
 // outing and sleep activities; the scheduler chooses when each is eligible.
 export function routineOpportunity(plan) {
   return {activity:plan.activity??'visitPub',scheduled:true,bindings:{trip:plan.route,pubSeat:plan.seat,
-    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station,meals:plan.meals}}
+    returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station,meals:plan.meals,homeSeats:plan.homeSeats}}
 }
 
 export function residentOpportunities(plan) {
   const outing=routineOpportunity(plan)
-  return [outing,{activity:'sleepAtHome',scheduled:true,bindings:outing.bindings}]
+  return [outing,{activity:'sleepAtHome',scheduled:true,bindings:outing.bindings},
+    ...(plan.homeSeats?.length?[{activity:'stayHome',scheduled:true,bindings:outing.bindings}]:[])]
 }

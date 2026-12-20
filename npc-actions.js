@@ -138,6 +138,49 @@ export const npcActions = {
       return 'done'
     }
   },
+  restAtSeat:{
+    ready:(step,bindings)=>{
+      const seats=bound(bindings,step.seats)
+      return Array.isArray(seats)&&seats.length>0&&seats.every(s=>slot(s)&&
+        Number.isFinite(s.length)&&s.route?.length>=2&&s.route.every(point))&&
+        Number.isFinite(bound(bindings,step.until))
+    },
+    run(context) {
+      const {island,actor,step,bindings,memory}=context
+      const until=bound(bindings,step.until),expired=scheduleClock(island.worldTime()).absolute>=until
+      if(!memory.phase) {
+        if(expired) return 'done'
+        // Choose only among the provider's prevalidated private seats.
+        // Do not perform a local path search or reserve a seat indefinitely.
+        memory.seat=bound(bindings,step.seats).find(s=>!island.seatOccupied(s.target,s.slot,actor))
+        if(!memory.seat) return 'done'
+        memory.phase='out';memory.walk={}
+      }
+      const seat=memory.seat
+      const walk=(direction,label)=>npcActions.walkRoute.run({...context,
+        step:{route:'seatRoute',direction,label},bindings:{seatRoute:seat.route},memory:memory.walk})
+      if(memory.phase==='out') {
+        const result=walk(1,'Walking to home seat')
+        if(result!=='done') return result
+        if(!expired&&island.performAction(actor.id,'sit',seat.target,seat.slot)) {
+          memory.phase='seated';memory.rest={start:island.worldTime()}
+          actor.state='Relaxing at home';actor.next=null
+        } else {
+          // Someone got there first, or the deadline elapsed in transit.
+          // Return to the route origin, then the scheduler may try again.
+          memory.phase='back';memory.walk={}
+        }
+        return 'running'
+      }
+      if(memory.phase==='seated') {
+        const result=npcActions.relax.run({...context,memory:memory.rest})
+        if(result!=='done') return result
+        if(npcActions.standUp.run(context)!=='done') return 'running'
+        memory.phase='back';memory.walk={}
+      }
+      return walk(-1,'Leaving home seat')
+    }
+  },
   stayForMinutes:{
     ready:(step,bindings)=>Number.isFinite(bound(bindings,step.duration))&&bound(bindings,step.duration)>0,
     run({island,actor,step,bindings,memory}) {

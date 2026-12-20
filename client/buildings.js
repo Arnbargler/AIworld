@@ -1,3 +1,4 @@
+import { apartments2Units } from './assets/buildings/apartments2.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
@@ -241,8 +242,17 @@ export function siteInteractions(site) {
   const doors=model?.doors??apartmentDoors
   const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
   const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
-    .map(o=>(type==='apartments1'||type==='apartments2') && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
-      residenceId:apartmentResidenceId(site,o.circuitUnit)}:o)
+    .map(o=>{
+      if((type==='apartments1'||type==='apartments2')&&o.model==='lightSwitch')
+        return {...o,circuit:apartmentCircuit(site,o.circuitUnit),residenceId:apartmentResidenceId(site,o.circuitUnit)}
+      // Private apartment furniture is explicitly unit-scoped. Shared
+      // lobby seats have no unit and cannot become in-home opportunities.
+      if(type==='apartments2'&&o.unit!==undefined) {
+        const unit=apartments2Units.find(u=>u.number===o.unit)
+        if(unit) return {...o,residenceId:apartmentResidenceId(site,unit.index)}
+      }
+      return o
+    })
   const objects=[...attachJobStations(type,installed),...homeBedInteractions(site),
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
