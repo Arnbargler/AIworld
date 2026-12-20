@@ -4,10 +4,10 @@ export const npcInterestRadius = {walking:120,flying:180,buffer:20}
 
 export function npcSnapshotContext(snapshot,world) {
   if(!snapshot.npcs) return null
-  const staff=new Set((world?.npcActive??[]).filter(n=>n.hospitalStaff).map(n=>n.id))
+  const staff=new Set((world?.npcActive??[]).filter(n=>n.shift).map(n=>n.id))
   return {
     summary:{total:snapshot.npcs.length,staff:staff.size,
-      onDuty:snapshot.npcs.filter(n=>staff.has(n.id)&&n.action==='doWork').length},
+      onDuty:snapshot.npcs.filter(n=>staff.has(n.id)&&n.action==='doWork'&&n.work).length},
     demo:snapshot.npcs.find(n=>n.id===world?.npcDemo?.id)
   }
 }

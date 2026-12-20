@@ -199,8 +199,12 @@ export const npcActions = {
     ready:(step,bindings)=>slot(bound(bindings,step.station))&&Number.isFinite(bound(bindings,step.until)),
     run({island,actor,step,bindings,memory}) {
       if(scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'failed'
+      const station=bound(bindings,step.station)
+      // Shared shifts commute first, otherwise the retiring shift would
+      // retain the station while the successor was still waiting at home.
+      if(station.shared) return 'done'
       if(delayed(memory)) return 'running'
-      return island.reserveWork(actor,bound(bindings,step.station))?'done':delay(actor,memory,'Work station occupied')
+      return island.reserveWork(actor,station)?'done':delay(actor,memory,'Work station occupied')
     }
   },
   doWork:{
@@ -210,11 +214,18 @@ export const npcActions = {
       (!step.until||Number.isFinite(bound(bindings,step.until))),
     run(context) {
       const {island,actor,step,bindings,memory}=context,station=bound(bindings,step.station)
-      if(!actor.work) return 'failed'
       const until=bound(bindings,step.until),minute=scheduleClock(island.worldTime()).absolute
+      if(!actor.work) {
+        if(!station.shared) return 'failed'
+        // A shared station might still be occupied by relief or a player.
+        // At deadline just take the normal reverse route home.
+        if(step.until&&minute>=until) return 'done'
+        if(delayed(memory)) return 'running'
+        if(!island.reserveWork(actor,station)) return delay(actor,memory,'Waiting for work station')
+      }
       // A short handover grace period covers a delayed relief commute. Don't
       // keep a sole employee on duty forever if the other shift is unfilled.
-      const expired=step.until&&minute>=until&&!island.waitForHospitalRelief?.(actor,minute,until)
+      const expired=step.until&&minute>=until&&!island.waitForShiftRelief?.(actor,minute,until)
       const face=anchor=>{
         actor.p.yaw=Math.atan2(actor.p.x-anchor[0],actor.p.z-anchor[2])
         actor.p.pitch=0

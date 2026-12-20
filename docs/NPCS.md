@@ -19,8 +19,7 @@ not contribute to capacity. Deterministic assignment uses the current world seed
 and roster, not avatar model keys.
 
 `residentHomes(world)` resolves every owned slot to its foot approach and lying
-pose. The server starts up to 200 ordinary active residents plus assigned reachable
-hospital staff at their own bed feet, except the on-duty night team starts at
+pose. The server starts up to 500 total active residents at their own bed feet, except an on-duty shift team starts at
 work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
 does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
@@ -79,12 +78,12 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 48 within 32 m and roughly the same floor (5 m vertical range). It disposes
 meshes as the player moves away. `roamingCharacter` animates each active actor
 using the common humanoid rig and interpolated server snapshots. The active
-group contains up to 200 ordinary residents plus reachable hospital shift staff.
+group contains up to 500 total reachable housed residents, including all workplace shift teams.
 The independent **NPC proximity streaming** Perf checkbox filters live actor
 snapshots per connected player on the server. The entry radius is 120 m on foot
 or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
 `streamedCharacters` creates and disposes client rigs with that membership.
-The full roster, global active and staffing counts, navigation debug actor and
+The full roster, global active and shift-worker counts, navigation debug actor and
 remote reserved job slots remain available. Actor routines, beds, job ownership,
 and all other shared state continue unchanged regardless of distance.
 

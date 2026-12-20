@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 200 ordinary residents plus reachable assigned hospital shift staff execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
+- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 500 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -25,6 +25,55 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Common 500-resident cap and reusable workplace shifts (v59)
+
+The user requested removal of the hospital cap exemption. The route planner
+now caps the entire human actor list at 500, including both teams at every
+hospital, students and patients. A real assigned bed and validated route
+are still required. Shift positions compete for residents alongside all
+employment roles; student/patient assignments follow regular employment.
+Activation uses the existing distinct-home preference for all workers, no
+hospital-specific priority. The same commute-distance policy applies to
+all jobs (within a village, allow valid longer commutes; outside villages,
+retain the 160 m gate). No extra population is generated for shifts.
+
+[workplace-shifts.js](../workplace-shifts.js) now declares all workplace roles.
+Use `shiftedRole` with ordered, named shifts, seeded time ranges, physical
+station indices per shift, and optional bounded handover minutes. Employment
+slots are distinct from physical station indices; a successor may reuse a
+station without adding geometry and commutes prior to claiming it at the
+validated approach. The generic shift runner handles recurring civil work/
+sleep windows, initial on-duty placement, and relief links (no bitwise slot
+pair or hospital-specific scheduler). Hospital roles retain their existing
+separate physical carts and day/night staffing. Police and prison defaults
+remain as before, but a regression configures two teams in both workplaces
+using the seven existing work stations, and walks/sleeps/works both teams
+through a complete world-day cycle with no double booking or significant
+handover gap. See [shift authoring](BEHAVIOURS.md#reusable-workplace-shifts-and-multi-stop-rounds).
+The N overlay now reports generic shift-worker totals. Crowd avoidance,
+live timetable editing and job-specific tasks remain future work.
+
+The Meadow stress fixture uses 4 m grid, no lakes, four large villages,
+50 urban small houses, 20 urban apartments, eight restaurants, one
+hospital per village, four police stations, 180 rural small houses,
+16 rural apartments and population 650. All 650 housed; exactly 500
+active including 32 shift workers, 150 dormant. All 201 Node tests passed.
+A separate development-host synthetic timing sample generated the map in
+20.8 s and advanced 21,600 ticks across 90 seconds from dusk and 90 from
+early morning (~07:10 to 07:35). Mean 0.116 ms, p95 0.251 ms, max 53.6 ms
+per tick; mean snapshot + projection + streamed JSON serialization
+0.468 ms (includes off-toggle projection but not full-list serialization).
+At one village center, 25–28 of 500 residents streamed, estimating
+340 KiB/s at 30 Hz vs 4,622 KiB/s with streaming disabled. This is not a
+worst-case commute/crowd, full-day 500-actor benchmark, or live network/GPU
+test. Actual performance on Colossus/Thinker is outstanding. Keep all
+three existing NPC performance switches on for the 500-resident test.
+
+The user's v58 on-device screenshots showed 208 active, 51 streamed, 33
+posed, 266 draws and 411 uncapped render FPS with all three NPC optimizations
+enabled; initial unoptimized capture showed 9,236 draws and 16 FPS. Different
+world times and FPS-cap settings preclude a fully controlled comparison.
 
 ## Per-player NPC proximity streaming (v58)
 

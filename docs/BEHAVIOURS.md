@@ -52,8 +52,7 @@ allowed to finish. The game's day counter changes at dawn, so
 `scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
 This makes absolute minutes increase monotonically across both midnight and dawn.
 
-Only the active actors (up to 200 ordinary residents, plus reachable
-hospital shift staff) execute their timetables. The other residents have the same schedule data but are
+Only the active actors (up to 500 total reachable housed residents, including all shift workers) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
@@ -70,7 +69,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `walkRoute` | `route` binding, `direction:1` or `-1` | Walk a validated waypoint path forwards/backwards, using annotated door edges and collision |
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
 | `sit` | `seat` binding, optional `until` deadline | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full until the optional deadline |
-| `claimWork` | `station`, `until` bindings | Reserve a job slot before commuting; retry while occupied until shift ends |
+| `claimWork` | `station`, `until` bindings | Reserve a dedicated job station before commuting; defer claim to arrival for shared shift stations |
 | `doWork` | `station`, optional `until` | Adopt the station pose or repeat its door-aware rounds, release at end |
 | `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
@@ -196,8 +195,7 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-Up to 200 ordinary selected residents have active actors, plus both hospital
-shift teams where assigned residents have validated routes.
+Up to 500 total selected residents have active actors. Every role and shift counts toward this same limit.
 Other housed residents occupy their beds as dormant static sleepers (the client
 renders them nearby); residents without an assigned bed remain roster records.
 Expanding toward a fully active town requires additional opportunity providers,
@@ -245,13 +243,16 @@ preservation and forward/reverse movement on simplified routes.
 
 `workShift` composes `claimWork → walkRoute → doWork → walkRoute (reverse)`.
 The provider binds the exact station for the resident's assigned job role and
-zero-based job slot (not just the building entrance). See [interaction authoring](INTERACTIONS.md#job-stations)
+zero-based physical station index (not just the building entrance). See [interaction authoring](INTERACTIONS.md#job-stations)
 for station metadata. `workplaceStation` in navigation.js resolves a collision-
 checked entry, work pose, and optional round trip using links between real door
 approaches and authored hospital stair flights. Work stops at the clock deadline
 (or completes the current round and returns to its base first). The actor then
 releases the station and walks home. If occupied, it retries the claim at home
-once per second; it does not commute to the entrance and queue there.
+once per second for a dedicated station; shared shift stations defer the
+claim to the work step at the validated approach so relief can arrive while
+the incumbent works. A waiting shared-station employee returns home normally
+when the shift expires.
 
 The player uses the same `doWork` action and reservation; omitting the deadline
 lets a player role-play until cancelling. A work state includes target, slot, role
@@ -260,19 +261,59 @@ Keep actual medical treatment, payroll, general crowd navigation and general
 full-population activation out of this slice.
 
 
-### Essential-services shifts and multi-stop rounds
+### Reusable workplace shifts and multi-stop rounds
 
-Hospital job definitions carry `shiftTeams:2`. Even job slot indices use the
-day shift, odd indices the night shift; the generated job assignment carries
-`shift`. Both teams get distinct work stations, and are exempt from the ordinary
-active cap. Hospital staff start their shift with a real commute, except the
-initial on-duty team seeded at its stations at world initialization. Work and
-sleep use `recurringWindow` on absolute civil minutes: `end` can exceed 1440
-for an overnight window, and the occurrence ID is the civil departure day.
-Departure/finish windows overlap. When a valid counterpart is late, the current
-shift can run up to 120 game minutes beyond its deadline, checked by
-`waitForHospitalRelief`. This does not fabricate a replacement if staffing is
-insufficient.
+All role definitions live in [workplace-shifts.js](../workplace-shifts.js).
+A simple `{role:'Officer',capacity:2}` keeps the usual seeded daytime schedule
+(two distinct physical stations; bartenders retain their later schedule).
+For explicit shifts use `shiftedRole(role, shifts, {handoverMinutes})`.
+For example, to configure both teams at the existing police officer desks,
+replace the Officer definition in `workplaceRoles.policeStation` with:
+
+```js
+shiftedRole('Officer', [
+  {...dayShift, stations:[0,1]},
+  {...nightShift, stations:[0,1]}
+], {handoverMinutes:120})
+```
+
+This creates four employment slots for two physical desks, **not** four new
+residents or desks. Both teams count toward the same population and 500-active
+limits. Likewise the four existing prison guard positions can be assigned
+two shifts with `stations:[0,1,2,3]` for each team. Default police and prison
+roles remain single-shift until these definitions are changed.
+
+Each ordered shift has a unique `id`, inclusive integer range pairs
+`wake`, `depart`, `end`, `bed` in civil minutes, and `stations` (zero-based
+authored physical station indices for the corresponding posts). Times may
+extend beyond midnight, or wake before midnight of the departure day.
+Ranges must be ordered with work entirely between waking and bedtime and
+sleep before the following wake. The scheduler uses salted per-resident
+draws and `recurringWindow` for work and sleep, including midnight and dawn.
+Any number of shifts and different station counts are supported; put the
+shift definitions in chronological relief order. `handoverMinutes` defaults
+to zero; enable it for consecutive overlapping teams. The same position
+within the next shift's stations array is that post's successor (a missing
+position has no relief link).
+
+The generated job definition has `capacity` equal to the total employment
+slots, plus its `shifts` and `positions`. A resident's assignment has unique
+`id` + `slot`, and for explicit shifts also `station`, `shift`, and any
+`sharedStation`, `reliefSlot`, `handoverMinutes` fields. Dedicated station
+claims occur before departure; shared desks are claimed only on arrival,
+so a successor can commute while the outgoing worker still owns the desk.
+At the scheduled end `waitForShiftRelief` permits bounded overtime until
+the active successor is working at a distinct station, or arrives at the
+shared station. The outgoing worker releases the shared slot; the incoming
+worker retries at the validated approach. A missing/unreachable/inactive
+successor does not extend duty. A player occupying a station does not
+automatically leave for a shift change. This is not a crowd-avoidance system.
+
+Hospital definitions retain separate day/night physical carts and counters
+(one doctor, two nurses and one receptionist per shift) and 120-minute
+handover grace. At world generation an on-duty shift worker initializes at
+an available station regardless of building type; all later commutes are
+walked. No special staffing priority or cap exemption applies.
 
 The station provider can supply `rounds`, a sequence of legs, each with a
 collision-validated `route`, facing `anchor` and (between stops) a validated

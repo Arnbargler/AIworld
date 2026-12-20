@@ -4,18 +4,9 @@ import { residentRoster } from './npc-roster.js'
 import { apartmentUnits } from './client/assets/buildings/apartments.js'
 import { siteInteractions } from './client/buildings.js'
 
-const work = {
-  burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1}],
-  furnitureStore:[{role:'Salesman',capacity:1}],
-  pub:[{role:'Bartender',capacity:2}],
-  prison:[{role:'Guard',capacity:4}],
-  school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
-  policeStation:[{role:'Receptionist',capacity:1},{role:'Officer',capacity:2}],
-  hospital:[{role:'Doctor',capacity:2,shiftTeams:2},{role:'Nurse',capacity:4,shiftTeams:2},
-    {role:'Receptionist',capacity:2,shiftTeams:2},{role:'Patient',capacity:6}]
-}
+import { workplaceRoles } from './workplace-shifts.js'
 
-export function populationFor(world,roster=residentRoster(world.seed,world.config.population)) {
+export function populationFor(world,roster=residentRoster(world.seed,world.config.population),work=workplaceRoles) {
   const residences = [], jobs = [], sites = new Map()
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,2],
@@ -102,15 +93,17 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
           distance = d
         }
       }
-      if (closest) closest.job = {id:job.id,slot,...(job.shiftTeams?{shift:slot%2===0?'day':'night'}:{})}
+      if (closest) closest.job = {id:job.id,slot,...job.positions?.[slot]}
     }
   }
   const activity = job=>job.role==='Student' || job.role==='Patient'
-  // Fill essential day/night hospital posts before other ordinary jobs.
-  assign(jobs.filter(job=>job.shiftTeams))
-  assign(jobs.filter(job=>!job.shiftTeams&&!activity(job)))
+  // All employment roles compete equally; an extra shift is another job slot.
+  assign(jobs.filter(job=>!activity(job)))
   assign(jobs.filter(activity))
-  const roles=new Map(jobs.map(job=>[job.id,job.role]))
-  for(const npc of people) npc.schedule=residentSchedule(world.seed,npc.id,roles.get(npc.job?.id),npc.job?.shift)
+  const roles=new Map(jobs.map(job=>[job.id,job]))
+  for(const npc of people) {
+    const job=roles.get(npc.job?.id)
+    npc.schedule=residentSchedule(world.seed,npc.id,job?.role,job?.shifts?.find(s=>s.id===npc.job.shift))
+  }
   return {residences,jobs,npcs}
 }

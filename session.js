@@ -23,8 +23,9 @@ export class Island {
   clockElapsed = 0
   clockStarted = null
 
-  constructor(now=()=>performance.now()) {
+  constructor(now=()=>performance.now(),workplaceRoles) {
     this.now = now
+    this.workplaceRoles = workplaceRoles
   }
 
   worldTime() {
@@ -35,7 +36,7 @@ export class Island {
   get host() { return this.members.keys().next().value }
 
   build(seed,config) {
-    const world = generate(seed,config)
+    const world = generate(seed,config,this.workplaceRoles)
     this.clockElapsed = 0
     this.clockStarted = this.members.size ? this.now() : null
     this.openDoors.clear()
@@ -46,7 +47,7 @@ export class Island {
     // Preserve the existing debug overlay on the first route; the rest of
     // the active actors share the same generic controller and snapshots.
     world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
-      destinationAddress:plan.destinationAddress,role:plan.role,...(plan.hospitalStaff?{hospitalStaff:true,shift:plan.shift}:{})}))
+      destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
     if(plans.length) world.npcDemo=plans[0]
     for(const plan of plans) {
       const record=world.population.npcs.find(n=>n.id===plan.id)
@@ -54,7 +55,7 @@ export class Island {
       const yaw=Math.atan2(start.x-next.x,start.z-next.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
       this.npcActors.set(record.id,actor)
-      if(plan.hospitalStaff) beginOnDuty(this,actor,daySeconds)
+      if(plan.shift) beginOnDuty(this,actor,daySeconds)
     }
     world.spawnNpcs=world.spawnNpcs.filter(n=>!this.npcActors.has(n.npcId))
     this.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
@@ -188,12 +189,17 @@ export class Island {
     return true
   }
 
-  waitForHospitalRelief(actor,minute,until) {
+  waitForShiftRelief(actor,minute,until) {
     const job=actor.record?.job
-    if(!job?.shift||minute>=until+120) return false
+    if(job?.reliefSlot===undefined||minute>=until+job.handoverMinutes) return false
     const relief=[...this.npcActors.values()].find(other=>other.record.job?.id===job.id&&
-      other.record.job.slot===(job.slot^1))
-    return !!relief&&!(relief.action==='doWork'&&relief.work&&relief.actionState.phase)
+      other.record.job.slot===job.reliefSlot)
+    if(!relief?.opportunities.some(option=>option.activity==='workShift')) return false
+    if(relief.action!=='doWork') return true
+    // At a shared station the successor cannot reserve until the incumbent
+    // releases. Arrival at its work step is enough to authorize handover.
+    if(job.sharedStation&&relief.record.job.station===job.station) return false
+    return !(relief.work&&relief.actionState.phase)
   }
 
   releaseWork(member) {

@@ -79,7 +79,8 @@ test('every job capacity has a unique clickable station and a collision-tested o
       island.npcActors.delete(a.id)
     }
     for(const job of island.world.population.jobs.filter(j=>j.building===site.type+':'+site.id)) {
-      for(let i=0;i<job.capacity;i++) assert.ok(stationKeys.delete(job.role+':'+i),job.role+' '+i)
+      const indices=new Set(job.positions?.map(p=>p.station)??Array.from({length:job.capacity},(_,i)=>i))
+      for(const i of indices) assert.ok(stationKeys.delete(job.role+':'+i),job.role+' '+i)
     }
     assert.equal(stationKeys.size,0)
   }
@@ -142,14 +143,14 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
   assert.ok(!island.seatOccupied(patient.object.id,patient.slot.id))
 })
 
-test('hospital shift teams cover midnight, dawn and evening relief while ordinary actors remain capped',()=>{
+test('hospital shift teams cover midnight, dawn and evening relief inside the common cap',()=>{
   let now=0
   const island=new Island(()=>now)
   island.build('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,population:24})
   island.join()
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   assert.equal(staff.length,8)
-  assert.equal(island.npcActors.size-staff.length,island.world.population.npcs.filter(n=>n.home).length-staff.length)
+  assert.equal(island.npcActors.size,island.world.population.npcs.filter(n=>n.home).length)
   const day=staff.filter(a=>a.record.job.shift==='day'),night=staff.filter(a=>a.record.job.shift==='night')
   assert.equal(day.length,4);assert.equal(night.length,4)
   const working=a=>a.action==='doWork'&&a.work
@@ -181,18 +182,18 @@ test('hospital shift teams cover midnight, dawn and evening relief while ordinar
 })
 
 
-test('busy island reaches 200 ordinary actors plus both teams at four hospitals',()=>{
+test('busy island reaches exactly 500 total including all four hospitals',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,lakes:0,largeVillages:4,smallHouses:50,
-    smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,population:310})
+    smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:180,smallApartmentsRural:16,population:650})
   const actors=[...island.npcActors.values()]
   const staff=actors.filter(a=>a.record.job?.shift)
   assert.equal(island.world.hospitals.length,4)
   assert.equal(staff.length,32)
   assert.equal(staff.filter(a=>a.record.job.shift==='day').length,16)
   assert.equal(staff.filter(a=>a.record.job.shift==='night').length,16)
-  assert.equal(actors.length-staff.length,activeResidentLimit)
-  assert.equal(activeResidentLimit,200)
+  assert.equal(actors.length,activeResidentLimit)
+  assert.equal(activeResidentLimit,500)
   const sleepers=island.world.spawnNpcs.filter(n=>n.lying)
   const records=island.world.population.npcs.filter(n=>n.home)
   assert.equal(actors.length+sleepers.length,records.length)
@@ -204,7 +205,7 @@ test('busy island reaches 200 ordinary actors plus both teams at four hospitals'
   island.join()
   for(let i=0;i<120;i++) island.advance()
   const snapshot=JSON.parse(JSON.stringify(island.snapshot()))
-  assert.equal(snapshot.npcs.length,232)
-  assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,232)
+  assert.equal(snapshot.npcs.length,500)
+  assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,500)
   assert.ok(actors.every(a=>[a.p.x,a.p.y,a.p.z].every(Number.isFinite)))
 })

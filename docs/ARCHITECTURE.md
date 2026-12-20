@@ -73,8 +73,13 @@ runs validated actions through the common session/interaction executor. Data-onl
 activities combine actions, and seeded resident preferences weight eligible
 activity opportunities. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
-interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 200 ordinary residents plus reachable hospital shift staff,
+interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 500 total reachable housed residents, including every shift worker,
 with individual deterministic world-clock work/leisure/sleep schedules.
+`workplace-shifts.js` defines ordered role shifts and their civil-minute
+ranges, physical station indices and optional relief links. Employment slots
+are distinct from physical stations, so shifts can share existing desks.
+All roles use the same assignment/activation cap and route rules; no
+hospital-specific activation or shift scheduling path remains.
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. General city-wide routing and
 full-population activation remain future work.

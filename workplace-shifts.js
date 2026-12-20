@@ -1,0 +1,58 @@
+// Civil-minute ranges, sampled independently per resident using the world seed.
+// Times may extend beyond midnight; shifts can be defined for any role.
+export const dayShift={id:'day',wake:[180,205],depart:[230,250],end:[1110,1120],bed:[1215,1240]}
+export const nightShift={id:'night',wake:[870,900],depart:[970,990],end:[1830,1840],bed:[1920,1940]}
+
+// Each shift lists physical station indices in corresponding relief-post order.
+// Employment slots are unique even when successive shifts share the same desk.
+// The ordered shift list identifies the following team for optional handovers.
+export function shiftedRole(role,shifts,{handoverMinutes=0}={}) {
+  if(!Array.isArray(shifts)||!shifts.length||new Set(shifts.map(s=>s.id)).size!==shifts.length||
+    !Number.isFinite(handoverMinutes)||handoverMinutes<0) throw new RangeError('Invalid shifts for '+role)
+  for(const s of shifts) {
+    const ranges=['wake','depart','end','bed'].map(k=>s[k])
+    if(typeof s.id!=='string'||!s.id||ranges.some(r=>!Array.isArray(r)||r.length!==2||
+      !r.every(Number.isInteger)||r[0]>r[1])||
+      s.wake[1]>=s.depart[0]||s.depart[1]>=s.end[0]||
+      s.end[1]>=s.bed[0]||s.bed[1]>=s.wake[0]+1440||
+      !Array.isArray(s.stations)||!s.stations.length||s.stations.some(n=>!Number.isInteger(n)||n<0)||
+      new Set(s.stations).size!==s.stations.length) throw new RangeError('Invalid shift '+s.id+' for '+role)
+  }
+  const positions=[],posts=[]
+  // Round-robin slot order fills a first post on each shift before the next
+  // post, preserving the old day/night interleaving without index arithmetic.
+  for(let post=0;post<Math.max(...shifts.map(s=>s.stations.length));post++) {
+    for(const [team,s] of shifts.entries()) {
+      if(s.stations[post]===undefined) continue
+      positions.push({station:s.stations[post],shift:s.id})
+      posts.push({team,post})
+    }
+  }
+  for(const [i,position] of positions.entries()) {
+    const {team,post}=posts[i]
+    if(positions.some((other,j)=>j!==i&&other.station===position.station)) position.sharedStation=true
+    if(handoverMinutes&&shifts.length>1) {
+      const successor=posts.findIndex(p=>p.team===(team+1)%shifts.length&&p.post===post)
+      if(successor>=0) Object.assign(position,{reliefSlot:successor,handoverMinutes})
+    }
+  }
+  return {role,capacity:positions.length,shifts,positions}
+}
+
+// Hospital uses existing separate carts/desks, allowing overlapping rounds.
+// Other roles can use identical station arrays for successive shifts.
+const hospitalRole=(role,stations)=>shiftedRole(role,[
+  {...dayShift,stations:stations.map(index=>index*2)},
+  {...nightShift,stations:stations.map(index=>index*2+1)}
+],{handoverMinutes:120})
+
+export const workplaceRoles = {
+  burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1}],
+  furnitureStore:[{role:'Salesman',capacity:1}],
+  pub:[{role:'Bartender',capacity:2}],
+  prison:[{role:'Guard',capacity:4}],
+  school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
+  policeStation:[{role:'Receptionist',capacity:1},{role:'Officer',capacity:2}],
+  hospital:[hospitalRole('Doctor',[0]),hospitalRole('Nurse',[0,1]),
+    hospitalRole('Receptionist',[0]),{role:'Patient',capacity:6}]
+}

@@ -11,7 +11,7 @@ import { settings } from './client/settings.js'
 import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
 import { edge, grid, ground } from './client/ground.js'
 
-export function generate(seed,options) {
+export function generate(seed,options,workplaceRoles) {
   const config = settings(options)
   const random = randomStream(seed)
   const {heights,b,c} = relief(config,random)
@@ -108,10 +108,10 @@ export function generate(seed,options) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:58, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
+  const world = {version:59, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   assignAddresses(world)
-  world.population = populationFor(world)
+  world.population = populationFor(world,undefined,workplaceRoles)
   world.spawnNpcs = homeSpawns(world)
   return world
 }

@@ -467,36 +467,31 @@ export function workplaceStation(site,role,index) {
   }
   cache.set(key,null)
 }
-export const activeResidentLimit=200
+export const activeResidentLimit=500
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],used=new Set(),homes=new Set()
-  let generalCount=0
-  const add=(plan,resident,staff=false)=>{if(plan){
+  const add=(plan,resident)=>{if(plan&&plans.length<activeResidentLimit){
     plans.push(plan);used.add(plan.id);homes.add(resident.home.id)
-    if(!staff) generalCount++
   }}
   const jobs=new Map(world.population.jobs.map(job=>[job.id,job]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
   const assignment=resident=>jobs.get(resident.record.job?.id)
-  function commute(resident,exit,staff=false) {
+  function commute(resident,exit) {
     const job=assignment(resident),work=job&&sites.get(job.building)
-    if(!work||(!staff&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)>=160)) return
-    const station=workplaceStation(work,job.role,resident.record.job.slot),entry=station?.entry
+    if(!work) return
     const same=resident.site.village!==undefined&&resident.site.village===work.village
+    // One reachability policy for every workplace, including large villages.
+    if(!same&&Math.hypot(work.x-resident.site.x,work.z-resident.site.z)>=160) return
+    const employment=resident.record.job
+    const base=workplaceStation(work,job.role,employment.station??employment.slot),entry=base?.entry
+    const station=base&&employment.sharedStation?{...base,shared:true}:base
     const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
     if(outside) return planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',
-      {role:job.role,station,...(staff?{hospitalStaff:true,shift:resident.record.job.shift}:{})})
+      {role:job.role,station,...(employment.shift?{shift:employment.shift}:{})})
   }
   const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
   if(demo) add(demo,residents.find(r=>r.record.id===demo.id))
-  // Both hospital teams are active, including during their off-duty time.
-  // Staff are exempt from the ordinary active-resident cap
-  // and household selection preference, but must still have a real home and a validated commute.
-  for(const resident of residents.filter(r=>assignment(r)?.shiftTeams)) {
-    const exit=homeExit(resident)
-    if(exit) add(commute(resident,exit,true),resident,true)
-  }
-  const candidates=residents.filter(r=>!used.has(r.record.id)&&!assignment(r)?.shiftTeams).sort((a,b)=>
+  const candidates=residents.filter(r=>!used.has(r.record.id)).sort((a,b)=>
     Number(!!b.record.job)-Number(!!a.record.job))
   function ordinaryPlan(resident) {
     const exit=homeExit(resident)
@@ -525,7 +520,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
   const attempted=new Set()
   for(const employed of [true,false]) for(const distinct of [true,false]) {
     for(const resident of candidates) {
-      if(generalCount>=activeResidentLimit) break
+      if(plans.length>=activeResidentLimit) break
       if(!!resident.record.job!==employed||attempted.has(resident.record.id)||
         (distinct&&homes.has(resident.home.id))) continue
       attempted.add(resident.record.id)

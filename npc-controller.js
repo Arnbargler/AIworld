@@ -48,7 +48,7 @@ export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,ac
   const schedule=actor.record.schedule,{day,local,base}=scheduleClock(seconds)
   const due=[],future=[]
   if(schedule.shift) {
-    // Hospital staff use repeating civil windows rather than the ordinary
+    // Assigned shifts use repeating civil windows rather than the ordinary
     // dawn-based daytime timetable. A night shift crosses midnight and dawn.
     const {absolute}=scheduleClock(seconds)
     const work=recurringWindow(schedule.work,absolute)
@@ -124,14 +124,20 @@ function finish(actor,success) {
   actor.remaining=undefined
 }
 
-// Only at world generation: seed currently on-duty hospital shift workers at
+// Only at world generation: seed currently on-duty shift workers at
 // their actual station, with the normal controller already at its work step.
 export function beginOnDuty(island,actor,seconds) {
   const schedule=actor.record.schedule
   if(!schedule?.shift||!recurringWindow(schedule.work,scheduleClock(seconds).absolute).active) return false
   const selected=chooseScheduledActivity(actor,seconds)
   const station=selected?.bindings.station
-  if(selected?.option.activity!=='workShift'||!station||!island.reserveWork(actor,station)) return false
+  if(selected?.option.activity!=='workShift'||!station) return false
+  if(!island.reserveWork(actor,station)) {
+    // An overlapping shift can already own this station; allow this worker
+    // to commute normally when the simulation starts.
+    delete actor.scheduledDays.workShift
+    return false
+  }
   const p=station.entry.at(-1)
   Object.assign(actor.p,{x:p.x,y:p.y,z:p.z,supportY:p.y,
     yaw:Math.atan2(p.x-station.anchor[0],p.z-station.anchor[2])})

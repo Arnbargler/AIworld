@@ -14,7 +14,7 @@ const fixture=()=>({
   npcs:[npc('near',15),npc('edge',120),npc('flight',175),npc('far',510,0,{action:'doWork',work:{target:'cart',slot:'doctor'}})],
   offLights:['house1'],openDoors:['door1'],vehicles:[],worldTime:3200
 })
-const world={npcActive:[{id:'far',hospitalStaff:true}],npcDemo:{id:'far'}}
+const world={npcActive:[{id:'far',shift:'night'}],npcDemo:{id:'far'}}
 const ids=s=>s.npcs.map(n=>n.id)
 
 test('independent horizontal interest, global counts/debug and reserved remote work',()=>{

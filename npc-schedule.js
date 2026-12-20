@@ -12,16 +12,11 @@ export function residentSchedule(seed,id,role,shift) {
   const work=role?role==='Bartender'?
     {depart:pick('workDepart',810,870),end:pick('workEnd',1245,1290)}:
     {depart:pick('workDepart',465,540),end:pick('workEnd',945,1050)}:null
-  // Civil-minute windows can extend past midnight. Hospital teams leave early
-  // for a real commute and have overlapping end/start windows for handover.
-  if(shift==='day'||shift==='night') {
-    const day=shift==='day'
-    return {shift,wake:day?pick('wake',180,205):pick('wake',870,900),
-      bed:day?pick('bed',1215,1240):1440+pick('bed',480,500),
-      work:{depart:day?pick('workDepart',230,250):pick('workDepart',970,990),
-        end:day?pick('workEnd',1110,1120):1440+pick('workEnd',390,400)},
-      walk:{depart:walk,end:walk+pick('walkDuration',45,90)},pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
-  }
+  // Explicit shifts use generic civil-minute ranges, including overnight.
+  if(shift) return {shift:shift.id,wake:pick('wake',...shift.wake),
+    bed:pick('bed',...shift.bed),
+    work:{depart:pick('workDepart',...shift.depart),end:pick('workEnd',...shift.end)},
+    walk:{depart:walk,end:walk+pick('walkDuration',45,90)},pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
   return {wake,bed,work,walk:{depart:walk,end:walk+pick('walkDuration',45,90)},
     pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
 }

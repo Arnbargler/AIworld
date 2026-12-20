@@ -80,7 +80,7 @@ workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Unemployed leisure trips have their own
 daytime walk and evening pub windows.
 
-Up to 200 ordinary residents, plus assigned and reachable hospital staff, execute
+Up to 500 total residents with validated routes, regardless of occupation, execute
 the timetable using
 the authoritative shared clock. They wait at home until an outing is due, walk
 to a reachable assigned workplace or leisure destination and return after the
@@ -90,17 +90,20 @@ and turn the lights back on. Late arrivals still finish at the scheduled time,
 and a full pub is abandoned at the end of the visit window. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
-Workers reserve distinct furniture interaction slots before commuting. Receptionists,
+Workers reserve furniture interaction slots before commuting, or on arrival when successive shifts share a station. Receptionists,
 bartenders, counter workers, cooks, furniture salesmen, teachers and guards stand at their stations; officers
 and students sit at their desks, patients lie in their assigned hospital beds.
 Doctors and nurses make rounds of all six upper wards and the three ground-floor
 examination rooms, climbing stairs and opening doors as needed. Each hospital
 has a day and night team (one Doctor, two Nurses, one Receptionist each).
 Their scheduled departures and finishes overlap to allow a real commute and
-handover. Hospital jobs are filled first; teams are exempt from the ordinary
-200-actor cap. At initial dusk generation the night team starts
-at its designated work stations; all subsequent commutes are walked. Round-the-clock
-staffing requires enough housed residents with valid routes. Other housed residents
+handover. Shift schedules and station assignments are defined in
+`workplace-shifts.js` for any workplace role; all employees count toward the
+same 500-person cap and employment roles compete equally for residents.
+At initial dusk generation an on-duty shift team starts at available designated
+work stations; subsequent commutes are walked. Round-the-clock staffing
+requires enough housed and active residents with valid routes. Police and prison
+roles retain their existing single-shift defaults until configured otherwise. Other housed residents
 have timetables but remain dormant sleepers for now. Within each job-priority
 group, distinct residences (including individual apartment units) are preferred;
 housemates can also be active. Scheduled bedtime switches leave lights on if
@@ -108,7 +111,7 @@ another active housemate is awake.
 
 Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
 home/destination addresses, current timetable, next scheduled action or deadline,
-waypoints and other streamed NPC states (global active and hospital counts remain available). **M** shows the route overhead, even if the debug resident is outside your stream radius. Addresses are repeatable instance labels,
+waypoints and other streamed NPC states (global active and shift-worker counts remain available). **M** shows the route overhead, even if the debug resident is outside your stream radius. Addresses are repeatable instance labels,
 e.g. `Village 1 · Apartments 1 #1 · Unit 502`, not street names.
 
 The server owns movement and interactions, using 0.35 m local A* grids,

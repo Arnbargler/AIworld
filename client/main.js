@@ -275,12 +275,12 @@ function frame() {
   nav.hidden=!dev.options.nav
   if(dev.options.nav) {
     const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
-    const time=minutes=>String(Math.floor((minutes%1440)/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+    const time=minutes=>{const civil=(minutes%1440+1440)%1440;return String(Math.floor(civil/60)).padStart(2,'0')+':'+String(civil%60).padStart(2,'0')}
     const timing=n=>n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
       n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
     const timetable=currentWorld.population?.npcs.find(r=>r.id===demo?.id)?.schedule
     const outing=timetable&&(demo.activity==='visitPub'?timetable.pub:demo.activity==='workShift'?timetable.work:timetable.walk)
-    const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.hospitalStaff).map(n=>n.id))
+    const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.shift).map(n=>n.id))
     const staff=activeNpcStates.filter(n=>staffIds.has(n.id))
     const others=activeNpcStates.filter(n=>n.id!==demo?.id)
     const describe=n=>{
@@ -298,7 +298,7 @@ function frame() {
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
       'Active residents: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
       'Streamed residents: '+activeNpcStates.length,
-      (npcSummary?.staff??staff.length)?'Hospital staff: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork').length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
+      (npcSummary?.staff??staff.length)?'Shift workers: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork'&&n.work).length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
       ...others.slice(0,13).map(describe),
       others.length>13?'+ '+(others.length-13)+' other streamed residents':'',
       'Cyan route · white next point · M map · N hide'
