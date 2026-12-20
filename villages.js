@@ -287,9 +287,105 @@ function orientLayout(plan,angle) {
   return {angle,hx,hz,local}
 }
 
+// Rasterize conservative row intervals from the actual cell, pavement and
+// lot envelopes. A large unoccupied corner is not part of the city pad.
+// Use per-polygon AABBs (not the whole-city AABB) so dry-ground and grading
+// reserves remain safely outside every rotated footprint.
+function cityMask(plan,orientation,step,margin) {
+  const {hx,hz}=orientation
+  const rows=Array.from({length:2*(hz+margin)/step+1},()=>[])
+  const firstZ=-hz-margin
+  const polys=[...plan.polygons.map(poly=>poly.map(([x,z])=>({x,z}))),
+    ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb))]
+  for(const poly of polys) {
+    const points=poly.map(p=>orientation.local(p.x,p.z))
+    const l=Math.floor((Math.min(...points.map(p=>p.x))-margin)/step)*step
+    const r=Math.ceil((Math.max(...points.map(p=>p.x))+margin)/step)*step
+    const a=Math.max(0,Math.floor((Math.min(...points.map(p=>p.z))-margin-firstZ)/step))
+    const b=Math.min(rows.length-1,Math.ceil((Math.max(...points.map(p=>p.z))+margin-firstZ)/step))
+    for(let j=a;j<=b;j++)rows[j].push([l,r])
+  }
+  for(let j=0;j<rows.length;j++) {
+    const merged=[]
+    for(const [l,r] of rows[j].sort((a,b)=>a[0]-b[0])) {
+      if(merged.length&&l<=merged.at(-1)+step)merged[merged.length-1]=Math.max(r,merged.at(-1))
+      else merged.push(l,r)
+    }
+    rows[j]=merged
+  }
+  return {step,firstZ,rows}
+}
+
+function maskHitsRect(mask,x,z,l,r,b,t) {
+  const {rows,step,firstZ}=mask
+  const lo=Math.max(0,Math.ceil((b-z-firstZ)/step)),hi=Math.min(rows.length-1,Math.floor((t-z-firstZ)/step))
+  for(let j=lo;j<=hi;j++)for(let i=0;i<rows[j].length;i+=2)
+    if(x+rows[j][i]<=r&&x+rows[j][i+1]>=l)return true
+  return false
+}
+function masksOverlap(a,x,z,b,u,v) {
+  const {step,firstZ,rows}=a
+  for(let j=0;j<rows.length;j++) {
+    const other=b.rows[(z+firstZ+j*step-v-b.firstZ)/step]
+    if(!other)continue
+    for(let i=0;i<rows[j].length;i+=2)for(let k=0;k<other.length;k+=2)
+      if(x+rows[j][i]<=u+other[k+1]&&x+rows[j][i+1]>=u+other[k])return true
+  }
+  return false
+}
+function findOrganicPad(heights,levels,result,plan,random,pads) {
+  const {stride,spacing}=grid(heights),margin=12
+  const index=(x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
+  const candidates=[]
+  const previous=new Map(pads.filter(p=>p.village!==undefined).map(p=>[p.village,p]))
+  for(const angle of plan.angles) {
+    const orientation=orientLayout(plan,angle),{hx,hz}=orientation
+    const mask=cityMask(plan,orientation,spacing,margin),{rows,firstZ}=mask
+    // Score a coarse sample of only the reserved area before inspecting
+    // every grid vertex. At least 12 m of dry land surrounds its cores.
+    const samples=[]
+    for(let j=0;j<rows.length;j+=20/spacing)for(let i=0;i<rows[j].length;i+=2) {
+      const l=rows[j][i],r=rows[j][i+1]
+      for(let px=l;px<=r;px+=20)samples.push([px,firstZ+j*spacing])
+      samples.push([r,firstZ+j*spacing])
+    }
+    const w=hx+margin,d=hz+margin
+    for(let x=-400;x<=400;x+=20)for(let z=-400;z<=400;z+=20) {
+      if(Math.abs(x)+w>edge||Math.abs(z)+d>edge)continue
+      if(maskHitsRect(mask,x,z,-48,48,32-48,32+48))continue
+      if(result.prisons.some(p=>maskHitsRect(mask,x,z,p.x-32,p.x+32,p.z-32,p.z+32)))continue
+      if(result.villages.some(v=>{
+        if(Math.abs(x-v.x)>=w+v.hx+margin||Math.abs(z-v.z)>=d+v.hz+margin)return false
+        const other=previous.get(v.id)
+        return other?.fitMask?masksOverlap(mask,x,z,other.fitMask,v.x,v.z):
+          maskHitsRect(mask,x,z,v.x-v.hx-margin,v.x+v.hx+margin,v.z-v.hz-margin,v.z+v.hz+margin)
+      }))continue
+      const y=heights[index(x,z)]
+      if(y<=0)continue
+      let slope=0
+      for(const [px,pz] of samples) {
+        const i=index(x+px,z+pz)
+        if(levels[i]||heights[i]<=0){slope=Infinity;break}
+        slope=Math.max(slope,Math.abs(heights[i]-y))
+      }
+      if(Number.isFinite(slope))candidates.push({x,y,z,hx,hz,orientation,fitMask:mask,score:slope+random()*3})
+    }
+  }
+  next:for(const pad of candidates.sort((a,b)=>a.score-b.score)) {
+    const {x,z,fitMask:{rows,firstZ}}=pad
+    for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i+=2)
+      for(let u=rows[j][i];u<=rows[j][i+1];u+=spacing) {
+        const k=index(x+u,z+firstZ+j*spacing)
+        if(levels[k]||heights[k]<=0)continue next
+      }
+    return pad
+  }
+}
+
 // Score inexpensive samples first, then verify every terrain vertex on
 // the selected pad and its margin before reserving it.
-function findPad(heights,levels,result,plan,random) {
+function findPad(heights,levels,result,plan,random,pads) {
+  if(plan.culDeSacs!==undefined)return findOrganicPad(heights,levels,result,plan,random,pads)
   const {stride,spacing} = grid(heights)
   const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
   const blend = 12
@@ -506,18 +602,18 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         const reservedCount=Math.min(reservedModels.length,n)
         const selected=[...reservedModels.slice(0,reservedCount),...models.slice(models.length-(n-reservedCount))]
         for(const [rows,columns] of cityDimensions(n)) {
-          const base=config.cityShape?organicTemplate(selected,config,designs,random,frontageSpacing(config),rows,columns,angle):
+          const base=(config.cityShape||config.culDeSacs)?organicTemplate(selected,config,designs,random,frontageSpacing(config),rows,columns,angle):
             cityLayout(selected,config,random,rows,columns,angle)
           for(const fraction of [1,.75,.5,.25,0]) {
             roadRatio=100+fraction*(config.roadRatio-100)
-            if(config.cityShape) {
+            if(config.cityShape||config.culDeSacs) {
               plan=organicCity(base,designs,roadRatio)??organicCity(base,designs,roadRatio,1.13)
               if(!plan) {if(roadRatio===100) break;continue}
             } else plan=expandRoads(base,roadRatio,materializeCity)
             // Cardinal grids can pack against the island's dry corridors;
             // alternate seeded orientations also try angled city sites.
             plan.angles=[0,Math.PI/2,angle,angle+Math.PI/2]
-            pad=findPad(heights,levels,result,plan,random)
+            pad=findPad(heights,levels,result,plan,random,pads)
             if(pad||roadRatio===100) break
           }
           if(pad) break
@@ -540,7 +636,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
           plan = expandRoads(base,roadRatio)
           plan.streetCount = streets
           plan.angles = [angle,angle+Math.PI/2,angle+Math.PI/4,angle+3*Math.PI/4]
-          pad = findPad(heights,levels,result,plan,random)
+          pad = findPad(heights,levels,result,plan,random,pads)
           if (pad || roadRatio===100) break
         }
       }
@@ -561,7 +657,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     // Keep each occupied frontage level all the way to its sidewalk.
     const polygons = [...(plan.polygons??[plan.outline]).map(polygon=>polygon.map(([u,v])=>point(u,v))),
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
-    pads.push({x,y,z,hx,hz,apron:villageApron,polygons})
+    pads.push({x,y,z,hx,hz,apron:villageApron,polygons,village:result.villages.length,fitMask:pad.fitMask})
     const paths = [], trees = [], buildings = [], id = result.villages.length
     let oldLampCount=0
     for (const lot of plan.lots) {
@@ -594,7 +690,27 @@ export function placeVillages(result,heights,levels,config,random,pads) {
           trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
       }
     }
+    if(plan.culDeSacs!==undefined) {
+      // Curved verges need a final furnishing check: a tree offset along a
+      // short chord can otherwise project back onto the adjacent sidewalk.
+      const strips=roads.map(r=>roadStrip(r,2*curb))
+      const obstructions=[...strips,...paths.map(p=>roadStrip(p,p.width??1.55)),
+        ...buildings.map(b=>roadStrip(b,b.width))]
+      const close=(p,poly)=>{
+        let inside=true,min=Infinity
+        for(let i=0;i<poly.length;i++) {
+          const [x,z]=poly[i],[u,v]=poly[(i+1)%poly.length],dx=u-x,dz=v-z
+          const a=p.x-x,b=p.z-z
+          if(dx*b-dz*a>0)inside=false
+          const t=Math.max(0,Math.min(1,(a*dx+b*dz)/(dx*dx+dz*dz)))
+          min=Math.min(min,Math.hypot(a-t*dx,b-t*dz))
+        }
+        return inside||min<.55
+      }
+      for(let i=trees.length-1;i>=0;i--)
+        if(obstructions.some(poly=>close(trees[i],poly)))trees.splice(i,1)
+    }
     const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio})
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio,...(plan.culDeSacs!==undefined?{culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)}:{})})
   }
 }

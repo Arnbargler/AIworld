@@ -6,7 +6,7 @@ import { controls, buildingCategories, categoryControls, categoryKeys, usesBuild
 export const generateDefaults = Object.freeze({
   population:1000, cars:58,
   smallVillages:0, mediumVillages:0, largeVillages:0, hugeVillages:0, cities:2,
-  roadRatio:100, density:65, layoutRandomness:50, cityShape:65,
+  roadRatio:100, density:65, layoutRandomness:50, cityShape:65, culDeSacs:3,
   hills:15, mountains:35, roughness:10, spacing:2,
   island:435, coast:100, lakes:0, lakeSize:1,
   forest:60, pine:100, oak:100, birch:100, 'dead-tree':100, rocks:35, plants:100,
@@ -36,7 +36,7 @@ export function generationMenu(send) {
     'Coast & water':['island','coast','lakes','lakeSize'],
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
-    'Settlements · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness','cityShape'],
+    'Settlements · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness','cityShape','culDeSacs'],
     'Shared island':['population','cars']
   }
   const panel = form.querySelector('#controls')
@@ -47,8 +47,9 @@ export function generationMenu(send) {
     if (label!==name) input.setAttribute('aria-label',name+' '+label)
     if(key==='cityShape') {
       input.setAttribute('aria-label','City shape: Rectangular to Wonky')
-      row.title='City perimeter and road curvature. Villages are unchanged.'
+      row.title='City footprint and road curvature. Villages are unchanged.'
     }
+    if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{
       output.value = ['density','layoutRandomness','roadRatio','cityShape'].includes(key) ? input.value+'%' :

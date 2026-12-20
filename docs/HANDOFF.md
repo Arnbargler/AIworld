@@ -26,6 +26,32 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Irregular city footprints and cul-de-sacs (v82)
+
+Generate exposes **Cul-de-sacs** (0–10 target per city; defaults to 3 in
+the UI, 0 for legacy API presets). The slider works even at zero Wonky.
+The original rectangular layout is preserved when both controls are zero.
+Villages are unchanged. A cul-de-sac is a single approach connected to a
+24-chord mitered circular road around a small central island. Some replace
+nonessential interior connections and some extend the perimeter; road
+clearance and graph connectivity constrain the actual count.
+
+Wonky now changes the width and lateral position of entire rows of blocks
+to produce visibly tapered, offset silhouettes rather than rectangular
+grids with clipped corners. The road-first lot allocator gives some
+small footprints priority on curves and turnarounds, rotating buildings
+and checking complete footprints and entrance paths. Large lots still
+consider any suitable frontage.
+
+Organic city terrain reservations use grid-aligned row intervals around
+actual cell, road and lot envelopes, including a dry-land margin.
+Two cities' reservations cannot overlap. A smaller serialized footprint
+allows natural vegetation in unused corners. The old bounding boxes are
+retained for rural-lot separation and backward compatibility.
+Regenerate the world to apply these settings. Capacity and cul-de-sac
+count remain terrain- and geometry-limited; live browser testing is
+still required.
+
 ## Road-first organic cities (v81)
 
 Replaces the v80 nonzero city-shape algorithm. Zero retains the exact

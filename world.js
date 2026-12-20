@@ -11,6 +11,18 @@ import { settings } from './client/settings.js'
 import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
 import { edge, grid, ground } from './client/ground.js'
 
+// Organic cities keep the vegetation in their unused margins. Row spans
+// conservatively cover the actual grade, roads and rotated building lots.
+export function inSettlement(v,x,z,radius=0) {
+  if(!v.footprint)return Math.abs(x-v.x)<v.hx&&Math.abs(z-v.z)<v.hz
+  const {step,firstZ,rows}=v.footprint
+  const lo=Math.max(0,Math.floor((z-radius-v.z-firstZ)/step)),
+    hi=Math.min(rows.length-1,Math.ceil((z+radius-v.z-firstZ)/step))
+  for(let j=lo;j<=hi;j++)for(let i=0;i<rows[j].length;i+=2)
+    if(x+radius>=v.x+rows[j][i]&&x-radius<=v.x+rows[j][i+1])return true
+  return false
+}
+
 export function generate(seed,options,workplaceRoles) {
   const config = settings(options)
   const random = randomStream(seed)
@@ -97,7 +109,7 @@ export function generate(seed,options,workplaceRoles) {
     }
   }
   for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
-  const scenery = buildings.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>Math.abs(p.x-v.x)<v.hx && Math.abs(p.z-v.z)<v.hz) && !buildings.some(b=>
+  const scenery = buildings.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
     Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='townSquare'?20:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)

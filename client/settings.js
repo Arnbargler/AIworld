@@ -52,6 +52,7 @@ export const controls = {
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
   cityShape: ['Rectangular ↔ Wonky',0,100,0,1],
+  culDeSacs: ['Cul-de-sacs',0,10,0,1],
   prisons: ['Prisons',0,5,0,1],
   apartments1: ['Apartments 1',0,50,0,1],
   apartments2: ['Apartments 2',0,50,0,1],

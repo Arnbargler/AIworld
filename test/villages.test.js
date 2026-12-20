@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generate } from '../world.js'
+import { generate,inSettlement } from '../world.js'
+import { generateDefaults } from '../client/generation.js'
 import { Island } from '../session.js'
 import { ground } from '../client/ground.js'
 import { settings, roadWidth, sidewalkWidth } from '../client/settings.js'
@@ -637,6 +638,90 @@ test('city shape slider preserves rectangular mode and creates connected mitred 
   const villageOptions={spacing:4,lakes:0,mediumVillages:1,houses:12}
   assert.deepEqual(generate('Meadow',villageOptions).villages,
     generate('Meadow',{...villageOptions,cityShape:100}).villages)
+})
+
+test('cul-de-sac slider produces connected circular dead ends, clear rotated lots and a tapered city footprint',()=>{
+  const options={spacing:2,lakes:0,cities:1,island:435,coast:0,density:100,smallHouses:140,
+    smallApartments:8,cityShape:100,population:0}
+  const none=generate('Meadow',{...options,culDeSacs:0})
+  assert.equal(none.villages[0].culDeSacs,0)
+  assert.ok(none.villages[0].roads.every(r=>r.culDeSac===undefined))
+  const w=generate('Meadow',{...options,culDeSacs:6}),[city]=w.villages
+  assert.ok(city.culDeSacs>=1&&city.culDeSacs<=6)
+  assert.equal(city.culDeSacs,new Set(city.roads.filter(r=>r.turnaround).map(r=>r.culDeSac)).size)
+  const normal=city.roads.filter(r=>r.culDeSac===undefined)
+  const paths=city.paths
+  assert.ok(paths.every(path=>city.roads.some(road=>serves(road,path))))
+  assert.ok(paths.some(path=>city.roads.some(road=>road.turnaround&&serves(road,path))),
+    'at least one building faces a turnaround directly')
+  for(let id=0;id<city.culDeSacs;id++) {
+    const [spur]=city.roads.filter(r=>r.culDeSac===id&&!r.turnaround)
+    const ring=city.roads.filter(r=>r.culDeSac===id&&r.turnaround)
+    assert.equal(ring.length,24)
+    const intersect=(a,b)=>intersection(a,b)!==undefined
+    assert.ok(normal.some(r=>intersect(r,spur)),'single access from the main network')
+    assert.ok(ring.every(r=>normal.every(n=>!intersect(r,n))),'turnaround has no second exit')
+    assert.equal(ring.filter(r=>intersect(r,spur)).length,2)
+    for(let i=0;i<ring.length;i++) {
+      const a=roadStrip(ring[i],roadWidth+2*sidewalkWidth).slice(2)
+      const b=roadStrip(ring[(i+1)%ring.length],roadWidth+2*sidewalkWidth).slice(0,2)
+      assert.ok(a.every(([x,z])=>b.some(([u,v])=>near(x,u)&&near(z,v))))
+    }
+    const r=ring[6],curb=roadWidth/2+sidewalkWidth/2
+    const sidewalk=r=>({x:r.x-Math.sin(r.angle)*curb,y:city.y,z:r.z+Math.cos(r.angle)*curb})
+    const dest=normal.find(r=>r.length>8&&Math.hypot(r.x-spur.x,r.z-spur.z)>20)
+    assert.ok(outdoorRoute(w,sidewalk(r),sidewalk(dest),true)?.length>2,'turnaround sidewalk is connected')
+  }
+  const roads=city.roads.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
+  for(const r of roads)for(const [x,z] of r) {
+    assert.equal(ground(w.levels,x,z),0)
+    assert.ok(near(ground(w.heights,x,z),city.y))
+  }
+  const occupied=[...buildingSites(w)].filter(b=>b.site.village===city.id).map(({type,site})=>{
+    const d=lowRiseSites[type]??{halfWidth:11,front:11.8,back:8.3}
+    return [[-d.halfWidth,-d.back],[-d.halfWidth,d.front],[d.halfWidth,d.front],[d.halfWidth,-d.back]]
+      .map(([x,z])=>[site.x+Math.cos(site.yaw)*x+Math.sin(site.yaw)*z,site.z-Math.sin(site.yaw)*x+Math.cos(site.yaw)*z])
+  })
+  for(const [i,lot] of occupied.entries()){
+    assert.ok(roads.every(r=>separatePolygons(lot,r)),'no building overlaps a turnaround or road')
+    assert.ok(occupied.slice(i+1).every(r=>separatePolygons(lot,r)))
+  }
+  const mesh=villageRoads(w.villages)
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+  mesh.geometry.dispose();mesh.material.dispose()
+  assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
+  // Project into the settlement's grid axis to quantify its whole silhouette.
+  // The outer cross-section near each end is much narrower than the widest.
+  const local=normal.map(r=>project(normal[0],r.x,r.z))
+  const measure=axis=>{
+    const other=axis==='along'?'across':'along'
+    const min=Math.min(...local.map(p=>p[axis])),max=Math.max(...local.map(p=>p[axis]))
+    const widths=Array.from({length:5},(_,i)=>{
+      const span=local.filter(p=>p[axis]>=min+(max-min)*i/5&&p[axis]<=min+(max-min)*(i+1)/5).map(p=>p[other])
+      return span.length?Math.max(...span)-Math.min(...span):0
+    })
+    return Math.min(widths[0],widths.at(-1))/Math.max(...widths)
+  }
+  assert.ok(Math.min(measure('along'),measure('across'))<.78,'max Wonky tapers complete street rows')
+})
+
+test('max Wonky Meadow preset fits 1000 residents, with foliage in the unoccupied corners',()=>{
+  const w=generate('Meadow',{...generateDefaults,cityShape:100,culDeSacs:10})
+  assert.equal(w.villages.length,2)
+  assert.equal(w.villages.reduce((n,v)=>n+v.paths.filter(p=>p.surface!=='asphalt').length,0),302)
+  assert.equal(w.population.npcs.filter(n=>n.home).length,1000)
+  for(const city of w.villages) {
+    assert.equal(city.culDeSacs,10)
+    assert.ok(city.footprint.rows.some(row=>row.length===0||row.at(-1)-row[0]<city.hx*1.5))
+    for(const road of city.roads) {
+      assert.ok(inSettlement(city,road.x,road.z))
+      for(const [x,z] of roadStrip(road,roadWidth+2*sidewalkWidth))
+        assert.ok(near(ground(w.heights,x,z),city.y),'road grading does not overlap other city')
+    }
+  }
+  assert.ok(w.props.some(p=>['pine','oak','birch','grass','flowers','bush'].includes(p.type)&&
+    w.villages.some(v=>Math.abs(p.x-v.x)<v.hx&&Math.abs(p.z-v.z)<v.hz&&!inSettlement(v,p.x,p.z,p.radius))),
+    'unoccupied parts of the city bounds retain natural scenery')
 })
 
 test('a populated city routes residents to mechanically usable workplaces',()=>{

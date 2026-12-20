@@ -64,7 +64,7 @@ function arc(node,inDir,outDir,r) {
   return points
 }
 
-function network(nx,nz,pitch,shape,seed) {
+function network(nx,nz,pitch,shape,seed,culDeSacs=0) {
   const xs=[0],zs=[0]
   for(let i=0;i<nx;i++) xs.push(xs.at(-1)+pitch*(1+shape*.36*(noise(seed,i,0,1)-.5)))
   for(let j=0;j<nz;j++) zs.push(zs.at(-1)+pitch*(1+shape*.36*(noise(seed,0,j,2)-.5)))
@@ -74,21 +74,27 @@ function network(nx,nz,pitch,shape,seed) {
   })))
   const at=(i,j)=>nodes[j*(nx+1)+i]
   const cells=[]
-  // Prune selected end blocks to make an irregular, connected footprint.
-  // Keep a continuous central strip so every block is reachable.
-  const topLeft=noise(seed,1,2,7)<.5,bottomLeft=noise(seed,2,3,7)<.5
-  for(let j=0;j<nz;j++) for(let i=0;i<nx;i++) {
-    let cut=false
-    if(shape>=.2&&nx>=2&&nz>=2) {
-      const trim=shape>=.8&&nx>=5?2:1
-      if(j===0) cut=topLeft?i<trim:i>=nx-trim
-      if(j===nz-1) cut=bottomLeft?i<trim:i>=nx-trim
-      if(shape>=.8&&nz>=4&&nx>=3) {
-        if(j===1&&noise(seed,0,0,11)>.35) cut||=topLeft?i===0:i===nx-1
-        if(j===nz-2&&noise(seed,0,0,12)>.55) cut||=bottomLeft?i===0:i===nx-1
-      }
-    }
-    if(!cut) cells.push([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)])
+  // Sculpt whole rows of blocks rather than merely trimming corners.
+  // A seeded silhouette has a narrow tail, a broad centre and an offset
+  // shoulder. Adjacent rows overlap so the city is one connected district.
+  // The amplitude grows with Wonky; the rectangular endpoint is exact.
+  const mirror=noise(seed,1,2,7)<.5
+  const phase=noise(seed,2,3,7)*Math.PI*2
+  let previous
+  for(let j=0;j<nz;j++) {
+    const t=nz>1?j/(nz-1):.5
+    const u=mirror?1-t:t
+    const shoulder=.5+.5*Math.sin(Math.PI*u)
+    const taper=1-shape*(.56*(1-shoulder)*2+.07*Math.sin(Math.PI*u)**2)
+    const width=clamp(Math.round(nx*taper),1,nx)
+    // Shift the centre of entire rows to form a bent/tapered outline,
+    // rather than maintaining a common long straight outside edge.
+    const swing=.5+.5*Math.sin(phase+u*Math.PI*1.35)
+    let start=clamp(Math.round((nx-width)*lerp(.5,swing,shape)),0,nx-width)
+    if(previous)start=clamp(start,Math.max(0,previous.start-width+1),Math.min(nx-width,previous.end-1))
+    const end=start+width
+    for(let i=start;i<end;i++)cells.push([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)])
+    previous={start,end}
   }
   const edges=[]
   for(const cell of cells) for(let d=0;d<4;d++) {
@@ -105,14 +111,69 @@ function network(nx,nz,pitch,shape,seed) {
     for(const n of seen) for(const e of n.links.values()) seen.add(e.a===n?e.b:e.a)
     return seen.size===active.length
   }
-  for(const e of edges) if(e.uses===2&&e.a.links.size>=3&&e.b.links.size>=3&&
-    noise(seed,e.a.i,e.a.j,e.d+18)<shape*.24) {
+  const stubs=[]
+  function unlink(e) {
     e.a.links.delete(e.d);e.b.links.delete(opposite(e.d))
-    if(connected()) e.removed=true
-    else {e.a.links.set(e.d,e);e.b.links.set(opposite(e.d),e)}
+    if(connected()) {e.removed=true;return true}
+    e.a.links.set(e.d,e);e.b.links.set(opposite(e.d),e);return false
   }
+  // Some dead ends branch out from the uneven perimeter instead of
+  // replacing useful connections between occupied blocks. Keep the bulb
+  // well clear of the rest of the road graph, including other turnarounds.
+  function pointSegment(p,a,b) {
+    const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz),0,1)
+    return distance(p,[a[0]+t*dx,a[1]+t*dz])
+  }
+  function clearOfStubs(node,dir,spot,radius) {
+    const attach=offset(spot,opposite(dir),radius)
+    return stubs.every(s=>s.node!==node&&
+      distance(s.spot,spot)>=s.radius+radius+2*curb+1&&
+      pointSegment(s.spot,node.p,attach)>=s.radius+2*curb+1&&
+      pointSegment(spot,s.node.p,offset(s.spot,opposite(s.dir),s.radius))>=radius+2*curb+1)
+  }
+  const outside=[]
+  for(const node of nodes)if(node.links.size>=2)for(let dir=0;dir<4;dir++)if(!node.links.has(dir)) {
+    const [dx,dz]=directions[dir],i=node.i+dx,j=node.j+dz
+    if(i>=0&&i<=nx&&j>=0&&j<=nz&&at(i,j).links.size)continue
+    // Favour extensions at the irregular end of the city rather than
+    // surrounding every outer edge with an extra rectangular layer.
+    const inside=i>=0&&i<=nx&&j>=0&&j<=nz
+    outside.push({node,dir,score:noise(seed,node.i,node.j,dir+56)+(inside?0:1)})
+  }
+  outside.sort((a,b)=>a.score-b.score)
+  for(const {node,dir} of outside) {
+    if(stubs.length>=Math.round(culDeSacs*shape*.8))break
+    const radius=7,reach=Math.max(21,pitch*.47),spot=offset(node.p,dir,reach)
+    if(!clearOfStubs(node,dir,spot,radius))continue
+    if(edges.some(e=>pointSegment(spot,e.a.p,e.b.p)<radius+2*curb+2))continue
+    // The approach must also avoid every road not incident to its mouth.
+    const attach=offset(spot,opposite(dir),radius)
+    if(edges.some(e=>e.a!==node&&e.b!==node&&
+      (pointSegment(e.a.p,node.p,attach)<2*curb+2||pointSegment(e.b.p,node.p,attach)<2*curb+2||
+       pointSegment(attach,e.a.p,e.b.p)<2*curb+2)))continue
+    stubs.push({node,dir,spot,radius})
+  }
+  // Replace surplus connections by genuine dead-end streets. Each has a
+  // single connection to the remaining network and a circular turnaround
+  // with a small central island. Never sever a bridge or isolate a block.
+  const eligible=edges.filter(e=>e.uses===2).sort((a,b)=>
+    noise(seed,a.a.i,a.a.j,a.d+29)-noise(seed,b.a.i,b.a.j,b.d+29))
+  for(const e of eligible) {
+    if(stubs.length>=culDeSacs)break
+    if(e.a.links.size<3||e.b.links.size<3)continue
+    const reverse=noise(seed,e.a.i,e.a.j,e.d+33)<.5
+    const node=reverse?e.b:e.a,other=reverse?e.a:e.b,dir=reverse?opposite(e.d):e.d
+    const run=Math.abs(other.p[dir%2]-node.p[dir%2])
+    const radius=Math.min(8,run*.19)
+    if(radius<6||run/2-radius-curb<curb+.5)continue
+    const spot=offset(node.p,dir,run/2)
+    if(!clearOfStubs(node,dir,spot,radius)||!unlink(e))continue
+    stubs.push({node,dir,spot,radius})
+  }
+  for(const e of edges) if(!e.removed&&e.uses===2&&e.a.links.size>=3&&e.b.links.size>=3&&
+    noise(seed,e.a.i,e.a.j,e.d+18)<shape*.16)unlink(e)
   function radius(node) {
-    if(node.links.size!==2) return 0
+    if(node.links.size!==2||stubs.some(stub=>stub.node===node)) return 0
     const [a,b]=node.links.keys()
     if(opposite(a)===b) return 0
     // Minimum inner sidewalk radius is positive. Leave at least half
@@ -120,7 +181,7 @@ function network(nx,nz,pitch,shape,seed) {
     return Math.min(10+shape*5,pitch*.21,...[...node.links].map(([d,e])=>
       Math.abs((e.a===node?e.b:e.a).p[d%2]-node.p[d%2])*.24))
   }
-  const continuation=(node,dir)=>node.links.size===2?
+  const continuation=(node,dir)=>node.links.size===2&&!stubs.some(stub=>stub.node===node)?
     [...node.links.keys()].find(d=>d!==dir):
     node.links.has(opposite(dir))?opposite(dir):undefined
   const active=edges.filter(e=>!e.removed),used=new Set(),roads=[],junctions=new Set()
@@ -156,9 +217,28 @@ function network(nx,nz,pitch,shape,seed) {
   for(const node of nodes) for(const [dir,e] of node.links)
     if(!used.has(e)&&continuation(node,dir)===undefined) trace(node,dir)
   for(const e of active) if(!used.has(e)) trace(e.a,e.d)
+  for(const [id,{node,dir,spot,radius:r}] of stubs.entries()) {
+    const attach=offset(spot,opposite(dir),r)
+    const spur=segment(node.p,attach,'city:'+count++)
+    spur.culDeSac=id;spur.turnaround=false
+    roads.push(spur)
+    const ring=[],steps=24,angle=opposite(dir)*Math.PI/2
+    const points=Array.from({length:steps},(_,i)=>[
+      spot[0]+r*Math.cos(angle+2*Math.PI*i/steps),
+      spot[1]+r*Math.sin(angle+2*Math.PI*i/steps)])
+    points[0]=attach
+    for(let i=0;i<steps;i++) {
+      const chord=segment(points[i],points[(i+1)%steps],'city:'+count)
+      chord.culDeSac=id;chord.turnaround=true
+      if(ring.length)join(ring.at(-1),chord)
+      ring.push(chord)
+    }
+    join(ring.at(-1),ring[0]);roads.push(...ring);count++
+    junctions.add(90);junctions.add(82.5)
+  }
   const polygons=cells.map(cell=>[cell[0].p,cell[3].p,cell[2].p,cell[1].p])
   polygons.push(...roads.map(r=>roadStrip(r,2*curb)))
-  return {roads,polygons,streetCount:count,junctions:[...junctions]}
+  return {roads,polygons,streetCount:count,junctions:[...junctions].sort((a,b)=>a-b),culDeSacs:stubs.length}
 }
 
 // Convex footprint and access corridor tests, with a small spatial index.
@@ -226,17 +306,25 @@ function populate(roads,requests,designs,seed) {
   // order along each street rather than randomizing individual doorways.
   const candidates=[]
   for(let i=0;i<Math.max(...groups.map(g=>g.length));i++) for(const g of groups) if(g[i]) candidates.push(g[i])
-  const lots=[],nextCandidate=new Map()
+  // Offer angled verges first to small footprints, including the outside
+  // of circular turnarounds. Large buildings still try every frontage.
+  const curved=candidates.filter(({r})=>r.turnaround||
+    Math.abs(Math.sin(2*r.angle))>.12)
+  const curvedSet=new Set(curved)
+  const curveFirst=[...curved,...candidates.filter(c=>!curvedSet.has(c))]
+  const lots=[],nextCandidate=new Map(),placed=new Map()
   for(const request of requests) {
     const {name,gap}=request,d=designs[name]
     let chosen
-    for(let ci=nextCandidate.get(name)??0;ci<candidates.length;ci++) {
-      const candidate=candidates[ci],{r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
+    const prefer=d.halfWidth<=7.5&&(placed.get(name)??0)%4===0
+    const choices=prefer?curveFirst:candidates,key=name+':'+prefer
+    for(let ci=nextCandidate.get(key)??0;ci<choices.length;ci++) {
+      const candidate=choices[ci],{r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
       // Anchor the door, rather than the building centre, to the actual
       // road chord. This works even on short segments of a rounded bend.
       const t=along+side*(d.entryX??0)
       if(d.driveway&&Math.abs(t-side*d.driveway.x)>r.length/2-.1) continue
-      for(const extra of [0,2,4]) {
+      for(const extra of r.turnaround?[0,2,4,6,8]:[0,2,4]) {
         const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
         const shift=side*(d.back-d.front)/2
         const footprint=polygon(box(x-s*shift,z+c*shift,r.angle,d.halfWidth+gap*.45,(d.front+d.back)/2+.35))
@@ -250,10 +338,10 @@ function populate(roads,requests,designs,seed) {
         if(paths.some(p=>pavement.blocked(p)||occupied.blocked(p)))continue
         chosen={lot:{name,x,z,angle:r.angle,side,setback},footprint,paths};break
       }
-      if(chosen){nextCandidate.set(name,ci+1);break}
+      if(chosen){nextCandidate.set(key,ci+1);break}
     }
     if(!chosen)return null
-    lots.push(chosen.lot);occupied.add(chosen.footprint)
+    lots.push(chosen.lot);placed.set(name,(placed.get(name)??0)+1);occupied.add(chosen.footprint)
     for(const p of chosen.paths)occupied.add(p)
   }
   return lots
@@ -274,11 +362,15 @@ export function organicTemplate(names,config,designs,random,spacing,rows,cols,ph
   const meanWidth=requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length
   const pitch=Math.max(36,meanDepth*1.65+5,meanWidth*2.55)
   const extra=names.length>=35?1:0
-  return {shape,seed,requests,pitch,nx:cols+extra,nz:Math.max(1,rows-1)+extra}
+  // Allow a few more columns at higher shape values so a broad shoulder
+  // and narrow tails retain useful frontage instead of just losing lots.
+  const wide=names.length>=35?Math.round(shape*2):0
+  return {shape,seed,requests,pitch:pitch*(1-.035*shape),nx:cols+extra+wide,nz:Math.max(1,rows-1)+extra+(shape>=.8&&names.length>=35?1:0),
+    culDeSacs:config.culDeSacs??0}
 }
 export function organicCity(template,designs,ratio,scale=1) {
-  const {nx,nz,shape,seed,pitch,requests}=template
-  const plan=network(nx,nz,pitch*ratio/100*scale,shape,seed)
+  const {nx,nz,shape,seed,pitch,requests,culDeSacs}=template
+  const plan=network(nx,nz,pitch*ratio/100*scale,shape,seed,culDeSacs)
   const lots=populate(plan.roads,requests,designs,seed)
   return lots?{...plan,lots}:null
 }
