@@ -424,6 +424,20 @@ export function workplaceRoute(site,start,end) {
   }
 }
 
+// Route from the exterior front approach to an installed interaction point.
+// Preserves door and stair markers for any facility, not just employees.
+export function buildingEntry(site,point) {
+  const door=site.type==='prison'?prison.doors[0]:lowRiseDesigns[site.type]?.model.doors[0]
+  if(!door||door.turn) return
+  const x=door.x+door.width/2,z=door.z,y=site.type==='prison'?prisonLift:.0625
+  const outside=worldPoint(site,x,0,z+1.2),inside=worldPoint(site,x,y,z-.85)
+  const before=worldPoint(site,x,site.type==='prison'?0:y,z+.85)
+  const open=new Set([doorId(site,0)])
+  if(!segment([x,z+.85],[x,z-.85],([u,v])=>siteBlocked(site,u,v,y,open,radius+.05)?null:y)) return
+  const path=workplaceRoute(site,inside,point)
+  if(path) return [outside,before,{...inside,door:doorId(site,0)},...path.slice(1)]
+}
+
 const workPlans=new WeakMap()
 export function workplaceStation(site,role,index) {
   if(!workPlans.has(site)) workPlans.set(site,new Map())
@@ -431,17 +445,10 @@ export function workplaceStation(site,role,index) {
   if(cache.has(key)) return cache.get(key)
   const objects=siteInteractions(site),object=objects.find(o=>o.slots.some(s=>s.jobRole===role&&s.jobIndex===index))
   const slot=object?.slots.find(s=>s.jobRole===role&&s.jobIndex===index)
-  const door=site.type==='prison'?prison.doors[0]:lowRiseDesigns[site.type]?.model.doors[0]
-  if(!slot||!door||door.turn) return
-  const x=door.x+door.width/2,z=door.z,y=site.type==='prison'?prisonLift:.0625
-  const outside=worldPoint(site,x,0,z+1.2),inside=worldPoint(site,x,y,z-.85)
-  const before=worldPoint(site,x,site.type==='prison'?0:y,z+.85)
-  const open=new Set([doorId(site,0)])
-  if(!segment([x,z+.85],[x,z-.85],([u,v])=>siteBlocked(site,u,v,y,open,radius+.05)?null:y)) return
+  if(!slot) return
   for(const approach of slot.approaches) {
-    const point=workPoint(site,approach),path=workplaceRoute(site,inside,point)
-    if(!path) continue
-    const entry=[outside,before,{...inside,door:doorId(site,0)},...path.slice(1)]
+    const point=workPoint(site,approach),entry=buildingEntry(site,point)
+    if(!entry) continue
     let rounds
     if(slot.roundTo) {
       const ids=Array.isArray(slot.roundTo)?slot.roundTo:[slot.roundTo]
@@ -550,7 +557,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     const station=base&&employment.sharedStation?{...base,shared:true}:base
     const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
     if(outside) return planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',
-      {role:job.role,station,meals:job.role==='Patient'?[]:meals(work,base),...(employment.shift?{shift:employment.shift}:{})})
+      {role:job.role,station,meals:meals(work,base),...(employment.shift?{shift:employment.shift}:{})})
   }
   const demo=world.pubs.length?planPubTrip(world,residents.filter(r=>!r.record.job)):null
   if(demo) add(demo,residents.find(r=>r.record.id===demo.id))

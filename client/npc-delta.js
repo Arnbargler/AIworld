@@ -1,7 +1,7 @@
 // Reconstruct the complete streamed list before it reaches interpolation,
 // rig lifecycle, interaction occupancy, or navigation debug. Unchanged
 // actors keep their record; changed ones receive new objects.
-const metadata=['npcDebug','npcReservedWork','npcSummary']
+const metadata=['npcDebug','npcReservedWork','npcReservedOverrides','npcSummary']
 export function npcDeltaDecoder() {
   let revision,previous,meta
   return {

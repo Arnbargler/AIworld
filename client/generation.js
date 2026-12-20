@@ -162,7 +162,7 @@ export function generationMenu(send) {
   return {
     get open() { return dialog.open },
     wait(host) { if (!pending) show(host) },
-    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],prisons=[],bungalows,apartments,population}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],prisons=[],bungalows,apartments,population,hospitalBedCapacity}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
@@ -197,15 +197,13 @@ export function generationMenu(send) {
       let people = ''
       if (population) {
         const studentIds = new Set(population.jobs.filter(job=>job.role==='Student').map(job=>job.id))
-        const patientIds = new Set(population.jobs.filter(job=>job.role==='Patient').map(job=>job.id))
         const residents=population.npcs.filter(npc=>npc.species==='human')
         const housed = residents.filter(npc=>npc.home).length
         const capacity=population.residences.reduce((sum,home)=>sum+home.capacity,0)
         const students = population.npcs.filter(npc=>studentIds.has(npc.job?.id)).length
-        const patients = population.npcs.filter(npc=>patientIds.has(npc.job?.id)).length
-        const employed = population.npcs.filter(npc=>npc.job).length-students-patients
+        const employed = population.npcs.filter(npc=>npc.job).length-students
         people = ' Population: '+residents.length+' · '+housed+' housed / '+capacity+' actual bed places · '+
-          (residents.length-housed)+' unhoused · '+employed+' employed · '+students+' students · '+patients+' patients.'
+          (residents.length-housed)+' unhoused · '+employed+' employed · '+students+' students · '+(hospitalBedCapacity??hospitals.length*6)+' hospital beds.'
       }
       current = {seed,config:requested,summary:summary+note+scope+people}
       pending = false

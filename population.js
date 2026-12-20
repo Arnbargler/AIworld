@@ -32,7 +32,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
         }
       }
       for (const slot of work[type]??[]) jobs.push({
-        id:building+':'+slot.role,building,village,...slot
+        id:building+':'+slot.role,building,village,address:site.address??building,...slot
       })
     }
   }
@@ -78,8 +78,8 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
 
   function assign(roles) {
     const limit = Math.max(0,...roles.map(job=>job.capacity))
-    // Fill one slot at each workplace before the second. Patients and
-    // students share a second pass after all ordinary jobs.
+    // Fill one slot at each workplace before the second. Students
+    // are assigned in a second pass after all ordinary jobs.
     for (let slot=0;slot<limit;slot++) for (const job of roles) {
       if (slot>=job.capacity) continue
       const workSite = sites.get(job.building)
@@ -96,7 +96,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
       if (closest) closest.job = {id:job.id,slot,...job.positions?.[slot]}
     }
   }
-  const activity = job=>job.role==='Student' || job.role==='Patient'
+  const activity = job=>job.role==='Student'
   // All employment roles compete equally; an extra shift is another job slot.
   assign(jobs.filter(job=>!activity(job)))
   assign(jobs.filter(activity))

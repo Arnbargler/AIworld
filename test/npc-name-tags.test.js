@@ -126,3 +126,46 @@ test('stationary animal and dormant home labels use the same filtering and retai
   assert.deepEqual(b,{tagsVisible:1,tagTextures:1})
   home.dispose()
 }))
+
+test('human label uses one lazy texture for name, smaller job/workplace and temporary status; unchanged status is not redrawn',()=>{
+  const old=globalThis.document,paints=[]
+  globalThis.document={createElement:()=>{
+    const lines=[];paints.push(lines)
+    const ctx={measureText:()=>({width:220}),beginPath(){},roundRect(){},fill(){},
+      fillText(text){lines.push([text,this.font])}}
+    return {getContext:()=>ctx}
+  }}
+  try {
+    const tag=npcNameTag({name:'Jane Doe',species:'human',jobTitle:'Cook',workplace:'City 1 · Burger World #1'})
+    const size=tag.label.scale.clone()
+    tag.apply('show')
+    assert.deepEqual(paints[0].map(l=>l[0]),['Jane Doe','Cook','City 1 · Burger World #1'])
+    assert.match(paints[0][0][1],/40px/)
+    assert.match(paints[0][1][1],/27px/)
+    const original=tag.label.material.map
+    let disposed=0;original.addEventListener('dispose',()=>disposed++)
+    tag.setStatus({status:'Patient',destination:'City 1 · Hospital #1'})
+    tag.apply('hold')
+    assert.equal(paints.length,1)
+    tag.apply('show')
+    assert.equal(disposed,1)
+    assert.equal(paints[1][3][0],'Patient · City 1 · Hospital #1')
+    assert.ok(tag.label.scale.equals(size))
+    tag.setStatus({status:'Patient',destination:'City 1 · Hospital #1',phase:'admitted'})
+    tag.apply('show')
+    assert.equal(paints.length,2)
+    tag.setStatus({status:'Prisoner',destination:'Prison #1'})
+    tag.apply('show')
+    assert.equal(paints[2][3][0],'Prisoner · Prison #1')
+    tag.setStatus(undefined)
+    tag.apply('show')
+    assert.equal(paints[3].length,3)
+    assert.ok(tag.label.material.map)
+    tag.apply('drop')
+    assert.equal(tag.label.material.map,null)
+    tag.dispose()
+  } finally {
+    if(old===undefined) delete globalThis.document
+    else globalThis.document=old
+  }
+})

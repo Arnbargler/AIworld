@@ -123,6 +123,17 @@ export const npcActions = {
       return scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)?'done':'running'
     }
   },
+  stayForMinutes:{
+    ready:(step,bindings)=>Number.isFinite(bound(bindings,step.duration))&&bound(bindings,step.duration)>0,
+    run({island,actor,step,bindings,memory}) {
+      const now=scheduleClock(island.worldTime()).absolute
+      memory.until??=now+bound(bindings,step.duration)
+      if(actor.override) actor.override.untilMinute=memory.until
+      // Abstract meals for long stays, without resetting the hunger clock.
+      if(step.satisfyHunger&&actor.needs?.hunger>=70) satisfyNeed(actor,'hunger')
+      return now>=memory.until?'done':'running'
+    }
+  },
   eat:{
     ready:(step,bindings)=>Number.isFinite(step.seconds)&&step.seconds>0&&
       (!step.deadline||Number.isFinite(bound(bindings,step.deadline))),

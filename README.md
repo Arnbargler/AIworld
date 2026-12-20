@@ -105,9 +105,22 @@ hunger, lunching/away counts are global, and lunching streamed residents are
 listed first. The cyan route still represents the selected resident's main
 commute/outing; its next waypoint follows the current action.
 
+Hospital admissions use temporary routine overrides, not jobs. Existing active
+residents reserve one real ward bed, walk to it, stay for a seeded 6 civil hours
+to 7 days, then walk home and resume their own schedule. Their home, job,
+appearance and preferences are retained. Admissions gradually target roughly
+40–80% bed occupancy, favouring new patients, with a 2–4 civil-day cooldown
+after discharge. Shift-team members are excluded until there is a general
+long-absence relief mechanism. The N panel shows global patient/in-bed counts
+and, when its selected resident is admitted, the hospital and discharge day.
+Human NPC labels show name, smaller job title and workplace, plus any temporary
+status and destination (Patient now; future Prisoner, etc.). The existing
+name-tag culling still applies; status changes redraw only the same lazy
+texture. See [temporary routine authoring](docs/BEHAVIOURS.md#temporary-routine-overrides-and-hospital-admissions-v69).
+
 Workers reserve furniture interaction slots before commuting, or on arrival when successive shifts share a station. Receptionists,
 bartenders, counter workers, cooks, furniture salesmen, teachers and guards stand at their stations; officers
-and students sit at their desks, patients lie in their assigned hospital beds.
+and students sit at their desks. Patients are temporary residents of reserved hospital beds, not employees.
 Doctors and nurses make rounds of all six upper wards and the three ground-floor
 examination rooms, climbing stairs and opening doors as needed. Each hospital
 has a day and night team (one Doctor, two Nurses, one Receptionist each).
@@ -226,7 +239,7 @@ After generation the server builds a roster of the selected population (0–1,00
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
+Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six ward beds for temporary admissions, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student place in the same village after regular jobs are filled. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 

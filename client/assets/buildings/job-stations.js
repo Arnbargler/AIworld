@@ -34,7 +34,6 @@ export function attachJobStations(type,objects) {
       const offset=circuit.indexOf(id),round=[...circuit.slice(offset+1),...circuit.slice(0,offset)]
       standing(id,level===1?'Doctor':'Nurse',level===1?ward-1:(level-2)*2+ward-1,
         null,[ward===1?3.15:8.8,y,-4.92],round)
-      rest(prefix+ward+'-bed/bed','Patient',(level-1)*2+ward-1)
     }
   }
   if(type==='policeStation') {

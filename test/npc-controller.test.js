@@ -25,7 +25,7 @@ test('every human gets independent seeded preferences that survive regeneration 
   assert.equal(humans.length,20)
   assert.equal(new Set(humans.map(n=>JSON.stringify(n.preferences))).size,humans.length)
   for(const resident of humans) {
-    assert.deepEqual(Object.keys(resident.preferences),Object.keys(npcActivities))
+    assert.deepEqual(Object.keys(resident.preferences),Object.keys(npcActivities).filter(id=>!npcActivities[id].temporary))
     assert.ok(Object.values(resident.preferences).every(weight=>Number.isInteger(weight)&&weight>=1&&weight<=100))
     assert.notDeepEqual(resident.preferences,c.population.npcs.find(n=>n.id===resident.id).preferences)
     const {newHobby,...old}=npcPreferences(a.seed,resident.id,{...npcActivities,newHobby:{label:'New hobby'}})

@@ -100,7 +100,7 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
   assert.ok(Math.abs(player.y-site.y-.0625)<1e-6)
 })
 
-test('shift roles compete with all employment roles before patients and students',()=>{
+test('shift roles compete with all employment roles before students',()=>{
   const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,smallVillages:1,
     smallHouses:6,schools:1,hospitals:1})
   const countRoles=({jobs,npcs})=>{
@@ -111,5 +111,5 @@ test('shift roles compete with all employment roles before patients and students
   const people=w.population.npcs.filter(n=>n.species==='human')
   const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2}
   assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),{Teacher:2,Doctor:2,Nurse:1,Receptionist:1})
-  assert.deepEqual(countRoles(w.population),{...staff,Student:1,Patient:1})
+  assert.deepEqual(countRoles(w.population),{...staff,Student:2})
 })

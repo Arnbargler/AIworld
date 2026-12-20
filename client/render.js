@@ -172,12 +172,19 @@ export function landscape(world) {
   }
   const clamp = v=>Math.max(-edge,Math.min(edge,v))
   const terrain = (x,z)=>ground(world.heights,clamp(x),clamp(z))
-  const npcs = spawnCharacters((world.spawnNpcs??[]).filter(n=>!n.lying),terrain)
+  const jobs=new Map((world.population?.jobs??[]).map(job=>[job.id,job]))
+  const roster=new Map((world.population?.npcs??[]).map(n=>{
+    const job=jobs.get(n.job?.id)
+    return [n.id,{...n,...(n.species==='human'?{jobTitle:job?
+      job.role+(n.job.shift?' ('+n.job.shift+')':''):'Unemployed',workplace:job?.address??job?.building}: {})}]
+  }))
+  const spawns=(world.spawnNpcs??[]).map(n=>({...roster.get(n.npcId),...n}))
+  const npcs = spawnCharacters(spawns.filter(n=>!n.lying),terrain)
   scene.add(npcs.root)
-  const dormant=homeCharacters((world.spawnNpcs??[]).filter(n=>n.lying),terrain,root=>lightFixtures.apply(root))
+  const dormant=homeCharacters(spawns.filter(n=>n.lying),terrain,root=>lightFixtures.apply(root))
   scene.add(dormant.root)
   const active=new Set((world.npcActive??[]).map(n=>n.id))
-  const residents=new Map((world.population?.npcs??[]).filter(n=>active.has(n.id)).map(n=>[n.id,n]))
+  const residents=new Map([...roster].filter(([id])=>active.has(id)))
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded
   scene.add(streamedActors.root)

@@ -14,7 +14,7 @@ const localWorld=(site,x,z)=>{
   return [site.x+x*Math.cos(a)+z*Math.sin(a),site.z-x*Math.sin(a)+z*Math.cos(a)]
 }
 
-test('hospital has a separate configurable category, level lots, a lit high H and staff/patient jobs',()=>{
+test('hospital has a separate configurable category, level lots, a lit high H and staff jobs, not patient jobs',()=>{
   assert.equal(settings().hospitals,0)
   assert.throws(()=>settings({hospitals:6}),RangeError)
   assert.deepEqual(buildingCategories.hospitals.models,['hospitals'])
@@ -42,7 +42,7 @@ test('hospital has a separate configurable category, level lots, a lit high H an
     assert.ok(siteBlocked(site,11.75,5,0))
     assert.ok(!siteBlocked(site,11.75,5,0,new Set([doorId(site,3)])))
     assert.deepEqual(w.population.jobs.filter(j=>j.building==='hospital:0').map(j=>[j.role,j.capacity]),
-      [['Doctor',2],['Nurse',4],['Receptionist',2],['Patient',6]])
+      [['Doctor',2],['Nurse',4],['Receptionist',2]])
   }
 
   const w=generate('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:6,hospitals:1,hospitalsPerVillage:true,hospitalsRural:1})
@@ -54,8 +54,8 @@ test('hospital has a separate configurable category, level lots, a lit high H an
     const q=localPoint(urban,p.x,p.z)
     return Math.abs(q.x-entryX)<.001 && Math.abs(q.z-p.length/2-doorZ)<.001
   }))
-  assert.equal(w.population.jobs.filter(j=>j.building==='hospital:'+urban.id).length,4)
-  assert.equal(w.population.npcs.filter(n=>n.job?.id.startsWith('hospital:'+urban.id+':')).length,12)
+  assert.equal(w.population.jobs.filter(j=>j.building==='hospital:'+urban.id).length,3)
+  assert.equal(w.population.npcs.filter(n=>n.job?.id.startsWith('hospital:'+urban.id+':')).length,8)
 })
 
 test('hospital door opens for guests, all ward levels are reachable, and stairs descend safely',()=>{

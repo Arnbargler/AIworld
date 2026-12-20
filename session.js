@@ -8,6 +8,7 @@ import { Fleet } from './vehicles.js'
 import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
+import { hospitalAdmissions } from './npc-admissions.js'
 import { advanceNeeds } from './npc-needs.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { daySeconds } from './client/day-cycle.js'
@@ -18,6 +19,7 @@ const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Spa
 export class Island {
   members = new Map()
   npcActors = new Map()
+  overrideReservations = new Map()
   revision = 0
   openDoors = new Set()
   offLights = new Set()
@@ -46,6 +48,10 @@ export class Island {
     this.world = world
     const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
     this.npcActors.clear()
+    this.overrideReservations.clear()
+    this.dormantBeds=new Set()
+    this.admissions=hospitalAdmissions(world,residents)
+    world.hospitalBedCapacity=this.admissions.capacity
     this.workplaceTeams=new Map()
     this.needsMinute=scheduleClock(daySeconds).absolute
     // Preserve the existing debug overlay on the first route; the rest of
@@ -177,8 +183,20 @@ export class Island {
     return true
   }
 
+  reserveOverrideSlots(actor,slots) {
+    if(!Array.isArray(slots)||slots.some(slot=>!slot||typeof slot.target!=='string'||typeof slot.slot!=='string'||
+      this.seatOccupied(slot.target,slot.slot,actor))) return false
+    for(const slot of slots) this.overrideReservations.set(slot.target+'/'+slot.slot,actor)
+    return true
+  }
+
+  releaseOverrideSlots(actor) {
+    for(const [key,owner] of this.overrideReservations) if(owner===actor) this.overrideReservations.delete(key)
+  }
+
   seatOccupied(target,slot,except) {
-    return this.dormantBeds?.has(target+'/'+slot) || this.actors().some(m=>m!==except&&
+    const key=target+'/'+slot,owner=this.overrideReservations.get(key)
+    return (owner&&owner!==except)||this.dormantBeds?.has(key) || this.actors().some(m=>m!==except&&
       (m.seat?.id===target&&m.seat.slot===slot||m.work?.target===target&&m.work.slot===slot))
   }
 
@@ -352,6 +370,7 @@ export class Island {
         for(const actor of this.npcActors.values()) advanceNeeds(actor,elapsed)
         this.needsMinute=minute
       }
+      this.admissions.advance(this,minute)
       for(const actor of this.npcActors.values()) advanceNpc(this,actor)
     }
   }
@@ -372,6 +391,6 @@ export class Island {
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors)})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

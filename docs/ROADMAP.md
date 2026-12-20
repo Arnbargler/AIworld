@@ -71,6 +71,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
 - [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
 - [x] Reusable, staggered mid-shift lunch breaks with restaurant/pub visits, workplace coverage and basic hunger needs.
+- [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.
+- [ ] General absence/relief staffing, prison sentences and other temporary routines.
 - [ ] Park lunch destinations, additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.

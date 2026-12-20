@@ -17,7 +17,7 @@ export function npcDeltaContext() {
   }
 }
 const equal=(a,b)=>Object.is(a,b)||(Array.isArray(a)&&Array.isArray(b)&&a[0]===b[0])
-const metadata=['npcDebug','npcReservedWork','npcSummary']
+const metadata=['npcDebug','npcReservedWork','npcReservedOverrides','npcSummary']
 
 // Baselines belong to one connection and advance only when a packet is sent.
 // WebSocket supplies reliable ordered delivery; skipped/backpressured ticks

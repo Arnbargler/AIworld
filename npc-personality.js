@@ -11,7 +11,7 @@ export function npcRandom(seed,id,salt) {
 }
 
 export function npcPreferences(seed,id,catalogue=npcActivities) {
-  return Object.fromEntries(Object.keys(catalogue).map(activity=>[
+  return Object.fromEntries(Object.keys(catalogue).filter(activity=>!catalogue[activity].temporary).map(activity=>[
     activity,1+Math.floor(npcRandom(seed,id,'preference:'+activity)*100)
   ]))
 }

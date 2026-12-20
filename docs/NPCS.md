@@ -63,7 +63,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    population setting.
 5. `populationFor(world,roster)` in [population.js](../population.js) assigns
    actual residential bed slots and jobs to the complete roster. Ordinary jobs
-   fill before Student and Patient slots. Keep allocations based on resident IDs
+   fill before Student slots. Keep allocations based on resident IDs
    and furniture/interaction IDs, not models.
 6. `resident-homes.js` resolves the home placement, using the authored foot exit
    for standing and the bed anchor for sleeping. Add residential designs to the
@@ -84,7 +84,9 @@ snapshots per connected player on the server. The entry radius is 120 m on foot
 or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
 `streamedCharacters` creates and disposes client rigs with that membership.
 The full roster, global active and shift-worker counts, navigation debug actor and
-remote reserved job slots remain available. Actor routines, beds, job ownership,
+remote reserved job/temporary-routine slots remain available. Human name tags use the roster
+job title, shift and workplace address plus live temporary status/destination,
+with one lazy texture per visible label. Animals keep their original labels. Actor routines, beds, job ownership,
 and all other shared state continue unchanged regardless of distance.
 
 By default, [batchNpcBody](../client/assets/people/batch.js) converts each active

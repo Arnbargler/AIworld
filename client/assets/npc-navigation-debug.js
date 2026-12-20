@@ -35,13 +35,18 @@ export function npcNavigationDebug(plan) {
     pub.position.set(pubPos.x,pubPos.y+5,pubPos.z)
     homeTag.position.copy(home.position).add(new T.Vector3(0,1,0))
     pubTag.position.copy(pub.position).add(new T.Vector3(0,1,0))
+    // The original route is not the temporary facility trip. Keep the
+    // live actor/next waypoint, but don't draw a misleading old commute.
+    line.visible=nodes.visible=pub.visible=!state?.override
     for(const [m,size] of [[home,overhead?5:.45],[pub,overhead?5:.45],[npc,overhead?4:.22],[next,overhead?2:.12]]) m.scale.setScalar(size)
-    homeTag.visible=pubTag.visible=!overhead
+    homeTag.visible=!overhead
+    pubTag.visible=!overhead&&!state?.override
     npc.visible=next.visible=!!pose
     if(!pose) return
     npc.position.set(pose.x,pose.y+2.2,pose.z)
     const i=Math.max(0,Math.min(plan.route.length-1,(state?.index??0)+(state?.direction??1)))
     if(state?.next) next.position.set(state.next.x,state.next.y+.27,state.next.z)
+    else if(state?.override) next.visible=false
     else next.position.copy(points[i]).add(new T.Vector3(0,.15,0))
   }}
 }

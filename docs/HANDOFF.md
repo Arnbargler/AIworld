@@ -26,6 +26,26 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Temporary routine overrides and hospital admissions (v69)
+
+Patient is no longer a job. A clock-gated provider admits existing active
+residents to real ward beds at safe home boundaries; beds are reserved
+before departure. The reusable temporary override controller suspends
+daily routine selection without modifying the permanent resident record.
+Patients follow validated door/stair/sidewalk paths, lie down, stay for
+6 civil hours to 7 days (weighted toward shorter stays), receive abstract
+meals, release the bed at discharge, walk home, and resume normal schedules.
+Target 40–80% occupancy, stagger facility checks, prevent immediate
+readmission for 2–4 days. Explicit shift-team workers are temporarily
+ineligible to preserve continuous staffing. No special population cap.
+The compact override status and shared bed reservations participate in
+existing proximity streaming/network deltas. Human name tags include
+smaller job/shift, workplace and temporary status/destination in the
+same lazy texture; culling thresholds are unchanged. See
+[BEHAVIOURS](BEHAVIOURS.md#temporary-routine-overrides-and-hospital-admissions-v69)
+for the generic provider contract. Prison sentences, illness, treatment,
+relief staffing and mid-routine interruptions remain future work.
+
 ## Lunch breaks and resident needs (v68)
 
 All ordinary and explicit work shifts have a seeded lunch window near the

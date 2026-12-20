@@ -142,7 +142,9 @@ beyond 30 m are hidden. Active labels that fail this gate skip the independent
 frustum/occlusion test; body visibility is unchanged. Lazy canvas textures
 are retained within 35 m and released beyond it or on removal. Static animal
 and dormant resident labels share the policy. The server roster, navigation
-overlays and furniture labels are unchanged.
+overlays and furniture labels remain separate. Human tags use one canvas sprite
+with name, smaller role/workplace, and an optional live status/destination;
+unchanged status never redraws the texture.
 Separately, [NPC interest management](../npc-interest.js) projects the full
 authoritative snapshot into a per-connection replacement list using the
 authoritative player X/Z, entering at 120 m or 180 m in a vehicle, leaving
@@ -152,7 +154,7 @@ connection can disable this projection via a boolean `npcStream` message.
 Membership resets on each world revision; the preference survives generation
 and the browser reapplies it on reconnect. Global population and staffing
 counts, a separate debug-only copy of the first actor when distant, and
-remote job reservations remain available without distant body snapshots.
+remote job and temporary-routine reservations remain available without distant body snapshots.
 The initial map/roster and all non-NPC live state remain shared. The client
 disposes departed rigs and builds them at the latest authoritative pose on
 re-entry. The full internal snapshot is still computed once per network tick;
@@ -205,3 +207,17 @@ once per changed absolute civil minute in the session; only active humans
 are simulated. Five-point quantized hunger, lunch phase and away/on-duty
 status use the existing per-connection interest and delta protocols. No
 client-side AI, meal physics, economics, or new service is required.
+
+### Temporary routines
+
+`npc-overrides.js` owns a generic runtime state separate from the permanent
+resident record. An event provider requests a validated temporary activity
+at an idle home boundary; the shared controller takes that activity ahead of
+the daily schedule. `npc-admissions.js` supplies deterministic ward-capacity,
+candidate and duration policy. Searches are staggered by world minutes and
+bounded, never run every render or simulation tick. Beds use atomic shared
+interaction reservations; resource keys are global snapshot metadata even
+when their owner is outside the connection's NPC stream. The live compact
+override fields use the existing delta protocol; no per-frame label rebuild.
+Regeneration resets override state with the rest of the in-memory island.
+See [authoring temporary events](BEHAVIOURS.md#temporary-routine-overrides-and-hospital-admissions-v69).

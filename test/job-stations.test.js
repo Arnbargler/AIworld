@@ -87,7 +87,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
     }
     assert.equal(stationKeys.size,0)
   }
-  assert.equal(total,38);assert.equal(rounds,6)
+  assert.equal(total,32);assert.equal(rounds,6)
 })
 
 test('players and NPCs share reservations, job poses and hospital rounds; cancellation and disconnect free them',()=>{
@@ -148,8 +148,11 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
   assert.equal(member.p.seated?.slot,guard.slot.id)
   island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
   assert.ok(!member.work&&!member.p.seated)
-  const patient=target(hospital,'Patient')
-  Object.assign(member.p,at(patient.slot));click(a,patient)
+  const object=siteInteractions(hospital).find(o=>o.model==='bed')
+  const patient={object,slot:object.slots[0]}
+  assert.ok(!patient.slot.jobRole&&!patient.slot.actions.includes('work'))
+  Object.assign(member.p,at(patient.slot,patient.slot.exit))
+  island.command(a,{type:'action',revision:island.revision,action:'lieDown',target:object.id,slot:patient.slot.id})
   for(let i=0;i<120;i++) island.advance()
   assert.equal(member.p.lying?.slot,patient.slot.id)
   island.leave(a)
@@ -229,7 +232,9 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,1000)
   const interest=npcInterest(player), context=npcSnapshotContext(snapshot,island.world)
   const near=interest.snapshot(snapshot,context)
-  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44,lunching:0,awayAtLunch:0})
+  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44,lunching:0,awayAtLunch:0,
+    patients:snapshot.npcs.filter(n=>n.override?.kind==='hospital').length,admitted:0})
+  assert.ok(near.npcSummary.patients>=1&&near.npcSummary.patients<=4)
   assert.ok(near.npcs.length<1000,'proximity streaming excludes distant active NPCs')
   assert.equal(near.npcs.length,snapshot.npcs.filter(n=>Math.hypot(n.x-snapshot.players[0].x,n.z-snapshot.players[0].z)<=near.npcStream.radius).length)
   interest.setEnabled(false)

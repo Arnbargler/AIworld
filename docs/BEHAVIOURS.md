@@ -326,7 +326,7 @@ movement and door actions in the shared walker, never teleport between floors.
 
 ## Lunch breaks and needs (v68)
 
-Every resident with a work window (including school and patient roles) has
+Every resident with a work window (including school roles) has
 a seeded `schedule.lunch:{depart,end,seconds}`. The start is the work
 window midpoint with up to 45 civil minutes of individual variation, bounded
 inside the shift; the start window extends up to 180 civil minutes past the
@@ -335,7 +335,7 @@ advances faster at night). `lunchWindow(schedule,until)` anchors it to the
 actual work occurrence, even when civil minutes extend across midnight.
 Missed lunch windows are not replayed; a requested but queued lunch can
 fallback to an on-site meal. Breaks are not started with under 20 real
-seconds left in the shift. Patients receive a bedside meal.
+seconds left in the shift. Hospital patients now receive abstract meals through their temporary stay instead.
 
 [`npc-lunch.js`](../npc-lunch.js) interrupts the generic `doWork` action
 once per occurrence, returning roaming staff to their base before the lunch
@@ -395,3 +395,103 @@ with a definition and extend the relevant satisfying action. No needs
 simulation for dormant/unhoused residents, persistence or real food yet.
 Hunger is transmitted in five-point bins via existing snapshot deltas.
 The N HUD displays hunger and lists streamed lunching actors first.
+
+## Temporary routine overrides and hospital admissions (v69)
+
+A temporary event is not a preference or a permanent job. The resident keeps
+their ID, home/bed, workplace, timetable, and preferences. The authority in
+[`npc-overrides.js`](../npc-overrides.js) accepts an override only at a safe
+routine boundary: the active resident is idle, standing at their own validated
+home route origin, not already executing an override, and past the cooldown for
+that kind. It does not cancel a commute, sleep or shift halfway through.
+Overrides take priority over the normal clock scheduler until completed; missed
+normal schedule windows are not replayed. Returning within a still-valid work
+window can resume that obligation. No new actors are created.
+
+### Author a temporary event
+
+1. In [`npc-activities.js`](../npc-activities.js), add a catalogue definition marked
+   `temporary:true`, with an executable sequence of existing actions. Temporary
+   definitions are excluded from seeded preferences and weighted leisure selection.
+   Route out and back to the same home origin; tag steps with optional `phase`
+   names. A step with `releaseReservations:true` releases the override's resource
+   slots on successful completion; otherwise they remain reserved until finish.
+2. Implement the event provider on the server. Resolve actual installed slots,
+   check capacity and eligibility, validate a collision-safe route using existing
+   route helpers, and pass the bindings. For example the hospital provider uses:
+
+   ```js
+   requestRoutineOverride(island, actor, {
+     kind: 'hospital',
+     status: 'Patient',
+     destination: hospital.address,
+     activity: 'hospitalStay',
+     bindings: {trip, bed, durationMinutes},
+     reservations: [{target: bed.target, slot: bed.slot}],
+     cooldownMinutes: 2880
+   })
+   ```
+
+   A future Prisoner override can supply a different status, cell/bed resources,
+   sentence duration and activity, but should call this same entry point. The
+   provider decides *why* the event occurs. Register a world-scoped provider in
+   `Island.build` and run its inexpensive clock gate in `Island.advance`. Do not
+   write new autonomous character loops or alter the roster's permanent job.
+3. Reservation acquisition is atomic. Other actors and player interactions
+   share `seatOccupied`; only the owner bypasses its own reservation. The
+   controller selects the validated definition, runs the normal actions, and
+   releases reservations on completion or action failure, recording a per-kind
+   cooldown/history. Current blocked routes use the ordinary wait/retry logic;
+   no forced teleport, mid-activity preemption, or general stuck-route recovery
+   is provided. Regenerating the island clears all runtime events/history.
+4. For timed stays, use
+   `{action:'stayForMinutes',duration:'durationMinutes',phase:'admitted'}`.
+   This measures absolute civil minutes starting when the action begins (after
+   arrival), including midnight, dawn, and the accelerated night. Optional
+   `satisfyHunger:true` abstracts periodic meals during a long stay.
+5. The live `override` snapshot carries only `kind,status,destination,phase` and
+   optional `untilMinute`; route bindings/history remain server-side. The global
+   `npcReservedOverrides` keys travel independently of actor proximity and
+   delta only when changed. The existing single-sprite name tag displays the
+   status/destination below the permanent job/workplace. No new client NPC
+   behaviour, geometry, asset or model is required.
+
+### Hospital provider
+
+[`npc-admissions.js`](../npc-admissions.js) finds actual installed ward beds
+(`bed` model with valid lying slot and exit, not ground-floor exam beds). There
+are six in the existing hospital. Generation reports their actual count;
+Patient is no longer an employment role or a work activation point.
+
+Each hospital checks once per 30 civil minutes, with at most one facility
+search per changed world minute across the island. A seeded day-dependent
+target rounds 40–80% of capacity (2–5 for six beds). Occupied and reserved
+beds, including player use, count toward the target. The provider attempts at
+most one admission and four candidate commutes per check, defers if no valid
+candidate/bed exists, caches ward entry paths, and does not backfill missed
+intervals. Prefer residents of the same settlement, otherwise permit nearby
+residents within 160 m; favour those with fewer previous admissions and use a
+seeded random order within that group. Only active, housed, reachable,
+idle-at-home residents are eligible. For now **any explicitly assigned shift
+team** is excluded to protect continuous coverage while general sick leave /
+relief staffing is not implemented; ordinary employees, students and the
+unemployed can be admitted. No hospital population exemption or extra NPCs.
+
+The stay begins at the bed, after walking through real doors, sidewalks and
+stairs. Distribution of seeded stay lengths:
+
+| Chance | Civil duration |
+| --- | --- |
+| 35% | 6–12 hours |
+| 30% | 12–24 hours |
+| 25% | 1–3 days |
+| 10% | 3–7 days |
+
+The NPC lies down, receives abstract bedside meals as needed, gets up at the
+authored foot exit at discharge (releasing the slot), walks home, then
+resumes their own routine. Following the return, a seeded 2–4 day cooldown
+prevents immediate repeat admissions. These are simulation events, not a
+disease/diagnosis, treatment, cost or ambulance system. N debug retains
+global patients and in-bed counts, prioritizes temporary statuses, and hides
+the ordinary cyan route if its selected actor is on an override (the live
+next waypoint still appears).

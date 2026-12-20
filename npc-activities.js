@@ -27,6 +27,16 @@ export const npcActivities = {
       {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
     ]
   },
+  hospitalStay:{
+    label:'Hospital admission',temporary:true,completionLabel:'At home',
+    steps:[
+      {action:'walkRoute',route:'trip',direction:1,label:'Walking to hospital',phase:'travelling'},
+      {action:'useObject',target:'bed',verb:'lieDown',label:'Being admitted',retry:true},
+      {action:'stayForMinutes',duration:'durationMinutes',satisfyHunger:true,label:'Resting in hospital',phase:'admitted'},
+      {action:'getUp',label:'Leaving hospital bed',phase:'discharging',releaseReservations:true},
+      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home',phase:'returning'}
+    ]
+  },
   sleepAtHome:{
     label:'Sleep at home',completionLabel:'At home',
     steps:[

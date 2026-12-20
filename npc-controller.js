@@ -1,3 +1,4 @@
+import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot } from './npc-overrides.js'
 import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
@@ -24,7 +25,7 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
     if(!Object.hasOwn(catalogue,option.activity)) continue
     const activity=catalogue[option.activity],bindings=option.bindings??{}
     const weight=actor.record.preferences?.[option.activity]??0
-    if(!Array.isArray(activity.steps)||!activity.steps.length||
+    if(activity.temporary||!Array.isArray(activity.steps)||!activity.steps.length||
       !Number.isFinite(weight)||weight<=0||!activity.steps.every(step=>validAction(step,bindings,actions))) continue
     if(!eligible.has(option.activity)) eligible.set(option.activity,{weight,options:[]})
     eligible.get(option.activity).options.push({option,activity,bindings})
@@ -111,14 +112,20 @@ function beginStep(actor) {
   actor.action=step.action
   actor.actionState={}
   actor.state=step.label??step.action
+  if(actor.override&&step.phase) actor.override.phase=step.phase
   actor.next=null
   actor.remaining=step.action==='wait'&&step.countdown?Math.ceil(step.seconds):undefined
 }
-function finish(actor,success) {
+function finish(island,actor,success) {
   const definition=actor.activity.activity
   if(success) actor.cycles++
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
+  if(actor.activity.temporary) {
+    completeRoutineOverride(island,actor)
+    actor.activityId=null
+    actor.activityLabel=null
+  }
   actor.activity=null
   actor.action=null
   actor.actionState={}
@@ -157,8 +164,8 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.cooldown>0) {actor.cooldown--;return}
   if(!actor.activity) {
     const scheduled=actor.record.schedule&&actor.opportunities.some(option=>option.scheduled)
-    actor.activity=scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):
-      chooseActivity(actor,catalogue,actions)
+    actor.activity=selectRoutineOverride(actor)??(scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):
+      chooseActivity(actor,catalogue,actions))
     if(!actor.activity) {actor.state=scheduled?'At home':'Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks;return}
     actor.activityId=actor.activity.option.activity
     actor.activityLabel=actor.activity.activity.label??actor.activityId
@@ -168,8 +175,9 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   const {activity,bindings}=actor.activity,step=activity.steps[actor.stepIndex]
   const result=actions[step.action].run({island,actor,step,bindings,memory:actor.actionState})
   if(result==='running') return
-  if(result!=='done') {if(actor.work) island.releaseWork(actor);finish(actor,false);return}
-  if(++actor.stepIndex===activity.steps.length) finish(actor,true)
+  if(result!=='done') {if(actor.work) island.releaseWork(actor);finish(island,actor,false);return}
+  if(actor.activity.temporary&&step.releaseReservations) island.releaseOverrideSlots(actor)
+  if(++actor.stepIndex===activity.steps.length) finish(island,actor,true)
   else beginStep(actor)
 }
 
@@ -184,6 +192,7 @@ export function npcSnapshots(actors) {
       ...(actor.work?{work:actor.work}:{}),
       ...(actor.needs?{needs:needsSnapshot(actor)}:{}),
       ...(actor.lunch?{lunch:actor.lunch}:{}),
+      ...(actor.override?{override:overrideSnapshot(actor)}:{}),
       ...(['waitUntil','doWork'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })

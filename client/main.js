@@ -92,7 +92,7 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
+  occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...(snapshot.npcReservedOverrides??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
   npcSummary=snapshot.npcSummary
@@ -159,7 +159,7 @@ canvas.onclick = () => {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=slot.jobRole?'work':object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.actions.includes('sleep')?'sleep':slot.pose==='lying'?'lieDown':'sit'
+        const action=slot.jobRole?'work':object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -254,7 +254,7 @@ function frame() {
       const hit=aimedInteraction(currentWorld,p,openDoors)
       if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
-        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.actions.includes('sleep')?'Click · Sleep':hit.slot.pose==='lying'?'Click · Lie down':'Click · Sit')
+        (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.pose==='lying'?(hit.object.model==='bed'||!hit.slot.actions.includes('sleep')?'Click · Lie down':'Click · Sleep'):'Click · Sit')
     }
   }
   if(prompt.textContent!==actionText) prompt.textContent=actionText
@@ -276,18 +276,20 @@ function frame() {
   if(dev.options.nav) {
     const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
     const time=minutes=>{const civil=(minutes%1440+1440)%1440;return String(Math.floor(civil/60)).padStart(2,'0')+':'+String(civil%60).padStart(2,'0')}
-    const timing=n=>n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
+    const timing=n=>n?.override?.untilMinute!==undefined&&n.override.phase==='admitted'?
+      ' · discharge Day '+(Math.floor((n.override.untilMinute-360)/1440)+1)+' '+time(n.override.untilMinute):
+      n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
       n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
     const timetable=currentWorld.population?.npcs.find(r=>r.id===demo?.id)?.schedule
     const outing=timetable&&(demo.activity==='visitPub'?timetable.pub:demo.activity==='workShift'?timetable.work:timetable.walk)
     const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.shift).map(n=>n.id))
     const staff=activeNpcStates.filter(n=>staffIds.has(n.id))
-    const others=activeNpcStates.filter(n=>n.id!==demo?.id).sort((a,b)=>Number(!!b.lunch)-Number(!!a.lunch))
+    const others=activeNpcStates.filter(n=>n.id!==demo?.id).sort((a,b)=>Number(!!b.override)-Number(!!a.override)||Number(!!b.lunch)-Number(!!a.lunch))
     const describe=n=>{
       const person=currentWorld.population.npcs.find(r=>r.id===n.id)
       const plan=currentWorld.npcActive?.find(r=>r.id===n.id)
       const role=plan?.role?' · '+plan.role+(plan.shift?' ('+plan.shift+')':''):''
-      return (person?.name??n.id)+role+' · '+n.state+(n.needs?' · H '+n.needs.hunger:'')+timing(n)
+      return (person?.name??n.id)+role+(n.override?' · '+n.override.status:'')+' · '+n.state+(n.needs?' · H '+n.needs.hunger:'')+timing(n)
     }
     const label=demo ? [
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
@@ -295,15 +297,16 @@ function frame() {
       timetable?'Wake '+time(timetable.wake)+' · '+(outing?(demo.activity==='visitPub'?'Pub ':demo.activity==='workShift'?'Work ':'Walk ')+time(outing.depart)+'–'+time(outing.end)+' · ':'')+'Bed '+time(timetable.bed):'',
       npcState?.needs?'Hunger '+npcState.needs.hunger+'/100'+(timetable?.lunch?' · Lunch '+time(timetable.lunch.depart):''):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
-      'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
+      npcState?.override?'Temporary destination: '+npcState.override.destination:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
       'Active residents: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
       'Streamed residents: '+activeNpcStates.length,
+      'Hospital patients: '+(npcSummary?.patients??activeNpcStates.filter(n=>n.override?.kind==='hospital').length)+' ('+(npcSummary?.admitted??activeNpcStates.filter(n=>n.override?.kind==='hospital'&&n.override.phase==='admitted').length)+' in bed)',
       'Lunch breaks: '+(npcSummary?.lunching??activeNpcStates.filter(n=>n.lunch).length)+' ('+(npcSummary?.awayAtLunch??activeNpcStates.filter(n=>n.lunch?.offsite).length)+' away)',
       (npcSummary?.staff??staff.length)?'Shift workers: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork'&&n.work&&!n.work.away).length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
       ...others.slice(0,13).map(describe),
       others.length>13?'+ '+(others.length-13)+' other streamed residents':'',
-      'Cyan route · white next point · M map · N hide'
+      npcState?.override?'Temporary routine · white next point · M map · N hide':'Cyan route · white next point · M map · N hide'
     ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label
   }

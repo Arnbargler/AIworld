@@ -149,8 +149,9 @@ adjacent wall. A blocked exit is rechecked rather than bypassed. This uses
 a simple shared supine pose, not a timed sleep simulation or clock skip.
 NPC behaviour definitions can use `useObject` with `verb:'sleep'` or
 `verb:'lieDown'`, followed by a wait and `getUp`, after routing to the
-bed. Active residents now follow a clock-based bedtime schedule. Hospital beds with
-job slots instead offer the Patient role to a player.
+bed. Active residents now follow a clock-based bedtime schedule. Hospital ward beds offer Lie down rather than a job. A temporary routine can reserve
+a real bed slot before travel, using the same shared occupancy authority; a
+player cannot take a bed reserved for an incoming patient.
 
 
 In first person, capture the pointer, approach a switch or seat and aim the crosshair at

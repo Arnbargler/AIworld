@@ -8,7 +8,9 @@ export function npcSnapshotContext(snapshot,world) {
   return {
     summary:{total:snapshot.npcs.length,staff:staff.size,
       onDuty:snapshot.npcs.filter(n=>staff.has(n.id)&&n.action==='doWork'&&n.work&&!n.work.away).length,
-      lunching:snapshot.npcs.filter(n=>n.lunch).length,awayAtLunch:snapshot.npcs.filter(n=>n.lunch?.offsite).length},
+      lunching:snapshot.npcs.filter(n=>n.lunch).length,awayAtLunch:snapshot.npcs.filter(n=>n.lunch?.offsite).length,
+      patients:snapshot.npcs.filter(n=>n.override?.kind==='hospital').length,
+      admitted:snapshot.npcs.filter(n=>n.override?.kind==='hospital'&&n.override.phase==='admitted').length},
     demo:snapshot.npcs.find(n=>n.id===world?.npcDemo?.id)
   }
 }

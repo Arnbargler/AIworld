@@ -58,5 +58,5 @@ export const workplaceRoles = {
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
   hospital:[hospitalRole('Doctor',[0]),hospitalRole('Nurse',[0,1]),
-    hospitalRole('Receptionist',[0]),{role:'Patient',capacity:6}]
+    hospitalRole('Receptionist',[0])]
 }

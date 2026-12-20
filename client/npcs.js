@@ -166,6 +166,7 @@ export function roamingCharacter(site,batched=true) {
     root.visible=!!p&&!overhead
     if(!root.visible) {model.root.removeFromParent();sampler.reset();tag.apply('hold',false);return 'absent'}
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+1.35:2.05),p.z)
+    tag.setStatus(p.override)
     const mode=tagFilter?.(label.position)??'all'
     const eligible=mode==='all'||mode==='show'
     const state=visibility?.classify(p,envelope,label,eligible)??{body:'visible',label:'visible'}
