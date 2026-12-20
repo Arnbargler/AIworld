@@ -26,6 +26,32 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Looped roads and complete corners (v88)
+
+The first road-cleanup pass could produce a tree-like connected network,
+with bare dead ends and missing outside corner wedges. After connecting
+all occupied links, the generator now restores the shortest useful
+original corridors between dead ends (preferring nearby pairs) or back
+to the surviving network. The original graph contains no bare ends
+except the one-street size-1 town; requested circular turnarounds retain
+their access and count. Existing lot positions and routes to frontages
+are retained. Where a junction becomes a two-way bend the shared road
+strip miters are recomputed without moving the centreline. If the inner
+edge would become inverted, retain another original link and close any
+new ends. This uses the existing mesh builder and sidewalk navigation
+surface with no additional draw batch. Long intra-city NPC journeys
+(200 m or more) fall back to the existing wider/coarser long-distance
+grid if both fine-grid searches fail.
+
+For the 45-building, size-10 Meadow example with shape 65 and three
+turnarounds, 8 accidental ends are reconnected, 32 of 200 original
+junctions survive, and 11,964 m of road remain removed. Tests check
+matching outer curb edges, rays striking asphalt and concrete in the
+former missing corner, short tangent safety, connectivity and routing
+across the sparse city. A separate 18-city check (six seeds, three
+shape settings) found no bare ends, inverted strips, ungraded corners
+or unmatched two-way joins. All 281 Node tests pass. Live visual inspection is outstanding.
+
 ## Connected city road cleanup (v87)
 
 After the final city fit and building placement, `road-cleanup.js` traces

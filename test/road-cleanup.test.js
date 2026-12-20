@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pruneUnusedRoads } from '../road-cleanup.js'
+import { roadStrip } from '../client/assets/road-surface.js'
+import { villageRoads } from '../client/assets/roads.js'
+import { Color,Raycaster,Vector3 } from 'three'
 
 function grid(size) {
   const roads=[]
@@ -28,6 +31,8 @@ test('cleanup drops vacant grid blocks, retains every occupied frontage and conn
   assert.ok(result.roads.length<original.length/3)
   assert.ok(result.stats.crossroadsAfter<result.stats.crossroadsBefore/3)
   assert.ok(connected(result.roads))
+  assert.equal(result.stats.deadEndsAfter,0)
+  assert.ok(result.stats.deadEndsReconnected>0)
   for(const i of occupied)assert.ok(result.roads.some(r=>r.x===original[i].x&&r.z===original[i].z&&r.angle===original[i].angle))
   // Split street IDs describe a contiguous run, not separated pieces.
   for(const street of new Set(result.roads.map(r=>r.street))) {
@@ -50,8 +55,52 @@ test('entire curved approach and requested turnaround survive pruning',()=>{
   roads.push(spur,...ring)
   const {roads:kept}=pruneUnusedRoads(roads,[1])
   assert.ok(connected(kept))
+  assert.ok([...kept].every(r=>ends(r).every(n=>kept.filter(k=>ends(k).includes(n)).length>=2)))
   for(const r of [...roads.slice(0,3),spur,...ring])
     assert.ok(kept.some(k=>k.x===r.x&&k.z===r.z&&k.angle===r.angle))
   assert.equal(kept.find(r=>r.x===7.5&&r.z===1).endMiter,.2)
   assert.ok(kept.length<roads.length)
+})
+
+test('new two-way corners match across pavement and sidewalk widths and render without holes',()=>{
+  const {roads,stats}=pruneUnusedRoads(grid(3),[0])
+  assert.equal(roads.length,4,'one loop suffices for the occupied frontage')
+  assert.equal(stats.deadEndsAfter,0)
+  assert.ok(stats.repairedCorners>=3)
+  // Check both faces at every retained endpoint, including opposite road
+  // directions (start-to-start and end-to-end, not just a single street).
+  for(const r of roads)for(const [i,n] of ends(r).entries()){
+    const other=roads.find(k=>k!==r&&ends(k).includes(n))
+    assert.ok(other)
+    const j=ends(other).indexOf(n)
+    for(const width of [6,9]) {
+      const a=roadStrip(r,width).slice(i*2,i*2+2),b=roadStrip(other,width).slice(j*2,j*2+2)
+      for(const [x,z] of a)assert.ok(b.some(([u,v])=>Math.hypot(x-u,z-v)<1e-6),'no gap along the shared cap')
+    }
+  }
+  const mesh=villageRoads([{y:0,roads,paths:[]}]),ray=new Raycaster()
+  const sample=(x,z,hex)=>{
+    ray.set(new Vector3(x,10,z),new Vector3(0,-1,0))
+    const hit=ray.intersectObject(mesh)[0]
+    assert.ok(hit,'corner surface is present at '+x+','+z)
+    const color=new Color().fromBufferAttribute(mesh.geometry.attributes.color,hit.face.a)
+    const expected=new Color(hex)
+    assert.ok(Math.abs(color.r-expected.r)+Math.abs(color.g-expected.g)+Math.abs(color.b-expected.b)<1e-5)
+  }
+  sample(22,-1,0x51585b)
+  sample(21,-2,0x51585b)
+  sample(23.8,-4.2,0xbfbdb3)
+  sample(24.2,-3.8,0xbfbdb3)
+  mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('short curve leads keep an extra original connection rather than create inverted pavement',()=>{
+  const roads=grid(3)
+  // Split a road near the site of a former T junction into a short lead.
+  roads.splice(0,1,{x:8.5,z:0,length:17,angle:0,street:'h0'},
+    {x:18.5,z:0,length:3,angle:0,street:'h0'})
+  const result=pruneUnusedRoads(roads,[0])
+  assert.equal(result.stats.deadEndsAfter,0)
+  assert.ok(connected(result.roads))
+  for(const r of result.roads)assert.ok(r.length-4.5*Math.abs((r.startMiter??0)-(r.endMiter??0))>0)
 })

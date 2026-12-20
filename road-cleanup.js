@@ -1,5 +1,6 @@
 // Remove surplus streets after lot placement. Work on junction-to-junction
 // links rather than individual chords: a curved approach is one road link.
+import { roadWidth,sidewalkWidth } from './client/settings.js'
 const key=(x,z)=>Math.round(x*1e5)+','+Math.round(z*1e5)
 const end=(r,sign)=>key(r.x+sign*r.length/2*Math.cos(r.angle),r.z+sign*r.length/2*Math.sin(r.angle))
 
@@ -24,6 +25,7 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
       e=b.edges.find(next=>!visited.has(next))
     }
     const link={a,b,length,indices}
+    for(const i of indices)edges[i].link=link
     a.links.push(link)
     if(a!==b)b.links.push(link)
     links.push(link)
@@ -93,6 +95,100 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
       kept.add(link);target=from
     }
   }
+  // A connected spanning backbone is not sufficient for a street plan:
+  // its leaves are unwanted dead ends. Restore short *original* road
+  // connections, so no new pavement can cross a placed lot or water.
+  // A turnaround is a self-loop: count both incidences at its mouth.
+  const degree=n=>n.links.reduce((k,l)=>k+(kept.has(l)?(l.a===l.b?2:1):0),0)
+  const leaf=n=>degree(n)===1&&n.edges.length>1
+  const deadEndsBefore=[...nodes.values()].filter(leaf).length
+  function closeEnds() {
+    while(true) {
+      const leaves=new Set([...nodes.values()].filter(leaf))
+      if(!leaves.size)break
+      // Join adjacent dead ends first, without creating any extra junctions.
+      const direct=links.filter(l=>!kept.has(l)&&leaves.has(l.a)&&leaves.has(l.b))
+        .sort((a,b)=>a.length-b.length)[0]
+      if(direct){kept.add(direct);continue}
+      const source=leaves.values().next().value
+      const distances=new Map([[source,0]]),previous=new Map(),done=new Set()
+      let nearest,partner
+      while(true) {
+        let next,best=Infinity
+        for(const [n,d] of distances)if(!done.has(n)&&d<best){next=n;best=d}
+        if(!next||(nearest&&best>2*distances.get(nearest)))break
+        done.add(next)
+        if(next!==source&&degree(next)>0) {
+          nearest??=next
+          if(leaves.has(next)){partner=next;break}
+          continue // Rejoin the existing network, not through it.
+        }
+        for(const l of next.links) {
+          if(kept.has(l))continue
+          const other=l.a===next?l.b:l.a,d=best+l.length
+          if(d<(distances.get(other)??Infinity)) {
+            distances.set(other,d);previous.set(other,{from:next,link:l})
+          }
+        }
+      }
+      let target=partner??nearest
+      if(target) {
+        while(target!==source) {
+          const {from,link}=previous.get(target)
+          kept.add(link);target=from
+        }
+      } else {
+        // A loop may join only this node rather than reach another kept
+        // road (e.g. a bridge to a district). Restore that vacant component.
+        for(const n of done)for(const l of n.links)if(!kept.has(l))kept.add(l)
+        // Degenerate inputs: do not loop forever on malformed graphs.
+        if(leaf(source)){for(const l of links)kept.add(l);break}
+      }
+    }
+  }
+  closeEnds()
+
+  // A pruned T/crossroads can become a two-way bend. The two old flat
+  // end caps leave a square of grass in the outside corner. Give the
+  // surviving strips a shared miter, exactly as for pre-existing curves.
+  // Do not shorten/rotate the centreline: lot entrances depend on it.
+  const half=roadWidth/2+sidewalkWidth
+  function cornerMiters() {
+    const repairs=new Map()
+    for(const n of nodes.values()) {
+      const pair=n.edges.filter(e=>kept.has(e.link))
+      if(pair.length!==2)continue
+      if(n.edges.length===2&&roads[pair[0].i].street===roads[pair[1].i].street)continue
+      const [a,b]=pair
+      const angle=e=>roads[e.i].angle+(e.a===n?0:Math.PI)
+      const delta=angle(b)-angle(a)
+      const m=Math.sin(delta)/(1-Math.cos(delta))
+      if(!Number.isFinite(m)||Math.abs(m)>1.0001)continue
+      for(const [e,value] of [[a,m],[b,-m]]) {
+        if(!repairs.has(e.i))repairs.set(e.i,{})
+        repairs.get(e.i)[e.a===n?'startMiter':'endMiter']={value,node:n}
+      }
+    }
+    return repairs
+  }
+  let repairs
+  while(true) {
+    repairs=cornerMiters()
+    // The inner edge must remain positive-length, including short curve
+    // tangent leads. If a miter cannot fit, retain another original road
+    // at that junction instead of emitting an inverted road polygon.
+    let restored=false
+    for(const [i,fix] of repairs) {
+      const r=roads[i]
+      const a=fix.startMiter?.value??r.startMiter??0,b=fix.endMiter?.value??r.endMiter??0
+      if(r.length-half*Math.abs(b-a)>.01)continue
+      const n=(fix.startMiter??fix.endMiter).node
+      const extra=n.links.filter(l=>!kept.has(l)).sort((a,b)=>a.length-b.length)[0]
+      if(extra){kept.add(extra);restored=true;break}
+    }
+    if(!restored)break
+    closeEnds()
+  }
   const indices=new Set([...kept].flatMap(l=>l.indices))
   const streets=new Map()
   for(const [i,r] of roads.entries()) {
@@ -119,6 +215,7 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
         if(j===0)delete r.startMiter
         if(j===chain.length-1)delete r.endMiter
       }
+      for(const [field,{value}] of Object.entries(repairs.get(i)??{}))r[field]=value
       remaining.push(r)
     }
   }
@@ -141,5 +238,7 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
   }
   return {roads:remaining,streetCount,junctions:[...junctions].sort((a,b)=>a-b),
     stats:{removedLinks:links.length-kept.size,removedLength:Math.round(links.filter(l=>!kept.has(l)).reduce((n,l)=>n+l.length,0)),
-      crossroadsBefore:[...nodes.values()].filter(n=>n.edges.length>=3).length,crossroadsAfter:crossroads}}
+      crossroadsBefore:[...nodes.values()].filter(n=>n.edges.length>=3).length,crossroadsAfter:crossroads,
+      deadEndsReconnected:deadEndsBefore-[...nodes.values()].filter(leaf).length,deadEndsAfter:[...incident.values()].filter(r=>r.length===1).length,
+      repairedCorners:new Set([...repairs.values()].flatMap(f=>Object.values(f).map(v=>v.node))).size}}
 }

@@ -607,7 +607,11 @@ test('large sparse city removes empty crossroads without losing buildings or nav
   assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,45)
   assert.ok(city.roadCleanup.removedLength>0)
   assert.ok(city.roadCleanup.crossroadsAfter<city.roadCleanup.crossroadsBefore/2)
+  assert.equal(city.roadCleanup.deadEndsAfter,0)
+  assert.ok(city.roadCleanup.deadEndsReconnected>0)
+  assert.ok(city.roadCleanup.repairedCorners>0)
   assert.equal(city.culDeSacs,3)
+  checkCornerJoints(city,w)
   checkStreetEnds(city)
   assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
   for(const lamp of city.lamps)assert.ok(city.roads.some(r=>{
@@ -621,4 +625,41 @@ test('large sparse city removes empty crossroads without losing buildings or nav
     return {x:r.x+q.along*Math.cos(r.angle)-offset*Math.sin(r.angle),y:city.y,z:r.z+q.along*Math.sin(r.angle)+offset*Math.cos(r.angle)}
   }
   assert.ok(outdoorRoute(w,sidewalk(a),sidewalk(b),true)?.length>2)
+})
+
+// Check the complete outer curb ends (not just centre-line connectivity).
+function checkCornerJoints(city,world) {
+  const at=new Map()
+  for(const r of city.roads) {
+    const strip=roadStrip(r,roadWidth+2*sidewalkWidth)
+    assert.ok(r.length-(roadWidth/2+sidewalkWidth)*Math.abs((r.endMiter??0)-(r.startMiter??0))>0,'positive inner edge')
+    for(const [x,z] of strip){
+      assert.equal(ground(world.levels,x,z),0)
+      assert.ok(near(ground(world.heights,x,z),city.y),'joined corners lie on the graded city surface')
+    }
+    for(const [i,d] of [-1,1].entries()) {
+      const x=r.x+d*r.length/2*Math.cos(r.angle),z=r.z+d*r.length/2*Math.sin(r.angle)
+      const key=Math.round(x*1e5)+','+Math.round(z*1e5)
+      if(!at.has(key))at.set(key,[])
+      at.get(key).push(strip.slice(i*2,i*2+2))
+    }
+  }
+  for(const caps of at.values()) {
+    assert.ok(caps.length>=2,'no unintended dead ends')
+    if(caps.length===2)for(const [x,z] of caps[0])
+      assert.ok(caps[1].some(([u,v])=>near(x,u)&&near(z,v)),'pavement and sidewalk meet at each two-way corner')
+  }
+}
+
+test('sparse regular and fully wonky cities keep looped street networks and complete corners',()=>{
+  for(const [seed,cityShape,culDeSacs] of [['Meadow',0,0],['Bends',100,6],['Meadow',100,0]]) {
+    const w=generate(seed,{spacing:4,cities:1,citySize:10,cityShape,culDeSacs,smallHouses:36,smallApartments:6,
+      restaurants:2,hospitals:1,island:435,coast:0,lakes:0,population:0})
+    const [city]=w.villages
+    assert.ok(city)
+    assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,45)
+    assert.equal(city.roadCleanup.deadEndsAfter,0)
+    assert.ok(city.roadCleanup.crossroadsAfter<city.roadCleanup.crossroadsBefore/2)
+    checkCornerJoints(city,w)
+  }
 })

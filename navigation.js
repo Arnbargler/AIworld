@@ -322,7 +322,12 @@ export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
   const a=xz(start),b=xz(end),d=distance(a,b)
   // Keep an economical grid local to the trip, widening only when the
   // first corridor is blocked. No 0.35m grid over the entire island.
-  for(const [spacing,margin] of sameVillage?[[.75,16],[1.2,30]]:d<100?[[1,22],[1.6,55]]:[[2,45],[2.5,90]]) {
+  // A single city can now span most of the island, with long routes
+  // around open blocks. If its fine-grid search exhausts the budget,
+  // reuse the wider/coarser long-distance search rather than fail.
+  const longSearch=[[2,45],[2.5,90]]
+  const attempts=sameVillage?[[.75,16],[1.2,30],...(d>=200?longSearch:[])]:d<100?[[1,22],[1.6,55]]:longSearch
+  for(const [spacing,margin] of attempts) {
     const bounds=[Math.max(-edge+1,Math.min(a[0],b[0])-margin),Math.max(-edge+1,Math.min(a[1],b[1])-margin),
       Math.min(edge-1,Math.max(a[0],b[0])+margin),Math.min(edge-1,Math.max(a[1],b[1])+margin)]
     const points=gridRoute(a,b,{bounds,spacing,check,cost,minimum:.65})
