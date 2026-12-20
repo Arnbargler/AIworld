@@ -1,3 +1,4 @@
+import { apartmentVariantTypes } from './apartment-specs.js'
 import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
@@ -21,7 +22,7 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=['apartments1','apartments2','hospital','policeStation'].includes(type)
+  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation'].includes(type)
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false) {
     const geometry = model(label,0,parts)
@@ -128,7 +129,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 // Generated furnishings are separate instanced batches, so bed choices
 // need not duplicate the shared building shells or change door indices.
 function addResidentialBeds(root,world,lampLevel,sources) {
-  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments,world.apartments2]
+  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type])]
     .flatMap(list=>list??[])
   const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
     ({bed})=>bed.model+'/'+bed.finish)

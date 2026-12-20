@@ -1,3 +1,4 @@
+import { apartmentVariantTypes,variantBedCounts } from '../client/assets/buildings/apartment-specs.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -94,7 +95,7 @@ test('native frustum culling drops distant building batches and broad views reta
   const world=generate('Meadow',{spacing:4,lakes:0,
     cities:1,citySize:8,density:100,smallHouses:300,smallApartments:50,restaurants:4,hospitals:1,
     policeStations:1,prisons:1,schools:1,population:0,island:435,coast:0})
-  assert.equal(world.apartments.length+world.apartments2.length,50)
+  assert.equal(world.apartments.length+world.apartments2.length+apartmentVariantTypes.reduce((n,type)=>n+world[type].length,0),50)
   assert.equal(world.houses.length+world.houses2.length+world.houses3.length+world.houses4.length,300)
   const scene=buildingScene(world,{value:0}),a=world.apartments2[0]
   // Test the compact tower looking down the outer block edge of the mixed city.

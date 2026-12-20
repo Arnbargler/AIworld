@@ -1,3 +1,4 @@
+import { apartmentVariantTypes,variantBedCounts } from '../client/assets/buildings/apartment-specs.js'
 import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -5,7 +6,7 @@ import { generate,inSettlement } from '../world.js'
 import { generateDefaults } from '../client/generation.js'
 import { Island } from '../session.js'
 import { ground } from '../client/ground.js'
-import { settings, roadWidth, sidewalkWidth } from '../client/settings.js'
+import { settings, buildingCategories, roadWidth, sidewalkWidth } from '../client/settings.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { Vector3, Matrix4 } from 'three'
 import { localPoint, siteAt, doorId, nearbyDoor } from '../client/buildings.js'
@@ -147,8 +148,8 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   assert.equal(medium.filter(b=>b.village===undefined).length,12)
   for (const designs of [w.houses,w.houses2,w.houses3,w.houses4,w.mediumHouses1,w.bungalows])
     assert.ok(designs.some(b=>b.village===undefined))
-  assert.equal(w.apartments.length+w.apartments2.length,2)
-  assert.ok([...w.apartments,...w.apartments2].every(b=>b.village!==undefined))
+  assert.equal(w.apartments.length+w.apartments2.length+apartmentVariantTypes.reduce((n,type)=>n+w[type].length,0),2)
+  assert.ok([...w.apartments,...w.apartments2,...apartmentVariantTypes.flatMap(type=>w[type])].every(b=>b.village!==undefined))
   assert.equal(w.prisons.length,1)
   assert.equal(w.prisons[0].village,undefined)
   assert.deepEqual(settings(w.config),w.config)
@@ -335,9 +336,10 @@ test('city allocates 300 houses, apartments and mixed public services on a conne
   checkStreetEnds(city)
   const sites=[...buildingSites(w)]
   assert.equal(sites.length,327)
-  assert.equal(w.apartments.length+w.apartments2.length,20)
-  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),800)
-  assert.equal(w.population.npcs.filter(n=>n.home).length,800)
+  assert.equal(w.apartments.length+w.apartments2.length+apartmentVariantTypes.reduce((n,type)=>n+w[type].length,0),20)
+  const capacity=600+10*(w.apartments.length+w.apartments2.length)+apartmentVariantTypes.reduce((n,type)=>{const {singles,doubles}=variantBedCounts(type);return n+w[type].length*(singles+2*doubles)},0)
+  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),capacity)
+  assert.equal(w.population.npcs.filter(n=>n.home).length,Math.min(capacity,800))
   assert.equal(w.hospitals.length,1)
   assert.equal(w.prisons.length,1)
   assert.equal(w.policeStations.length,1)
@@ -669,10 +671,29 @@ test('dense size-10 city prunes additional empty blocks without sacrificing its 
   const [city]=w.villages
   assert.equal(city.paths.length,288)
   assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000,'extra cleanup must remove vacant local grids')
-  assert.ok(city.roadCleanup.crossroadsAfter<190)
+  // Different apartment footprints change the candidate grid. Require actual
+  // proportional pruning alongside the vacant-loop length and access checks.
+  assert.ok(city.roadCleanup.crossroadsAfter<city.roadCleanup.crossroadsBefore*2/3)
   assert.equal(city.roadCleanup.deadEndsAfter,0)
   assert.equal(city.culDeSacs,3)
   assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
   checkCornerJoints(city,w)
   checkStreetEnds(city)
+})
+
+
+test('dense size-10 city preserves the original two-apartment road cleanup regression',()=>{
+  // Freeze the v90 catalogue for this fixture; the six-design catalogue is
+  // covered independently above. Restore the global catalogue even on failure.
+  const category=buildingCategories.smallApartments,models=category.models
+  try {
+    category.models=models.slice(0,2)
+    const [city]=generate('Meadow',{...generateDefaults,cities:1,citySize:10,density:100,spacing:4,population:0}).villages
+    assert.equal(city.paths.length,288)
+    assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000)
+    assert.ok(city.roadCleanup.crossroadsAfter<190)
+    assert.equal(city.roadCleanup.deadEndsAfter,0)
+    assert.equal(city.culDeSacs,3)
+    assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+  } finally {category.models=models}
 })

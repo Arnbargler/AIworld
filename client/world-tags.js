@@ -1,10 +1,10 @@
 import * as T from 'three'
 
 // Shared camera-facing, depth-tested world labels.
-export function worldTagTexture(lines) {
+export function worldTagTexture(lines,canvasWidth=256) {
   const lineHeight = 48
   const canvas = document.createElement('canvas')
-  canvas.width = 256
+  canvas.width = canvasWidth
   canvas.height = lineHeight*lines.length+16
   const ctx = canvas.getContext('2d')
   ctx.font = '600 42px system-ui'

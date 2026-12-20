@@ -1,3 +1,4 @@
+import { apartmentVariants,apartmentVariantTypes,variantUnits,variantRise,variantLift } from './apartment-specs.js'
 import { furniture } from './furniture.js'
 import { placeInteractions } from './interaction-kit.js'
 import { flightGeometry } from './collision.js'
@@ -13,7 +14,16 @@ const medium=(x1,x2,z,y,level)=>[
   {id:'bed-1',x:x1,z,y,level,models:doubles,width:1.65},
   {id:'bed-2',x:x2,z,y,level,models:singles,width:1.05}
 ]
+const variantLayouts=Object.fromEntries(apartmentVariantTypes.map(type=>{
+  const {X,Z}=apartmentVariants[type],boundary=-X+4,split=(boundary+X)/2
+  return [type,variantUnits(type).flatMap(unit=>{
+    const common={unit:unit.number,z:-Z+1.55,y:variantLift+unit.level*variantRise,level:unit.level}
+    return [{...common,id:'unit-'+unit.number+'-bed',x:(split+X)/2,models:doubles,width:1.65},
+      ...(unit.rooms===2?[{...common,id:'unit-'+unit.number+'-single',x:(boundary+split)/2,models:singles,width:1.05}]:[])]
+  })]
+}))
 const layouts={
+  ...variantLayouts,
   house:small(-2.95,-.65,-2.35),
   // The shallower House 2 bedroom needs its beds across the room so
   // neither foot exit occupies the narrow gap against the entry partition.

@@ -1,3 +1,4 @@
+import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 import { nearbyDoor, localPoint, doorHit, doorElevation } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
@@ -469,7 +470,7 @@ export class Island {
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
-      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length) && {openDoors:[...this.openDoors]}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

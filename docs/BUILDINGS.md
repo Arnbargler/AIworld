@@ -165,13 +165,32 @@ building systems. Each unit entry faces the common side staircase;
 `homeExit` uses the same collision-checked door traversal for a Z-axis
 opening as for a front entrance and follows all actual stair treads.
 
-The Small Apartments category selects both designs deterministically; its
-50-building slider limit is unchanged. Both designs supply ten sleeping
-places, so the requested capacity is exact even though the single/double
-bed mixture is not known until generation. `apartmentUnitsFor(type)`
-selects the independent residence/circuit namespace and the corresponding
-per-building shader bit mask; common lobby/stair fixtures always retain
-power. No special NPC simulation, scheduling or streaming path is needed.
+The Small Apartments category selects all six designs deterministically;
+its 50-building slider limit is unchanged. Mixed capacity is an estimate
+of ten places per building (the mean across the catalogue); actual capacity
+comes from generated sleep slots. `apartmentUnitsFor(type)` selects the
+independent residence/circuit namespace and the corresponding per-building
+shader bit mask; common lobby/stair fixtures always retain power.
+
+## More small apartment designs (v92)
+
+`apartment-specs.js` defines the dimensions, floor count, facade style,
+whether ground floor is residential, and bedroom count per storey.
+`apartment-variants.js` compiles these into model geometry, separate
+non-overlapping floor slabs, walkable stairs, door anchors, private circuits
+and furniture interactions. Apartments 3–6 have 9, 9, 10 and 12 bed slots
+respectively, supplied by `residential-beds.js`. The same specification
+feeds the generator's category and explicit model controls, footprint,
+unit numbers and capacity estimate. `homeExit` consumes the actual stair
+routes and private door rather than a special routine per design.
+Add future variations through the specifications and compiler, with a
+bed-route test at every floor, rather than copying the NPC systems.
+
+Building resident hovertext is a local developer option in F3.
+`client/building-tags.js` indexes the generated address/home/job roster once,
+then uses the avatar name-tag distance/gaze predicate and lazily allocated
+depth-tested sprites. It lists assigned residents, not visitors or
+real-time physical occupancy. No extra simulation or network payload is needed.
 
 ## Prison and reusable modules
 

@@ -1,9 +1,9 @@
-import { apartments2Units } from './assets/buildings/apartments2.js'
+import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
 import { prison, prisonLift } from './assets/buildings/prison.js'
-import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
+import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentUnitsFor, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
 import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked } from './assets/buildings/residential-beds.js'
@@ -24,7 +24,7 @@ const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,
     world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,
-    world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,world.bungalows]
+    world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
   let index = indexes.get(world)
@@ -105,6 +105,7 @@ export function doorId(site,index) {
   if (site.type==='furnitureStore') return 'furniture/'+site.id+':'+index
   if (site.type==='policeStation') return 'police/'+site.id+':'+index
   if (site.type==='apartments2') return 'a2/'+site.id+':'+index
+  if(apartmentVariantTypes.includes(site.type)) return 'a'+site.type.slice(10)+'/'+site.id+':'+index
   if (site.type==='hospital') return 'hospital/'+site.id+':'+index
   if (site.type==='school') return 's'+site.id+':'+index
   if (site.type==='burgerWorld') return 'bw'+site.id+':'+index
@@ -243,12 +244,12 @@ export function siteInteractions(site) {
   const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
   const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
     .map(o=>{
-      if((type==='apartments1'||type==='apartments2')&&o.model==='lightSwitch')
+      if(apartmentUnitsFor(type)&&o.model==='lightSwitch')
         return {...o,circuit:apartmentCircuit(site,o.circuitUnit),residenceId:apartmentResidenceId(site,o.circuitUnit)}
       // Private apartment furniture is explicitly unit-scoped. Shared
       // lobby seats have no unit and cannot become in-home opportunities.
-      if(type==='apartments2'&&o.unit!==undefined) {
-        const unit=apartments2Units.find(u=>u.number===o.unit)
+      if(apartmentUnitsFor(type)&&o.unit!==undefined) {
+        const unit=apartmentUnitsFor(type).find(u=>u.number===o.unit)
         if(unit) return {...o,residenceId:apartmentResidenceId(site,unit.index)}
       }
       return o

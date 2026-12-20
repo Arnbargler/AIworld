@@ -1,3 +1,4 @@
+import { apartmentVariants,variantLift,variantRise } from './client/assets/buildings/apartment-specs.js'
 // Server-only presence tracking. A circuit changes at the first arrival or
 // final departure, rather than when a work timer happens to start or expire.
 import { buildingSites } from './addresses.js'
@@ -26,6 +27,7 @@ export function lightRegion(site,unit) {
       return x*apt.side>(z>4.5?5:core)&&
         (Math.abs(x)<halfWidth&&Math.abs(z)<halfDepth||apt.level>0&&onBalcony(x,z))
     }
+    if(apt&&apartmentVariants[type]) return Math.abs(y-(variantLift+apt.level*variantRise))<.55&&x>lowRiseDesigns[type].boundary&&x<plan.width/2&&Math.abs(z)<plan.depth/2
     if(apt&&type==='apartments2')
       return Math.abs(y-(apartments2Lift+apt.level*apartments2Rise))<.55&&x>-2&&x<plan.width/2&&Math.abs(z)<plan.depth/2
     return y>=-.3&&y<(type==='mediumHouse1'?2*plan.height:plan.height)+.3&&

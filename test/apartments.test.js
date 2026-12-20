@@ -1,3 +1,4 @@
+import { apartmentVariantTypes,variantBedCounts } from '../client/assets/buildings/apartment-specs.js'
 import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -47,7 +48,7 @@ test('Apartments 1 uses shared lots, batches and distinct hinges on all five flo
   }
 })
 
-test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per building',()=>{
+test('apartment counts accept 50 per Urban and Rural slider, with mixed design capacity',()=>{
   assert.equal(categoryControls.smallApartments[2],50)
   for(const key of ['smallApartments','smallApartmentsRural','apartments1','apartments1Rural','apartments2','apartments2Rural']) {
     assert.equal(settings({[key]:'50'})[key],50)
@@ -57,9 +58,10 @@ test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per bu
     smallApartments:50,smallApartmentsRural:50,population:0}
   assert.equal(requestedResidentialBeds(config).spaces,1000)
   const w=generate('Meadow',config)
-  assert.equal([...w.apartments,...w.apartments2].filter(a=>a.village!==undefined).length,50)
-  assert.equal([...w.apartments,...w.apartments2].filter(a=>a.village===undefined).length,50)
-  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),1000)
+  assert.equal([...w.apartments,...w.apartments2,...apartmentVariantTypes.flatMap(type=>w[type])].filter(a=>a.village!==undefined).length,50)
+  assert.equal([...w.apartments,...w.apartments2,...apartmentVariantTypes.flatMap(type=>w[type])].filter(a=>a.village===undefined).length,50)
+  const expected=10*(w.apartments.length+w.apartments2.length)+apartmentVariantTypes.reduce((n,type)=>{const {singles,doubles}=variantBedCounts(type);return n+w[type].length*(singles+2*doubles)},0)
+  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),expected)
 })
 
 test('walk in, climb four storeys, enter a fifth-floor unit and return to ground level',()=>{

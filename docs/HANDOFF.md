@@ -26,6 +26,20 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Small apartment catalogue and resident labels (v92)
+
+Added four procedural apartment models (Apartments 3–6), with three to
+seven storeys and 9–12 sleeping places each. A shared specification and
+model compiler drive placement, stairs, apartment IDs, private lighting,
+bed ownership and navigation. The existing Small Apartments category
+selects all six designs without changing its limit or defaults.
+The pre-generation mixed sleeping-place estimate remains ten per building;
+the generated count comes from actual slots. F3 → Building resident
+hovertext (default off) shows each building address plus its assigned
+residents and occupations using the NPC tag distance/gaze thresholds.
+Static roster indexing includes residents beyond the client's stream.
+See [BUILDINGS.md](BUILDINGS.md#more-small-apartment-designs-v92).
+
 ## Shared leisure visits (v91)
 
 Removed the special Unit 502 pub route and its scheduled pub window.

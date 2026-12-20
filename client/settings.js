@@ -1,3 +1,4 @@
+import { apartmentVariantTypes,variantBedCounts } from './assets/buildings/apartment-specs.js'
 export const gridSpacings = [1,2,4]
 
 // Requested city diameter, before terrain or other cities limit it.
@@ -10,13 +11,13 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
   smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4'],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows']},
-  smallApartments:{label:'Small Apartments',models:['apartments1','apartments2'],max:50},
+  smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
   restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
   schools:{label:'School',models:['schools']},
   hospitals:{label:'Hospital',models:['hospitals']},
@@ -49,6 +50,7 @@ export const controls = {
   prisons: ['Prisons',0,5,0,1],
   apartments1: ['Apartments 1',0,50,0,1],
   apartments2: ['Apartments 2',0,50,0,1],
+  ...Object.fromEntries(apartmentVariantTypes.map((type,i)=>[type,['Apartments '+(i+3),0,50,0,1]])),
   bungalows: ['Medium House 2',0,100,1,1],
   houses: ['House1',0,1000,0,1],
   houses2: ['House2',0,1000,0,1],
@@ -155,7 +157,8 @@ export function requestedResidentialBeds(config) {
   const count=key=>(Number(config[key]??0)*(villages?(config[perVillageKey(key)]?villages:1):0))+
     Number(config[ruralKey(key)]??0)
   const mixed=count('smallApartments')
-  const doubles=count('mediumHouses')+5*count('apartments2')
-  const singles=2*count('smallHouses')+count('mediumHouses')+10*count('apartments1')
+  const variants=apartmentVariantTypes.map(type=>({count:count(type),...variantBedCounts(type)}))
+  const doubles=count('mediumHouses')+5*count('apartments2')+variants.reduce((sum,v)=>sum+v.count*v.doubles,0)
+  const singles=2*count('smallHouses')+count('mediumHouses')+10*count('apartments1')+variants.reduce((sum,v)=>sum+v.count*v.singles,0)
   return {singles,doubles,apartmentSpaces:10*mixed,spaces:singles+2*doubles+10*mixed}
 }

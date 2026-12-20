@@ -1,3 +1,4 @@
+import { variantUnits } from './apartment-specs.js'
 import { components } from './components.js'
 import { part } from '../shapes.js'
 import { assembleModules, compilePlan, atHeight, doorParts, stairStack } from './kit.js'
@@ -16,7 +17,7 @@ export const apartmentUnits=Object.freeze(Array.from({length:levels*2},(_,i)=>Ob
 })))
 export function apartmentUnitIndex(level,x) {return level*2+(x<0?1:2)}
 export function apartmentUnitsFor(type) {
-  return type==='apartments2'?apartments2Units:type==='apartments1'?apartmentUnits:null
+  return type==='apartments2'?apartments2Units:type==='apartments1'?apartmentUnits:variantUnits(type)
 }
 export function apartmentCircuit(site,index) {
   const unit=apartmentUnitsFor(site.type??'apartments1')?.[index-1]
