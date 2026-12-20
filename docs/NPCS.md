@@ -100,6 +100,22 @@ contract/tests before using those materials or pivots. For A/B profiling, use
 the render rigs, not the actors, labels, schedule or shared world; wait for
 shader compilation to settle before comparing frame times.
 
+NPC visibility culling is a separate, on-by-default Perf checkbox. The
+[visibility module](../client/npc-visibility.js) uses the actual camera frustum
+and an indexed hierarchy of authored opaque wall, slab and solid-door boxes.
+It proves full occlusion of a conservative body envelope by a single
+blocker; uncertainty, near-plane clips and partial occlusion remain visible.
+Sleeping bounds use the exact authored lying pose. Name tags have their own
+visibility test, so a label can remain visible over a concealed body.
+Hidden body rigs temporarily detach from the scene graph and skip pose
+updates; their current interpolated state is reapplied immediately on reveal.
+No resident is removed from the server simulation or snapshot stream. Exact
+visibility results may be reused while camera, pose and doors remain unchanged,
+and previous blockers are revalidated whenever those inputs change. Detached
+rigs retain their buffers and are disposed on regeneration, or upon switching
+the mesh batching option. Dormant sleepers, animals and player/visitor rigs
+retain their original visibility policies.
+
 - Run `npm test`; `test/resident-homes.test.js` checks the live capacity formula,
   unique owned beds, mixed-gender double beds, static reservations and complete
   world-clock routine cycles with overnight sleep, switches, staggered wake-up

@@ -1,0 +1,214 @@
+import * as T from 'three'
+
+// Only real opaque architecture is eligible. A light-occluder is already
+// an oriented box in rendered world coordinates. Shrink slightly so tangent
+// rays, seams and the edges of the door geometry stay visible.
+const margin=.015,axes=['x','y','z']
+function hierarchy(items) {
+  if(!items.length) return null
+  const bounds=new T.Box3()
+  for(const item of items) bounds.union(item.bounds)
+  if(items.length<=8) return {bounds,items}
+  const size=bounds.getSize(new T.Vector3())
+  const axis=size.x>=size.y&&size.x>=size.z?'x':size.y>=size.z?'y':'z'
+  items.sort((a,b)=>a.origin[axis]-b.origin[axis])
+  const mid=items.length>>1
+  return {bounds,left:hierarchy(items.slice(0,mid)),right:hierarchy(items.slice(mid))}
+}
+
+// The shadow volume cast by one convex opaque box from an eye point is
+// convex. Prove that every corner of the complete target AABB is behind
+// the SAME box, not merely that its centre or a few surface samples hit
+// arbitrary walls. This deliberately leaves uncertain/partial cases visible.
+export function architectureOcclusion(boxes) {
+  const tree=hierarchy([...boxes]),open=new Set()
+  const current=box=>box.doorId&&open.has(box.doorId)?box.opened:box
+  const ray=new T.Ray(),hit=new T.Vector3(),center=new T.Vector3()
+  const start=new T.Vector3(),end=new T.Vector3(),delta=new T.Vector3()
+  let lengthSq=0,clip
+  function behind(box,camera,target) {
+    // Never claim an occluder that intersects the camera near plane. Its
+    // front face could be clipped away even though its analytic box blocks.
+    if(clip) {
+      const {normal:n,constant}=clip,{min,max}=box.bounds
+      const nearest=constant+n.x*(n.x>=0?min.x:max.x)+n.y*(n.y>=0?min.y:max.y)+n.z*(n.z>=0?min.z:max.z)
+      if(nearest<=margin) return false
+    }
+    const half=box.half
+    if(Math.min(half.x,half.y,half.z)<=margin) return false
+    start.copy(camera).sub(box.origin).applyQuaternion(box.inverse)
+    // Do not use interior surfaces as occluders if the camera clips a wall.
+    if(Math.abs(start.x)<=half.x+margin&&Math.abs(start.y)<=half.y+margin&&Math.abs(start.z)<=half.z+margin) return false
+    function crosses(x,y,z) {
+      end.set(x,y,z).sub(box.origin).applyQuaternion(box.inverse)
+      delta.copy(end).sub(start)
+      let near=0,far=1
+      for(const axis of axes) {
+        const h=half[axis]-margin,d=delta[axis],a=start[axis]
+        if(Math.abs(d)<1e-9) {
+          if(Math.abs(a)>=h) return false
+        } else {
+          const t1=(-h-a)/d,t2=(h-a)/d
+          near=Math.max(near,Math.min(t1,t2))
+          far=Math.min(far,Math.max(t1,t2))
+          if(near>=far) return false
+        }
+      }
+      return near>0&&far<1
+    }
+    const {min,max}=target
+    for(let i=0;i<8;i++) if(!crosses(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z)) return false
+    return true
+  }
+  function visit(node,camera,target) {
+    if(!node||!ray.intersectBox(node.bounds,hit)||hit.distanceToSquared(camera)>lengthSq) {
+      // Ray.intersectBox returns the exit for an origin already inside the
+      // AABB; that exit can be beyond the target, while a child still blocks.
+      if(!node?.bounds.containsPoint(camera)) return false
+    }
+    if(node.items) {
+      for(const box of node.items) {
+        const actual=current(box)
+        // A blocker that covers the entire target must cover its centre.
+        const bounds=actual.bounds
+        if(!bounds.containsPoint(camera)&&
+          (!ray.intersectBox(bounds,hit)||hit.distanceToSquared(camera)>lengthSq)) continue
+        if(behind(actual,camera,target)) return box
+      }
+      return false
+    }
+    return visit(node.left,camera,target)||visit(node.right,camera,target)
+  }
+  return {
+    syncDoors(ids) {open.clear();for(const id of ids) open.add(id)},
+    blocker(camera,target,previous,nearPlane) {
+      clip=nearPlane
+      if(!tree||target.containsPoint(camera)) return false
+      if(previous&&behind(current(previous),camera,target)) return previous
+      target.getCenter(center)
+      ray.origin.copy(camera)
+      ray.direction.copy(center).sub(camera)
+      lengthSq=ray.direction.lengthSq()
+      if(lengthSq<1e-8) return false
+      ray.direction.normalize()
+      return visit(tree,camera,target)
+    },
+    hidden(camera,target) {return !!this.blocker(camera,target)}
+  }
+}
+
+// A pose-independent, conservative envelope from the actual authored
+// mesh vertices and joint-to-hip reach. Cache per geometry template, not
+// appearance. Lying is a fixed pose: use a much tighter authored box so
+// a sleeping NPC does not acquire an artificial standing-height shadow.
+export function npcEnvelope(model) {
+  const {root,joints,shadow}=model
+  if(!joints) return null
+  const hip=joints[0],hipHeight=hip.position.y
+  const jointSet=new Set(joints),parts=[],saved=[]
+  const point=new T.Vector3(),center=new T.Vector3()
+  root.updateMatrixWorld(true)
+  let radius=0,unsupported=false
+  root.traverse(o=>{
+    saved.push({o,position:o.position.clone(),rotation:o.quaternion.clone(),visible:o.visible})
+    if(!o.isMesh||o===shadow) return
+    parts.push(o)
+    let pivot=o.parent
+    while(pivot&&!jointSet.has(pivot)) pivot=pivot.parent
+    if(!pivot) {unsupported=true;return}
+    let reach=0
+    for(let p=pivot;p!==hip;p=p.parent) reach+=p.position.length()
+    center.setFromMatrixPosition(pivot.matrixWorld)
+    const pos=o.geometry.attributes.position
+    for(let i=0;i<pos.count;i++) {
+      point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld)
+      radius=Math.max(radius,reach+point.distanceTo(center))
+    }
+  })
+  if(unsupported) return null
+  // Sample the same authored lying pose used at runtime, then restore the
+  // original bind transforms before the optional mesh batching step.
+  model.pose({x:0,y:0,z:0,yaw:0,lying:{yaw:-Math.PI,height:0}},false,()=>0)
+  root.updateMatrixWorld(true)
+  const lying=new T.Box3()
+  for(const part of parts) lying.expandByObject(part,true)
+  for(const {o,position,rotation,visible} of saved) {
+    o.position.copy(position);o.quaternion.copy(rotation);o.visible=visible
+  }
+  root.updateMatrixWorld(true)
+  return {hipHeight,radius:radius+.025,lying:lying.expandByScalar(.025)}
+}
+
+export function npcBodyBounds(p,envelope,box=new T.Box3(),transform=new T.Matrix4()) {
+  if(p.lying) {
+    transform.makeRotationY(p.lying.yaw+Math.PI).setPosition(p.x,p.y+p.lying.height,p.z)
+    return box.copy(envelope.lying).applyMatrix4(transform)
+  }
+  const r=envelope.radius, y=p.y+(p.seated?p.seated.height+.06:envelope.hipHeight)
+  // Walking hip offsets vary with stride and running; the contact shadow
+  // is also within this envelope (or absent when seated).
+  box.min.set(p.x-r,y-r-(p.seated?0:.2),p.z-r)
+  box.max.set(p.x+r,y+r+(p.seated?0:.03),p.z+r)
+  if(!p.seated) {
+    box.min.y=Math.min(box.min.y,p.y)
+    box.max.y=Math.max(box.max.y,p.y+.016)
+  }
+  return box
+}
+
+export function npcVisibility(boxes=[]) {
+  const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3()
+  const right=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3()
+  const bodyBox=new T.Box3(),tagBox=new T.Box3(),transform=new T.Matrix4()
+  let occlusion,revision=0
+  const previousView=new T.Matrix4(),cache=new WeakMap()
+  const classify=(box,previous)=>{
+    if(!frustum.intersectsBox(box)) return {state:'offscreen',blocker:previous}
+    const blocker=occlusion.blocker(eye,box,previous,frustum.planes[5])
+    return {state:blocker?'occluded':'visible',blocker}
+  }
+  return {
+    syncDoors(ids) {
+      occlusion??=architectureOcclusion(boxes)
+      occlusion.syncDoors(ids)
+      revision++
+    },
+    begin(camera) {
+      occlusion??=architectureOcclusion(boxes)
+      camera.updateMatrixWorld(true)
+      matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      if(matrix.equals(previousView)&&revision>0) return
+      previousView.copy(matrix);revision++
+      frustum.setFromProjectionMatrix(matrix)
+      eye.setFromMatrixPosition(camera.matrixWorld)
+      right.setFromMatrixColumn(camera.matrixWorld,0)
+      up.setFromMatrixColumn(camera.matrixWorld,1)
+    },
+    classify(p,envelope,label) {
+      const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height
+      // Exact reuse only while eye/projection, door state and the relevant
+      // interpolated pose are unchanged. Never reuse stale occlusion after
+      // moving, turning, opening a door or changing posture.
+      if(previous?.revision===revision&&previous.x===p.x&&previous.y===p.y&&previous.z===p.z&&
+        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.envelope===envelope)
+        return previous.result
+      const body=envelope?classify(npcBodyBounds(p,envelope,bodyBox,transform),previous?.bodyBlocker):{state:'visible'}
+      // The tag is a depth-tested camera-facing sprite with its origin at
+      // the bottom. Test it separately; a visible name must not disappear
+      // just because the body is behind a sill or partition.
+      tagBox.makeEmpty()
+      for(let i=0;i<4;i++) {
+        point.copy(label.position)
+          .addScaledVector(right,((i&1?1:0)-label.center.x)*label.scale.x)
+          .addScaledVector(up,((i&2?1:0)-label.center.y)*label.scale.y)
+        tagBox.expandByPoint(point)
+      }
+      tagBox.expandByScalar(.015)
+      const tag=classify(tagBox,previous?.tagBlocker)
+      const result={body:body.state,label:tag.state}
+      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,envelope,
+        result,bodyBlocker:body.blocker,tagBlocker:tag.blocker})
+      return result
+    }
+  }
+}

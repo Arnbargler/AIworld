@@ -5,6 +5,7 @@ import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
 import { spawnCharacters,homeCharacters,roamingCharacter } from './npcs.js'
+import { npcVisibility } from './npc-visibility.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
@@ -178,7 +179,8 @@ export function landscape(world) {
   for(const character of roaming.values()) scene.add(character.root)
   const navigation=npcNavigationDebug(world.npcDemo)
   scene.add(navigation.root)
-  let npcState,npcBatching=true
+  const visibility=npcVisibility(homes?.occluders)
+  let npcState,npcBatching=true,npcCounts={visible:0,offscreen:0,occluded:0,absent:0}
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   scene.add(human.root)
@@ -199,6 +201,7 @@ export function landscape(world) {
       if (homes?.sync(ids)) {
         sun.shadow.needsUpdate = true
         lightFixtures.syncDoors(ids)
+        visibility.syncDoors(ids)
       }
     },
     stress(count) {
@@ -224,13 +227,15 @@ export function landscape(world) {
         buffers.add(attr.array.buffer)
         bytes += attr.array.buffer.byteLength
       }
-      scene.traverse(obj=>{
+      const geometryBytes=obj=>{
         if (!obj.geometry) return
         for (const attr of Object.values(obj.geometry.attributes)) count(attr)
         count(obj.geometry.index)
         count(obj.instanceMatrix)
         count(obj.instanceColor)
-      })
+      }
+      scene.traverse(geometryBytes)
+      for(const character of roaming.values()) character.visitDetached(geometryBytes)
       scene.traverseVisible(obj=>{
         if (!obj.isMesh || (obj.frustumCulled && !frustum.intersectsObject(obj))) return
         meshes++
@@ -238,7 +243,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow}
+      return {meshes,instances,bytes,shadow,npcCounts}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,npcPoses=[]) {
       renderer.info.reset()
@@ -267,7 +272,6 @@ export function landscape(world) {
         npcBatching=batch
         for(const character of roaming.values()) character.setBatching(batch,root=>lightFixtures.apply(root))
       }
-      for(const [id,character] of roaming) character.update(npcPoses.find(n=>n.id===id),overhead,performance.now()/1000)
       navigation.update(dev.nav,overhead,npcPoses.find(n=>n.id===world.npcDemo?.id),npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
@@ -345,6 +349,15 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      // Use the actual rendered eye/chase/cockpit camera, not the player's
+      // feet, and classify current interpolated poses before updating rigs.
+      const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
+      culling?.begin(camera)
+      npcCounts={visible:0,offscreen:0,occluded:0,absent:0}
+      for(const [id,character] of roaming) {
+        const state=character.update(npcPoses.find(n=>n.id===id),overhead,performance.now()/1000,culling)
+        npcCounts[state]++
+      }
       const timing = dev.gpu?.begin(performance.now())
       try {
         if (options.aa==='FXAA') {
@@ -362,6 +375,7 @@ export function landscape(world) {
     dispose() {
       filter?.dispose()
       dormant.dispose()
+      for(const character of roaming.values()) character.dispose()
       scene.traverse(disposeObject)
       lightFixtures.dispose()
       sun.shadow.dispose()

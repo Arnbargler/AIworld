@@ -84,7 +84,10 @@ sleepers are baked by the client. Unhoused residents have no spawn pose.
 Active human body parts are batched into one vertex-coloured rigid-skinned mesh
 per resident, driven by the existing 13 joint pivots. The Perf checkbox can
 restore the original individual meshes for comparison without changing the
-simulation, visibility policy, triangle geometry or snapshot transport.
+simulation, triangle geometry or snapshot transport. Independently, active
+NPC visibility culling uses the actual rendered camera frustum and conservative
+opaque architectural box tests to detach hidden rigs and skip their pose
+updates. Visibility is local only; the server continues every active routine.
 
 ## AI inhabitants (later)
 

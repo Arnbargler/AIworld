@@ -8,7 +8,7 @@ export function performancePanel(apply,gl) {
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -34,7 +34,7 @@ export function performancePanel(apply,gl) {
     shadow.dispatchEvent(new Event('input',{bubbles:true}))
     resetSamples()
   }
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching']) byId(key).onchange = event=>{
+  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling']) byId(key).onchange = event=>{
     options[key] = event.target.checked
     resetSamples()
   }
@@ -76,6 +76,7 @@ export function performancePanel(apply,gl) {
       byId('stats').innerHTML = [
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
+        ['NPC posed / offscreen / occluded',stats.npcCounts.visible+' / '+stats.npcCounts.offscreen+' / '+stats.npcCounts.occluded],
         ['Geometry buffers',(stats.bytes/1048576).toFixed(1)+' MiB'],
         ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
         ['Players / vehicles',info.players.length+' / '+info.vehicles.length],

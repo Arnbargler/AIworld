@@ -4,6 +4,7 @@ import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
 import { batchNpcBody } from './assets/people/batch.js'
+import { npcEnvelope } from './npc-visibility.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
 
@@ -121,13 +122,24 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 
 // Animate only the bounded active residents. Dormant roster entries
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
+const envelopes=new Map()
 export function roamingCharacter(site,batched=true) {
   const root=new T.Group(),label=nameTag(site)
-  let model
+  let model,envelope
   function create() {
     model=createNpcModel(site.model,site.appearance)
+    if(!envelopes.has(site.model)) envelopes.set(site.model,npcEnvelope(model))
+    envelope=envelopes.get(site.model)
     if(batched) batchNpcBody(model)
     root.add(model.root)
+  }
+  function disposeModel() {
+    model.root.removeFromParent()
+    model.root.traverse(o=>{
+      o.geometry?.dispose()
+      o.material?.dispose()
+      o.skeleton?.dispose()
+    })
   }
   root.name=site.name
   create()
@@ -135,19 +147,30 @@ export function roamingCharacter(site,batched=true) {
   root.visible=false
   return {root,setBatching(enabled,apply=()=>{}) {
     if(enabled===batched) return
-    model.root.removeFromParent()
-    model.root.traverse(o=>{
-      o.geometry?.dispose()
-      o.material?.dispose()
-      o.skeleton?.dispose()
-    })
+    disposeModel()
     batched=enabled
     create()
     apply(model.root)
-  },update(p,overhead,time) {
+  },update(p,overhead,time,visibility) {
     root.visible=!!p&&!overhead
-    if(!root.visible) return
-    model.pose(p,false,()=>p.y,time)
+    if(!root.visible) {model.root.removeFromParent();return 'absent'}
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+1.35:2.05),p.z)
+    const state=visibility?.classify(p,envelope,label)??{body:'visible',label:'visible'}
+    model.root.visible=state.body==='visible'
+    label.visible=state.label==='visible'
+    root.visible=model.root.visible||label.visible
+    if(model.root.visible) {
+      if(model.root.parent!==root) root.add(model.root)
+      model.pose(p,false,()=>p.y,time)
+    } else model.root.removeFromParent()
+    return state.body
+  },visitDetached(visitor) {
+    // Detached rigs still retain their buffers; include them in memory stats.
+    if(!model.root.parent) model.root.traverse(visitor)
+  },dispose() {
+    disposeModel()
+    label.material.map?.dispose()
+    label.material.dispose()
+    root.removeFromParent()
   }}
 }

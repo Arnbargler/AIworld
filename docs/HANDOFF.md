@@ -26,6 +26,46 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Active NPC visibility culling (v56)
+
+Perf has a separate **NPC visibility culling** checkbox, on by default, and a
+**NPC posed / offscreen / occluded** row. Active human body bounds come from
+the authored joint reach, or the tighter authored lying pose. Use the actual
+perspective camera after calculating its eye/chase/cockpit position. Outside
+the frustum, or fully behind a single solid architecture blocker, the rig
+detaches from the scene graph and skips poses, matrix updates and draw
+submission. Its interpolated state remains current and it reattaches immediately
+when revealed. Name tags are tested separately. Partial occlusion stays visible,
+as do uncertain cases, windows, open passages and near-plane clipping. The
+same light-occluder geometry supplies the oriented boxes, current door poses
+and stair/floor slabs; a fixed BVH rejects irrelevant boxes. Exact results are
+cached only while the camera, actor pose and door state are unchanged.
+Previously successful blockers can be retested against new geometry bounds.
+Memory stats count retained detached geometry; disposal covers detached rigs.
+No distance cutoffs, animation throttling of visible actors, networking,
+population or server simulation changes. Dormant sleepers, animals and
+player/visitor renderers are unchanged.
+
+In a local Node scene-graph test with 82 sleeping actors drawn from seed
+Meadow (4 m, three large villages, 20 small houses, eight apartments, 120
+requested residents, 4,698 architecture blockers), 8 bodies remained posed
+from an elevated view (61 offscreen, 13 occluded), and 1 from a street view
+(40 offscreen, 41 occluded). For 1,000 frames of pose and matrix updates,
+local CPU time including visibility checks changed from approximately 0.80
+to 0.08 ms/frame at the fixed elevated view, 0.73 to 0.30 with a moving
+camera, and 0.74 to 0.03 at street level. These are synthetic pose/scene-graph
+measurements on the development host, excluding WebGL frame rendering,
+terrain and networking. Actual Thinker results depend on viewpoint and NPC
+motion. Live browser validation is outstanding; automatic tests cover the
+body envelope for all 20 models, door-cache invalidation, windows, gaps,
+near clipping, floor slabs, partial visibility and hide/reveal/disposal.
+All 194 Node tests passed.
+
+The user's v55 on-device comparison already showed 267 vs 54 render FPS,
+306 vs 2,300 total draws for 82 active residents, with terrain culling
+different between screenshots. Both GPU timings were around 2.5 ms.
+Preserve batching and other settings for the independent v56 comparison.
+
 ## NPC body mesh batching (v55)
 
 Thinker's v54 worst-case screenshot showed about 45 render FPS, 2,836 draw
