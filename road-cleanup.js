@@ -217,67 +217,138 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
     const r=roads[i],a=fix.startMiter?.value??r.startMiter??0,b=fix.endMiter?.value??r.endMiter??0
     return r.length-half*Math.abs(b-a)>.01
   })
-  function nearbyConnection(a,b,limit) {
-    const distances=new Map([[a,0]]),done=new Set()
-    while(true) {
-      let next,best=Infinity
-      for(const [n,d] of distances)if(!done.has(n)&&d<best){next=n;best=d}
-      if(!next||best>limit)return false
-      if(next===b)return true
-      done.add(next)
-      for(const l of next.links)if(kept.has(l)) {
-        const other=l.a===next?l.b:l.a,d=best+l.length
-        if(d<(distances.get(other)??Infinity))distances.set(other,d)
+  // Measure utilitarian connections between occupied frontages rather
+  // than junctions in empty fields. A vacant cross street always has a
+  // longer alternative around the block, even if nobody needs that trip.
+  // The endpoints of required links conservatively stand in for building
+  // access points; the links and their actual entrances remain unchanged.
+  const destinations=[...new Set([...required].flatMap(l=>[l.a,l.b]))]
+  function routesFrom(source) {
+    const distance=new Map([[source,0]]),previous=new Map(),heap=[]
+    function push(item) {
+      let i=heap.length;heap.push(item)
+      while(i) {
+        const p=(i-1)>>1
+        if(heap[p][0]<=item[0])break
+        heap[i]=heap[p];i=p
+      }
+      heap[i]=item
+    }
+    function pop() {
+      const first=heap[0],last=heap.pop()
+      if(heap.length) {
+        let i=0
+        while(2*i+1<heap.length) {
+          let c=2*i+1
+          if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++
+          if(last[0]<=heap[c][0])break
+          heap[i]=heap[c];i=c
+        }
+        heap[i]=last
+      }
+      return first
+    }
+    push([0,source])
+    while(heap.length) {
+      const [d,n]=pop()
+      if(d!==distance.get(n))continue
+      for(const l of n.links)if(kept.has(l)) {
+        const other=l.a===n?l.b:l.a,next=d+l.length
+        if(next<(distance.get(other)??Infinity)) {
+          distance.set(other,next);previous.set(other,{from:n,link:l})
+          push([next,other])
+        }
       }
     }
+    const used=new Set(),visited=new Set([source])
+    for(let n of destinations)while(!visited.has(n)) {
+      visited.add(n)
+      const step=previous.get(n)
+      if(!step)break
+      used.add(step.link);n=step.from
+    }
+    return {distances:destinations.map(n=>distance.get(n)??Infinity),used}
+  }
+  // Fixed reference distances avoid a series of small deletions silently
+  // adding a large detour. Allow at most 20% (with a 30 m minimum and
+  // 60 m maximum); this is a generation-only centreline approximation.
+  const demand=destinations.map(source=>{
+    const routes=routesFrom(source)
+    return {source,routes,limits:routes.distances.map(d=>d+Math.min(60,Math.max(30,d*.2)))}
+  })
+  let demandChecks=0
+  function checkDemand(removed) {
+    const changed=[],cut=[...removed]
+    for(const record of demand) {
+      if(!cut.some(l=>record.routes.used.has(l)))continue
+      const routes=routesFrom(record.source)
+      demandChecks++
+      if(routes.distances.some((d,i)=>d>record.limits[i]+.01))return null
+      changed.push([record,routes])
+    }
+    return changed
+  }
+  function tryRemove(candidates) {
+    const removed=new Set(),affected=new Set()
+    function remove(l) {
+      kept.delete(l);removed.add(l);affected.add(l.a);affected.add(l.b)
+    }
+    for(const l of candidates)if(kept.has(l))remove(l)
+    if(!removed.size)return false
+    // A cut can open several streets at once. Trim those empty tails as
+    // part of the same transaction, not as permanent dead ends.
+    let tails=true,valid=true
+    while(tails&&valid) {
+      tails=false
+      for(const n of affected)if(degree(n)===1) {
+        const last=n.links.find(l=>kept.has(l))
+        if(required.has(last)) {
+          if(n.edges.length>1){valid=false;break}
+        } else {remove(last);tails=true}
+      }
+    }
+    if(valid&&kept.size) {
+      const anchor=required.values().next().value??kept.values().next().value
+      const seen=new Set([anchor.a])
+      for(const n of seen)for(const l of n.links)if(kept.has(l))seen.add(l.a===n?l.b:l.a)
+      for(const l of kept)if(!seen.has(l.a)) {
+        if(required.has(l)){valid=false;break}
+        remove(l)
+      }
+    } else valid=false
+    if(valid) {
+      const trial=cornerMiters()
+      if(validMiters(trial)) {
+        const changes=checkDemand(removed)
+        if(changes) {
+          for(const [record,routes] of changes)record.routes=routes
+          repairs=trial;return true
+        }
+      }
+    }
+    for(const l of removed)kept.add(l)
+    return false
+  }
+  // Try a whole connected vacant subdivision at once, stopping at
+  // actual frontage/turnaround endpoints. It may touch several useful
+  // streets; multiple attachments alone do not justify keeping a grid.
+  const destinationSet=new Set(destinations)
+  function vacantGroups() {
+    const seen=new Set(),groups=[]
+    for(const first of optional)if(kept.has(first)&&!seen.has(first)) {
+      const group=new Set([first])
+      for(const l of group)for(const n of [l.a,l.b])if(!destinationSet.has(n))
+        for(const next of n.links)if(kept.has(next)&&!required.has(next))group.add(next)
+      for(const l of group)seen.add(l)
+      if(group.size>1)groups.push([...group])
+    }
+    return groups.sort((a,b)=>b.length-a.length)
   }
   let trimmed=true
   while(trimmed) {
     trimmed=false
-    for(const candidate of optional) {
-      if(!kept.has(candidate))continue
-      const removed=new Set(),affected=new Set()
-      function remove(l) {
-        kept.delete(l);removed.add(l);affected.add(l.a);affected.add(l.b)
-      }
-      remove(candidate)
-      // A single deletion may open a whole chain of empty cul-de-sacs.
-      // Remove them before deciding whether the original loop was useful.
-      let tails=true,valid=true
-      while(tails&&valid) {
-        tails=false
-        for(const n of affected)if(degree(n)===1) {
-          const last=n.links.find(l=>kept.has(l))
-          if(required.has(last)) {
-            if(n.edges.length>1){valid=false;break}
-          } else {remove(last);tails=true}
-        }
-      }
-      if(valid&&kept.size) {
-        // Also discard any wholly vacant component cut off by a bridge.
-        const anchor=required.values().next().value??kept.values().next().value
-        const seen=new Set([anchor.a])
-        for(const n of seen)for(const l of n.links)if(kept.has(l))seen.add(l.a===n?l.b:l.a)
-        for(const l of kept)if(!seen.has(l.a)) {
-          if(required.has(l)){valid=false;break}
-          remove(l)
-        }
-      } else valid=false
-      if(valid) {
-        const boundary=[...affected].filter(n=>degree(n)>0)
-        // One attachment means this was genuinely a pointless excursion.
-        // Two attachments are removable if the remaining route is no
-        // longer than the excursion. Do not turn through-roads into long
-        // detours simply to minimize the number of road pieces.
-        const length=[...removed].reduce((n,l)=>n+l.length,0)
-        valid=boundary.length<=1||(boundary.length===2&&nearbyConnection(boundary[0],boundary[1],length+.01))
-      }
-      if(valid) {
-        const trial=cornerMiters()
-        if(validMiters(trial)){repairs=trial;trimmed=true;continue}
-      }
-      for(const l of removed)kept.add(l)
-    }
+    for(const group of vacantGroups())if(tryRemove(group))trimmed=true
+    for(const candidate of optional)if(tryRemove([candidate]))trimmed=true
   }
   const extraTrimmed=[...beforeTrim].filter(l=>!kept.has(l))
   const indices=new Set([...kept].flatMap(l=>l.indices))
@@ -328,7 +399,7 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
     }
   }
   return {roads:remaining,sourceIndices,streetCount,junctions:[...junctions].sort((a,b)=>a-b),
-    stats:{emptyLoopLinksRemoved:extraTrimmed.length,emptyLoopLengthRemoved:Math.round(extraTrimmed.reduce((n,l)=>n+l.length,0)),removedLinks:links.length-kept.size,removedLength:Math.round(links.filter(l=>!kept.has(l)).reduce((n,l)=>n+l.length,0)),
+    stats:{demandChecks,emptyLoopLinksRemoved:extraTrimmed.length,emptyLoopLengthRemoved:Math.round(extraTrimmed.reduce((n,l)=>n+l.length,0)),removedLinks:links.length-kept.size,removedLength:Math.round(links.filter(l=>!kept.has(l)).reduce((n,l)=>n+l.length,0)),
       crossroadsBefore:[...nodes.values()].filter(n=>n.edges.length>=3).length,crossroadsAfter:crossroads,
       deadEndsReconnected:deadEndsBefore-[...nodes.values()].filter(leaf).length,deadEndsAfter:[...incident.values()].filter(r=>r.length===1).length,
       repairedCorners:new Set([...repairs.values()].flatMap(f=>Object.values(f).map(v=>v.node))).size}}

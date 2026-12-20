@@ -26,6 +26,31 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Frontage-demand road cleanup (v90)
+
+The previous reverse-delete check judged alternate lengths between arbitrary
+road junctions and rejected any removal involving three or more attachment
+nodes. This kept empty blocks between occupied neighbourhoods. The final
+cleanup now tries connected vacant groups as well as individual optional
+links. It evaluates shortest trips between the endpoints of actual occupied
+frontage links and requested turnaround links, not junctions in empty fields.
+The distance reference is fixed before the last cleanup pass, with a small
+detour allowance (20%, minimum 30 m and maximum 60 m) to keep important
+connecting corridors. Dijkstra shortest-path trees are cached; only sources
+whose retained paths are affected by a proposed cut are recomputed. This is
+a conservative road-centreline proxy for actual door-to-door navigation,
+not a traffic simulation. Connectivity, occupied roads, requested
+turnarounds, positive inner edges and no new bare road ends remain required.
+Corner rounding, lot placement and live NPC behavior are unchanged.
+
+In four size-10 one-city tests using the Generate preset with 100% density,
+65% Wonky and 3 cul-de-sacs, v90 removes an additional 880–1,597 m of road
+versus v89, retaining all 288 access paths in each (4 m grid; population 0).
+For Meadow, extra cleanup removes 1,424 m, dropping crossroads from 218 to
+172. Building access, complete curb joins and positive road-strip dimensions
+are covered by regression tests. All calculations run in generation only;
+visual testing on Colossus remains outstanding.
+
 ## Vacant loop trimming and rounded post-cleanup bends (v89)
 
 The leaf-reconnection fallback no longer restores a whole empty road

@@ -6,12 +6,12 @@ import { roadStrip } from '../client/assets/road-surface.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { Color,Raycaster,Vector3 } from 'three'
 
-function grid(size) {
+function grid(size,step=20) {
   const roads=[]
   for(let j=0;j<size;j++)for(let i=0;i<size-1;i++)
-    roads.push({x:20*i+10,z:20*j,length:20,angle:0,street:'h'+j})
+    roads.push({x:step*i+step/2,z:step*j,length:step,angle:0,street:'h'+j})
   for(let i=0;i<size;i++)for(let j=0;j<size-1;j++)
-    roads.push({x:20*i,z:20*j+10,length:20,angle:Math.PI/2,street:'v'+i})
+    roads.push({x:step*i,z:step*j+step/2,length:step,angle:Math.PI/2,street:'v'+i})
   return roads
 }
 const ends=r=>[-1,1].map(d=>[r.x+d*r.length/2*Math.cos(r.angle),r.z+d*r.length/2*Math.sin(r.angle)].map(x=>Math.round(x*1e5)).join(','))
@@ -167,4 +167,26 @@ test('a building-serving dead end gets the smallest useful loop, not the entire 
   assert.ok(connected(result.roads))
   assert.ok(result.roads.some(r=>r.x===-10&&r.z===0))
   assert.equal(result.stats.deadEndsAfter,1,'only the pre-existing open end remains')
+})
+
+test('frontage demand removes redundant vacant shortcuts but keeps material connections',()=>{
+  const occupied=[4,13,15,18,20,30,34]
+  // The old local-junction test retained these four extra links because
+  // crossing each via another block was longer, regardless of demand.
+  const small=grid(5,12),trimmed=pruneUnusedRoads(small,occupied)
+  assert.equal(trimmed.stats.emptyLoopLengthRemoved,48)
+  assert.equal(trimmed.roads.length,15)
+  assert.equal(trimmed.stats.crossroadsAfter,2)
+  for(const i of [5,14,29,35])assert.ok(!trimmed.sourceIndices.includes(i))
+  for(const i of occupied)assert.ok(trimmed.sourceIndices.includes(i))
+  assert.ok(connected(trimmed.roads))
+  assert.equal(trimmed.stats.deadEndsAfter,0)
+  assert.deepEqual(trimmed,pruneUnusedRoads(small,occupied))
+  // The same connections stretched to 40 m blocks now matter to trips
+  // between frontages: removing them would add large travel detours.
+  const large=pruneUnusedRoads(grid(5,40),occupied)
+  assert.equal(large.stats.emptyLoopLengthRemoved,0)
+  for(const i of [5,14,29,35])assert.ok(large.sourceIndices.includes(i))
+  assert.ok(connected(large.roads))
+  assert.equal(large.stats.deadEndsAfter,0)
 })

@@ -663,3 +663,16 @@ test('sparse regular and fully wonky cities keep looped street networks and comp
     checkCornerJoints(city,w)
   }
 })
+
+test('dense size-10 city prunes additional empty blocks without sacrificing its frontage inventory',()=>{
+  const w=generate('Meadow',{...generateDefaults,cities:1,citySize:10,density:100,spacing:4,population:0})
+  const [city]=w.villages
+  assert.equal(city.paths.length,288)
+  assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000,'extra cleanup must remove vacant local grids')
+  assert.ok(city.roadCleanup.crossroadsAfter<190)
+  assert.equal(city.roadCleanup.deadEndsAfter,0)
+  assert.equal(city.culDeSacs,3)
+  assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+  checkCornerJoints(city,w)
+  checkStreetEnds(city)
+})
