@@ -6,7 +6,7 @@ import { signText } from './restaurant-kit.js'
 
 // Compact Art Deco tower: one common stair core and five private homes.
 export const apartments2Rise=3.5, apartments2Levels=6, apartments2Lift=.0625
-const X=6,Z=6.5,coreX=-4,coreHalf=2,front=.5,depth=6.25,run=4.65,back=front-depth
+const X=6,Z=6.5,coreX=-4,coreHalf=2,front=.5,back=-Z,depth=front-back,run=4.65
 const green=0x45675b, dark=0x294a41, cream=0xe2d0ae, brass=0xb69456
 const colors={siding:'buff-brick',base:'buff-brick',trim:green,frame:dark,wood:dark,floor:'oak',plaster:'plaster'}
 export const apartments2Units=Object.freeze(Array.from({length:5},(_,i)=>Object.freeze({
@@ -30,7 +30,6 @@ function floorPlan(level) {
       along(-X,-Z,Z,[window(-3.9,1.35),window(2.9,1.6)],true),
       along(X,-Z,Z,[window(-4,2.55),window(.6,2.65),window(4.65,2.95,level?'deco-bay':'deco-lobby')],true),
       along(-2,-Z,level?Z:front,level?[door(3.1)]:[]),
-      across(back,-X,-2),
       along(coreX,front-run,front),
       ...(level===0?[across(front,coreX,-2)]:[]),
       ...(level===apartments2Levels-1?[across(front,-X,coreX)]:[]),
@@ -46,9 +45,8 @@ function floorPlan(level) {
 export const apartments2Plan=floorPlan(0)
 const floors=Array.from({length:apartments2Levels},(_,level)=>{
   const shell=compilePlan(floorPlan(level))
-  // The rear wall is solid even where the stairwell has no ceiling slab.
-  // The small sconce projects only 14 cm into the stairwell.
-  shell.parts.push(...wallFixture(-4,back+.08,2.95,.8,dark))
+  // Mount above the real rear window, on the facade’s inside face.
+  shell.parts.push(...wallFixture(-4,back+.12,2.95,.8,dark))
   // Stairwell/common windows and fixtures never use a private circuit.
   if(level) {
     shell.panes= shell.panes.map(p=>p.position[0]>-2?{...p,circuitUnit:level}:p)
@@ -93,7 +91,6 @@ for(let level=0;level<apartments2Levels;level++) {
     slab(-2,X,-2.1,Z)
     slab(1.5,X,-Z,-2.1)
     slab(-2,1.5,-Z,-2.1,'porcelain')
-    slab(-X,-2,-Z,back,'porcelain')
     slab(-X,-2,front,Z,'porcelain')
   }
   if(level) {

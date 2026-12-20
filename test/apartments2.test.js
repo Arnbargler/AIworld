@@ -53,7 +53,7 @@ test('Apartments 2 has five double-bed units above the ground lobby and each sid
 
 test('each stairwell lamp is attached to the rear wall and each upper living room has two private benches',()=>{
   const building=site(),objects=siteInteractions(building)
-  const back=-5.75,wallFace=back+.08
+  const back=-6.5,wallFace=back+.12
   for(let level=0;level<6;level++) {
     const y=apartments2Lift+level*apartments2Rise+2.95
     const frame=apartments2.parts.find(p=>p.interior&&p.color===0x294a41&&

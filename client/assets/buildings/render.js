@@ -5,7 +5,7 @@ import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
-import { hasCurtains,initialCurtainMask,curtainSiteId,curtainWords } from './curtains.js'
+import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curtainWords,curtainColorWords } from './curtains.js'
 import { buildingMaterial } from './surface.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
@@ -48,8 +48,11 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     glass.geometry.setAttribute('curtainIndex',new T.BufferAttribute(indices,1))
     const mask=new T.InstancedBufferAttribute(new Float32Array(sites.length*curtainWords),curtainWords)
     glass.geometry.setAttribute('curtainMask',mask)
+    const colors=new T.InstancedBufferAttribute(new Float32Array(sites.length*curtainColorWords),curtainColorWords)
+    glass.geometry.setAttribute('curtainColors',colors)
     for(const site of sites) {
       mask.array.set(initialCurtainMask(lighting.seed,site,design.panes),site.id*curtainWords)
+      colors.array.set(initialCurtainColors(lighting.seed,site),site.id*curtainColorWords)
       lighting.curtains.set(curtainSiteId(site),{mask,index:site.id})
     }
   }
@@ -96,8 +99,8 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
       pane.material.dispose()
       // Apartment glazing has per-vertex unit selectors; the moving patio
       // pane has one unit per instance instead, so use the ordinary variant.
-      pane.material = apartments ? buildingMaterial(lighting.level,true,true,true) : glass.material
-      if(apartments) Object.assign(pane.material,{transparent:true,opacity:.28,depthWrite:false})
+      pane.material = buildingMaterial(lighting.level,true,!!sw||apartments,alwaysOn)
+      Object.assign(pane.material,{transparent:true,opacity:.28,depthWrite:false})
       if (sw || apartments) {
         const power=new T.InstancedBufferAttribute(new Float32Array(count).fill(1),1)
         pane.geometry.setAttribute('circuitPower',power)

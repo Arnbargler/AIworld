@@ -26,6 +26,24 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Stairwell glazing and curtain colours (v100)
+
+Apartments 2–6 had an opaque rear stair partition in front of a real facade
+window. The shared stairs now extend to the facade, with longer half-landings,
+no duplicate rear slab/wall, and sconces mounted on the facade's inner face.
+Apartments 1 already had a single exterior wall. Geometry tests check visible
+standing approaches for every wall window across all six designs, and the
+existing navigation tests exercise the extended landings.
+
+Closed wall-window curtains are 95% opaque with reduced glow and a deterministic
+16-colour palette. Private apartments share colour within the unit; common
+spaces, houses and nonresidential buildings share one colour per building.
+All authored wall windows now have curtains; nonresidential/common state starts
+open. Decorative roof glazing and sliding glazed doors remain unchanged.
+The renderer adds only two exact 24-bit instance words (8 bytes per building);
+all window state still uses the original delta protocol. See
+[interactions](INTERACTIONS.md#residential-curtains-v98).
+
 ## Deco Fitness and Recreation (v99)
 
 The Recreation Generate category replaces Small/Medium Parks: it contains
@@ -47,7 +65,7 @@ Reusable idle inspection tours use the pathfinding worker, seeded 60–180 civil
 cooldowns and existing activation metadata. All residential wall-window panes have
 curtain IDs; private states are seeded, common curtains start open. Individual
 curtain state uses compact synchronized 24-bit masks and the existing glass mesh
-(70% closed opacity). Housemates can disagree. See [behaviours](BEHAVIOURS.md#idle-inspection-v98)
+(originally 70% closed opacity; 95% in v100). Housemates can disagree. See [behaviours](BEHAVIOURS.md#idle-inspection-v98)
 and [interactions](INTERACTIONS.md#residential-curtains-v98). Target GPU and live
 Colossus browser measurements remain outstanding.
 

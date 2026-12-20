@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { closedCurtainOpacity } from './curtains.js'
+import { closedCurtainOpacity,curtainPalette } from './curtains.js'
 import { patterns } from './finishes.js'
 import { lampViewFade } from '../../night-lighting.js'
 
@@ -19,10 +19,22 @@ export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vCircuitPower = circuitUnit > 0.5 ? porchPower : circuitPower;')
     else if (switched) shader.vertexShader = 'attribute float circuitPower; varying float vCircuitPower;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vCircuitPower = circuitPower;')
-    if(curtains) shader.vertexShader='attribute vec4 curtainMask; attribute float curtainIndex; varying float vCurtain;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n float word=floor(curtainIndex/24.0); float mask=word<0.5?curtainMask.x:word<1.5?curtainMask.y:word<2.5?curtainMask.z:curtainMask.w; vCurtain=mod(floor(mask/exp2(mod(curtainIndex,24.0))),2.0);')
+    if(curtains) {
+      shader.uniforms.curtainPalette={value:curtainPalette.map(color=>new T.Color(color))}
+      shader.vertexShader=`attribute vec4 curtainMask; attribute float curtainIndex; attribute vec2 curtainColors;
+        uniform vec3 curtainPalette[16]; varying float vCurtain; varying vec3 vCurtainColor;\n`
+        +shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          float word=floor(curtainIndex/24.0);
+          float mask=word<0.5?curtainMask.x:word<1.5?curtainMask.y:word<2.5?curtainMask.z:curtainMask.w;
+          vCurtain=mod(floor(mask/exp2(mod(curtainIndex,24.0))),2.0);
+          float group=${unitCircuits?'circuitUnit':'0.0'};
+          float packedColors=group<6.0?curtainColors.x:curtainColors.y;
+          int paletteIndex=int(mod(floor(packedColors/exp2(4.0*mod(group,6.0))),16.0));
+          vCurtainColor=curtainPalette[paletteIndex];`)
+    }
     shader.fragmentShader = `
       varying vec3 vSurface;
-      ${curtains?'varying float vCurtain;':''}
+      ${curtains?'varying float vCurtain; varying vec3 vCurtainColor;':''}
       ${switched ? 'varying float vCircuitPower;' : ''}
       uniform float lampLevel;
       uniform float windowGlow;
@@ -36,7 +48,7 @@ export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false
     `+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
-        ${curtains?`diffuseColor.a=mix(diffuseColor.a,${closedCurtainOpacity.toFixed(2)},vCurtain);`:''}
+        ${curtains?`diffuseColor.a=mix(diffuseColor.a,${closedCurtainOpacity.toFixed(2)},vCurtain); diffuseColor.rgb=mix(diffuseColor.rgb,vCurtainColor,vCurtain);`:''}
         int style = int(vSurface.z+0.5);
         vec2 p = vSurface.xy;
         if (style == ${patterns.brick}) {
@@ -65,6 +77,7 @@ export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false
         #include <emissivemap_fragment>
         float circuit = ${switched ? 'vCircuitPower' : '1.0'};
         vec3 glow = vec3(1.0,0.56,0.23)*windowGlow*lampLevel;
+        ${curtains?'glow*=mix(1.0,0.05,vCurtain);':''}
         if (style == ${patterns.lamp}) glow += diffuseColor.rgb*2.0*${switched || alwaysOn ? '1.0' : 'lampLevel'};
         totalEmissiveRadiance += glow * circuit * ${lampViewFade};
       `)

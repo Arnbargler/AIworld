@@ -261,21 +261,26 @@ endpoint tests cannot validate a future animation or NPC route.
 
 ## Residential curtains (v98)
 
-Residential plan window panes each have a stable `curtain-N` object and
+All authored wall-window panes (residential and nonresidential) have a stable `curtain-N` object and
 open/close/inspect slot. The built-in window glass is still the same
 instanced geometry: open glass retains 28% opacity and closed glass uses
-70% opacity. There are no additional curtain polygons, materials per home
+95% opacity as of v100, with a muted seeded curtain colour and reduced
+window glow. There are no additional curtain polygons, materials per home
 or draw calls. The shader uses a four-word exact 24-bit instance mask and
 a per-pane vertex selector (capacity 96 windows per design); spatial batches
 copy the same attribute. Private windows start with a deterministic seeded
 50/50 state, while lobby/stairwell/common windows start open. The fixed
 50/50 resident preference is independent of each pane's initial state.
+Nonresidential windows start open. Each building gets one colour; apartments
+use independent colours per private unit and one shared colour for common areas.
+A shared 16-colour palette and two 24-bit packed instance words encode up to
+12 colour groups; no colour state travels over the network.
 
-Aim at a reachable residential pane and click to toggle it. The player and
-NPC use the same validated standing approach and state executor. Some
-stairwell panes are hidden by the original stairs/landings, so a player
-cannot click through opaque architecture; their curtain ID and state still
-exist. Moving glazed patio **doors** are not wall windows and retain their
+Aim at a reachable wall window and click to toggle it. The player and
+NPC use the same validated standing approach and state executor. All six
+apartment stairwell designs have verified visible approaches; opaque walls
+still block interaction. Moving glazed patio **doors** and decorative roof
+clerestory glazing are not operable wall windows and retain their
 original glazing. Changed state is server-authoritative; each peer gets
 only changed building masks and late joiners receive the current overrides.
 No default window records are sent repeatedly.

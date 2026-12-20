@@ -81,7 +81,8 @@ export function compilePlan(plan) {
       span(cursor,a)
       if (window) {
         const [x,z] = position(t)
-        panes.push({...part('box',colors.glass??'glass',alongX?w:.02,top-bottom,alongX ? .02 : w,x,(top+bottom)/2,z),windowHeight:(top+bottom)/2})
+        panes.push({...part('box',colors.glass??'glass',alongX?w:.02,top-bottom,alongX ? .02 : w,x,(top+bottom)/2,z),windowHeight:(top+bottom)/2,
+          windowFacing:alongX?[0,at>0?-1:1]:[at>0?-1:1,0]})
         span(a,b,bottom)
         panel(t,w+.24,bottom-.08,.11,thickness+.19,trim)
         if (sash.dividedUpper) {
@@ -258,6 +259,10 @@ export function assembly() {
     if (module.elevation || module.cameraBlocked) placements.push({module,x,z,c,s})
     function place({position:[u,y,v],...piece}) {
       if (turn) piece.yaw = (piece.yaw??0)+turn*Math.PI/2
+      if (piece.windowFacing) {
+        const [nx,nz]=piece.windowFacing
+        piece.windowFacing=[c*nx+s*nz,c*nz-s*nx]
+      }
       return {...piece,position:[x+c*u+s*v,y,z+c*v-s*u]}
     }
     parts.push(...module.parts.map(place))

@@ -5,35 +5,37 @@ import { Island } from '../session.js'
 import { joinGround } from '../fixtures/players.js'
 import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
-import { siteInteractions } from '../client/buildings.js'
+import { siteInteractions,curtainSightBlocked,siteBlocked } from '../client/buildings.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
-import { hasCurtains,residentialPanes,initialCurtainMask,maskClosed,privateWindow,curtainWords } from '../client/assets/buildings/curtains.js'
+import { hasCurtains,curtainPanes,initialCurtainMask,initialCurtainColors,curtainColorGroup,curtainColorIndex,curtainPalette,curtainColorWords,maskClosed,privateWindow,curtainWords } from '../client/assets/buildings/curtains.js'
 import { advanceNpc,chooseScheduledActivity } from '../npc-controller.js'
 import { scheduleClock,secondsAtMinute } from '../npc-schedule.js'
 import { overrideReady } from '../npc-overrides.js'
 import { tick } from '../client/movement.js'
 
 const site=type=>({type,id:0,x:0,y:0,z:0,turn:0})
-const key=type=>lowRiseSites[type]?.key??({apartments1:'apartments',bungalow:'bungalows'})[type]
+const key=type=>lowRiseSites[type]?.key??({apartments1:'apartments',bungalow:'bungalows',prison:'prisons'})[type]
+const windowTypes=['bungalow','apartments1','prison',...Object.keys(lowRiseDesigns)].filter(hasCurtains)
 function aim(slot,p) {
   const [x,y,z]=p,[ax,ay,az]=slot.anchor
   const pose={x,y,z,yaw:Math.atan2(x-ax,z-az),pitch:0,grounded:true,vehicleId:null}
   for(let i=0;i<10;i++) pose.pitch=Math.atan2(ay-y-1.7,Math.hypot(ax-x,az-z)-(.09+.15*Math.max(0,-pose.pitch)))
   return pose
 }
-test('every residential pane has a unique curtain, common glazing starts open, private glazing is seeded',()=>{
+test('wall windows have unique curtains; common and workplace glazing starts open, private glazing is seeded',()=>{
   let closed=0,total=0
-  for(const type of ['bungalow','apartments1',...Object.keys(lowRiseDesigns)].filter(hasCurtains)) {
-    const b=site(type),panes=residentialPanes(type)
+  for(const type of windowTypes) {
+    const b=site(type),panes=curtainPanes(type)
     const windows=siteInteractions(b).filter(o=>o.model==='curtain')
-    assert.equal(windows.length,panes.length,type)
+    assert.equal(windows.length,panes.filter(p=>Number.isFinite(p.windowHeight)).length,type)
     assert.equal(new Set(windows.map(o=>o.id)).size,windows.length)
     const mask=initialCurtainMask('Meadow',b)
     assert.equal(mask.length,curtainWords)
     assert.deepEqual(mask,initialCurtainMask('Meadow',b))
-    for(const [i,o] of windows.entries()) {
-      assert.equal(o.windowIndex,i)
+    for(const o of windows) {
+      const i=o.windowIndex
+      assert.ok(Number.isFinite(panes[i].windowHeight))
       assert.ok(o.slots[0].approaches.length,o.id)
       assert.deepEqual(o.slots[0].actions,['open','close','inspect'])
       assert.equal(o.privateWindow,privateWindow(type,panes[i]))
@@ -42,7 +44,58 @@ test('every residential pane has a unique curtain, common glazing starts open, p
     }
   }
   assert.ok(closed/total>.4&&closed/total<.6)
-  for(const type of ['hospital','pub','school','fastFood2']) assert.ok(!siteInteractions(site(type)).some(o=>o.model==='curtain'))
+  assert.ok(!siteInteractions(site('pocketPark')).some(o=>o.model==='curtain'))
+})
+
+
+test('every apartment wall window has a visible approach, including rear stairwell panes',()=>{
+  for(const type of windowTypes.filter(type=>type.startsWith('apartments'))) {
+    const b=site(type),panes=curtainPanes(type),design=lowRiseDesigns[type]
+    for(const o of siteInteractions(b).filter(o=>o.model==='curtain')) {
+      const slot=o.slots[0],pane=panes[o.windowIndex]
+      const rearStairs=!o.privateWindow&&pane.windowFacing[1]===1&&
+        (type==='apartments1'?Math.abs(pane.position[0])<2:design.storeys.isStair(pane.position[0],pane.position[2]+.2))
+      // A standing observer must be in the stairwell itself, not hidden
+      // in an inaccessible cavity between its partition and the facade.
+      const visible=slot.approaches.some(([x,y,z])=>
+        (!rearStairs||(type==='apartments1'?Math.abs(x)<2&&z<0:design.storeys.isStair(x,z)))&&
+        !siteBlocked(b,x,z,y,undefined,.3)&&
+        !curtainSightBlocked(b,[x,y+1.7,z],slot.anchor,new Set()))
+      assert.ok(visible,o.id+' '+JSON.stringify(pane.position))
+    }
+  }
+})
+
+test('seeded curtain palette is grouped by residence or common building space and packed exactly',()=>{
+  for(const type of windowTypes) {
+    const b=site(type),panes=curtainPanes(type),words=initialCurtainColors('Meadow',b)
+    assert.equal(words.length,curtainColorWords)
+    assert.deepEqual([...new Float32Array(words)],words)
+    assert.deepEqual(initialCurtainColors('Meadow',b),words)
+    const objects=siteInteractions(b).filter(o=>o.model==='curtain'),groups=new Map()
+    for(const o of objects) {
+      const group=curtainColorGroup(type,panes[o.windowIndex]),id=o.residenceId??'building'
+      const color=curtainColorIndex(words,group)
+      assert.ok(curtainPalette[color]!==undefined)
+      if(groups.has(id)) assert.deepEqual(groups.get(id),[group,color])
+      groups.set(id,[group,color])
+    }
+    assert.equal(new Set([...groups.values()].map(([group])=>group)).size,groups.size)
+    if(!type.startsWith('apartments')) assert.equal(groups.size,1)
+    // Random selection can legitimately repeat, but the range of choices
+    // must spread over different sites as well as different island seeds.
+    assert.ok(new Set(Array.from({length:32},(_,id)=>curtainColorIndex(initialCurtainColors('Meadow',{...b,id}),0))).size>=8)
+    assert.ok(new Set(Array.from({length:32},(_,seed)=>curtainColorIndex(initialCurtainColors(seed,b),0))).size>=8)
+  }
+  const world={seed:'Meadow',bungalows:[],apartments:[],prisons:[]}
+  for(const type of windowTypes) world[key(type)]=[site(type),{...site(type),id:1,x:200}]
+  const scene=buildingScene(world,{value:0})
+  const glass=scene.root.children.filter(m=>m.name==='windows')
+  assert.equal(glass.length,windowTypes.length)
+  assert.ok(glass.every(m=>m.geometry.attributes.curtainColors.itemSize===2&&m.geometry.attributes.curtainColors.count===2))
+  const sliders=scene.root.children.filter(m=>m.name==='patio-glass')
+  assert.ok(sliders.length)
+  assert.ok(sliders.every(m=>!m.geometry.attributes.curtainMask&&!m.material.customProgramCacheKey().endsWith('/curtains')))
 })
 
 test('player curtain changes are validated, idempotent and use existing instanced glass',t=>{
@@ -75,7 +128,11 @@ test('player curtain changes are validated, idempotent and use existing instance
   const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>',uniforms:{}}
   mesh.material.onBeforeCompile(shader)
   assert.match(shader.vertexShader,/curtainMask/)
-  assert.match(shader.fragmentShader,/diffuseColor.a=mix\(diffuseColor.a,0.70,vCurtain\)/)
+  assert.match(shader.fragmentShader,/diffuseColor.a=mix\(diffuseColor.a,0.95,vCurtain\)/)
+  assert.match(shader.fragmentShader,/mix\(diffuseColor.rgb,vCurtainColor,vCurtain\)/)
+  assert.match(shader.vertexShader,/curtainColors/)
+  assert.equal(shader.uniforms.curtainPalette.value.length,16)
+  assert.deepEqual([...mesh.geometry.attributes.curtainColors.array],initialCurtainColors(island.world.seed,b))
   Object.assign(player.p,{x:b.x+50,z:b.z+50})
   assert.equal(island.performAction(id,before?'close':'open',object.id,slot.id),false)
   assert.equal(island.curtainVersion,1)

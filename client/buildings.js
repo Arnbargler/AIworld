@@ -213,8 +213,8 @@ const sightDesigns=new Map()
 export function curtainSightBlocked(site,origin,end,openDoors) {
   const type=site.type??'bungalow'
   if(!sightDesigns.has(type)) {
-    const model=lowRiseDesigns[type]?.model??(type==='apartments1'?apartmentModel():bungalow)
-    const lift=type==='apartments1'?slab:0
+    const model=lowRiseDesigns[type]?.model??(type==='apartments1'?apartmentModel():type==='prison'?prison:bungalow)
+    const lift=type==='apartments1'?slab:type==='prison'?prisonLift:0
     const boxes=model.parts.filter(p=>p.blocksLight).map(p=>sightBox({...p,
       position:[p.position[0],p.position[1]+lift,p.position[2]]}))
     const doors=model.doors.flatMap((door,i)=>{

@@ -15,7 +15,7 @@ const along=(at,start,end,openings=[],exterior=false)=>({axis:'z',at,start,end,o
 // layouts and facade treatments share the same storey / navigation contract.
 export function compileApartmentVariant(type) {
   const spec=apartmentVariants[type],{X,Z,levels,trim,frame,style}=spec
-  const boundary=-X+4,coreX=-X+2,front=.5,depth=6.25,back=front-depth,run=4.65,split=(boundary+X)/2
+  const boundary=-X+4,coreX=-X+2,front=.5,back=-Z,depth=front-back,run=4.65,split=(boundary+X)/2
   const unitCenter=split,unitWidth=X-boundary,bedroomZ=-2.1
   const colors={siding:spec.siding,base:spec.siding,trim,frame,wood:frame,floor:'oak',plaster:'plaster'}
   const units=variantUnits(type),unitAt=level=>units.find(u=>u.level===level)
@@ -30,7 +30,7 @@ export function compileApartmentVariant(type) {
       along(-X,-Z,Z,[win(-3.6,1.45),win(3.5,1.55)],true),
       along(X,-Z,Z,[win(-4,2.35),win(.6,2.4),win(4.5,2.2)],true),
       along(boundary,-Z,Z,unit?[door(3.1)]:[passage(3.1)]),
-      across(back,-X,boundary),along(coreX,front-run,front),
+      along(coreX,front-run,front),
       ...(level===0?[across(front,coreX,boundary)]:[]),
       ...(level===levels-1?[across(front,-X,coreX)]:[]),
       ...(unit?[...(studio?[across(bedroomZ,boundary,split,[passage((boundary+split)/2)])]:
@@ -40,7 +40,7 @@ export function compileApartmentVariant(type) {
   }
   const floors=Array.from({length:levels},(_,level)=>{
     const unit=unitAt(level),shell=compilePlan(floorPlan(level))
-    shell.parts.push(...wallFixture(coreX,back+.08,2.95,.8,frame))
+    shell.parts.push(...wallFixture(coreX,back+.12,2.95,.8,frame))
     if(unit) {
       shell.panes=shell.panes.map(p=>p.position[0]>boundary?{...p,circuitUnit:unit.index}:p)
       shell.parts=shell.parts.map(p=>p.interior&&p.position[0]>boundary&&p.position[1]>rise-.25?{...p,circuitUnit:unit.index}:p)
@@ -74,7 +74,6 @@ export function compileApartmentVariant(type) {
       slab(boundary,X,bedroomZ,Z)
       slab(split,X,-Z,bedroomZ)
       slab(boundary,split,-Z,bedroomZ,unit?.rooms===2?'oak':'porcelain')
-      slab(-X,boundary,-Z,back,'porcelain')
       slab(-X,boundary,front,Z,'porcelain')
     }
     if(unit) {
