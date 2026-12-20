@@ -209,6 +209,26 @@ The snapshot sends the live movement/pose, action status, activity, countdown an
 next waypoint as relevant. `cycles` counts finished activities; in the demo the
 completed activity is a separate outing or an overnight sleep/wake sequence.
 
+## Route simplification
+
+Outdoor routes in `navigation.js` still use weighted A* to favour generated
+sidewalks, connecting paths and rural dirt paths. `route-smoothing.js` runs
+once after the grid search. It removes collinear intermediate points and tries
+bounded lookahead shortcuts within the original route corridor. A shortcut
+must not increase sampled distance off preferred paths or on ordinary
+ground, using the physical strip widths rather than A*'s grid-weight
+padding. The original swept collision, prop clearance, dry-ground and
+height checks validate the full segment. If a shortcut fails, retain the
+original safe route edge. Inside buildings the existing same-storey
+connector smoothing is unchanged; door edges, authored staircase waypoints
+and exact approach/exit positions are not passed to the outdoor simplifier.
+
+The actor reuses the resulting path for its daily routine and reverse
+journey; no per-tick route simplification is necessary. This improves
+appearance and reduces turns and stored points. It does not implement
+crowd avoidance, runtime rerouting or curved turns. The route is sent with
+the world payload, not every snapshot, so packet-rate savings are limited.
+
 ## Verification
 
 Run `npm test`. `test/npc-controller.test.js` demonstrates deterministic
@@ -216,6 +236,9 @@ preferences, weighted selection, two actors executing the same behaviour,
 light-switch and door actions, and adding a new test mechanic without editing
 the controller. `test/npc-navigation.test.js` covers the complete pub trip,
 occupied/stolen seats, late joining, waiting and regeneration.
+`test/route-smoothing.test.js` exercises angled sidewalks, path/road/ground
+constraints, actual prop/water/slope clearance, endpoint and staircase
+preservation and forward/reverse movement on simplified routes.
 
 
 ## Job stations and reusable work routines

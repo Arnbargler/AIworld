@@ -43,6 +43,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
 - [x] Two places per bench and nearby reachable seat fallback when the preferred seat is occupied.
+- [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [ ] General indoor navigation for all buildings, dynamic replanning and crowd avoidance.
 
 ## v0.5 — First AI inhabitant

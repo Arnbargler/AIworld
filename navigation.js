@@ -13,6 +13,7 @@ import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
 import { buildingSites } from './addresses.js'
 import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
+import { removeStraightPoints,smoothOutdoorPath } from './route-smoothing.js'
 
 const radius=.3
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -267,22 +268,27 @@ function outdoorQueries(world) {
     if(y<=ground(world.levels,x,z)+.025) return null
     return y
   }
-  function cost([x,z]) {
+  // A* still uses its tolerant grid weights. Smoothing compares exposure
+  // using actual strip widths, so the shortcut cannot turn a sidewalk
+  // route into a lawn or road crossing.
+  function surfaceCost([x,z],lengthPad,widthPad) {
     let min=3.5
     for(const r of getStrips(x,z)) {
       const dx=x-r.x,dz=z-r.z
-      if(Math.abs(dx*r.c+dz*r.s)<=r.half+.3&&Math.abs(-dx*r.s+dz*r.c)<=r.width+.15)
+      if(Math.abs(dx*r.c+dz*r.s)<=r.half+lengthPad&&Math.abs(-dx*r.s+dz*r.c)<=r.width+widthPad)
         min=Math.min(min,r.weight)
     }
     return min
   }
-  const result={check,cost,propClear}
+  const cost=p=>surfaceCost(p,.3,.15)
+  const surface=p=>{const weight=surfaceCost(p,0,0);return weight===.65?0:weight===1.2?1:2}
+  const result={check,cost,surface,propClear}
   worldCache.set(world,result)
   return result
 }
 
-function outdoorRoute(world,start,end,sameVillage) {
-  const {check,cost}=outdoorQueries(world)
+export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
+  const {check,cost,surface}=outdoorQueries(world)
   const a=xz(start),b=xz(end),d=distance(a,b)
   // Keep an economical grid local to the trip, widening only when the
   // first corridor is blocked. No 0.35m grid over the entire island.
@@ -291,10 +297,11 @@ function outdoorRoute(world,start,end,sameVillage) {
       Math.min(edge-1,Math.max(a[0],b[0])+margin),Math.min(edge-1,Math.max(a[1],b[1])+margin)]
     const points=gridRoute(a,b,{bounds,spacing,check,cost,minimum:.65})
     if(points) {
-      // Keep bends (including sidewalk crossings) and exact connectors.
-      return points.filter((p,i)=>!i||i===points.length-1||Math.abs(
-        (p[0]-points[i-1][0])*(points[i+1][1]-p[1])-(p[1]-points[i-1][1])*(points[i+1][0]-p[0]))>1e-6)
-        .map(([x,z])=>({x,y:ground(world.heights,x,z),z,outdoor:true}))
+      // Simplify only the outdoor span. Door, stairs, furniture endpoints
+      // and the separately smoothed same-storey indoor paths are untouched.
+      const path=smooth?smoothOutdoorPath(points,{clear:(a,b)=>segment(a,b,check),
+        surface,maxDeviation:Math.max(.9,spacing*.9)}):removeStraightPoints(points)
+      return path.map(([x,z])=>({x,y:ground(world.heights,x,z),z,outdoor:true}))
     }
   }
 }

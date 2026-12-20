@@ -26,6 +26,28 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Surface-preserving outdoor route smoothing (v53)
+
+Outdoor weighted A* retains its existing grid and cost model. After search,
+`route-smoothing.js` removes straight redundant waypoints and tests longer
+shortcuts with a bounded 40 m lookahead, a narrow corridor around the original
+path, and separate surface-exposure budgets for distance off preferred
+sidewalk/dirt paths and distance on ordinary ground. Surface classification
+uses the generated strip widths without the A* padding. Accepted shortcuts
+must pass the existing swept collision, prop clearance, water and slope
+checks. Exact route endpoints remain unchanged. Existing local indoor
+shortcuts, door transitions and all authored stairs are untouched.
+
+Across 64 planned routes sampled using four seeds and four village/rural
+configs, outdoor waypoints (including endpoints) fell from 570 to 317
+(44% fewer); one village path went from 29 to 7. This is a waypoint count,
+not an FPS benchmark. Five focused tests cover angled sidewalks, corner
+surface preservation, obstacles/water/grade checks, exact home stair and
+door preservation and real forward/reverse outdoor movement. Existing
+apartment/pub, job-station and 24-hour hospital shift tests cover complete
+journeys. The six ordinary actor limit and hospital staffing exemption
+remain unchanged. Live browser inspection and Colossus timing are outstanding.
+
 ## Hospital shift teams and expanded job stations (v52)
 
 Burger World now has one Cook at cooktop 3 behind the cashier, and each

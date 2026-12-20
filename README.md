@@ -109,7 +109,10 @@ waypoints and other active NPC states. **M** shows the route overhead. Addresses
 e.g. `Village 1 · Apartments 1 #1 · Unit 502`, not street names.
 
 The server owns movement and interactions, using 0.35 m local A* grids,
-authored stairs and doors and an outdoor path grid. The route provider supports
+authored stairs and doors and an outdoor path grid. A collision-checked post-pass
+removes unnecessary outdoor zigzags while preserving the original walking-surface
+preference, turning corridor and exact doorway/stair/interaction endpoints.
+Same-storey indoor connectors already shortcut clear straight segments. The route provider supports
 all residential designs, reachable pub seats and job stations, including hospital
 stairs and ward doors; general-purpose indoor
 navigation, crowd avoidance, full-population activation and dynamic replanning are
