@@ -254,10 +254,11 @@ client-side AI, meal physics, economics, or new service is required.
 `npc-overrides.js` owns a generic runtime state separate from the permanent
 resident record. An event provider requests a validated temporary activity
 at an idle home boundary; the shared controller takes that activity ahead of
-the daily schedule. `npc-admissions.js` supplies deterministic ward-capacity,
+the daily schedule. `npc-admissions.js` supplies deterministic lobby and ward-capacity,
 candidate and duration policy. Searches are staggered by world minutes and
-bounded, never run every render or simulation tick. Beds use atomic shared
-interaction reservations; resource keys are global snapshot metadata even
+bounded, never run every render or simulation tick. Lobby seats and ward beds use atomic shared
+interaction reservations. A seated civil-time wait precedes the worker-planned
+ward transfer; no ward reservation is held while awaiting capacity. Resource keys are global snapshot metadata even
 when their owner is outside the connection's NPC stream. The live compact
 override fields use the existing delta protocol; no per-frame label rebuild.
 Regeneration resets override state with the rest of the in-memory island.
@@ -266,7 +267,7 @@ See [authoring temporary events](BEHAVIOURS.md#temporary-routine-overrides-and-h
 
 ### Runtime pathfinding (v71)
 
-The expensive dynamic park and hospital commute searches run on a dedicated
+The expensive dynamic park, hospital commute and hospital ward-transfer searches run on a dedicated
 Node worker thread. Since v72, the generation worker becomes the route worker for the active
 island revision, retaining its static geometry and resident data. The worker
 reuses the existing navigation algorithms (including door/stair endpoints

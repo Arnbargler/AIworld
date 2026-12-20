@@ -33,9 +33,14 @@ test('all 27 catalogue models publish independent serializable action slots',()=
   }
   for(const name of ['bench','waitingBench','backlessBench']) {
     const slots=furniture[name]().interactions[0].slots
-    assert.equal(slots.length,2)
+    assert.equal(slots.length,3)
     assert.ok(slots.every(s=>s.actions.includes('sit')))
-    assert.ok(Math.hypot(slots[0].anchor[0]-slots[1].anchor[0],slots[0].anchor[2]-slots[1].anchor[2])>=1,name)
+    for(const [i,a] of slots.entries()) for(const b of slots.slice(i+1))
+      assert.ok(Math.hypot(a.anchor[0]-b.anchor[0],a.anchor[2]-b.anchor[2])>=.7,name)
+    const dimension=name==='backlessBench'?'depth':'width'
+    assert.equal(furniture[name]({[dimension]:1.85}).interactions[0].slots.length,2)
+    assert.equal(furniture[name]({[dimension]:1.1}).interactions[0].slots.length,1)
+    assert.equal(furniture[name]({[dimension]:2.1}).interactions[0].slots.length,3)
   }
   assert.equal(furniture.diningBooth().interactions[0].slots.length,4)
   for(const name of ['bed','domesticBed1','domesticBed2','domesticBed3','domesticBed4'])
@@ -78,7 +83,7 @@ test('explicit placement namespaces survive relocation and assembly ordering; du
 
 test('all existing building models expose unique interaction IDs and collision-clear approach points',()=>{
   const types=[...Object.keys(lowRiseDesigns),'bungalow','apartments1','prison']
-  const counts={pocketPark:4,townSquare:8,house:2,house2:2,house3:2,house4:2,mediumHouse1:2,bungalow:2,apartments1:10,apartments2:27,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:18,prison:7}
+  const counts={pocketPark:4,townSquare:8,house:2,house2:2,house3:2,house4:2,mediumHouse1:2,bungalow:2,apartments1:10,apartments2:27,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:21,prison:7}
   const world={}
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})
@@ -110,7 +115,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   }
   const all=[...worldInteractions(world)]
   assert.equal(new Set(all.map(o=>o.id)).size,all.length)
-  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,332)
+  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,338)
 })
 
 test('ward furniture and apartment doors keep separate storey elevations',()=>{

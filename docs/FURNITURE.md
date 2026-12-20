@@ -4,7 +4,7 @@ Import `furniture` from `client/assets/buildings/furniture.js`. Each factory acc
 
 ## Interaction metadata
 
-Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide two independent seat slots each. A dining booth provides two per side (four total).
+Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide independent slots based on installed seat length: three at 2.1 m or longer, two at 1.4–2.09 m, one below 1.4 m. Backless benches use depth as their seat length. A dining booth provides two per side (four total).
 
 ## Catalogue
 

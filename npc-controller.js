@@ -232,6 +232,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   const result=actions[step.action].run({island,actor,step,bindings,memory:actor.actionState})
   if(result==='running') return
   if(result!=='done') {if(actor.work) island.releaseWork(actor);finish(island,actor,false);return}
+  if(actor.activity.temporary&&step.releaseSlot) island.releaseOverrideSlot(actor,bindings[step.releaseSlot])
   if(actor.activity.temporary&&step.releaseReservations) island.releaseOverrideSlots(actor)
   if(++actor.stepIndex===activity.steps.length) finish(island,actor,true)
   else beginStep(actor)

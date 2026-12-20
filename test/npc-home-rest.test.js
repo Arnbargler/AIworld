@@ -16,7 +16,7 @@ test('two apartment residents share their own living-room seating, return for be
   assert.equal(actors.length,10)
   for(const actor of actors) {
     const seats=actor.opportunities.find(o=>o.activity==='stayHome').bindings.homeSeats
-    assert.equal(seats.length,4)
+    assert.equal(seats.length,5)
     assert.ok(seats.every(s=>objects.find(o=>o.id===s.target)?.residenceId===actor.record.home.id))
     assert.ok(seats.every(s=>s.route[0]===actor.opportunities[0].bindings.homePoint))
   }

@@ -26,6 +26,22 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Size-aware bench seating and hospital waiting (v86)
+
+All standalone benches derive independent seat slots from installed length:
+three at 2.1 m or longer, two from 1.4 m, one below that. The depth axis is
+used for backless benches. Parks now have 12/24 seats, and the narrowed
+1.85 m apartment bench still has two. The hospital lobby has five benches
+with 15 seats; no added ward beds, jobs or residents. Patients reserve a seat
+only after their worker-planned commute is valid, actually sit for seeded
+1–12 civil hours, then wait on that bench until a ward place and indoor
+route are available. The oldest ready waiter is preferred, and a bed is
+reserved atomically before transfer. The bench is released on standing. Ward
+stay durations, discharge cooldowns and shift-team protections are unchanged.
+The generic assignment actions and buildingTransfer route job can be reused
+for future temporary routines; no path search runs synchronously in the
+simulation loop. Inspect hospital wait states with N.
+
 ## Rounded city diameters (v85)
 
 The same road graph now fills a circular-envelope arrangement of connected blocks rather than a rectangular strip. Zero shape maintains regular orthogonal streets; Wonky introduces perimeter variations, rounded road curves and staggered blocks. Size targets the maximum extent across the broad district in street-grid coordinates; orientation, perimeter and actual terrain make it approximate rather than a perfect circle. Single-city placements favour the island centre, try a round or mildly oval layout, and reduce diameter rather than forcing a narrow strip. The Generate diameter slider is count-limited in both client and server, with actual generated diameter shown after placement. Rural lots use the actual padded city mask rather than the whole bounding rectangle, so unused corner land remains available with clearance from city pavement. All existing road, sidewalk, building, NPC and collision checks remain.

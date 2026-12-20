@@ -17,7 +17,7 @@ An interaction object has a unique placement-local `id`, a `model` catalogue key
 an `initialState` dictionary of primitive default values, and one or more `slots`.
 Slots have a unique ID within the object. Each seated or lying slot represents room for one
 character; seated slots are now reserved by the authoritative session. Lying slots are not yet executable. A booth has four seats (two per side), and
-each standalone bench has two independent seats. Standing usage slots describe a single work position, not a capacity
+each standalone bench has one, two or three independent seats based on installed length (three from 2.1 m, two from 1.4 m). Standing usage slots describe a single work position, not a capacity
 limit on who can stand nearby.
 
 A chair's default local slot is approximately:

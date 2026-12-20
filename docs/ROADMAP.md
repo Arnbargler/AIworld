@@ -43,7 +43,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [x] Demand-sized connected cities and denser upper-end spacing for all settlement types.
 - [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
-- [x] Two places per bench and nearby reachable seat fallback when the preferred seat is occupied.
+- [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [ ] General indoor navigation for all buildings, dynamic replanning and crowd avoidance.
 
@@ -73,6 +73,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
 - [x] Reusable, staggered mid-shift lunch breaks with restaurant/pub visits, workplace coverage and basic hunger needs.
 - [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.
+- [x] Hospital lobby waiting, reserved bench seats, capacity-gated ward transfers via the route worker (v86).
 - [ ] General absence/relief staffing, prison sentences and other temporary routines.
 - [x] Park lunch and free-time destinations, comfort need and reusable Small/Medium park categories (v70).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).

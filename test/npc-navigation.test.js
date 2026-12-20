@@ -238,7 +238,7 @@ test('nearby seat query excludes other storeys and respects occupancy and search
   const site={type:'hospital',id:0,x:40,y:3,z:20,yaw:.42}
   const world={hospitals:[site]}
   const benches=siteInteractions(site).filter(o=>o.model==='bench')
-  const [bench]=benches,[occupied,free]=bench.slots
+  const [bench]=benches,[occupied,,free]=bench.slots
   const [x,y,z]=occupied.approaches[0]
   const player={x,y,z,grounded:true}
   const used=(target,slot)=>target===bench.id&&slot===occupied.id

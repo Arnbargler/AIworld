@@ -227,14 +227,14 @@ test('seating reserves individual slots, holds position, permits safe exit, and 
   assert.equal(island.snapshot().players.find(player=>player.id===a).seated,undefined)
 })
 
-test('every installed standalone bench allows two independent players to sit',()=>{
+test('every installed standalone bench allows three independent players to sit',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,hospitals:1,policeStations:1,furnitureStores:1})
   const types=new Set(['bench','waitingBench','backlessBench']),seen=new Set()
   for(const site of [...island.world.hospitals,...island.world.policeStations,...island.world.furnitureStores]) {
     for(const object of siteInteractions(site).filter(o=>types.has(o.model))) {
       seen.add(object.model)
-      assert.equal(object.slots.length,2)
+      assert.equal(object.slots.length,3)
       const players=object.slots.map(slot=>{
         const id=joinGround(island),p=island.members.get(id).p
         const approach=slot.approaches.find(point=>{
@@ -247,7 +247,7 @@ test('every installed standalone bench allows two independent players to sit',()
         assert.equal(p.seated?.slot,slot.id)
         return id
       })
-      assert.equal(new Set(island.snapshot().players.filter(p=>p.seated?.target===object.id).map(p=>p.seated.slot)).size,2)
+      assert.equal(new Set(island.snapshot().players.filter(p=>p.seated?.target===object.id).map(p=>p.seated.slot)).size,3)
       for(const id of players) island.leave(id)
     }
   }

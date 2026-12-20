@@ -3,7 +3,7 @@ import { furniture } from './furniture.js'
 import { part } from '../shapes.js'
 
 // Flat outdoor lots. Paths and their navigable rectangles share dimensions;
-// all seating uses the same two-slot bench factory as the indoor furniture.
+// all seating uses the same size-aware bench factory as the indoor furniture.
 function park(width,depth,paths,benches,trees,feature) {
   const plan={width,depth,height:0,outdoor:true,paths}
   const model=assembly()

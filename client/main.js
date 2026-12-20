@@ -276,6 +276,7 @@ function frame() {
     const time=minutes=>{const civil=(minutes%1440+1440)%1440;return String(Math.floor(civil/60)).padStart(2,'0')+':'+String(civil%60).padStart(2,'0')}
     const timing=n=>n?.override?.untilMinute!==undefined&&n.override.phase==='admitted'?
       ' · discharge Day '+(Math.floor((n.override.untilMinute-360)/1440)+1)+' '+time(n.override.untilMinute):
+      n?.override?.untilMinute!==undefined&&n.override.phase==='waiting'?' · lobby wait until '+time(n.override.untilMinute):
       n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
       n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
     const resident=currentWorld.population?.npcs.find(r=>r.id===demo?.id)

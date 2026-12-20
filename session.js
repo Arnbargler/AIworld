@@ -237,6 +237,11 @@ export class Island {
     return true
   }
 
+  releaseOverrideSlot(actor,slot) {
+    const key=slot.target+'/'+slot.slot
+    if(this.overrideReservations.get(key)===actor) this.overrideReservations.delete(key)
+  }
+
   releaseOverrideSlots(actor) {
     for(const [key,owner] of this.overrideReservations) if(owner===actor) this.overrideReservations.delete(key)
   }

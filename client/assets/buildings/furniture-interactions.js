@@ -16,8 +16,13 @@ const doubleBedSlots=(height,w=1.65,d=2.1)=>[-1,1].map((n,i)=>
     [edge(n*w*.24,d/2,0,1,.39),edge(n*w/2,0,n,0),edge(n*w/2,-d*.27,n,0)]))
 const chairSlot=(w,h,d)=>rest('seat',0,h,0,minus,
   [edge(0,-d/2,0,-1),edge(-w/2,0,-1,0),edge(w/2,0,1,0)])
-const benchSlots=(w,h,d,face)=>[-1,1].map((n,i)=>rest('seat-'+(i+1),n*w*.25,h,0,face,
-  [edge(n*w*.25,face[2]*d/2,0,face[2]),edge(n*w*.25,face[2]*d/2,0,face[2],.7)]))
+// Keep end-slot identities and add the centre slot only when there is
+// at least 70 cm of bench length per person. Use the installed dimensions.
+const benchOffsets=length=>length>=2.1?[-1/3,1/3,0]:length>=1.4?[-.25,.25]:[0]
+const benchSlots=(w,h,d,face,scale)=>benchOffsets(w*scale).map((n,i)=>rest('seat-'+(i+1),n*w,h,0,face,
+  [edge(n*w,face[2]*d/2,0,face[2]),edge(n*w,face[2]*d/2,0,face[2],.7)]))
+const backlessSlots=scale=>benchOffsets(2.15*scale).map((n,i)=>rest('seat-'+(i+1),0,.535,n*2.15,[-1,0,0],
+  [edge(-.4,n*2.15,-1,0),edge(-.4,n*2.15,-1,0,.7)]))
 const workstation=(w,h,d)=>stand([0,h,0],[
   edge(0,d/2,0,1),edge(-w/2,0,-1,0),edge(w/2,0,1,0),edge(0,-d/2,0,-1)])
 const counter=(w,d)=>stand([0,1.11,0],[
@@ -33,10 +38,6 @@ const definitions={
   pedestalDesk:[workstation(1.77,.791,.85)],
   chair:[chairSlot(.42,.45,.42)],
   officeChair:[chairSlot(.48,.48,.48)],
-  bench:benchSlots(2.45,.475,.6,plus),
-  waitingBench:benchSlots(2.4,.46,.6,minus),
-  backlessBench:[-1,1].map((n,i)=>rest('seat-'+(i+1),0,.535,n*.5375,[-1,0,0],
-    [edge(-.4,n*.5375,-1,0),edge(-.4,n*.5375,-1,0,.7)])),
   bed:[bedSlot(.7925,1.12,2.22)],
   examBed:[bedSlot(.7925,1.12,2.05,['lieDown','getUp'])],
   domesticBed1:[bedSlot(.675,1.05,2.1)],
@@ -68,7 +69,10 @@ export function furnitureInteraction(name,dimensions,options) {
   const sy=(options.height??dimensions.height)/dimensions.height
   const sz=(options.depth??dimensions.depth)/dimensions.depth
   const baseY=options.baseY??0
-  const slots=definitions[name].map(({anchor:[x,y,z],approaches,...s})=>({
+  const definition=name==='bench'?benchSlots(2.45,.475,.6,plus,sx):
+    name==='waitingBench'?benchSlots(2.4,.46,.6,minus,sx):
+    name==='backlessBench'?backlessSlots(sz):definitions[name]
+  const slots=definition.map(({anchor:[x,y,z],approaches,...s})=>({
     ...s,actions:[...s.actions],facing:[...s.facing],
     anchor:[x*sx,y*sy+baseY,z*sz],
     ...(s.pose==='lying'?{exit:[approaches[0].x*sx+approaches[0].dx*approaches[0].clearance,0,

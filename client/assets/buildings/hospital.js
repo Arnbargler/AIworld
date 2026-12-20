@@ -74,6 +74,9 @@ const ground = assembleModules([
   {name:'receptionCounter',id:'reception',x:-7.6,z:3.45},
   {name:'bench',id:'waiting-west',x:-8.8,z:6.7,turn:2},
   {name:'bench',id:'waiting-east',x:7,z:6.7,turn:2},
+  {name:'bench',id:'waiting-side',x:-10.85,z:5.05,turn:1},
+  {name:'bench',id:'waiting-midwest',x:-5.6,z:6.7,turn:2},
+  {name:'bench',id:'waiting-mideast',x:3.5,z:6.7,turn:2},
   {name:'examBed',id:'exam-1',x:-8.5,z:-5.5},
   {name:'examBed',id:'exam-2',x:-8.5,z:-.5},
   {name:'examBed',id:'exam-3',x:10.2,z:2.2}

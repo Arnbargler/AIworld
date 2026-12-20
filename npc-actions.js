@@ -183,6 +183,33 @@ export const npcActions = {
       return walk(-1,'Leaving home seat')
     }
   },
+  // Assignment is supplied by an authoritative opportunity provider only
+  // after it has reserved the slot and obtained a worker-validated route.
+  awaitAssignment:{
+    ready:(step,bindings)=>!!bound(bindings,step.assignment)&&typeof bound(bindings,step.assignment)==='object',
+    run({actor,step,bindings}) {
+      if(actor.override) delete actor.override.untilMinute
+      if(step.satisfyHunger&&actor.needs?.hunger>=70) satisfyNeed(actor,'hunger')
+      const assignment=bound(bindings,step.assignment)
+      return slot(assignment.slot)&&npcActions.walkRoute.ready({route:'route',direction:1},assignment)?'done':'running'
+    }
+  },
+  walkAssignedRoute:{
+    ready:(step,bindings)=>npcActions.awaitAssignment.ready(step,bindings)&&[1,-1].includes(step.direction),
+    run(context) {
+      const {step,bindings}=context,assignment=bound(bindings,step.assignment)
+      if(!npcActions.walkRoute.ready({route:'route',direction:step.direction},assignment)) return 'failed'
+      return npcActions.walkRoute.run({...context,step:{...step,route:'route'},bindings:assignment})
+    }
+  },
+  useAssignedSlot:{
+    ready:(step,bindings)=>npcActions.awaitAssignment.ready(step,bindings)&&['lieDown','sit'].includes(step.verb),
+    run(context) {
+      const {step,bindings}=context,assignment=bound(bindings,step.assignment)
+      if(!slot(assignment.slot)) return 'failed'
+      return npcActions.useObject.run({...context,step:{...step,target:'slot'},bindings:assignment})
+    }
+  },
   stayForMinutes:{
     ready:(step,bindings)=>Number.isFinite(bound(bindings,step.duration))&&bound(bindings,step.duration)>0,
     run({island,actor,step,bindings,memory}) {
@@ -252,14 +279,14 @@ export const npcActions = {
   useObject:{
     // Only actions actually executable by Island.performAction are exposed.
     // New mechanics belong in the shared executor, not in a character script.
-    ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','lieDown','sleep'].includes(step.verb)&&
+    ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','sit','lieDown','sleep'].includes(step.verb)&&
       (!step.until||Number.isFinite(bound(bindings,step.until))),
     run({island,actor,step,bindings,memory}) {
       if(delayed(memory)) return 'running'
       if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       const target=bound(bindings,step.target)
       if(island.performAction(actor.id,step.verb,target.target,target.slot)) return 'done'
-      return step.retry?delay(actor,memory,'Waiting for bed'):'failed'
+      return step.retry?delay(actor,memory,step.verb==='sit'?'Waiting for seat':'Waiting for bed'):'failed'
     }
   },
   homeLight:{

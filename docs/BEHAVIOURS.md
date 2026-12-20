@@ -468,7 +468,8 @@ window can resume that obligation. No new actors are created.
    definitions are excluded from seeded preferences and weighted leisure selection.
    Route out and back to the same home origin; tag steps with optional `phase`
    names. A step with `releaseReservations:true` releases the override's resource
-   slots on successful completion; otherwise they remain reserved until finish.
+   slots on successful completion; releaseSlot names a single binding to release
+   instead. Otherwise they remain reserved until finish.
 2. Implement the event provider on the server. Resolve actual installed slots,
    check capacity and eligibility, validate a collision-safe route using existing
    route helpers, and pass the bindings. For example the hospital provider uses:
@@ -479,8 +480,8 @@ window can resume that obligation. No new actors are created.
      status: 'Patient',
      destination: hospital.address,
      activity: 'hospitalStay',
-     bindings: {trip, bed, durationMinutes},
-     reservations: [{target: bed.target, slot: bed.slot}],
+     bindings: {trip, lobbySeat, waitMinutes, placement: {}, durationMinutes},
+     reservations: [lobbySeat],
      cooldownMinutes: 2880
    })
    ```
@@ -518,14 +519,13 @@ Patient is no longer an employment role or a work activation point.
 
 Each hospital checks once per 30 civil minutes, with at most one facility
 search per changed world minute across the island. A seeded day-dependent
-target rounds 40–80% of capacity (2–5 for six beds). Occupied and reserved
-beds, including player use, count toward the target. The provider attempts at
-most one admission and four candidate commutes per check, defers if no valid
-candidate/bed exists, caches ward entry paths, and does not backfill missed
-intervals. Since v71 each candidate route is requested from the background
-worker. Until it completes the resident keeps their usual schedule and the
-bed stays available. The main simulation revalidates home eligibility,
-cooldown and bed availability before committing an override. A pending
+target rounds 40–80% of ward capacity (2–5) for the occupied/reserved lobby
+seats; each hospital has five benches with 15 independent slots. The provider
+attempts at most one arrival and four candidate commutes per check, defers
+when there is no valid candidate/seat, and does not backfill missed intervals.
+Until a worker route completes the resident keeps their usual schedule and
+the seat stays available. The main simulation revalidates home eligibility,
+cooldown and seat availability before committing. A pending arrival
 interval expires after 30 civil minutes. Prefer residents of the same settlement, otherwise permit nearby
 residents within 160 m; favour those with fewer previous admissions and use a
 seeded random order within that group. Only active, housed, reachable,
@@ -534,8 +534,16 @@ team** is excluded to protect continuous coverage while general sick leave /
 relief staffing is not implemented; ordinary employees, students and the
 unemployed can be admitted. No hospital population exemption or extra NPCs.
 
-The stay begins at the bed, after walking through real doors, sidewalks and
-stairs. Distribution of seeded stay lengths:
+After reaching their reserved bench, patients sit for a seeded uniform 60–720
+civil minutes. The generic awaitAssignment action then waits for the provider
+to fill a mutable assignment containing a reserved slot and worker-validated
+route. The earliest ready waiters take available ward beds; if all beds are
+occupied, patients remain seated indefinitely. One transfer search per hospital
+is outstanding. The generic walkAssignedRoute and useAssignedSlot actions
+execute the assigned route and interaction, using the same door/stair navigation
+and pose validation as other activities. The lobby slot is freed only after
+standing. The ward stay begins only after lying down. Distribution of seeded
+stay lengths:
 
 | Chance | Civil duration |
 | --- | --- |
@@ -545,7 +553,7 @@ stairs. Distribution of seeded stay lengths:
 | 10% | 3–7 days |
 
 The NPC lies down, receives abstract bedside meals as needed, gets up at the
-authored foot exit at discharge (releasing the slot), walks home, then
+authored foot exit at discharge (releasing the slot), walks via the lobby back home, then
 resumes their own routine. Following the return, a seeded 2–4 day cooldown
 prevents immediate repeat admissions. These are simulation events, not a
 disease/diagnosis, treatment, cost or ambulance system. N debug retains
@@ -615,6 +623,7 @@ worker that generated the island). Current jobs in [route-jobs.js](../route-jobs
 | --- | --- | --- |
 | `parkTrip` | `{residentId}` | Park trip/seat/length or null |
 | `residentTrip` | `{residentId,building,point}` | `{route}`, null, or `{route:null,reason:"entry"}` |
+| `buildingTransfer` | `{building,start,end}` | Indoor route between interaction approaches, including doors/stairs, or null |
 | `outdoor` | `{start,end,sameVillage}` | Smoothed route or null |
 | `local` | `{start,end,openDoors:[...ids]}` | Local path or null |
 

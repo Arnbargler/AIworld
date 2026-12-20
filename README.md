@@ -97,7 +97,7 @@ to resume the same job. Night-shift lunch timing crosses midnight correctly.
 Explicit shift teams allow only one off-site lunch at a time and require
 another available coworker until the estimated return. A blocked/full/absent
 restaurant or inadequate coverage results in a workplace meal instead.
-Patients take bedside meals. Hunger is a server-side need from 0 (satisfied)
+Patients receive abstract meals while waiting and in bed. Hunger is a server-side need from 0 (satisfied)
 to 100 (hungry); it rises with world time, slower while sleeping, and meals
 reduce it. Idle hungry residents can eat an abstract meal at home. No food
 inventory, payment or food animation yet. In the **N** debug panel, **H** is
@@ -106,13 +106,17 @@ listed first. The cyan route still represents the selected resident's main
 commute/outing; its next waypoint follows the current action.
 
 Hospital admissions use temporary routine overrides, not jobs. Existing active
-residents reserve one real ward bed, walk to it, stay for a seeded 6 civil hours
-to 7 days, then walk home and resume their own schedule. Their home, job,
-appearance and preferences are retained. Admissions gradually target roughly
-40–80% bed occupancy, favouring new patients, with a 2–4 civil-day cooldown
+residents reserve a real lobby bench seat, walk there and sit for a seeded
+1–12 civil hours. After that they stay seated until a ward bed is free and
+a worker validates the indoor transfer route. Beds are reserved only when
+the patient is ready to transfer; the lobby seat is released when they stand.
+They stay in bed for a seeded 6 civil hours to 7 days, then walk home and
+resume their own schedule. Their home, job, appearance and preferences are
+retained. Admission opportunities target a modest 2–5 occupied/reserved lobby
+seats per hospital, even when all wards are full, with a 2–4 civil-day cooldown
 after discharge. Shift-team members are excluded until there is a general
 long-absence relief mechanism. The N panel shows global patient/in-bed counts
-and, when its selected resident is admitted, the hospital and discharge day.
+and the selected patient's wait or discharge time.
 Human NPC labels show name, smaller job title and workplace, plus any temporary
 status and destination (Patient now; future Prisoner, etc.). The existing
 name-tag culling still applies; status changes redraw only the same lazy
@@ -234,9 +238,9 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Restaurants** selects Burger World or Pub. Burger World has booths and a service counter, with a passage to its kitchen. Pub has a stepped flat roof, a geometric PUB sign, two booths and a bar with a staff aisle.
 - **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (24), with 24 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. One Salesman job uses the existing reception counter; furniture purchases and NPC shopping are not implemented yet.
 - **Police Station** places a single-storey cream and charcoal station with a shed roof, new recessed ribbon windows, a two-bay asphalt forecourt and one barred holding room. Press **F** at the entry, staff door and cell door. Its Urban and Rural sliders each accept 0–5.
-- **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception, two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
+- **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception with five three-seat waiting benches (15 seats), two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
 - **School** places single-storey schools with two classrooms. Each has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
-- **Small Parks** (Pocket Park, 12 × 12 m) and **Medium Parks** (Town Square, 32 × 28 m) support separate Urban/Rural counts and Per city placement. They add eight and sixteen interactive seats respectively, lunch and leisure destinations, and a comfort need. The existing preset leaves both counts at zero.
+- **Small Parks** (Pocket Park, 12 × 12 m) and **Medium Parks** (Town Square, 32 × 28 m) support separate Urban/Rural counts and Per city placement. They add twelve and twenty-four interactive seats respectively, lunch and leisure destinations, and a comfort need. The existing preset leaves both counts at zero.
 - **Shared island** sets the number of parked cars (0–100), Generate default 58. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
 - Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
 - Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Each lake sits above sea level and drains through exactly one river to the ocean. Zero lakes also removes all rivers. The shader animates downstream flow without simulating fluid dynamics.

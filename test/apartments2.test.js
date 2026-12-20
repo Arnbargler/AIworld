@@ -68,7 +68,7 @@ test('each stairwell lamp is attached to the rear wall and each upper living roo
   for(const unit of apartments2Units) {
     const benches=objects.filter(o=>o.model==='bench'&&o.residenceId===apartmentResidenceId(building,unit.index))
     assert.equal(benches.length,2)
-    assert.equal(benches.flatMap(o=>o.slots).length,4)
+    assert.equal(benches.flatMap(o=>o.slots).length,5)
     assert.ok(benches.flatMap(o=>o.slots).every(s=>s.approaches.length))
   }
   assert.equal(objects.filter(o=>o.model==='bench'&&!o.residenceId).length,2)

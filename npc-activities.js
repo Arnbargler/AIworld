@@ -41,9 +41,15 @@ export const npcActivities = {
     label:'Hospital admission',temporary:true,completionLabel:'At home',
     steps:[
       {action:'walkRoute',route:'trip',direction:1,label:'Walking to hospital',phase:'travelling'},
-      {action:'useObject',target:'bed',verb:'lieDown',label:'Being admitted',retry:true},
+      {action:'useObject',target:'lobbySeat',verb:'sit',label:'Taking a lobby seat',retry:true,phase:'arriving'},
+      {action:'stayForMinutes',duration:'waitMinutes',satisfyHunger:true,label:'Waiting in hospital lobby',phase:'waiting'},
+      {action:'awaitAssignment',assignment:'placement',satisfyHunger:true,label:'Waiting for a hospital bed',phase:'waitingForBed'},
+      {action:'standUp',label:'Leaving lobby bench',phase:'transferring',releaseSlot:'lobbySeat'},
+      {action:'walkAssignedRoute',assignment:'placement',direction:1,label:'Walking to hospital room'},
+      {action:'useAssignedSlot',assignment:'placement',verb:'lieDown',label:'Being admitted',retry:true},
       {action:'stayForMinutes',duration:'durationMinutes',satisfyHunger:true,label:'Resting in hospital',phase:'admitted'},
       {action:'getUp',label:'Leaving hospital bed',phase:'discharging',releaseReservations:true},
+      {action:'walkAssignedRoute',assignment:'placement',direction:-1,label:'Walking to hospital lobby'},
       {action:'walkRoute',route:'trip',direction:-1,label:'Walking home',phase:'returning'}
     ]
   },

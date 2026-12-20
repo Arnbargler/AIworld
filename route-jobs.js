@@ -1,13 +1,13 @@
 // Pure route computations for the worker. No actor, clock, reservation or
 // interaction state is mutated here. Register new serializable jobs here.
 import { buildingSites } from './addresses.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,parkPlanner } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,parkPlanner,workplaceRoute } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
   const parks=parkPlanner(world,residents)
-  const exits=new Map(),entries=new Map(),connections=new Map()
+  const exits=new Map(),entries=new Map(),connections=new Map(),transfers=new Map()
   return {
     parkTrip({residentId}) {
       return parks?.({id:residentId,seed:world.seed})
@@ -30,6 +30,13 @@ export function routeJobs(world,residents) {
       if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
       const outside=connections.get(key)
       if(outside) return {route:[...exit,...outside.slice(1),...entry.slice(1)]}
+    },
+    buildingTransfer({building,start,end}) {
+      const site=sites.get(building)
+      if(!site) return
+      const key=JSON.stringify([building,start,end])
+      if(!transfers.has(key)) transfers.set(key,workplaceRoute(site,start,end)??null)
+      return transfers.get(key)
     },
     outdoor({start,end,sameVillage}) {
       return outdoorRoute(world,start,end,!!sameVillage)

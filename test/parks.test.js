@@ -17,7 +17,7 @@ test('both park categories generate urban and rural lots with real seats, level 
   const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallParks:1,mediumParks:1,
     smallParksRural:1,mediumParksRural:1,population:0})
   const scene=buildingScene(world)
-  for(const [key,type,label,n] of [['pocketParks','pocketPark','pocket-park',8],['townSquares','townSquare','town-square',16]]) {
+  for(const [key,type,label,n] of [['pocketParks','pocketPark','pocket-park',12],['townSquares','townSquare','town-square',24]]) {
     assert.equal(world[key].length,2)
     assert.ok(world[key].some(p=>p.village===undefined)&&world[key].some(p=>p.village!==undefined))
     assert.equal(scene.root.getObjectByName(label).count,2)
