@@ -239,10 +239,17 @@ routes and private door rather than a special routine per design.
 Add future variations through the specifications and compiler, with a
 bed-route test at every floor, rather than copying the NPC systems.
 
-Building resident hovertext is a local developer option in F3.
+Building resident hovertext is a local developer option in F3 (default on).
 `client/building-tags.js` indexes the generated address/home/job roster once,
-then positions labels above the highest authored model part (cached per design), uses the avatar name-tag distance/gaze predicate and lazily allocated
-depth-tested sprites. It lists assigned residents, not visitors or
+then positions labels above the highest authored model part (cached per
+design). Building-volume selection allows a 35-degree cone (65 degrees
+within 25 m) out to 220 m from a conservative bounding sphere, independently
+of the NPC tag distance rule. At 10 Hz the browser selects up to four
+targets, scales their labels by distance, and avoids overlapping labels.
+Normally the sprite is depth-tested at the roofline; if its roof anchor
+would be offscreen it clamps to the visible edge so tall buildings can
+be identified at street level. Textures are lazily allocated, with a
+twelve-texture LRU cap, and cleared when disabled or in map view. It lists assigned residents, not visitors or
 real-time physical occupancy. No extra simulation or network payload is needed.
 
 ## Prison and reusable modules

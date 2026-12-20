@@ -8,7 +8,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:false}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)

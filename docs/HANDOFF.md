@@ -26,6 +26,17 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Building hovertext visibility (v96)
+
+Building labels default on (still toggleable in F3), with their own
+conservative building-volume gaze and 220 m surface-distance range.
+The roofline anchor remains when it fits the screen; for nearby
+tall buildings keep the label at the visible edge. Label size scales
+with view distance. Selection runs at 10 Hz, displays up to four
+non-overlapping labels, and retains at most twelve textures. The map
+view and disabled overlay clear all label resources. The NPC name-tag
+rules and server data are unchanged.
+
 ## Restaurant catalogue and table-service circuits (v95)
 
 Four additional low-poly restaurants join the existing Restaurants
