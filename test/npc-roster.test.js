@@ -106,7 +106,7 @@ test('active routines use actual residents; joins and regeneration do not duplic
   island.join()
   assert.deepEqual(island.snapshot().npcs[0],state)
   assert.equal(island.json,original)
-  assert.equal(island.npcActors.size,50)
+  assert.equal(island.npcActors.size,population.npcs.filter(n=>n.home).length)
   island.build('Meadow',{...options,population:0})
   assert.equal(island.npcActors.size,0)
   assert.equal(island.world.npcDemo,undefined)

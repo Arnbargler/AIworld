@@ -73,7 +73,7 @@ runs validated actions through the common session/interaction executor. Data-onl
 activities combine actions, and seeded resident preferences weight eligible
 activity opportunities. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
-interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 50 ordinary residents plus reachable hospital shift staff,
+interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 200 ordinary residents plus reachable hospital shift staff,
 with individual deterministic world-clock work/leisure/sleep schedules.
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. General city-wide routing and

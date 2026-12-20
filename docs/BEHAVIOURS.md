@@ -52,7 +52,7 @@ allowed to finish. The game's day counter changes at dawn, so
 `scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
 This makes absolute minutes increase monotonically across both midnight and dawn.
 
-Only the active actors (up to 50 ordinary residents, plus reachable
+Only the active actors (up to 200 ordinary residents, plus reachable
 hospital shift staff) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
@@ -196,7 +196,7 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-Up to 50 ordinary selected residents have active actors, plus both hospital
+Up to 200 ordinary selected residents have active actors, plus both hospital
 shift teams where assigned residents have validated routes.
 Other housed residents occupy their beds as dormant static sleepers (the client
 renders them nearby); residents without an assigned bed remain roster records.

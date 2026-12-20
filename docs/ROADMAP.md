@@ -58,6 +58,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Expand the active ordinary resident group to 50 plus hospital shift teams; prefer distinct homes without excluding housemates.
 - [x] Batch active human bodies into one articulated mesh per NPC; add live local A/B performance toggle.
 - [x] Active NPC frustum and conservative architecture occlusion culling, with independent live local A/B toggle.
+- [x] Expand the ordinary active group to 200 with both hospital shift teams still exempt.
 - [ ] Profile NPC distance detail, animation throttling and interest management separately.
 - [ ] Full-population activation, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).

@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 50 ordinary residents plus reachable assigned hospital shift staff execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
+- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 200 ordinary residents plus reachable assigned hospital shift staff execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -25,6 +25,33 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## 200 ordinary active residents (v57)
+
+Raise the ordinary active-resident cap from 50 to 200. Reachable assigned
+hospital staff remain outside that cap: both day/night teams, eight staff per
+fully staffed hospital. Housed residents without an active route remain dormant;
+no extra residents or beds are generated to satisfy the cap. Leave NPC batching,
+visibility culling, route planning, simulation frequency and networking unchanged
+so the population increase can be measured independently. The user reported
+approximately another 100 render FPS from v56 visibility culling on Thinker.
+
+The regression fixture uses Meadow, 4 m spacing, no lakes, four large villages,
+50 small houses, 20 apartments, eight restaurants, one hospital per village,
+four police stations and 310 requested residents. Actual generation produced
+274 housed residents, 200 ordinary active actors, 32 hospital staff (16 day,
+16 night) and 42 dormant sleepers. The test checks roster/bed uniqueness,
+snapshot coverage and finite positions after advancing simulation time.
+
+A local single-player synthetic benchmark of this fixture measured generation
+at 16.5 s, 43,200 simulation ticks (180 seconds each from dusk and dawn at
+120 Hz) at 0.089 ms mean, 0.176 ms p95 and 26.95 ms maximum per tick.
+Snapshot serialization at 30 Hz averaged 0.486 ms and 92,376 bytes
+(115,111 bytes p95), about 2.64 MiB/s per client before WebSocket framing.
+These measurements are from the development environment, not Colossus or
+Thinker, and do not include a live browser or LAN connection or all-day load.
+Watch generation time, frame time, simulation spikes and incoming WebSocket
+traffic in Perf, particularly during commuting hours. All 194 Node tests passed.
 
 ## Active NPC visibility culling (v56)
 

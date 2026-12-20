@@ -19,7 +19,7 @@ not contribute to capacity. Deterministic assignment uses the current world seed
 and roster, not avatar model keys.
 
 `residentHomes(world)` resolves every owned slot to its foot approach and lying
-pose. The server starts up to 50 ordinary active residents plus assigned reachable
+pose. The server starts up to 200 ordinary active residents plus assigned reachable
 hospital staff at their own bed feet, except the on-duty night team starts at
 work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
@@ -79,7 +79,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 48 within 32 m and roughly the same floor (5 m vertical range). It disposes
 meshes as the player moves away. `roamingCharacter` animates each active actor
 using the common humanoid rig and interpolated server snapshots. The active
-group contains up to 50 ordinary residents plus reachable hospital shift staff.
+group contains up to 200 ordinary residents plus reachable hospital shift staff.
 
 By default, [batchNpcBody](../client/assets/people/batch.js) converts each active
 human's opaque, flat-shaded body parts into one indexed vertex-coloured
