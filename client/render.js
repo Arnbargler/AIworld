@@ -188,7 +188,7 @@ export function landscape(world) {
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded
   scene.add(streamedActors.root)
-  const navigation=npcNavigationDebug(world.npcDemo)
+  const navigation=npcNavigationDebug(world.npcFocus)
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
   let npcState,npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
@@ -281,7 +281,7 @@ export function landscape(world) {
       dormant.update(p,overhead)
       const batch=dev.npcBatching!==false
       const streamed=streamedActors.sync(npcPoses,batch)
-      navigation.update(dev.nav,overhead,streamed.get(world.npcDemo?.id)??npcState,npcState)
+      navigation.update(dev.nav,overhead,streamed.get(world.npcFocus?.id)??npcState,npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)

@@ -1,4 +1,5 @@
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
+import { runLeisure } from './npc-leisure.js'
 import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { scheduleClock } from './npc-schedule.js'
@@ -46,6 +47,12 @@ function delayed(memory) {
 // Each action gets private per-step memory. Return running, done, or failed.
 // The controller executes at most one action per actor per simulation tick.
 export const npcActions = {
+  leisureVisit:{
+    ready:(step,bindings)=>Number.isFinite(bindings.deadline)&&
+      [bindings.visit?.route,bindings.visit?.homeRoute].every(route=>Array.isArray(route)&&route.length>=2&&route.every(point))&&
+      slot(bindings.visit?.seat)&&Array.isArray(bindings.visit?.seats),
+    run:context=>runLeisure(context,npcActions)
+  },
   walkRoute:{
     ready:(step,bindings)=>{
       const route=bound(bindings,step.route)
@@ -100,7 +107,7 @@ export const npcActions = {
       if(!memory.detour) {
         if(sit(preferred)) return 'done'
         memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
-          (target,id)=>island.seatOccupied(target,id)||!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id))
+          (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),step.range)
         if(!memory.detour) return delay(actor,memory,'Waiting for seat')
       }
       actor.state='Walking to another seat'

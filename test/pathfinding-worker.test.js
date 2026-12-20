@@ -5,7 +5,7 @@ import { Island } from '../session.js'
 import { generate } from '../world.js'
 import { residentHomes } from '../resident-homes.js'
 import { PathfindingQueue } from '../pathfinding.js'
-import { homeExit,parkPlanner,buildingEntry,outdoorRoute } from '../navigation.js'
+import { homeExit,leisurePlanner,buildingEntry,outdoorRoute } from '../navigation.js'
 import { wardBeds,admissionInterval } from '../npc-admissions.js'
 import { overrideReady } from '../npc-overrides.js'
 import { scheduleClock } from '../npc-schedule.js'
@@ -17,15 +17,15 @@ test('dedicated route worker preserves direct route geometry and limits queue; n
   const world=generate('Meadow',config),residents=residentHomes(world)
   const queue=new PathfindingQueue(world,residents,{limit:2})
   t.after(()=>queue.stop())
-  const park=parkPlanner(world,residents)
-  const r=residents.find(r=>park({id:r.record.id,seed:world.seed}))
+  const park=leisurePlanner(world,residents)
+  const r=residents.find(r=>park({residentId:r.record.id,activities:['visitPark']}))
   assert.ok(r)
-  const expected=park({id:r.record.id,seed:world.seed})
-  const parkJob=queue.request('parkTrip',{residentId:r.record.id})
+  const expected=park({residentId:r.record.id,activities:['visitPark']})
+  const parkJob=queue.request('leisureTrip',{activities:['visitPark'],residentId:r.record.id})
   const start=homeExit(r).at(-1),end=expected.route.find(p=>p.outdoor&&Math.hypot(start.x-p.x,start.z-p.z)>1)
   const outside=queue.request('outdoor',{start,end,sameVillage:true})
   assert.ok(parkJob&&outside)
-  assert.equal(queue.request('parkTrip',{residentId:r.record.id}),null)
+  assert.equal(queue.request('leisureTrip',{activities:['visitPark'],residentId:r.record.id}),null)
   assert.equal(parkJob.state,'pending')
   await nextTurn()
   await queue.idle()
@@ -41,7 +41,7 @@ test('dedicated route worker preserves direct route geometry and limits queue; n
   const bad=queue.request('missing',{})
   await bad.done
   assert.equal(bad.state,'failed')
-  const good=queue.request('parkTrip',{residentId:r.record.id})
+  const good=queue.request('leisureTrip',{activities:['visitPark'],residentId:r.record.id})
   await good.done
   assert.deepEqual(good.result,expected,'error does not kill the worker')
   assert.equal(queue.stats().failed,1)
@@ -54,14 +54,14 @@ test('regeneration cancels outstanding tickets; new world owns an independent wo
   t.after(()=>island.close())
   island.build('Meadow',config)
   const old=island.pathfinding,id=[...island.npcActors.keys()][0]
-  const ticket=old.request('parkTrip',{residentId:id})
+  const ticket=old.request('leisureTrip',{activities:['visitPark'],residentId:id})
   assert.equal(ticket.state,'pending')
   island.build('Meadow',{...config,smallParks:1})
   assert.notEqual(island.pathfinding,old)
   assert.equal(old.closed,true)
   assert.equal(ticket.state,'cancelled')
-  assert.equal(old.request('parkTrip',{residentId:id}),null)
-  const next=island.pathfinding.request('parkTrip',{residentId:[...island.npcActors.keys()][0]})
+  assert.equal(old.request('leisureTrip',{activities:['visitPark'],residentId:id}),null)
+  const next=island.pathfinding.request('leisureTrip',{activities:['visitPark'],residentId:[...island.npcActors.keys()][0]})
   await next.done
   assert.equal(next.state,'ready')
   assert.equal(island.overrideReservations.size,0)

@@ -90,12 +90,12 @@ test('active routines use actual residents; joins and regeneration do not duplic
   const island=new Island()
   const options={...config,population:100,houses:30,apartments1:1,pubs:1}
   island.build('Meadow',options)
-  const {npcDemo:plan,spawnNpcs,population}=island.world
+  const {npcFocus:plan,spawnNpcs,population}=island.world
   assert.ok(plan)
   assert.ok(!spawnNpcs.some(n=>n.npcId===plan.id))
   const record=population.npcs.find(n=>n.id===plan.id)
   assert.equal(record.home.id,plan.homeId)
-  assert.ok(record.appearance.hair!==undefined)
+  assert.deepEqual(record.appearance,residentRoster('Meadow',100).find(n=>n.id===plan.id).appearance)
   const actor=island.npcActors.get(record.id)
   assert.ok(actor)
   assert.equal(actor.record,record)
@@ -109,7 +109,7 @@ test('active routines use actual residents; joins and regeneration do not duplic
   assert.equal(island.npcActors.size,population.npcs.filter(n=>n.home).length)
   island.build('Meadow',{...options,population:0})
   assert.equal(island.npcActors.size,0)
-  assert.equal(island.world.npcDemo,undefined)
+  assert.equal(island.world.npcFocus,undefined)
   assert.deepEqual(island.snapshot().npcs,[])
 })
 

@@ -1,0 +1,164 @@
+// Shared free-time visits. Preferences select the activity, the route worker
+// selects a real nearby venue, and authoritative actions handle occupancy.
+import { npcRandom } from './npc-personality.js'
+import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
+import { walkingSpeedFor } from './npc-mobility.js'
+import { npcActivities } from './npc-activities.js'
+
+const seatWaitSeconds=10
+const maxRedirects=2
+const minDwell=45
+const routeAllowance=15
+
+// Weighted activity order, without multiplying an activity's weight by
+// the number of buildings. The worker uses a separate draw for the venue.
+export function leisureRequest(actor,{from,exclude=[]}={}) {
+  const visit=actor.leisureChoices??0
+  actor.leisureChoices=visit+1
+  const options=(actor.leisureOpportunity?.activities??[]).map(activity=>({
+    activity,weight:(actor.record.preferences?.[activity]??0)*
+      (activity==='visitPark'&&actor.needs?.comfort>=65?2:1)
+  })).filter(o=>o.weight>0)
+  const activities=[]
+  while(options.length) {
+    const total=options.reduce((n,o)=>n+o.weight,0)
+    let draw=npcRandom(actor.seed,actor.id,'leisure-activity:'+visit+':'+activities.length)*total
+    let i=options.findIndex(o=>(draw-=o.weight)<0)
+    if(i<0) i=options.length-1
+    activities.push(options.splice(i,1)[0].activity)
+  }
+  return {activities,draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,exclude}
+}
+
+function walkTime(actor,length) {return length/walkingSpeedFor(actor)+routeAllowance}
+function walkingBudget(actor,now,deadline) {
+  return Math.max(0,(deadline-now-2*routeAllowance-seatWaitSeconds-minDwell)*walkingSpeedFor(actor))
+}
+function fits(actor,trip,now,deadline) {
+  return now+walkTime(actor,trip.length)+walkTime(actor,trip.homeLength)+seatWaitSeconds+minDwell<=deadline
+}
+
+export function cancelLeisurePlanning(actor) {
+  if(actor.leisureRequest) actor.leisureOpportunity?.cancel?.(actor)
+  actor.leisureRequest=null
+  actor.leisurePlanning=false
+}
+
+// No fixed pub/park timetable. Check gaps in either kind of work schedule,
+// stagger first requests, and leave time for the next mandatory activity.
+export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validAction) {
+  if(!actor.leisureOpportunity) return null
+  const {absolute}=scheduleClock(seconds)
+  const end=secondsAtMinute(deadline)
+  actor.leisureNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'leisure-check')*120)
+  if(end-seconds<minDwell+2*routeAllowance+seatWaitSeconds) {
+    cancelLeisurePlanning(actor)
+    return null
+  }
+  if(absolute<actor.leisureNextCheck) return null
+  actor.leisureRequest??={...leisureRequest(actor),maxDistance:walkingBudget(actor,seconds,end)}
+  if(!actor.leisureRequest.activities.length) {cancelLeisurePlanning(actor);actor.leisureNextCheck=absolute+60;return null}
+  const trip=actor.leisureOpportunity(actor,actor.leisureRequest)
+  actor.leisurePlanning=trip===undefined
+  actor.leisureNextCheck=absolute+(trip===undefined?1:30)
+  if(trip===undefined) return null
+  actor.leisureRequest=null
+  if(!trip||!fits(actor,trip,seconds,end)) return null
+  const activity=catalogue[trip.activity],bindings={visit:trip,deadline:end}
+  if(!activity?.steps?.every(step=>validAction(step,bindings,actions))) return null
+  actor.scheduleNext=null
+  // The next check is set again at completion so ordinary visits do not
+  // monopolize the entire resident's free time.
+  return {option:{activity:trip.activity},activity,bindings}
+}
+
+// Run the same visit for a pub, restaurant or park. If an indoor venue is
+// full after a short wait, walk directly to another venue with a validated
+// return route. Never reserve seats before arrival or teleport to reroute.
+export function runLeisure(context,actions) {
+  const {actor,island,bindings,memory}=context,p=actor.p,now=island.worldTime()
+  if(!memory.phase) Object.assign(memory,{phase:'outbound',trip:bindings.visit,visited:[],action:{}})
+  const trip=memory.trip,policy=npcActivities[trip.activity].leisure
+  const phase=next=>{memory.phase=next;memory.action={};actor.next=null}
+  const invoke=(action,step={},bindings={})=>actions[action].run({...context,step,bindings,memory:memory.action})
+  const returnAt=bindings.deadline-walkTime(actor,trip.homeLength)
+  if(memory.phase==='outbound'||memory.phase==='home') {
+    const going=memory.phase==='outbound'
+    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,label:going?'Walking to '+trip.address:'Walking home'},
+      {trip:going?trip.route:trip.homeRoute})
+    if(result!=='done') return result
+    if(!going) return 'done'
+    memory.seatUntil=Math.min(now+seatWaitSeconds,returnAt)
+    phase('seat')
+    return 'running'
+  }
+  if(memory.phase==='seat') {
+    const result=now>=memory.seatUntil?'done':invoke('sit',{seat:'seat',seats:'seats',range:policy.seatRequired?20:undefined},
+      {seat:trip.seat,seats:trip.seats})
+    if(result==='running') return result
+    // Outdoor visits can relax standing; indoor meals require a seat.
+    if(!p.seated&&policy.seatRequired) {
+      memory.full=true
+      phase('align')
+      return 'running'
+    }
+    const dwell=minDwell+Math.floor(npcRandom(actor.seed,actor.id,'leisure-duration:'+actor.leisureChoices)*31)
+    memory.dwell=Math.max(0,Math.min(dwell,returnAt-now))
+    memory.until=Math.min(now+memory.dwell,returnAt)
+    phase('stay')
+    return 'running'
+  }
+  if(memory.phase==='stay') {
+    actor.state=(policy.effect==='relax'?'Relaxing at ':policy.effect==='eat'?'Eating at ':'Visiting ')+trip.address
+    const result=policy.effect==='relax'?
+      invoke('relax',{until:'until'},{until:scheduleClock(memory.until).absolute}):
+      policy.effect==='eat'&&memory.dwell>0?invoke('eat',{seconds:Math.max(minDwell,memory.dwell),deadline:'until'},{until:memory.until}):
+      now>=memory.until?'done':'running'
+    if(result!=='done') return result
+    phase('stand')
+    return 'running'
+  }
+  if(memory.phase==='stand') {
+    const result=invoke('standUp')
+    if(result!=='done') return result
+    phase('align')
+    return 'running'
+  }
+  if(memory.phase==='align') {
+    const result=invoke('walkTo',{point:'point',label:'Returning to route'},{point:trip.homeRoute.at(-1)})
+    if(result!=='done') return result
+    if(memory.full&&memory.visited.length<maxRedirects&&now+minDwell+seatWaitSeconds<returnAt&&actor.leisureOpportunity) {
+      memory.visited.push(trip.venueId)
+      memory.request={...leisureRequest(actor,{from:trip.venueId,exclude:[...memory.visited]}),
+        maxDistance:walkingBudget(actor,now,bindings.deadline)}
+      memory.retryUntil=Math.min(now+5,returnAt)
+      phase('redirect')
+    } else phase('home')
+    return 'running'
+  }
+  if(memory.phase==='redirect') {
+    actor.state='Choosing another leisure destination'
+    if(now>=memory.retryUntil||!memory.request.activities.length) {
+      actor.leisureOpportunity.cancel?.(actor)
+      phase('home')
+      return 'running'
+    }
+    // Poll at most once per real second, even when the queue is full.
+    if(now<(memory.pollAt??0)) return 'running'
+    memory.pollAt=now+1
+    const next=actor.leisureOpportunity(actor,memory.request)
+    if(next===undefined) return 'running'
+    if(next&&fits(actor,next,now,bindings.deadline)) {
+      memory.trip=next
+      memory.full=false
+      memory.pollAt=0
+      actor.activityId=next.activity
+      actor.activityLabel=npcActivities[next.activity]?.label??next.activity
+      actor.activity.option={activity:next.activity}
+      actor.activity.activity=npcActivities[next.activity]
+      phase('outbound')
+    } else phase('home')
+    return 'running'
+  }
+  return 'failed'
+}

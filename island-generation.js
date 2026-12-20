@@ -14,7 +14,7 @@ export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{
   world.hospitalBedCapacity=hospitalAdmissions(world,residents).capacity
   world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
     destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
-  if(plans.length) world.npcDemo=plans[0]
+  if(plans.length) world.npcFocus=plans[0]
   const active=new Set(plans.map(p=>p.id))
   world.spawnNpcs=world.spawnNpcs.filter(n=>!active.has(n.npcId))
   world.interiorPlans=prepareInteriorPlans(world)

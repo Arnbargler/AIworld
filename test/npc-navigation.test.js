@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { buildingSites } from '../addresses.js'
-import { gridRoute,planNearbySeat } from '../navigation.js'
+import { gridRoute,planNearbySeat,leisurePlanner } from '../navigation.js'
 import { walkingSpeedFor } from '../npc-mobility.js'
+import { residentHomes } from '../resident-homes.js'
+import { secondsAtMinute } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
@@ -20,7 +22,28 @@ function clockIsland() {
   island.advance=()=>{now+=tick*1000;advance()}
   return island
 }
-const demoActor=island=>island.npcActors.get(island.world.npcDemo?.id)??null
+const demoActor=island=>island.testActor??island.npcActors.get(island.world.npcFocus?.id)??null
+// The old Unit 502 selection is useful as a *test fixture* for five floors
+// of stairs. Production generation never selects the resident for a pub.
+function pubFixture(island) {
+  const residents=residentHomes(island.world)
+  const resident=residents.find(r=>r.home.unit===502)
+  const actor=island.npcActors.get(resident.record.id)
+  const plan=leisurePlanner(island.world,residents)
+  const trip=plan({residentId:actor.id,activities:['visitPub'],draw:0})
+  assert.ok(trip)
+  island.testActor=actor
+  island.testTrip=trip
+  island.clockElapsed=(secondsAtMinute(1000)-3000)*1000
+  for(const a of island.npcActors.values()) a.leisureOpportunity=undefined
+  actor.leisureOpportunity=Object.assign((a,request)=>plan({residentId:a.id,...request}),{activities:['visitPub']})
+  actor.leisureNextCheck=0
+  actor.record.preferences={visitPub:100}
+  // Keep these synchronous movement tests independent of worker scheduling.
+  actor.record.schedule={wake:360,bed:1410,work:null}
+  return {actor,plan:{...trip,homeAddress:resident.home.address,homeId:resident.home.id,id:actor.id}}
+}
+const npcState=island=>island.snapshot().npcs.find(n=>n.id===demoActor(island).id)
 
 test('every generated building has a unique repeatable address and unit addresses match residence IDs',()=>{
   const a=generate('Meadow',village),b=generate('Meadow',village)
@@ -46,7 +69,7 @@ test('A* walks around a partition without cutting the corner and rejects an impo
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('NPC completes a full apartment ↔ pub trip on '+name,()=>{
   const island=clockIsland()
   island.build('Meadow',config)
-  const plan=island.world.npcDemo,actor=demoActor(island)
+  const {plan,actor}=pubFixture(island)
   assert.ok(plan&&actor)
   assert.match(plan.homeAddress,/Unit 502$/)
   assert.ok(plan.route.filter(p=>p.stair).length>=80)
@@ -54,8 +77,8 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.equal(island.world.population.npcs.filter(n=>n.home?.id===plan.homeId).length,1)
   assert.equal(island.world.population.npcs.find(n=>n.id===plan.id).home.id,plan.homeId)
   const serialized=island.json
-  assert.ok(JSON.parse(serialized).npcDemo.route.length>30)
-  // No user present: demo pauses just like the shared clock.
+  assert.ok(JSON.parse(serialized).npcFocus.route.length>1)
+  // No user present: the resident pauses just like the shared clock.
   const initial={...actor.p}
   for(let i=0;i<20;i++) island.advance()
   assert.deepEqual(actor.p,initial)
@@ -81,9 +104,9 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
       }
     }
     if(p.seated&&!lateJoined) {
-      const before=island.snapshot().npcs[0]
+      const before=npcState(island)
       joinGround(island)
-      assert.deepEqual(island.snapshot().npcs[0],before)
+      assert.deepEqual(npcState(island),before)
       const player=[...island.members.keys()].at(-1),member=island.members.get(player)
       const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
       const slot=booth.slots.find(s=>s.id===plan.seat.slot)
@@ -95,7 +118,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   }
   assert.ok(everSeated)
   assert.ok(seatedTicks>0)
-  assert.ok(island.worldTime()>=3000+actor.record.schedule.pub.end-1200,'visit ends at the scheduled time')
+  assert.ok(island.worldTime()<secondsAtMinute(actor.record.schedule.bed),'visit ends before bedtime')
   assert.equal(actor.cycles,1,actor.state+' at '+actor.index)
   assert.equal(actor.state,'At home')
   assert.ok(minY<initial.y-10)
@@ -103,16 +126,16 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.ok(['a0:10','a0:0','pub/0:0'].every(id=>doors.has(id)))
   assert.ok(!island.openDoors.has('a0:10'))
   assert.equal(island.json,serialized)
-  assert.ok(!('route' in island.snapshot().npcs[0]),'route only sent in world payload')
+  assert.ok(!('route' in npcState(island)),'route only sent in world payload')
 })
 
 test('a player can sit opposite the pub NPC without breaking shared snapshots',()=>{
   const island=clockIsland()
   island.build('Meadow',village)
-  const id=joinGround(island),p=island.members.get(id).p,actor=demoActor(island)
+  const {plan,actor}=pubFixture(island)
+  const id=joinGround(island),p=island.members.get(id).p
   for(let i=0;i<120*300&&!actor.p.seated;i++) island.advance()
   assert.ok(actor.p.seated)
-  const plan=island.world.npcDemo
   const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
   const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
   const opposite=booth.slots.find(s=>s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]<-.99)
@@ -139,12 +162,12 @@ test('a player can sit opposite the pub NPC without breaking shared snapshots',(
   }
   let state=broadcast()
   checkPlayer(state)
-  assert.equal(state.npcs[0].seated.slot,occupied.id)
+  assert.equal(state.npcs.find(n=>n.id===actor.id).seated.slot,occupied.id)
   const guest=joinGround(island)
   state=broadcast()
   checkPlayer(state)
   assert.ok(state.players.some(player=>player.id===guest))
-  assert.equal(state.npcs[0].seated.slot,occupied.id)
+  assert.equal(state.npcs.find(n=>n.id===actor.id).seated.slot,occupied.id)
   for(let i=0;i<120*300&&!actor.cycles;i++) {
     island.advance()
     if(i%4===0) checkPlayer(broadcast())
@@ -152,7 +175,7 @@ test('a player can sit opposite the pub NPC without breaking shared snapshots',(
   assert.equal(actor.cycles,1)
   state=broadcast()
   checkPlayer(state)
-  assert.equal(state.npcs[0].seated,undefined)
+  assert.equal(state.npcs.find(n=>n.id===actor.id).seated,undefined)
   island.command(id,{type:'action',revision:island.revision,action:'standUp'})
   assert.equal(broadcast().players.find(player=>player.id===id).seated,undefined)
 })
@@ -188,7 +211,8 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
 for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied preferred pub slot selects the other position on its bench on '+name,()=>{
   const island=clockIsland()
   island.build('Meadow',config)
-  const actor=demoActor(island),plan=island.world.npcDemo
+  const {actor,plan}=pubFixture(island)
+  joinGround(island)
   const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
   const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
   const adjacent=booth.slots.find(s=>s.id!==occupied.id&&s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]>.99)
@@ -197,7 +221,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   assert.equal(actor.p.seated.target,booth.id)
   assert.equal(actor.p.seated.slot,adjacent.id)
   assert.equal(island.members.get(player).p.seated.slot,occupied.id)
-  assert.equal(island.snapshot().npcs[0].seated.slot,adjacent.id)
+  assert.equal(npcState(island).seated.slot,adjacent.id)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(island.members.get(player).p.seated.slot,occupied.id)
   assert.ok(!island.openDoors.has('a0:10'))
@@ -206,7 +230,8 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 test('NPC waits at a full pub, reselects a stolen alternative and walks safely back home',()=>{
   const island=clockIsland()
   island.build('Meadow',village)
-  const actor=demoActor(island),plan=island.world.npcDemo
+  const {actor,plan}=pubFixture(island)
+  joinGround(island)
   const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
   const players=booths.flatMap(booth=>booth.slots.map(slot=>({booth,slot,id:takeSeat(island,booth,slot)})))
   advanceUntil(island,()=>actor.state==='Waiting for seat')
@@ -214,21 +239,21 @@ test('NPC waits at a full pub, reselects a stolen alternative and walks safely b
   const [first,second]=players.filter(({booth})=>booth.id!==plan.seat.target)
   for(let i=0;i<120*2;i++) island.advance()
   assert.equal(actor.state,'Waiting for seat')
-  assert.equal(actor.actionState.detour,null)
+  assert.equal(actor.actionState.action.detour,null)
   // Release two seats, then occupy the one he initially selects while he walks there.
   for(const seat of [first,second]) assert.ok(island.standUp(island.members.get(seat.id)))
   advanceUntil(island,()=>actor.state==='Walking to another seat',120*5)
-  const chosen=[first,second].find(s=>s.slot.id===actor.actionState.detour.seat.slot)
+  const chosen=[first,second].find(s=>s.slot.id===actor.actionState.action.detour.seat.slot)
   assert.ok(chosen)
   const other=chosen===first?second:first
-  assert.ok(island.snapshot().npcs[0].next)
+  assert.ok(npcState(island).next)
   takeSeat(island,chosen.booth,chosen.slot,chosen.id)
   advanceUntil(island,()=>!!actor.p.seated,120*20)
   assert.equal(actor.p.seated.target,other.booth.id)
   assert.equal(actor.p.seated.slot,other.slot.id)
   assert.equal(island.members.get(chosen.id).p.seated.slot,chosen.slot.id)
   advanceUntil(island,()=>actor.state==='Returning to route'&&!!actor.next,120*180)
-  assert.ok(island.snapshot().npcs[0].next)
+  assert.ok(npcState(island).next)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(actor.p.seated,null)
   assert.ok(!island.openDoors.has('a0:10'))
@@ -265,15 +290,65 @@ test('worlds without a pub still support daily walks, and regeneration resets th
   assert.equal(demoActor(island).cycles,0)
 })
 
-test('a full pub is abandoned at the scheduled end rather than blocking sleep indefinitely',()=>{
+test('a full pub is abandoned after a short wait rather than blocking sleep indefinitely',()=>{
   const island=clockIsland()
   island.build('Meadow',village)
-  const actor=demoActor(island),plan=island.world.npcDemo
+  const {actor,plan}=pubFixture(island)
+  joinGround(island)
   const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
   for(const booth of booths) for(const slot of booth.slots) takeSeat(island,booth,slot)
   advanceUntil(island,()=>actor.state==='Waiting for seat')
   advanceUntil(island,()=>actor.cycles===1,120*300)
   assert.ok(!actor.p.seated)
-  assert.ok(island.worldTime()>=3000+actor.record.schedule.pub.end-1200)
+  assert.ok(island.worldTime()<secondsAtMinute(actor.record.schedule.bed))
   assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
+})
+
+test('a full pub redirects directly to a restaurant, eats and returns home before bedtime',t=>{
+  const island=clockIsland()
+  t.after(()=>island.close())
+  island.build('Meadow',{...village,citySize:3,burgerWorlds:1})
+  const {actor,plan}=pubFixture(island)
+  const provider=leisurePlanner(island.world,residentHomes(island.world))
+  actor.leisureOpportunity=Object.assign((a,request)=>provider({residentId:a.id,...request}),
+    {activities:['visitPub','visitRestaurant']})
+  actor.record.preferences={visitPub:100,visitRestaurant:100}
+  actor.leisureRequest={activities:['visitPub','visitRestaurant'],draw:0,exclude:[]}
+  actor.needs.hunger=90
+  joinGround(island)
+  // Fill the original pub, but only AFTER choosing the trip. The workers
+  // and players use real furniture claims, not an artificial fullness flag.
+  advanceUntil(island,()=>actor.actionState.phase==='outbound')
+  const booths=siteInteractions(island.world.pubs[0]).filter(o=>o.model==='diningBooth')
+  for(const booth of booths) for(const slot of booth.slots) takeSeat(island,booth,slot)
+  advanceUntil(island,()=>actor.state==='Waiting for seat')
+  const waiting=island.worldTime()
+  advanceUntil(island,()=>actor.activityId==='visitRestaurant',120*20)
+  assert.ok(island.worldTime()-waiting>=9)
+  assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)>1,'did not return home between venues')
+  assert.equal(actor.actionState.trip.venueId,'burgerWorld:0')
+  advanceUntil(island,()=>actor.p.seated?.target.startsWith('burgerWorld/'))
+  advanceUntil(island,()=>actor.cycles===1,120*400)
+  assert.ok(actor.needs.hunger<90)
+  assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
+})
+
+test('leisure draws can select each of the three closest venues and never the fourth',()=>{
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:4,houses:8,pubs:4,population:16})
+  assert.equal(world.pubs.length,4)
+  const residents=residentHomes(world),planner=leisurePlanner(world,residents)
+  const resident=residents.find(r=>{
+    const trips=[0,.34,.67].map(draw=>planner({residentId:r.record.id,activities:['visitPub'],draw}))
+    return new Set(trips.map(p=>p?.venueId)).size===3&&trips.every(Boolean)
+  })
+  assert.ok(resident)
+  const ids=world.pubs.slice().sort((a,b)=>Math.hypot(a.x-resident.site.x,a.z-resident.site.z)-
+    Math.hypot(b.x-resident.site.x,b.z-resident.site.z)).map(p=>'pub:'+p.id)
+  for(const [i,draw] of [0,.34,.67].entries()) {
+    const request={residentId:resident.record.id,activities:['visitPub'],draw}
+    const trip=planner(request)
+    assert.equal(trip.venueId,ids[i])
+    assert.equal(planner({...request,maxDistance:0}),null)
+    assert.notEqual(planner({...request,exclude:[ids[i]]})?.venueId,ids[i])
+  }
 })

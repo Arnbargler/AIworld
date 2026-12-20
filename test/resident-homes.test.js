@@ -61,7 +61,7 @@ test('all humans have stable, varied, ordered timetables and the overnight clock
     assert.deepEqual(s,residentSchedule(world.seed,n.id,jobs.get(n.job?.id)))
     assert.ok(s.wake>=360&&s.wake<=440&&s.bed>=1320&&s.bed<1440)
     assert.ok(s.walk.depart>s.wake&&s.walk.end<s.bed)
-    assert.ok(s.pub.depart<s.pub.end&&s.pub.end<=s.bed)
+    assert.equal(s.pub,undefined)
     assert.equal(!!s.work,!!n.job)
     if(s.work) assert.ok(s.wake<s.work.depart&&s.work.depart<s.work.end&&s.work.end<s.bed)
   }
@@ -79,7 +79,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   const residents=residentHomes(island.world),actors=[...island.npcActors.values()]
   assert.equal(actors.length,residents.length)
   assert.equal(island.world.spawnNpcs.filter(n=>n.lying).length,residents.length-actors.length)
-  assert.deepEqual(new Set(island.world.npcActive.map(n=>n.activity)),new Set(['visitPub','workShift','goForWalk']))
+  assert.deepEqual(new Set(island.world.npcActive.map(n=>n.activity)),new Set(['workShift','goForWalk']))
   const byId=new Map(residents.map(r=>[r.record.id,r]))
   const slept=new Set(),woke=new Set(),visited=new Map(),left=new Map()
   const switches=new Map()
@@ -88,6 +88,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
     assert.deepEqual(n.lying,byId.get(n.npcId).pose.lying)
   }
   for(const a of actors) {
+    a.leisureOpportunity=undefined
     const {foot,record,site}=byId.get(a.id)
     const {bed,light}=a.opportunities[0].bindings
     assert.ok(Math.hypot(a.p.x-foot.x,a.p.y-foot.y,a.p.z-foot.z)<1e-5,'actor starts at assigned bed foot')
@@ -98,8 +99,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   const shared=actors.find(a=>actors.some(b=>b!==a&&b.record.home.id===a.record.home.id))
   assert.ok(shared,'both occupants of a shared home can be active')
   assert.equal(island.canSwitchOffHome(shared),false,'awake housemate keeps lights on')
-  const window=a=>a.record.schedule[a.opportunities[0].activity==='visitPub'?'pub':
-    a.opportunities[0].activity==='workShift'?'work':'walk']
+  const window=a=>a.record.schedule[a.opportunities[0].activity==='workShift'?'work':'walk']
   joinGround(island)
   const update=()=>{
     const before=actors.map(a=>({lying:a.p.lying,action:a.action,activity:a.activityId}))

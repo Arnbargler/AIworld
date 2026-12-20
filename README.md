@@ -77,8 +77,8 @@ without a home remain in the roster; there is no homeless shelter yet.
 Every human receives an individual seeded timetable, independent of appearance.
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
 workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
-have staggered afternoon/evening shifts. Unemployed leisure trips have their own
-daytime walk and evening pub windows.
+have staggered afternoon/evening shifts. Any active housed resident can choose
+pubs, restaurants and parks during free time, using their individual preferences.
 
 Up to 1,000 total residents with validated routes, regardless of occupation, execute
 the timetable using
@@ -87,7 +87,10 @@ to a reachable assigned workplace or leisure destination and return after the
 scheduled end. At bedtime they turn off their home lights via a reachable
 switch, sleep in their own bed through midnight, wake at their individual time
 and turn the lights back on. Late arrivals still finish at the scheduled time,
-and a full pub is abandoned at the end of the visit window. A new world starts
+and a full pub or restaurant is abandoned after up to ten seconds of seat
+search. A resident can try another nearby leisure destination directly if
+time permits. Each destination is drawn from the three nearest of the chosen
+kind. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
 Each assigned shift includes a seeded, staggered lunch near its midpoint.
@@ -95,8 +98,9 @@ Workers leave their stations, walk to a nearby Burger World or pub, use a real
 dining seat when available, eat for 60–90 running-world seconds, and walk back
 to resume the same job. Night-shift lunch timing crosses midnight correctly.
 Explicit shift teams allow only one off-site lunch at a time and require
-another available coworker until the estimated return. A blocked/full/absent
-restaurant or inadequate coverage results in a workplace meal instead.
+another available coworker until the estimated return. Lunch destinations are also drawn from the three nearest of each chosen kind.
+No available route or inadequate coverage results in a workplace meal instead.
+Workers check seating on arrival and use a standing meal if seats remain full.
 Patients receive abstract meals while waiting and in bed. Hunger is a server-side need from 0 (satisfied)
 to 100 (hungry); it rises with world time, slower while sleeping, and meals
 reduce it. Idle hungry residents can eat an abstract meal at home. No food
@@ -199,8 +203,8 @@ supplemented by recent single-step, complete server update and update-gap
 peaks (approximately the last ten seconds), plus the highest server update
 since Generate. Complete updates include authoritative ticks and snapshot
 encoding/sends; the expected update interval is about 33 ms. Generation work and the brief main-thread installation are timed separately: **Island generation** shows total elapsed time; **Gen worker / install** separates worker preparation from the server-side swap. The browser still has to download and construct the replacement scene. The independent **Path worker** rows show queue activity,
-completed/error counts and last/maximum route calculation time. Dynamic park
-leisure and hospital admission routes run on the same Node worker that generated the active island; neither
+completed/error counts and last/maximum route calculation time. Dynamic leisure
+and hospital admission routes run on the same Node worker that generated the active island; neither
 a long search nor a slow background job should stop the main simulation.
 See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
 

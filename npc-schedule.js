@@ -8,7 +8,6 @@ export function residentSchedule(seed,id,role,shift) {
   const wake=pick('wake',360,440)
   const bed=pick('bed',1320,1410)
   const walk=pick('walk',630,840)
-  const pub=pick('pub',1120,1200)
   const work=role?role==='Bartender'?
     {depart:pick('workDepart',810,870),end:pick('workEnd',1245,1290)}:
     {depart:pick('workDepart',465,540),end:pick('workEnd',945,1050)}:null
@@ -25,10 +24,9 @@ export function residentSchedule(seed,id,role,shift) {
   if(shift) {
     const work={depart:pick('workDepart',...shift.depart),end:pick('workEnd',...shift.end)}
     return {shift:shift.id,wake:pick('wake',...shift.wake),bed:pick('bed',...shift.bed),work,lunch:lunchFor(work),
-      walk:{depart:walk,end:walk+pick('walkDuration',45,90)},pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
+      walk:{depart:walk,end:walk+pick('walkDuration',45,90)}}
   }
-  return {wake,bed,work,lunch:lunchFor(work),walk:{depart:walk,end:walk+pick('walkDuration',45,90)},
-    pub:{depart:pub,end:pick('pubEnd',1290,1320)}}
+  return {wake,bed,work,lunch:lunchFor(work),walk:{depart:walk,end:walk+pick('walkDuration',45,90)}}
 }
 
 // The game's day number rolls at dawn (06:00), not midnight. Extend
@@ -42,7 +40,6 @@ export function scheduleClock(seconds) {
 
 export function scheduleWindow(schedule,activity) {
   if(activity==='workShift') return schedule.work
-  if(activity==='visitPub') return schedule.pub
   if(activity==='goForWalk') return schedule.walk
 }
 

@@ -85,6 +85,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Post-placement road pruning, connected occupied frontage clusters, and removal of the road-to-buildings control (v87).
 - [x] Whole-city tapered and shifted footprints, 0–10 cul-de-sacs per city, curved frontage priority and shape-aware terrain/scenery reservations (v82).
 - [x] Conservative building interior/floor visibility and integrated two-column graphics/performance panel with independent A/B toggle (v73).
+- [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [ ] Additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.

@@ -5,29 +5,13 @@ const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
   {action:'waitUntil',until:'untilMinute',label:'Outside'},
   {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
 ]})
+const leisure=(label,seatRequired,effect)=>({label,leisure:{seatRequired,effect},completionLabel:'At home',steps:[
+  {action:'leisureVisit',label:'Going out'}
+]})
 export const npcActivities = {
-  visitPub: {
-    label:'Visit pub',completionLabel:'At home',
-    steps:[
-      {action:'walkRoute',route:'trip',direction:1,label:'Walking to pub'},
-      {action:'sit',seat:'pubSeat',until:'untilMinute',label:'Finding a seat'},
-      {action:'waitUntil',until:'untilMinute',label:'At the pub'},
-      {action:'standUp',label:'Leaving seat'},
-      {action:'walkTo',point:'returnPoint',label:'Returning to route'},
-      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
-    ]
-  },
-  visitRestaurant:{label:'Visit restaurant'},
-  visitPark:{
-    label:'Visit park',completionLabel:'At home',steps:[
-      {action:'walkRoute',route:'trip',direction:1,label:'Walking to park'},
-      {action:'sit',seat:'parkSeat',seats:'parkSeats',until:'untilMinute',maxWaitSeconds:10,label:'Finding a park bench'},
-      {action:'relax',until:'untilMinute',label:'Relaxing at park'},
-      {action:'standUp',label:'Leaving park bench'},
-      {action:'walkTo',point:'returnPoint',label:'Returning to park path'},
-      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
-    ]
-  },
+  visitPub:leisure('Visit pub',true,'wait'),
+  visitRestaurant:leisure('Visit restaurant',true,'eat'),
+  visitPark:leisure('Visit park',false,'relax'),
   goForWalk:outing('Go for a walk','Walking outside'),
   workShift:{
     label:'Attend assigned job',completionLabel:'At home',steps:[
@@ -74,7 +58,7 @@ export const npcActivities = {
 // The routine provider supplies the same binding data to the reusable
 // outing and sleep activities; the scheduler chooses when each is eligible.
 export function routineOpportunity(plan) {
-  return {activity:plan.activity??'visitPub',scheduled:true,bindings:{trip:plan.route,pubSeat:plan.seat,
+  return {activity:plan.activity??'goForWalk',scheduled:true,bindings:{trip:plan.route,
     returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station,meals:plan.meals,homeSeats:plan.homeSeats}}
 }
 

@@ -123,18 +123,19 @@ test('real night hospital team walks to pub, sits, eats and returns with its sta
   assert.deepEqual(staff.map(a=>a.needs.hunger),before)
 })
 
-test('full restaurant or no covering colleague falls back to scheduled workplace meal without releasing station',()=>{
+test('lunch never checks seats before departure; no covering colleague still eats at workplace',()=>{
   const actor={id:'worker',seed:'Meadow',record:{preferences:{visitPub:100},schedule:{work:{depart:360,end:900},lunch:{depart:600,end:780,seconds:60}}},work:{target:'job',slot:'desk'},p:{}}
   const option={address:'Pub',kind:'pub',preference:'visitPub',length:10,seat:{target:'booth',slot:'one'},seats:[{target:'booth',slot:'one'}]}
   for(const [occupied,coverage] of [[true,'allowed'],[false,'onsite']]) {
     const memory={}
-    const island={worldTime:()=>secondsAtMinute(600),seatOccupied:()=>occupied,lunchCoverage:()=>coverage}
+    const island={worldTime:()=>secondsAtMinute(600),seatOccupied:()=>{throw Error('seat queried before arrival')},lunchCoverage:()=>coverage}
     assert.ok(lunchDue(actor,memory,900,600))
     assert.ok(beginLunch({actor,island,bindings:{meals:[option]},memory},900,600))
-    assert.equal(actor.lunch.destination,'Workplace')
-    assert.equal(actor.lunch.offsite,false)
-    assert.equal(memory.break.phase,'eat')
-    assert.ok(!actor.work.away)
+    assert.equal(actor.lunch.destination,coverage==='allowed'?'Pub':'Workplace')
+    assert.equal(actor.lunch.offsite,coverage==='allowed')
+    assert.equal(memory.break.phase,coverage==='allowed'?'leave':'eat')
+    assert.equal(!!actor.work.away,coverage==='allowed')
+    actor.work.away=false
   }
 })
 

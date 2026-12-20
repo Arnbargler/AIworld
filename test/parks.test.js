@@ -54,15 +54,22 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
   island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,smallParks:2,mediumParks:1,population:16})
   t.after(()=>island.close())
   island.worldTime=()=>now
-  for(const a of island.npcActors.values()) a.parkOpportunity(a)
+  const request={activities:['visitPark'],draw:0,exclude:[]}
+  for(const a of island.npcActors.values()) {
+    a.leisureRequest=request
+    a.leisureOpportunity(a,request)
+  }
   await island.pathfinding.idle()
   const actor=[...island.npcActors.values()].find(a=>{
-    a.needs.comfort=90;a.parkNextCheck=0
-    return chooseScheduledActivity(a,now)?.option.activity==='visitPark'
+    a.needs.comfort=90;a.leisureNextCheck=0
+    const selected=chooseScheduledActivity(a,now)
+    if(selected?.option.activity==='visitPark') {
+      a.leisureOpportunity=Object.assign(()=>selected.bindings.visit,{activities:['visitPark']})
+      return true
+    }
   })
   assert.ok(actor,'reachable park opportunity')
-  delete actor.scheduledDays.visitPark
-  actor.parkNextCheck=0
+  actor.leisureNextCheck=0
   const home={...actor.p}
   let sat=false,rested=false
   for(let i=0;i<120*400;i++) {
@@ -77,7 +84,7 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
   assert.equal(actor.cycles,1,actor.state)
   assert.equal(actor.state,'At home')
   assert.ok(Math.hypot(actor.p.x-home.x,actor.p.z-home.z)<1e-5)
-  assert.equal(actor.scheduledDays.visitPark,1)
+  assert.ok(actor.leisureNextCheck>500)
 })
 
 test('park meals use real work-to-park round trips and relax is idempotent, including standing visitors',()=>{
@@ -107,21 +114,21 @@ test('park meals use real work-to-park round trips and relax is idempotent, incl
 
 test('park fallback respects work, sleep, medical overrides, and the next obligation',()=>{
   const route=[{x:0,y:0,z:0},{x:5,y:0,z:0}]
-  const slot={target:'home/bed',slot:'bed'},park={route,seat:{target:'park/bench',slot:'seat-1'},seats:[],address:'Pocket Park',length:5}
+  const slot={target:'home/bed',slot:'bed'},park={route,homeRoute:route,homeLength:5,activity:'visitPark',kind:'park',seat:{target:'park/bench',slot:'seat-1'},seats:[],address:'Pocket Park',length:5}
   const make=()=>({
     id:'test',seed:'Meadow',record:{preferences:{goForWalk:100,visitPark:50},schedule:{wake:400,bed:1320,work:{depart:600,end:1000},walk:{depart:500,end:580}}},
-    p:{...route[0],grounded:true},needs:{comfort:90},scheduledDays:{},parkNextCheck:0,
+    p:{...route[0],grounded:true},needs:{comfort:90},scheduledDays:{},leisureNextCheck:0,
     opportunities:[{activity:'goForWalk',scheduled:true,bindings:{homePoint:route[0],trip:route}},
       {activity:'sleepAtHome',scheduled:true,bindings:{homePoint:route[0],bed:slot}},
       {activity:'workShift',scheduled:true,bindings:{homePoint:route[0],trip:route,station:{target:'job',slot:'desk',point:route[1]}}}],
-    parkOpportunity:()=>park
+    leisureOpportunity:Object.assign(()=>park,{activities:['visitPark']})
   })
-  assert.equal(chooseScheduledActivity(make(),secondsAtMinute(500)).option.activity,'visitPark')
+  assert.equal(chooseScheduledActivity(make(),secondsAtMinute(450)).option.activity,'visitPark')
   const ordinary=make();ordinary.needs.comfort=0
   assert.equal(chooseScheduledActivity(ordinary,secondsAtMinute(500)).option.activity,'goForWalk')
   assert.equal(chooseScheduledActivity(make(),secondsAtMinute(600)).option.activity,'workShift')
   assert.equal(chooseScheduledActivity(make(),secondsAtMinute(1330)).option.activity,'sleepAtHome')
-  const late=make();late.parkOpportunity=()=>({...park,length:200})
+  const late=make();late.leisureOpportunity=Object.assign(()=>({...park,length:200,homeLength:200}),{activities:['visitPark']})
   assert.equal(chooseScheduledActivity(late,secondsAtMinute(590)),null)
   const admitted=make();admitted.override={kind:'hospital'}
   assert.equal(chooseScheduledActivity(admitted,secondsAtMinute(450)),null)

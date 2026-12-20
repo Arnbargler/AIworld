@@ -4,8 +4,10 @@ import { Island } from '../session.js'
 import { generate } from '../world.js'
 import { npcActivities } from '../npc-activities.js'
 import { npcPreferences } from '../npc-personality.js'
-import { createNpcActor,advanceNpc,chooseActivity } from '../npc-controller.js'
+import { createNpcActor,advanceNpc,chooseActivity,chooseScheduledActivity } from '../npc-controller.js'
 import { npcActions } from '../npc-actions.js'
+import { leisureRequest } from '../npc-leisure.js'
+import { secondsAtMinute } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
 import { siteInteractions,nearbyDoor } from '../client/buildings.js'
 
@@ -148,4 +150,38 @@ test('new action handlers compose without controller edits, use per-step memory,
   assert.equal(actor.state,'Activity blocked')
   assert.ok(actor.cooldown>0)
   assert.equal(actor.activity,null)
+})
+
+test('free-time preferences are deterministic and available between ordinary and explicit shifts',()=>{
+  const home={x:0,y:0,z:0},route=[home,{x:1,y:0,z:0}]
+  const make=(schedule,preferences)=> {
+    const actor=createNpcActor({id:'resident:leisure',preferences,schedule},home,
+      [{activity:'workShift',scheduled:true,bindings:{homePoint:home}},
+       {activity:'sleepAtHome',scheduled:true,bindings:{homePoint:home}}],'Meadow')
+    actor.leisureOpportunity=Object.assign((a,request)=>({activity:request.activities[0],kind:'pub',
+      venueId:'pub:0',address:'Pub',route,homeRoute:route,length:1,homeLength:1,
+      seat:{target:'booth',slot:'left'},seats:[]}),{activities:['visitPub','visitRestaurant','visitPark']})
+    actor.leisureNextCheck=0
+    return actor
+  }
+  const ordinary={wake:360,bed:1380,work:{depart:480,end:960}}
+  const shift={...ordinary,shift:'day'}
+  const catalogue={...npcActivities,workShift:{steps:[{action:'wait',seconds:1}]},sleepAtHome:{steps:[{action:'wait',seconds:1}]}}
+  for(const schedule of [ordinary,shift]) {
+    const actor=make(schedule,{visitPub:100,visitRestaurant:0,visitPark:0})
+    assert.equal(chooseScheduledActivity(actor,secondsAtMinute(1000),catalogue).option.activity,'visitPub')
+    const busy=make(schedule,{visitRestaurant:100})
+    assert.equal(chooseScheduledActivity(busy,secondsAtMinute(600),catalogue).option.activity,'workShift')
+    assert.equal(busy.leisureChoices,undefined)
+    assert.equal(chooseScheduledActivity(busy,secondsAtMinute(1400),catalogue).option.activity,'sleepAtHome')
+    assert.equal(busy.leisureChoices,undefined)
+  }
+  const preferences={visitPub:95,visitRestaurant:5,visitPark:0}
+  const a=make(ordinary,preferences),b=make(ordinary,preferences)
+  const draw=actor=>Array.from({length:200},()=>leisureRequest(actor).activities)
+  const choices=draw(a)
+  assert.deepEqual(choices,draw(b))
+  assert.ok(choices.every(c=>c.length===2&&!c.includes('visitPark')))
+  assert.ok(choices.filter(c=>c[0]==='visitPub').length>170)
+  assert.ok(choices.some(c=>c[0]==='visitRestaurant'))
 })

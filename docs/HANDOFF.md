@@ -26,6 +26,25 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Shared leisure visits (v91)
+
+Removed the special Unit 502 pub route and its scheduled pub window.
+Generation plans only ordinary work/walk routines, and the N-panel
+`npcFocus` record is observational. Free-time visits are now available
+to every active housed resident during gaps in either kind of work schedule.
+Pubs, restaurants and parks share the recipe and `leisureTrip` route worker.
+Activity types are weighted by seeded preferences and a separate draw
+chooses among the nearest three destinations of that type. No capacity
+check takes place before travelling. Full indoor venues wait up to ten
+running-world seconds for seats and then try a different venue directly,
+with at most two redirects if a valid round trip fits the next obligation.
+Park visits can relax standing. Restaurants relieve hunger with the
+existing abstract meal action. Lunch also chooses among three nearest
+destinations, while retaining its coverage, shift return and standing-meal
+fallback rules. The worker retains entrance-pair route caches, and
+the main thread retains the single bounded queue and authoritative claims.
+See [BEHAVIOURS.md](BEHAVIOURS.md#reusable-free-time-visits-v91).
+
 ## Frontage-demand road cleanup (v90)
 
 The previous reverse-delete check judged alternate lengths between arbitrary

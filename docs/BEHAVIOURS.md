@@ -26,7 +26,7 @@ Profiles are regenerated deterministically for an identical seed and ID, not
 yet saved to a database. Animals do not have human preferences.
 
 A resident may have interests without working mechanics; entries with no steps
-cannot be chosen. The runnable home activities are `visitPub`, `workShift`
+cannot be chosen. The runnable home activities include `visitPub`, `visitRestaurant`, `visitPark`, `workShift`
 (reserve and attend an assigned furniture work station; medical staff make rounds), `goForWalk` and
 `sleepAtHome`. Each outing follows its route, waits until the scheduled end,
 then walks home. `stayHome` is a low-priority executable preference: relax
@@ -52,7 +52,7 @@ through each other or briefly overlap, and random draws can repeat.
 ## Daily timetables
 
 `npc-schedule.js` supplies every human record with `schedule`:
-`{wake,bed,work,lunch,walk,pub}`. Times are civil minutes since midnight; each
+`{wake,bed,work,lunch,walk}`. Times are civil minutes since midnight; each
 outing window is `{depart,end}`, and `work` is null for people without jobs.
 Stable salted draws vary wake, commute, end and bedtime without altering
 identities, preferences or the world seed stream. Bartenders have later shifts.
@@ -73,8 +73,8 @@ dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
 no clock-based opening hours, role-specific tasks or general crowd navigation
-yet. A missing work route may yield a walk instead; a pub visitor is selected
-from unemployed residents so a reachable assigned shift isn't displaced.
+yet. A missing work route may yield a walk instead. All active residents can
+choose registered leisure visits during gaps between obligations.
 
 ### Residential leisure
 
@@ -89,12 +89,12 @@ stands up and follows the route backwards. If the seat is taken before
 arrival, it returns rather than teleporting or wandering to a different unit.
 No opportunity is supplied if there is no reachable seat.
 
-After work, sleep and park/outing checks, the scheduler fills free time with
+After work, sleep and leisure checks, the scheduler fills free time with
 30–90 civil minutes of relaxation based on the resident's existing
 `stayHome` preference. It shortens the session to allow a walk back before
 the next scheduled commitment and leaves a brief idle interval between
 sessions so temporary routine providers can admit residents at their home
-route origin. A pending park route is allowed to finish before starting
+route origin. A pending leisure route is allowed to finish before starting
 home relaxation. Homes with no private seating keep the previous idle
 fallback. The player and NPCs share the same seat occupancy and posing
 rules.
@@ -122,7 +122,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 For `walkRoute`, waypoints are objects with `x,y,z` in world metres, optionally
 `door` for an outbound door-edge ID. The actor must initially be at the route's
 first (forward) or last (reverse) point; the action does not teleport. General
-cross-building routing beyond the authored routes from homes to pub seats and job stations has not been added. `walkTo` uses the
+cross-building routing beyond the worker-planned routes between homes, leisure destinations and job stations has not been added. `walkTo` uses the
 local same-storey grid, not a route through arbitrary buildings or stairs.
 A seat or switch binding is `{target:object.id,slot:slot.id}`. A door binding
 is its established `legacyDoorId` (some older ones are numeric).
@@ -406,18 +406,16 @@ and ends at the validated seat approach; `seat` is the preferred
 `{target,slot}` binding and `seats` lists other allowable dining seats.
 A destination with no seat can supply a validated standing approach. Burger
 World and Pub use existing dining-booth interactions. Public parks use their
-bench approaches and visitPark preference; a full park remains eligible
-for a standing picnic, while a full dining venue is skipped. The provider caches the closest
-reachable destination of each kind within 100 m of the workplace, including
-the outdoor route once per workplace/venue and the connected route once
-per physical station. Full routes over 150 m are excluded. Same-workplace
-dining uses an indoor route. Actor choice weights existing seeded
-preferences by route distance, checks currently free dining slots and
-budgets walking, eating and a margin before the shift end. The route is
-reused in reverse. Seat selection is revalidated on arrival, nearby
-registered seats can be tried for ten seconds, and a standing meal is
-the fallback if they all become occupied after departure. If no reachable
-or available venue fits the break, eat at the station.
+bench approaches and visitPark preference. The provider caches up to three
+nearby destinations of each kind within 100 m of the workplace, with
+connections cached by entrance. Each station independently filters full
+routes over 150 m. Same-workplace dining uses an indoor route. The worker's
+preference selects a kind and a separate uniform draw selects a feasible
+venue of that kind. Occupancy is checked after arrival, and the worker
+may try another registered seat for ten seconds. A standing lunch is the
+fallback if seats remain occupied, preserving the return and staffing
+deadline. If no reachable venue fits the break, eat at the station.
+Free-time visits use the separate full-venue redirection policy.
 
 **Coverage:** every explicitly scheduled shift team, irrespective of
 building type or job title, is grouped by actual workplace instance.
@@ -577,33 +575,49 @@ building checklist, the low-rise registries and the world list. Navigation
 discovers outdoor park plans automatically; no new activity or shift policy
 per design. Park paths are static geometry, not additional simulations.
 
-`parkPlanner(world,residents)` is a server-only lazy leisure provider.
-It finds nearby parks within 120 m of the residence, chooses a seeded
-preferred bench, and combines the existing home exit, sidewalk route and
-park entry. Outdoor connections are reused for the same entrance and
-destination; successful and failed connections are cached in the dedicated
-worker. The actor's leisure check is staggered across the first 120 eligible
-civil minutes. A pending ticket or full queue is retried at the next eligible
-civil minute; a resolved opportunity uses the normal 30-minute interval.
-The controller rechecks time, home position, work, sleep and overrides before
-starting the visit, even if its route was calculated much earlier.
-The activity uses the walking, sit (ten-second seat search), relax,
-standUp, walkTo and reverse-route actions. If no seat is free, standing
-relaxation is valid. It does not claim a permanent station.
+## Reusable free-time visits (v91)
+
+The original Unit 502 pub route and fixed pub evening slot have been removed.
+`world.npcFocus` is only an ordinary resident's debug route. It has no
+effect on activity selection.
+
+Add a leisure activity using the shared `leisure(label,seatRequired,effect)`
+recipe in npc-activities.js. The effect is wait, eat or relax. Register
+its venue in `mealDestinationProviders` with the world array key, preference
+ID, kind and validated entry resolver. The same worker planner and
+controller handle any registered venue, including off-duty shift workers.
+No per-character or per-building activity scripts are needed.
+
+`leisurePlanner(world,residents)` selects from a preference-weighted order
+of activity types. For each type it draws uniformly from the three nearest
+destinations to the current origin, excluding venues already rejected on
+this outing. If the drawn route is impossible or exceeds the round-trip
+walking budget, it tries the remaining candidates. Outdoor connections
+and failed paths are cached by entrance pair in the existing worker.
+No seat occupancy query occurs before departure. The server checks actual
+seat availability on arrival; other registered seats can be tried for up
+to ten running-world seconds. Indoor venues require a seat. If full,
+the resident requests a direct route from the rejected venue to another
+leisure destination, including a validated route from there back home.
+At most two redirects are allowed in a single outing. If a replacement
+cannot be planned within five running-world seconds or fits no remaining
+free-time budget, the resident walks home normally.
+
+Initial checks are staggered across 120 civil minutes, pending requests
+are polled at civil-minute intervals, and visits are followed by a
+30–90 civil-minute cooldown. Work, sleep, prescribed walks and temporary
+overrides retain precedence. Visits use real walking speeds, 45–75 seconds
+of dwell and conservative round-trip time budgets. Parks permit standing
+relaxation and restaurant visits use the shared hunger relief effect.
 
 Comfort is a deprivation measure, 0 satisfied and 100 urgent. Seeded
 initial values are 15–45, awake increase is 5 per civil hour, sleeping
 decrease is 6 per hour. A 30-second rest or longer removes up to 45
 seated or 25 standing. Park lunch also satisfies hunger using the existing
-meal action. Comfort >=65 prefers park leisure over optional routines;
-otherwise an idle resident can visit as a fallback. This applies to all
-active housed residents, including off-duty shift workers. A home leisure
-visit is limited to once per dawn-based day, with a seeded 45–75 second
-rest and a conservative return-time budget. Work, sleep and temporary
-medical overrides retain precedence. No cancellation/replanning of a
-blocked in-progress outing is implemented yet (the existing route runner
-continues to retry). Unhoused and dormant residents are not simulated.
-
+meal action. Comfort >=65 doubles the preference weight of park leisure.
+This applies to all active housed residents, including off-duty shift
+workers. Unhoused and dormant residents are not simulated. General dynamic
+replanning of obstructed in-progress walks remains future work.
 
 ## Background pathfinding (v71)
 
@@ -621,7 +635,7 @@ worker that generated the island). Current jobs in [route-jobs.js](../route-jobs
 
 | Kind | Data | Ready result |
 | --- | --- | --- |
-| `parkTrip` | `{residentId}` | Park trip/seat/length or null |
+| `leisureTrip` | `{residentId,activities,draw,from?,exclude?,maxDistance?}` | Venue, outbound and home routes, lengths and seats or null |
 | `residentTrip` | `{residentId,building,point}` | `{route}`, null, or `{route:null,reason:"entry"}` |
 | `buildingTransfer` | `{building,start,end}` | Indoor route between interaction approaches, including doors/stairs, or null |
 | `outdoor` | `{start,end,sameVillage}` | Smoothed route or null |

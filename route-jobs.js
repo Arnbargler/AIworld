@@ -1,16 +1,16 @@
 // Pure route computations for the worker. No actor, clock, reservation or
 // interaction state is mutated here. Register new serializable jobs here.
 import { buildingSites } from './addresses.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,parkPlanner,workplaceRoute } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
-  const parks=parkPlanner(world,residents)
+  const leisure=leisurePlanner(world,residents)
   const exits=new Map(),entries=new Map(),connections=new Map(),transfers=new Map()
   return {
-    parkTrip({residentId}) {
-      return parks?.({id:residentId,seed:world.seed})
+    leisureTrip(data) {
+      return leisure(data)
     },
     // Generic home-to-furniture approach; used by admissions, but any
     // future temporary routine can ask for the same kind of trip.

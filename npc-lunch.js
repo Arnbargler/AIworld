@@ -16,15 +16,16 @@ export function lunchDue(actor,memory,until,minute) {
   return true
 }
 
-function chooseMeal(actor,options,occupied,until) {
-  const choices=options.filter(o=>o.kind==='park'||!o.seats?.length||o.seats.some(s=>!occupied(s.target,s.slot)))
-  // Prefer nearby destinations while preserving each person's seeded taste.
-  const weights=choices.map(o=>(actor.record.preferences?.[o.preference]??50)/(25+o.length))
+function chooseMeal(actor,options,until) {
+  // One preference weight per activity; a separate uniform draw chooses
+  // among the up-to-three nearby venues supplied by the route planner.
+  const groups=[...Map.groupBy(options,o=>o.kind).values()]
+  const weights=groups.map(g=>actor.record.preferences?.[g[0].preference]??50)
   const total=weights.reduce((a,b)=>a+b,0)
   if(total<=0) return
   let draw=npcRandom(actor.seed,actor.id,'lunch:'+until)*total
-  for(const [i,weight] of weights.entries()) if((draw-=weight)<0) return choices[i]
-  return choices.at(-1)
+  const group=groups[weights.findIndex(weight=>(draw-=weight)<0)]??groups.at(-1)
+  return group[Math.floor(npcRandom(actor.seed,actor.id,'lunch-venue:'+until)*group.length)]
 }
 
 export function beginLunch(context,until,minute) {
@@ -37,7 +38,7 @@ export function beginLunch(context,until,minute) {
   if(remaining<20) {memory.lunchDone=true;return false}
   const walkSeconds=o=>o.length/walkingSpeedFor(actor)+12
   const viable=(bindings.meals??[]).filter(o=>remaining>=2*walkSeconds(o)+window.seconds+15)
-  const choice=minute<=window.end?chooseMeal(actor,viable,(target,slot)=>island.seatOccupied(target,slot),until):null
+  const choice=minute<=window.end?chooseMeal(actor,viable,until):null
   let destination=choice
   // An indoor trip within one's own workplace does not leave coverage.
   // Explicit team shifts may only send one coworker away at once.

@@ -2,6 +2,7 @@
 // most one transferred request at a time. Callers poll handles at simulation
 // boundaries; a worker response never changes authoritative state.
 import { Worker } from 'node:worker_threads'
+import { mealDestinationProviders } from './navigation.js'
 
 export const routeQueueLimit=64
 
@@ -124,19 +125,31 @@ export class PathfindingQueue {
   }
 }
 
-// Main-thread park opportunity: one outstanding ticket per resident; static
-// routes can be reused on future days, but scheduling checks stay live.
-export function queuedParkPlanner(pathfinding,world) {
-  if(!world.pocketParks?.length&&!world.townSquares?.length) return
+// One outstanding leisure ticket per actor. A returned plan is consumed;
+// subsequent choices make a fresh seeded draw. Geometry caching is in the worker.
+export function queuedLeisurePlanner(pathfinding,world) {
+  const activities=[...new Set(mealDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference))]
+  if(!activities.length) return
   const tickets=new Map()
-  return actor=>{
-    let job=tickets.get(actor.id)
-    if(job?.state==='ready') return job.result
-    if(job?.state==='pending') return undefined
+  const plan=(actor,request)=>{
+    const key=JSON.stringify(request)
+    let ticket=tickets.get(actor.id)
+    if(ticket&&ticket.key!==key) {pathfinding.cancel(ticket.job);tickets.delete(actor.id);ticket=null}
+    if(ticket) {
+      if(ticket.job.state==='pending') return undefined
+      tickets.delete(actor.id)
+      return ticket.job.result??null
+    }
     if(pathfinding.closed) return null
-    job=pathfinding.request('parkTrip',{residentId:actor.id})
-    if(job) tickets.set(actor.id,job)
-    // undefined means deferred, null means a completed unreachable search.
+    const job=pathfinding.request('leisureTrip',{residentId:actor.id,...request})
+    if(job) tickets.set(actor.id,{key,job})
     return undefined
   }
+  plan.activities=activities
+  plan.cancel=actor=>{
+    const ticket=tickets.get(actor.id)
+    if(ticket) pathfinding.cancel(ticket.job)
+    tickets.delete(actor.id)
+  }
+  return plan
 }

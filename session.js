@@ -13,7 +13,7 @@ import { prepareIsland } from './island-generation.js'
 import { ground } from './client/ground.js'
 import { player, step } from './client/movement.js'
 import { hospitalAdmissions } from './npc-admissions.js'
-import { PathfindingQueue,queuedParkPlanner } from './pathfinding.js'
+import { PathfindingQueue,queuedLeisurePlanner } from './pathfinding.js'
 import { advanceNeeds } from './npc-needs.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { daySeconds } from './client/day-cycle.js'
@@ -86,8 +86,8 @@ export class Island {
     for(const id of this.members.keys()) next.spawn(id)
     next.pathfinding=plans.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
-    const parkOpportunity=next.pathfinding&&queuedParkPlanner(next.pathfinding,world)
-    for(const actor of next.npcActors.values()) actor.parkOpportunity=parkOpportunity
+    const leisureOpportunity=next.pathfinding&&queuedLeisurePlanner(next.pathfinding,world)
+    for(const actor of next.npcActors.values()) actor.leisureOpportunity=leisureOpportunity
     next.clockStarted=next.members.size?this.now():null
     this.pathfinding?.stop()
     Object.assign(this,next)

@@ -11,7 +11,7 @@ export function npcSnapshotContext(snapshot,world) {
       lunching:snapshot.npcs.filter(n=>n.lunch).length,awayAtLunch:snapshot.npcs.filter(n=>n.lunch?.offsite).length,
       patients:snapshot.npcs.filter(n=>n.override?.kind==='hospital').length,
       admitted:snapshot.npcs.filter(n=>n.override?.kind==='hospital'&&n.override.phase==='admitted').length},
-    demo:snapshot.npcs.find(n=>n.id===world?.npcDemo?.id)
+    demo:snapshot.npcs.find(n=>n.id===world?.npcFocus?.id)
   }
 }
 

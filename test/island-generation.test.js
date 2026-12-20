@@ -49,8 +49,8 @@ test('background generation preserves the old island until a deterministic repla
   assert.equal(await done,true)
   assert.equal(island.revision,2)
   const expected=prepareIsland('Meadow',config,undefined,2)
-  const {npcDemo:actualDemo,...actualWorld}=JSON.parse(island.json)
-  const {npcDemo:expectedDemo,...expectedWorld}=JSON.parse(expected.json)
+  const {npcFocus:actualDemo,...actualWorld}=JSON.parse(island.json)
+  const {npcFocus:expectedDemo,...expectedWorld}=JSON.parse(expected.json)
   equivalent(actualWorld,expectedWorld)
   // Equally short navigation ties can select a different intermediate
   // waypoint across V8 threads. Keep the resident, destinations and exact
@@ -66,7 +66,7 @@ test('background generation preserves the old island until a deterministic repla
   assert.equal(older.closed,true)
   assert.equal(island.pathfinding.worker,worker)
   assert.equal(island.pathfinding.ready,true)
-  const job=island.pathfinding.request('parkTrip',{residentId:[...island.npcActors.keys()][0]})
+  const job=island.pathfinding.request('leisureTrip',{activities:['visitPark'],residentId:[...island.npcActors.keys()][0]})
   await job.done
   assert.equal(job.state,'ready')
   const status=island.snapshot().generation
