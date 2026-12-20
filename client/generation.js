@@ -138,7 +138,7 @@ export function generationMenu(send) {
     if (!dialog.open) dialog.showModal()
   }
   launch.onclick = ()=>{
-    document.querySelector('#graphics').open = false
+    if (!document.querySelector('#perf').hidden) document.querySelector('#closePerf').click()
     show(true)
   }
   cancel.onclick = ()=>dialog.close()

@@ -6,9 +6,9 @@ const number = n=>Math.round(n).toLocaleString()
 export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
   const panel = byId('perf'), toggle = byId('devToggle')
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
-  let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
+  let elapsed = 0, baseline, latest, samples = [], world, info
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,npcAnimationLod:true,npcNameCulling:true}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -21,20 +21,12 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
   gl.canvas.addEventListener('webglcontextrestored',resetSamples)
   toggle.onclick = ()=>{
     panel.hidden = !panel.hidden
-    byId('graphics').open = false
-    byId('devShadows').checked = shadow.value!=='0'
     resetSamples()
   }
   byId('closePerf').onclick = toggle.onclick
-  byId('graphics').addEventListener('toggle',()=>{ if (byId('graphics').open && !panel.hidden) { panel.hidden = true; resetSamples() } })
-  const shadow = byId('shadows')
-  byId('devShadows').onchange = event=>{
-    if (shadow.value!=='0') shadows = shadow.value
-    shadow.value = event.target.checked ? shadows : '0'
-    shadow.dispatchEvent(new Event('input',{bubbles:true}))
-    resetSamples()
-  }
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta','buildingSpatial','npcAnimationLod','npcNameCulling']) byId(key).onchange = event=>{
+  byId('graphics').addEventListener('input',resetSamples)
+  byId('graphics').querySelector('button').addEventListener('click',resetSamples)
+  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling']) byId(key).onchange = event=>{
     options[key] = event.target.checked
     if(key==='npcStreaming') stream(options[key])
     if(key==='npcDelta') delta(options[key])
@@ -72,13 +64,14 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
       const {triangles,calls} = renderer.info.render
       latest = {avg,triangles,calls,spacing:world.config.spacing}
       byId('baseline').disabled = false
-      byId('devShadows').checked = shadow.value!=='0'
       byId('rate').textContent = number(1000/avg)+(options.uncapped?' render FPS · ':' FPS · ')+avg.toFixed(1)+' ms avg · '+p95.toFixed(1)+' ms p95'
       byId('gpuRate').textContent = 'GPU · '+options.gpu.read()
       byId('stats').innerHTML = [
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
         ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
+        ['Interior hidden / offscreen / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
+        ['Interior triangles skipped',number(stats.interiors?.triangles??0)],
         ['NPC streamed / active',(info.npcs?.length??0)+' / '+(info.npcSummary?.total??info.npcs?.length??0)],
         ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m · +20 m buffer':'Unlimited'],
         ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' changed · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],

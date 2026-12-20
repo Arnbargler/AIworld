@@ -305,6 +305,7 @@ const models = {
 // slots after geometry construction, using the same validated dimensions.
 export const furniture=Object.fromEntries(Object.entries(models).map(([name,make])=>[name,(options={})=>{
   const out=make(options)
+  for(const p of out.parts) p.interior=true
   out.interactions.push(furnitureInteraction(name,factoryDimensions.get(make),options))
   return out
 }]))

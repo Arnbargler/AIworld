@@ -42,20 +42,9 @@ body.locked::after { content:""; position:fixed; left:50%; top:50%; width:4px; h
 .map #hint { bottom:18px }
 @media(max-width:1080px) { .map .toolbar { display:none } }
 
-summary { cursor:pointer }
-section { position:absolute; right:0; top:62px; padding:18px; border-radius:12px; background:#11282cf5;
-  max-height:calc(100vh - 135px); overflow:auto }
 output { text-align:right }
 input[type=range] { accent-color:#c4f5ac; padding:0 }
 .toolbar { z-index:1 }
-@media(max-width:1080px) { section { max-height:calc(100vh - 195px) } }
-
-#graphics label { display:flex; gap:10px; align-items:center; justify-content:space-between; margin:9px 0 }
-#graphics section { width:304px }
-#graphics select { font:inherit; padding:3px; border-radius:5px }
-#graphics input[type=checkbox] { width:18px; height:18px; accent-color:#c4f5ac }
-#graphics output { width:30px }
-#graphics input[type=range] { margin-left:auto }
 #timings { position:fixed; left:16px; top:80px; padding:12px; background:#11282cee;
   border-radius:12px; pointer-events:none; font-variant-numeric:tabular-nums }
 #timings canvas { margin:6px 0 }
@@ -104,7 +93,7 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 .flying #flight { bottom:18px }
 .flying.locked::after { display:none }
 
-#perf { position:fixed; z-index:2; right:16px; top:80px; width:min(300px,calc(100vw - 68px));
+#perf { position:fixed; z-index:2; right:16px; top:80px; width:min(780px,calc(100vw - 68px));
   max-height:calc(100vh - 132px); overflow:auto; background:#0c242af5; border:1px solid #416064;
   padding:14px 16px; border-radius:14px; font:13px system-ui; font-variant-numeric:tabular-nums }
 #perf .bar,#perf label,#stats div { display:flex; align-items:center; justify-content:space-between; gap:6px }
@@ -113,14 +102,23 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 #perf button { font-size:12px; font-weight:600 }
 #perf canvas { width:100%; cursor:default; margin:7px 0; background:#061a20 }
 #perf small { display:block; color:#c1d9dc; margin-top:7px; font-size:12px }
-#perf label { margin:5px 0 }
-#perf select { width:94px; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
-#perf input { width:17px; height:17px; accent-color:#c4f5ac }
+#perf label { margin:3px 0; min-height:20px }
+#perf-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start }
+#perf-controls { border-left:1px solid #396067; padding-left:18px; min-width:0 }
+#graphics strong { display:block; font-size:14px; margin:3px 0 }
+#graphics strong:not(:first-child) { margin-top:8px }
+#graphics output { width:28px; flex:none }
+#graphics input[type=range] { margin-left:auto; width:100px }
+#perf select { max-width:155px; font:inherit; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
+#perf input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#c4f5ac }
 #stats span,#rate,#comparison { color:#c4f5ac }
 #stats div { line-height:1.5 }
 #comparison { font-size:12px }
-.locked #perf { pointer-events:none; top:16px; opacity:.93 }
-.locked #bench { display:none }
+.locked #perf { pointer-events:none; top:16px; opacity:.93; width:min(370px,calc(100vw - 68px)) }
+.locked #perf-columns { display:block }
+.locked #perf-controls { display:none }
+.locked #perf-metrics small,.locked #perf-metrics .bar { display:none }
+@media(max-width:760px) { #perf-columns { grid-template-columns:minmax(0,1fr) } #perf-controls { border-left:0; padding-left:0; border-top:1px solid #396067; padding-top:10px } }
 @media(max-width:1080px) { body:not(.locked) #perf { top:145px; max-height:calc(100vh - 192px) } }
 
 #action-hint { position:fixed; left:50%; top:calc(50% + 19px); transform:translateX(-50%);

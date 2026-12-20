@@ -68,7 +68,6 @@ function enter(world,initial) {
   seed = world.seed
   menu.enter(world)
   dev.enter(world)
-  document.querySelectorAll('details').forEach(panel=>panel.open=false)
   reset()
   instructions()
 }
@@ -164,7 +163,6 @@ canvas.onclick = () => {
       }
       return
     }
-    document.querySelectorAll('details').forEach(panel=>panel.open=false)
     document.activeElement.blur()
     canvas.requestPointerLock()
   }

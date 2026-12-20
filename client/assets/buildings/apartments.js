@@ -127,17 +127,24 @@ export function apartmentModel() {
   const top = levels*rise
   for (const [i,floor] of floors.entries()) {
     const y = i*rise
+    const start=parts.length
     sign(parts,i+1,0,y+1.65,.13)
+    for(let j=start;j<parts.length;j++) parts[j].interior=true
     parts.push(...atHeight(floor.parts,y))
     panes.push(...atHeight(floor.panes,y))
     // The floor slab doubles as the ceiling below. Leave the stair void open.
     for (const s of [-1,1]) {
+      const start=parts.length
       sign(parts,apartmentUnits[apartmentUnitIndex(i,s)-1].number,s*3.5,y+2.94,4.62)
+      for(let j=start;j<parts.length;j++) parts[j].interior=true
       solid(colors.floor,8,.2,16,s*6,y-.1,0)
       parts.at(-1).face = {normal:[0,-1,0],finish:colors.plaster}
       box('porcelain',3.3,.015,4.8,s*3.7,y+.0075,-5.5)
+      parts.at(-1).interior=true
       box('sandstone',4.5,.015,4.8,s*7.7,y+.0075,-5.5)
+      parts.at(-1).interior=true
       box(0xa6a49d,3,.02,3.5,s*3.5,y+.01,6.25)
+      parts.at(-1).interior=true
       // Projecting frames around the paired front bays.
       if (!i) box(trim,5.2,.24,.8,s*7.5,y+.12,8.26)
       box(frame,3.8,.13,.6,s*7.5,y+2.91,8.31)

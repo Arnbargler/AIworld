@@ -3,6 +3,8 @@ import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
 import { buildingMaterial } from './surface.js'
+import { buildingInteriorVisibility } from './interior-visibility.js'
+import { interiorPlan,shellParts } from './interior-plan.js'
 import { spatialBuildingBatches } from './spatial.js'
 import { homeBeds,homeBedModule } from './residential-beds.js'
 import { buildingSwitch, buildingCircuit } from './light-switch.js'
@@ -30,7 +32,10 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     root.add(mesh)
     return mesh
   }
-  const shell = batch(name,sw?[...design.parts,...sw.parts]:design.parts,sites.length,!!sw||apartments,apartments)
+  const parts=shellParts(design,type)
+  const shell = batch(name,parts,sites.length,!!sw||apartments,apartments)
+  const plan=lighting.plans?.[type]
+  lighting.sources.push({source:shell,sites:sites.slice().sort((a,b)=>a.id-b.id),plan:plan?.partCount===parts.length?plan:interiorPlan(parts,type)})
   const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments) : null
   if (apartments) {
     // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
@@ -89,12 +94,14 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
     shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
     glass?.setMatrixAt(id,matrix)
+    const start=lighting.occluders.length
     for(const p of design.parts) if(p.blocksLight)
       lighting.occluders.push(occluder(p,site,yaw,lift))
     hinges.forEach((d,i)=>{
       if(kindOf(d)==='door')
         lighting.occluders.push(doorOccluder(d,site,yaw,lift,doorId(site,i),doorElevation(d)))
     })
+    lighting.siteBoxes.set(site,lighting.occluders.slice(start))
     lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,
       circuit:apartments?apartmentCircuit(site,lamp.circuitUnit):buildingCircuit(site),alwaysOn})))
   }
@@ -114,7 +121,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 
 // Generated furnishings are separate instanced batches, so bed choices
 // need not duplicate the shared building shells or change door indices.
-function addResidentialBeds(root,world,lampLevel) {
+function addResidentialBeds(root,world,lampLevel,sources) {
   const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments]
     .flatMap(list=>list??[])
   const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
@@ -132,12 +139,13 @@ function addResidentialBeds(root,world,lampLevel) {
         site.x+c*bed.x+s*bed.z,site.y+bed.y,site.z+c*bed.z-s*bed.x))
     }
     root.add(mesh)
+    sources.push({source:mesh,sites:items.map(item=>item.site)})
   }
 }
 
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
-  const lighting = {level:lampLevel,fixtures:[],circuits:[],occluders:[]}
+  const lighting = {level:lampLevel,fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
@@ -150,12 +158,13 @@ export function buildingScene(world,lampLevel) {
     const {model,door} = lowRiseDesigns[type]
     updates.push(addDesign(root,sites,label,model,model.doors,{door},lighting))
   }
-  addResidentialBeds(root,world,lampLevel)
+  addResidentialBeds(root,world,lampLevel,lighting.sources)
   for (const update of updates) update(open)
   const spatial=spatialBuildingBatches(root)
+  const interior=buildingInteriorVisibility(root,lighting.sources,lighting.siteBoxes,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
-    setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,
+    setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     syncLights(off) {
       for (const {sites,power,perSite=1,unitMask,units} of lighting.circuits) {
         let changed=false
@@ -175,6 +184,7 @@ export function buildingScene(world,lampLevel) {
       if (ids.length===open.size && ids.every(id=>open.has(id))) return false
       open.clear()
       for (const id of ids) open.add(id)
+      interior.syncDoors(ids)
       for (const update of updates) update(open)
       spatial.sync()
       return true

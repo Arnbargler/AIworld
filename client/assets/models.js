@@ -39,10 +39,11 @@ function primitive(shape, variant) {
 
 // Bake all coloured parts into one triangle buffer per model variant.
 export function model(type,variant,parts=catalogue[type].parts) {
-  const positions = [], colors = []
+  const positions = [], colors = [], partRanges = []
   const surface = parts.some(p=>typeof p.color==='string' || p.face) ? [] : null
   const circuitUnits=parts.some(p=>p.circuitUnit!==undefined)?[]:null
   for (const {shape,color,scale,position,tilt,yaw=0,face,circuitUnit=0} of parts) {
+    const start=positions.length/3
     const geometry = primitive(shape,variant)
     geometry.scale(...scale).rotateZ(tilt).rotateY(yaw).translate(...position)
     const points = geometry.attributes.position
@@ -71,8 +72,10 @@ export function model(type,variant,parts=catalogue[type].parts) {
         surface.push(side?z:x,flat?z:y,style)
       }
     }
+    partRanges.push([start,positions.length/3-start])
   }
   const geometry = new T.BufferGeometry()
+  geometry.userData.partRanges=partRanges
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   if (surface) geometry.setAttribute('surface',new T.Float32BufferAttribute(surface,3))

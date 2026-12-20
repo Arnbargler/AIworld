@@ -3,6 +3,7 @@
 import { generate } from './world.js'
 import { residentHomes } from './resident-homes.js'
 import { planResidentRoutines } from './navigation.js'
+import { prepareInteriorPlans } from './client/assets/buildings/interior-plan.js'
 import { hospitalAdmissions } from './npc-admissions.js'
 
 export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{}) {
@@ -16,6 +17,7 @@ export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{
   if(plans.length) world.npcDemo=plans[0]
   const active=new Set(plans.map(p=>p.id))
   world.spawnNpcs=world.spawnNpcs.filter(n=>!active.has(n.npcId))
+  world.interiorPlans=prepareInteriorPlans(world)
   progress('packaging')
   return {world,residents,plans,revision,json:JSON.stringify({...world,revision})}
 }

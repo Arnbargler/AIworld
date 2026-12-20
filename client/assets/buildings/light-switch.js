@@ -21,6 +21,7 @@ export function lightSwitch() {
   sw.box('steel',.13,.18,.024,0,1.26,-.012)
   sw.box('ivory',.114,.158,.018,0,1.26,-.029)
   sw.box('switch-rocker',.048,.084,.027,0,1.26,-.049)
+  for(const p of sw.parts) p.interior=true
   sw.interactions.push(interactionObject('light-switch','lightSwitch',[{
     id:'toggle',pose:'standing',actions:['turnOn','turnOff'],
     anchor:[0,1.26,-.063],facing:[0,0,-1],

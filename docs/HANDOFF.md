@@ -26,6 +26,21 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Building interior visibility and integrated graphics panel (v73)
+
+The F3 panel now combines graphics settings and comparison options in two
+columns, retaining the compact metrics-only monitor during pointer lock.
+Shadows have one Off/Medium/High selector. The new interior/floor visibility
+checkbox is independently testable and defaults off. Worker-prepared grouping
+metadata is static; the client uses current camera and doors to prove
+occlusion, preserving glass, openings, and all NPC/interaction behavior.
+Shadow refreshes and map view retain complete geometry. See
+[Architecture](ARCHITECTURE.md#rendering-and-controls) and [the building kit](BUILDINGS.md)
+for the authoring contract. On the 50-apartment street-view automated fixture
+building triangle submissions fell from 1,679,400 to 1,257,480 with six to
+24 camera-frustum batches. That is not a measured FPS improvement; compare
+street, indoor, and busy aerial views on actual client hardware.
+
 ## Background world generation (v72)
 
 Generate builds the replacement world in a worker while the current island

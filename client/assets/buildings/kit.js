@@ -12,7 +12,7 @@ export function ceilingFixture(x,z,height,width=1.2,frame='steel',light='warm-li
   return [
     part('box',frame,width,.08,.36,x,height,z),
     part('box',light,width*.95,.05,.32,x,height-.055,z)
-  ]
+  ].map(p=>({...p,interior:true}))
 }
 
 // Runs go in increasing X or Z. Cut visible panels and collision rectangles
@@ -40,6 +40,7 @@ export function compilePlan(plan) {
     function panel(t,w,y,h,d,tint,lining=false) {
       const [x,z] = position(t)
       box(tint,alongX?w:d,h,alongX?d:w,x,y+h/2,z)
+      if (!exterior) parts.at(-1).interior=true
       if (lining) parts.at(-1).blocksLight=true
       if (lining && exterior && at!==0) {
         const inward = -Math.sign(at)

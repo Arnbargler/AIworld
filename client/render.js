@@ -254,7 +254,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,npcCounts,buildings:homes?.stats(frustum)}
+      return {meshes,instances,bytes,shadow,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,npcPoses=[]) {
       renderer.info.reset()
@@ -359,6 +359,8 @@ export function landscape(world) {
       const camera = overhead ? map : eye
       activeCamera = camera
       homes?.selectSpatial(camera)
+      // Keep complete architecture in any refreshed directional shadow map.
+      homes?.selectInterior(camera,dev.buildingInterior===true&&!overhead,sun.castShadow&&sun.shadow.needsUpdate)
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined

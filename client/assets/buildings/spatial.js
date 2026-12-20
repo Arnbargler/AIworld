@@ -99,9 +99,12 @@ function sync(batches) {
 export function spatialBuildingBatches(root) {
   let group,batches,active=false,lastSelection=-Infinity
   const view=new T.Frustum(),projection=new T.Matrix4()
+  let suppressed=new Set()
   function show(batch,local) {
-    batch.source.visible=!local
-    for(const {mesh} of batch.chunks) mesh.visible=local
+    batch.local=local
+    const hidden=suppressed.has(batch.source)
+    batch.source.visible=!hidden&&!local
+    for(const {mesh} of batch.chunks) mesh.visible=!hidden&&local
   }
   return {
     setEnabled(enabled) {
@@ -122,6 +125,15 @@ export function spatialBuildingBatches(root) {
       return !!batches?.length
     },
     sync() { if(active) sync(batches) },
+    suppress(next) {
+      const changed=new Set([...suppressed,...next].filter(mesh=>suppressed.has(mesh)!==next.has(mesh)))
+      suppressed=next
+      for(const source of changed) {
+        const batch=batches?.find(b=>b.source===source)
+        if(batch) show(batch,active&&batch.local)
+        else source.visible=!suppressed.has(source)
+      }
+    },
     // Re-evaluate only the representation, never visibility of individual
     // buildings. Broad views can use the original batch rather than issue
     // many local draws for nearly the same triangle count. A slightly stale

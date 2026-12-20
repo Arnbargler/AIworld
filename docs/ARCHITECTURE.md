@@ -93,6 +93,29 @@ cast shadows. Both representations are cached for independent F3 A/B tests.
 World lamps, collision, IDs, simulation, and networking are unchanged.
 Since v66 this experiment defaults off (still independently toggleable).
 
+[Building interior / floor visibility](../client/assets/buildings/interior-visibility.js)
+(v73, off by default) is independent of spatial batching and NPC culling.
+The island-generation worker publishes deterministic part-index partitions
+per occupied building design in the static world data; clients can also
+derive them for older maps. Interior parts use floor/quadrant groups and
+generated beds use individual bounds. The original opaque shell stays
+available, with the alternate representation sharing vertex attributes
+and materials through indexed subsets. Visible instances are compacted
+with their original per-instance circuit values. The camera-dependent
+proof reuses the opaque architecture index: all eight corners of the
+complete transformed group box must be occluded by one convex solid, or
+the whole group must be outside the camera frustum. Never approximate
+a window, door opening or stair void as a solid floor or wall. Door
+changes and view changes immediately revalidate previously hidden groups;
+at most 96 new opaque proofs are sought per frame. The client uses a
+1,024-triangle-per-extra-draw heuristic to retain the unsplit source when
+the split is unlikely to help. Spatial batching is suppressed only for
+sources replaced by the alternative batches and restored when not using
+them. Shadow refreshes and overhead views always use full geometry.
+NPC render visibility, authoritative simulation, collisions, interaction
+points, and lighting metadata remain independent. No extra runtime server
+worker or inference work is required.
+
 Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
 
 ## Assets

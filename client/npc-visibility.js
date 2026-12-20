@@ -81,6 +81,10 @@ export function architectureOcclusion(boxes) {
   }
   return {
     syncDoors(ids) {open.clear();for(const id of ids) open.add(id)},
+    stillBlocked(camera,target,previous,nearPlane) {
+      clip=nearPlane
+      return !!previous&&!target.containsPoint(camera)&&behind(current(previous),camera,target)
+    },
     blocker(camera,target,previous,nearPlane) {
       clip=nearPlane
       if(!tree||target.containsPoint(camera)) return false
