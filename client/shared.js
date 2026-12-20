@@ -1,7 +1,7 @@
 import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
 
-export function session({enter,update,offline,traffic}) {
+export function session({enter,update,offline,traffic,npcStreaming=()=>true}) {
   let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
   async function load(version,connection) {
@@ -34,7 +34,16 @@ export function session({enter,update,offline,traffic}) {
         last = now
       }
       latest = JSON.parse(event.data)
-      if (latest.id) id = latest.id
+      if (latest.id) {
+        id = latest.id
+        // Preferences are connection-local, not part of the generated world.
+        // Restore an unchecked Perf setting on reconnect, even before loading.
+        if(!npcStreaming()) {
+          const data=JSON.stringify({type:'npcStream',enabled:false,revision:latest.revision})
+          up+=data.length
+          connection.send(data)
+        }
+      }
       if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
       else if (requested!==latest.revision) load(latest.revision,connection)

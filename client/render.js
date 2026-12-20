@@ -4,7 +4,7 @@ import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
-import { spawnCharacters,homeCharacters,roamingCharacter } from './npcs.js'
+import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
@@ -175,12 +175,14 @@ export function landscape(world) {
   const dormant=homeCharacters((world.spawnNpcs??[]).filter(n=>n.lying),terrain,root=>lightFixtures.apply(root))
   scene.add(dormant.root)
   const active=new Set((world.npcActive??[]).map(n=>n.id))
-  const roaming=new Map((world.population?.npcs??[]).filter(n=>active.has(n.id)).map(n=>[n.id,roamingCharacter(n)]))
-  for(const character of roaming.values()) scene.add(character.root)
+  const residents=new Map((world.population?.npcs??[]).filter(n=>active.has(n.id)).map(n=>[n.id,n]))
+  const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
+  const roaming=streamedActors.loaded
+  scene.add(streamedActors.root)
   const navigation=npcNavigationDebug(world.npcDemo)
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
-  let npcState,npcBatching=true,npcCounts={visible:0,offscreen:0,occluded:0,absent:0}
+  let npcState,npcCounts={visible:0,offscreen:0,occluded:0,absent:0}
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   scene.add(human.root)
@@ -268,11 +270,8 @@ export function landscape(world) {
       npcs.labels.visible = !overhead
       dormant.update(p,overhead)
       const batch=dev.npcBatching!==false
-      if(batch!==npcBatching) {
-        npcBatching=batch
-        for(const character of roaming.values()) character.setBatching(batch,root=>lightFixtures.apply(root))
-      }
-      navigation.update(dev.nav,overhead,npcPoses.find(n=>n.id===world.npcDemo?.id),npcState)
+      const streamed=streamedActors.sync(npcPoses,batch)
+      navigation.update(dev.nav,overhead,streamed.get(world.npcDemo?.id)??npcState,npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
@@ -355,7 +354,7 @@ export function landscape(world) {
       culling?.begin(camera)
       npcCounts={visible:0,offscreen:0,occluded:0,absent:0}
       for(const [id,character] of roaming) {
-        const state=character.update(npcPoses.find(n=>n.id===id),overhead,performance.now()/1000,culling)
+        const state=character.update(streamed.get(id),overhead,performance.now()/1000,culling)
         npcCounts[state]++
       }
       const timing = dev.gpu?.begin(performance.now())
@@ -375,7 +374,7 @@ export function landscape(world) {
     dispose() {
       filter?.dispose()
       dormant.dispose()
-      for(const character of roaming.values()) character.dispose()
+      streamedActors.dispose()
       scene.traverse(disposeObject)
       lightFixtures.dispose()
       sun.shadow.dispose()

@@ -80,6 +80,13 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 meshes as the player moves away. `roamingCharacter` animates each active actor
 using the common humanoid rig and interpolated server snapshots. The active
 group contains up to 200 ordinary residents plus reachable hospital shift staff.
+The independent **NPC proximity streaming** Perf checkbox filters live actor
+snapshots per connected player on the server. The entry radius is 120 m on foot
+or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
+`streamedCharacters` creates and disposes client rigs with that membership.
+The full roster, global active and staffing counts, navigation debug actor and
+remote reserved job slots remain available. Actor routines, beds, job ownership,
+and all other shared state continue unchanged regardless of distance.
 
 By default, [batchNpcBody](../client/assets/people/batch.js) converts each active
 human's opaque, flat-shaded body parts into one indexed vertex-coloured
@@ -109,7 +116,7 @@ Sleeping bounds use the exact authored lying pose. Name tags have their own
 visibility test, so a label can remain visible over a concealed body.
 Hidden body rigs temporarily detach from the scene graph and skip pose
 updates; their current interpolated state is reapplied immediately on reveal.
-No resident is removed from the server simulation or snapshot stream. Exact
+Visibility culling itself does not remove residents from the server simulation or snapshot stream. Exact
 visibility results may be reused while camera, pose and doors remain unchanged,
 and previous blockers are revalidated whenever those inputs change. Detached
 rigs retain their buffers and are disposed on regeneration, or upon switching

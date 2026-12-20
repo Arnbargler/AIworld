@@ -3,12 +3,12 @@ import { gpuTimer } from './gpu-timer.js'
 const byId = id=>document.getElementById(id)
 const number = n=>Math.round(n).toLocaleString()
 
-export function performancePanel(apply,gl) {
+export function performancePanel(apply,gl,stream=()=>{}) {
   const panel = byId('perf'), toggle = byId('devToggle')
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -34,8 +34,9 @@ export function performancePanel(apply,gl) {
     shadow.dispatchEvent(new Event('input',{bubbles:true}))
     resetSamples()
   }
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling']) byId(key).onchange = event=>{
+  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming']) byId(key).onchange = event=>{
     options[key] = event.target.checked
+    if(key==='npcStreaming') stream(options[key])
     resetSamples()
   }
   byId('extraTrees').onchange = event=>{
@@ -76,6 +77,8 @@ export function performancePanel(apply,gl) {
       byId('stats').innerHTML = [
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
+        ['NPC streamed / active',(info.npcs?.length??0)+' / '+(info.npcSummary?.total??info.npcs?.length??0)],
+        ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m · +20 m buffer':'Unlimited'],
         ['NPC posed / offscreen / occluded',stats.npcCounts.visible+' / '+stats.npcCounts.offscreen+' / '+stats.npcCounts.occluded],
         ['Geometry buffers',(stats.bytes/1048576).toFixed(1)+' MiB'],
         ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],

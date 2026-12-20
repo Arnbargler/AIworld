@@ -26,6 +26,51 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Per-player NPC proximity streaming (v58)
+
+On Thinker with 208 active residents, the user's v57 screenshots showed
+121 render FPS / 520 calls with batching and culling, vs 25 FPS / 4,880
+calls with batching off but culling on, vs 18 FPS / 6,707 calls with both
+off. GPU time stayed near 3–4 ms. Incoming WS payload was roughly
+2,200–3,200 KiB/s. The different captures are not a fixed-time benchmark.
+
+The server previously serialized every actor's full state to every
+connection at ~30 Hz, regardless of client visibility. The new
+`npc-interest.js` projection uses each authoritative player position:
+120 m horizontal entry on foot, 180 m aboard a vehicle, and an extra
+20 m exit buffer. A per-connection boolean `npcStream` message toggles the
+projection; the browser's independent **NPC proximity streaming** Perf
+checkbox starts on. Revision changes reset the interest set; reconnect
+restores the checkbox preference. The full simulation, route planning,
+population cap, doors/lights, players, vehicles and initial world download
+are unchanged. The server still computes the full actor snapshot once;
+each connection serializes its own projection. Global active/hospital counts,
+the original debug route's actor state (even if far away), and distant
+job reservations are available independently of streamed body poses.
+The full NPC roster is still in the world definition. The other navigation
+status rows list streamed residents. The browser creates rigs on entry and
+disposes them and their interpolation tracks on exit, starting re-entry
+from the current position. The original two render checkboxes are independent.
+Distant visible residents can pop in at the streaming boundary, and entering
+a crowded area can temporarily incur rig construction/shader work.
+
+Perf reports NPC streamed / active, the server-confirmed radius and the
+existing WS KiB/s and rendering statistics. At initial dusk in the v57 Meadow
+fixture (232 active; 200 ordinary + 32 staff), sampling the same snapshot at
+four village centers gave 19–69 streamed on foot and 33–87 aboard an aircraft.
+The full payload was about 61.0 KB; walking payloads 6.7–18.8 KB (69–89%
+smaller), aircraft payloads 10.4–23.4 KB (62–83% smaller). At 30 Hz these
+represent about 197–552 KiB/s walking, 303–685 KiB/s flying, versus 1,788
+KiB/s unfiltered. At spawn on foot four actors streamed, about 75 KiB/s
+(96% smaller). These are synthetic initial-dusk comparisons, not actual
+LAN throughput or live browser FPS; actor distribution and activity vary.
+Dense areas may include most or all residents. No delta encoding, lower
+simulation rate, or additional NPC rendering optimization is included.
+All 198 Node tests passed, including two real loopback WebSocket clients,
+revision/flight/boundary handling, reservation/debug preservation and
+departure/re-entry rig disposal. Live Thinker/Colossus verification remains
+outstanding.
+
 ## 200 ordinary active residents (v57)
 
 Raise the ordinary active-resident cap from 50 to 200. Reachable assigned

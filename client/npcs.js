@@ -174,3 +174,33 @@ export function roamingCharacter(site,batched=true) {
     root.removeFromParent()
   }}
 }
+
+// Membership is a complete replacement on each snapshot. No rigs for
+// unstreamed residents, and no stale pose or GPU resources after removal.
+export function streamedCharacters(records,apply=()=>{}) {
+  const root=new T.Group(),loaded=new Map()
+  root.name='Streamed active residents'
+  let batching=true
+  return {root,loaded,sync(poses,batch) {
+    const current=new Map(poses.map(p=>[p.id,p]))
+    for(const [id,character] of loaded) if(!current.has(id)) {
+      character.dispose()
+      loaded.delete(id)
+    }
+    if(batch!==batching) {
+      batching=batch
+      for(const character of loaded.values()) character.setBatching(batch,apply)
+    }
+    for(const id of current.keys()) if(!loaded.has(id)&&records.has(id)) {
+      const character=roamingCharacter(records.get(id),batch)
+      apply(character.root)
+      root.add(character.root)
+      loaded.set(id,character)
+    }
+    return current
+  },dispose() {
+    for(const character of loaded.values()) character.dispose()
+    loaded.clear()
+    root.removeFromParent()
+  }}
+}

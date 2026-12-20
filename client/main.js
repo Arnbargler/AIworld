@@ -16,7 +16,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
-let dormantOccupied=new Set(),activeNpcStates=[]
+let dormantOccupied=new Set(),activeNpcStates=[],npcSummary=null
 let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
@@ -63,6 +63,8 @@ function enter(world,initial) {
   others = remotePlayers()
   npcTracks = remotePlayers()
   npcState = null
+  npcSummary = null
+  activeNpcStates = []
   seed = world.seed
   menu.enter(world)
   dev.enter(world)
@@ -90,10 +92,11 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
-  occupiedSeats=new Set([...dormantOccupied,...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
+  occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
-  npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcDemo?.id)
+  npcSummary=snapshot.npcSummary
+  npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcDemo?.id)??snapshot.npcDebug
   view.syncNpc(npcState)
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
@@ -293,10 +296,11 @@ function frame() {
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
       'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
-      'Active residents: '+activeNpcStates.length+' · Resting at home: '+dormantOccupied.size,
-      staff.length?'Hospital staff: '+staff.filter(n=>n.action==='doWork').length+' on duty / '+staff.length+' active':'',
+      'Active residents: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
+      'Streamed residents: '+activeNpcStates.length,
+      (npcSummary?.staff??staff.length)?'Hospital staff: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork').length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
       ...others.slice(0,13).map(describe),
-      others.length>13?'+ '+(others.length-13)+' other active residents':'',
+      others.length>13?'+ '+(others.length-13)+' other streamed residents':'',
       'Cyan route · white next point · M map · N hide'
     ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label
@@ -308,10 +312,10 @@ function frame() {
 }
 try {
   renderer = createRenderer(canvas)
-  dev = performancePanel(count=>view.stress(count),renderer.getContext())
+  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}))
   window.onresize = resize
   window.onresize()
-  send = session({enter,update,offline,traffic})
+  send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming})
   setInterval(()=>{ if (document.pointerLockElement) transmit() },1000/30)
   requestAnimationFrame(frame)
 } catch (error) {

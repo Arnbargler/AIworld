@@ -88,6 +88,21 @@ simulation, triangle geometry or snapshot transport. Independently, active
 NPC visibility culling uses the actual rendered camera frustum and conservative
 opaque architectural box tests to detach hidden rigs and skip their pose
 updates. Visibility is local only; the server continues every active routine.
+Separately, [NPC interest management](../npc-interest.js) projects the full
+authoritative snapshot into a per-connection replacement list using the
+authoritative player X/Z, entering at 120 m or 180 m in a vehicle, leaving
+20 m farther out. The server retains all actor records and executes all
+routines at unchanged tick rate; only transport membership changes. A
+connection can disable this projection via a boolean `npcStream` message.
+Membership resets on each world revision; the preference survives generation
+and the browser reapplies it on reconnect. Global population and staffing
+counts, a separate debug-only copy of the first actor when distant, and
+remote job reservations remain available without distant body snapshots.
+The initial map/roster and all non-NPC live state remain shared. The client
+disposes departed rigs and builds them at the latest authoritative pose on
+re-entry. The full internal snapshot is still computed once per network tick;
+each socket serializes its own projection. No delta encoding, simulation LOD
+or binary protocol is introduced.
 
 ## AI inhabitants (later)
 
