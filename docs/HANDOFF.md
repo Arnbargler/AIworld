@@ -26,6 +26,30 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Vacant loop trimming and rounded post-cleanup bends (v89)
+
+The leaf-reconnection fallback no longer restores a whole empty road
+component to close one end: it selects the shortest available closed
+excursion in the original graph. A second cleanup transaction removes vacant
+links and any resulting empty tails together, discarding disconnected empty
+components. Occupied frontages, requested circular turnarounds, existing
+connectivity and the absence of new bare ends are mandatory. Two-attachment
+detours are removed only if the remaining connection is no longer than the
+removed excursion; building-serving loops remain where needed. The existing
+miter safety check also applies to each accepted removal.
+
+For nonzero city shape, `roundPrunedCorners` in `city-layout.js` rounds
+eligible post-pruning right-angle bends using tangent-matched nine-chord
+curves. It tries 12, 10, 8 and 6.5 m trim distances, across short tangent
+leads where necessary. It checks lot footprints, driveway/door access,
+adjacent pavement, positive-width miters and gentle heading changes.
+If an arc cannot fit, the original complete corner remains. Zero shape
+stays orthogonal; original requested turnaround rings stay unchanged.
+Street chains, road lights, paint, geometry and navigation all consume
+the final road list. This is generation-worker work only; no per-frame
+or NPC behavior changes. The road-cleanup stats count additional empty
+links, metres removed and rounded corners. Live visual testing is pending.
+
 ## Looped roads and complete corners (v88)
 
 The first road-cleanup pass could produce a tree-like connected network,

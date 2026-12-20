@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pruneUnusedRoads } from '../road-cleanup.js'
+import { roundPrunedCorners } from '../city-layout.js'
 import { roadStrip } from '../client/assets/road-surface.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { Color,Raycaster,Vector3 } from 'three'
@@ -103,4 +104,67 @@ test('short curve leads keep an extra original connection rather than create inv
   assert.equal(result.stats.deadEndsAfter,0)
   assert.ok(connected(result.roads))
   for(const r of result.roads)assert.ok(r.length-4.5*Math.abs((r.startMiter??0)-(r.endMiter??0))>0)
+})
+
+test('a vacant multi-block loop at a turnaround approach is removed without disturbing its occupied road',()=>{
+  // The perpendicular access preference restores the empty branch.
+  // Its entire loop can go away because the road and bulb already join
+  // at the same node; deleting only one edge would leave bare ends.
+  const roads=[]
+  const add=(a,b,street,extra={})=>roads.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,
+    length:Math.hypot(b[0]-a[0],b[1]-a[1]),angle:Math.atan2(b[1]-a[1],b[0]-a[0]),street,...extra})
+  add([-20,0],[0,0],'home')
+  add([0,0],[20,0],'spur',{culDeSac:0,turnaround:false})
+  add([20,0],[30,10],'ring',{culDeSac:0,turnaround:true})
+  add([30,10],[40,0],'ring',{culDeSac:0,turnaround:true})
+  add([40,0],[30,-10],'ring',{culDeSac:0,turnaround:true})
+  add([30,-10],[20,0],'ring',{culDeSac:0,turnaround:true})
+  const corners=[[0,0],[0,20],[-30,20],[-30,-20],[0,-20],[0,0]]
+  for(let i=1;i<corners.length;i++)add(corners[i-1],corners[i],'empty'+i)
+  const result=pruneUnusedRoads(roads,[0])
+  assert.equal(result.roads.length,6)
+  assert.equal(result.stats.emptyLoopLinksRemoved,1)
+  assert.ok(connected(result.roads))
+  assert.ok(result.roads.every(r=>!r.street.startsWith('empty')))
+  // If that loop really has a building frontage, it must remain.
+  const developed=pruneUnusedRoads(roads,[0,7])
+  assert.equal(developed.roads.length,roads.length)
+})
+
+test('post-cleanup rounded loops have continuous strips and preserve building entrances',()=>{
+  const roads=[
+    {x:20,z:0,length:40,angle:0,street:'bottom'},
+    {x:40,z:20,length:40,angle:Math.PI/2,street:'right'},
+    {x:20,z:40,length:40,angle:Math.PI,street:'top'},
+    {x:0,z:20,length:40,angle:-Math.PI/2,street:'left'}
+  ]
+  const cleanup=pruneUnusedRoads(roads,[0])
+  const lots=[{name:'house',roadIndex:0,x:20,z:-10,setback:10,side:-1,angle:0}]
+  const designs={house:{halfWidth:4,front:4,back:4}}
+  const rounded=roundPrunedCorners(cleanup,lots,designs,1)
+  assert.equal(rounded.stats.roundedCorners,4)
+  assert.ok(connected(rounded.roads))
+  assert.ok(rounded.roads.some(r=>Math.abs(Math.sin(2*r.angle))>.1))
+  assert.ok(rounded.roads.some(r=>Math.abs(r.z)<1e-6&&Math.abs(r.x-20)<1e-6&&r.length>4))
+  assert.equal(rounded.streetCount,1)
+  for(const r of rounded.roads)for(const [i,n] of ends(r).entries()) {
+    const other=rounded.roads.find(k=>k!==r&&ends(k).includes(n))
+    assert.ok(other)
+    const j=ends(other).indexOf(n)
+    for(const width of [6,9])for(const [x,z] of roadStrip(r,width).slice(i*2,i*2+2))
+      assert.ok(roadStrip(other,width).slice(j*2,j*2+2).some(([u,v])=>Math.hypot(u-x,v-z)<1e-6))
+  }
+  assert.deepEqual(roundPrunedCorners(cleanup,lots,designs,0),cleanup)
+})
+
+test('a building-serving dead end gets the smallest useful loop, not the entire vacant subdivision',()=>{
+  const roads=grid(3)
+  // Attach an occupied approach to a disconnected-from-other-streets
+  // block grid. It needs one turnaround at the root, not four blocks.
+  roads.push({x:-10,z:0,angle:0,length:20,street:'approach'})
+  const result=pruneUnusedRoads(roads,[roads.length-1])
+  assert.equal(result.roads.length,5)
+  assert.ok(connected(result.roads))
+  assert.ok(result.roads.some(r=>r.x===-10&&r.z===0))
+  assert.equal(result.stats.deadEndsAfter,1,'only the pre-existing open end remains')
 })

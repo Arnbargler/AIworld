@@ -1,5 +1,5 @@
 import { roadStrip } from './client/assets/road-surface.js'
-import { cityTemplate,cityPlan } from './city-layout.js'
+import { cityTemplate,cityPlan,roundPrunedCorners } from './city-layout.js'
 import { pruneUnusedRoads } from './road-cleanup.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
@@ -319,7 +319,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       if(best){({plan,pad}=best);break}
     }
     if(!pad)continue
-    const cleanup=pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex))
+    const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex)),plan.lots,designs,template.shape)
     const {x,y,z,hx,hz,orientation} = pad
     function point(u,v) {
       const p = orientation.local(u,v)
@@ -328,6 +328,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const roads = cleanup.roads.map(r=>({...r,...point(r.x,r.z),angle:r.angle+orientation.angle}))
     // Keep each occupied frontage level all the way to its sidewalk.
     const polygons = [...plan.polygons.map(polygon=>polygon.map(([u,v])=>point(u,v))),
+      ...cleanup.roads.map(r=>roadStrip(r,2*curb).map(([u,v])=>point(u,v))),
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
     pads.push({x,y,z,hx,hz,apron:villageApron,polygons,village:result.villages.length,fitMask:pad.fitMask})
     const paths = [], trees = [], buildings = [], id = result.villages.length

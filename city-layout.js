@@ -393,3 +393,161 @@ export function cityPlan(template,designs,span,aspect=1,small=false) {
   }
   return null
 }
+
+// Round elbows created by the final road-pruning pass. This is intentionally
+// after lot placement: the existing buildings, entrances and driveways are
+// fixed obstacles, not candidates for relocation.
+const endpoint=(r,sign)=>[r.x+sign*r.length/2*Math.cos(r.angle),r.z+sign*r.length/2*Math.sin(r.angle)]
+const endpointKey=p=>p.map(x=>Math.round(x*1e5)).join(',')
+const turnAngle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))
+function incidence(roads) {
+  const graph=new Map()
+  for(const r of roads)for(const sign of [-1,1]) {
+    const key=endpointKey(endpoint(r,sign))
+    if(!graph.has(key))graph.set(key,[])
+    graph.get(key).push({r,sign})
+  }
+  return graph
+}
+const outward=({r,sign})=>r.angle+(sign===1?Math.PI:0)
+function reverseRoad(r) {
+  return {...r,angle:r.angle+Math.PI,startMiter:r.endMiter,endMiter:r.startMiter}
+}
+function fromEnd(e) {
+  return e.sign===-1?{...e.r}:reverseRoad(e.r)
+}
+function chainRoads(roads) {
+  const graph=incidence(roads),seen=new Set(),out=[],sourceIndices=[]
+  let streetCount=0
+  function next(e) {
+    const others=graph.get(endpointKey(endpoint(e.r,e.sign))).filter(p=>p.r!==e.r)
+    // Retain original through-streets at true intersections. Merge smooth
+    // degree-two joints (including our newly inserted rounded bends).
+    return others.find(p=>p.r.street===e.r.street)??(others.length===1&&
+      e.r.culDeSac===undefined&&others[0].r.culDeSac===undefined&&
+      Math.abs(Math.PI-turnAngle(outward(e),outward(others[0])))<Math.PI/9?others[0]:undefined)
+  }
+  function trace(start) {
+    let e=start
+    const street='city:'+streetCount++
+    while(e&&!seen.has(e.r)) {
+      seen.add(e.r)
+      const {source,...r}=fromEnd(e)
+      out.push({...r,street});sourceIndices.push(source)
+      e=next({r:e.r,sign:-e.sign})
+    }
+  }
+  // Original circular turnaround chains are kept in their original order
+  // and orientation; their access spur is a distinct street.
+  for(const r of roads)if(r.culDeSac!==undefined&&!seen.has(r)) {
+    const street='city:'+streetCount++
+    for(const p of roads)if(p.street===r.street) {
+      seen.add(p);const {source,...q}=p;out.push({...q,street});sourceIndices.push(source)
+    }
+  }
+  for(const r of roads)for(const sign of [-1,1])
+    if(!seen.has(r)&&!next({r,sign}))trace({r,sign})
+  for(const r of roads)if(!seen.has(r))trace({r,sign:-1})
+  const junctions=new Set()
+  for(const entries of incidence(out).values())for(const [i,{r:a}] of entries.entries())for(const {r:b} of entries.slice(i+1)) {
+    if(a.street===b.street)continue
+    const angle=Math.round(Math.acos(Math.min(1,Math.abs(Math.cos(a.angle-b.angle))))*360/Math.PI)/2
+    if(angle>0)junctions.add(angle)
+  }
+  return {roads:out,sourceIndices,streetCount,junctions:[...junctions].sort((a,b)=>a-b)}
+}
+
+export function roundPrunedCorners(cleanup,lots,designs,shape) {
+  if(!shape)return cleanup
+  let roads=cleanup.roads.map((r,i)=>({...r,source:cleanup.sourceIndices[i]}))
+  const byRoad=new Map(),obstacles=index(),accessPaths=index(),stripCache=new WeakMap()
+  for(const lot of lots) {
+    const d=designs[lot.name],c=Math.cos(lot.angle),s=Math.sin(lot.angle)
+    if(!byRoad.has(lot.roadIndex))byRoad.set(lot.roadIndex,[])
+    byRoad.get(lot.roadIndex).push(lot)
+    const shift=lot.side*(d.back-d.front)/2
+    obstacles.add(polygon(box(lot.x-s*shift,lot.z+c*shift,lot.angle,d.halfWidth,(d.front+d.back)/2)))
+    for(const [entry,front,width] of [[d.entryX??0,d.doorZ??d.front,1.55],...(d.driveway?[[d.driveway.x,d.front,d.driveway.width]]:[])]) {
+      const length=lot.setback-front-curb,across=-lot.side*(front+length/2),along=-lot.side*entry
+      accessPaths.add(polygon(box(lot.x+c*along-s*across,lot.z+s*along+c*across,lot.angle,width/2,length/2)))
+    }
+  }
+  let graph=incidence(roads),roundedCorners=0
+  // Only work on the original sharp, two-way corners, not intersections
+  // or the many existing gentle chords of the original S-curves.
+  const candidates=[...graph].filter(([,pair])=>pair.length===2&&
+    pair.every(e=>e.r.culDeSac===undefined)&&
+    Math.abs(turnAngle(outward(pair[0]),outward(pair[1]))-Math.PI/2)<.12).map(([key])=>key)
+  function trim(e,length) {
+    const remove=[],initial=outward(e)
+    while(e&&e.r.culDeSac===undefined&&turnAngle(initial,outward(e))<.25) {
+      const r=fromEnd(e),a=endpoint(r,-1),b=endpoint(r,1)
+      const lotList=byRoad.get(r.source)??[]
+      if(length>r.length+.01) {
+        if(lotList.length)return
+        remove.push(e.r);length-=r.length
+        const pair=graph.get(endpointKey(b))
+        if(pair?.length!==2)return
+        e=pair.find(p=>p.r!==e.r)
+        continue
+      }
+      // Never erase an occupied chord; retain clearance for every access
+      // centre and its full width at the shortened road's new cap.
+      if(r.length-length<1||length<.05)return
+      const point=[lerp(a[0],b[0],length/r.length),lerp(a[1],b[1],length/r.length)]
+      for(const lot of lotList) {
+        const d=designs[lot.name],t=(lot.x-a[0])*Math.cos(r.angle)+(lot.z-a[1])*Math.sin(r.angle)
+        const side=lot.side*(Math.cos(lot.angle-r.angle)>0?1:-1)
+        for(const [entry,width] of [[d.entryX??0,1.55],...(d.driveway?[[d.driveway.x,d.driveway.width]]:[])])
+          if(t-side*entry<length+width/2+.35)return
+      }
+      const shortened={...r,...segment(point,b,r.street)}
+      delete shortened.startMiter
+      return {point,r:shortened,remove:[...remove,e.r]}
+    }
+  }
+  for(const key of candidates) {
+    const pair=graph.get(key)
+    if(pair?.length!==2)continue
+    for(const radius of [12,10,8,6.5]) {
+      const a=trim(pair[0],radius),b=trim(pair[1],radius)
+      if(!a||!b||a.remove.some(r=>b.remove.includes(r)))continue
+      const first=reverseRoad(a.r),last=b.r
+      const A=a.point,B=b.point,h=radius*.55228475
+      const P=[A[0]+h*Math.cos(first.angle),A[1]+h*Math.sin(first.angle)]
+      const Q=[B[0]-h*Math.cos(last.angle),B[1]-h*Math.sin(last.angle)]
+      const points=[A]
+      for(let i=1;i<9;i++) {
+        const t=i/9,u=1-t
+        points.push(A.map((v,j)=>u*u*u*v+3*u*u*t*P[j]+3*u*t*t*Q[j]+t*t*t*B[j]))
+      }
+      points.push(B)
+      const curve=points.slice(1).map((p,i)=>segment(points[i],p,'rounded:'+key))
+      const chain=[first,...curve,last]
+      for(let i=1;i<chain.length;i++)join(chain[i-1],chain[i])
+      if(chain.some(r=>r.length-curb*Math.abs((r.endMiter??0)-(r.startMiter??0))<=.01)||
+        chain.slice(1).some((r,i)=>turnAngle(r.angle,chain[i].angle)>Math.PI/9))continue
+      const gone=new Set([...a.remove,...b.remove])
+      const strips=curve.map(r=>polygon(roadStrip(r,2*curb)))
+      // A corner may cut across a building on the inside of the bend.
+      // Check the actual full-width strip, not just the centre line.
+      if(strips.some(p=>obstacles.blocked(p)))continue
+      const others=roads.filter(r=>!gone.has(r))
+      const otherStrips=others.map(r=>{
+        if(!stripCache.has(r))stripCache.set(r,polygon(roadStrip(r,2*curb)))
+        return stripCache.get(r)
+      })
+      if(strips.some(p=>otherStrips.some(q=>overlaps(p,q))))continue
+      // Keep the original access paths clear of new asphalt.
+      if(curve.some(r=>accessPaths.blocked(polygon(roadStrip(r,roadWidth)))))continue
+      // Keep the original orientations and IDs on the surviving pieces;
+      // chainRoads will join them to the new arc by endpoint afterwards.
+      const orient=(r,original)=>turnAngle(r.angle,original.angle)<.01?r:reverseRoad(r)
+      roads=[...others,orient(first,a.remove.at(-1)),...curve,orient(last,b.remove.at(-1))]
+      graph=incidence(roads);roundedCorners++;break
+    }
+  }
+  if(!roundedCorners)return {...cleanup,stats:{...cleanup.stats,roundedCorners:0}}
+  const result=chainRoads(roads)
+  return {...cleanup,...result,stats:{...cleanup.stats,roundedCorners}}
+}

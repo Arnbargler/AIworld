@@ -41,10 +41,12 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
   // blocks, and explicitly requested cul-de-sacs (including the whole bulb).
   const kept=new Set(links.filter(l=>l.indices.some(i=>occupied.has(i)||roads[i].culDeSac!==undefined)||
     (frontageNodes.has(l.a)&&frontageNodes.has(l.b))))
+  const required=new Set(links.filter(l=>l.indices.some(i=>occupied.has(i)||roads[i].culDeSac!==undefined)))
   if(!served.length) {
     const main=links.filter(l=>l.indices.some(i=>roads[i].culDeSac===undefined))
     if(main.length)kept.add(main.reduce((a,b)=>a.length>=b.length?a:b))
     else if(!kept.size&&links.length)kept.add(links[0])
+    for(const l of kept)required.add(l)
   }
 
   function reachable() {
@@ -139,8 +141,24 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
         }
       } else {
         // A loop may join only this node rather than reach another kept
-        // road (e.g. a bridge to a district). Restore that vacant component.
-        for(const n of done)for(const l of n.links)if(!kept.has(l))kept.add(l)
+        // road. Find the shortest original closed excursion through the
+        // unused component: a non-tree edge plus its two paths back to
+        // the source. Never restore a whole empty subdivision just to give
+        // an occupied approach one turnaround.
+        let bestCycle,bestLength=Infinity
+        for(const l of links) {
+          if(kept.has(l)||!done.has(l.a)||!done.has(l.b)||
+            previous.get(l.a)?.link===l||previous.get(l.b)?.link===l)continue
+          const cycle=new Set([l])
+          for(let node of [l.a,l.b])while(node!==source) {
+            const step=previous.get(node)
+            if(!step)break
+            cycle.add(step.link);node=step.from
+          }
+          const length=[...cycle].reduce((sum,link)=>sum+link.length,0)
+          if(length<bestLength){bestCycle=cycle;bestLength=length}
+        }
+        if(bestCycle)for(const l of bestCycle)kept.add(l)
         // Degenerate inputs: do not loop forever on malformed graphs.
         if(leaf(source)){for(const l of links)kept.add(l);break}
       }
@@ -189,13 +207,86 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
     if(!restored)break
     closeEnds()
   }
+  // Closing leaves can restore a whole empty block or a lollipop of
+  // several blocks. Reverse-delete optional links and trim the resulting
+  // vacant tails as one transaction. Keep occupied frontages, all real
+  // turnarounds, and useful shortcuts between developed parts of the city.
+  const beforeTrim=new Set(kept)
+  const optional=[...kept].filter(l=>!required.has(l)).sort((a,b)=>b.length-a.length)
+  const validMiters=trial=>[...trial].every(([i,fix])=>{
+    const r=roads[i],a=fix.startMiter?.value??r.startMiter??0,b=fix.endMiter?.value??r.endMiter??0
+    return r.length-half*Math.abs(b-a)>.01
+  })
+  function nearbyConnection(a,b,limit) {
+    const distances=new Map([[a,0]]),done=new Set()
+    while(true) {
+      let next,best=Infinity
+      for(const [n,d] of distances)if(!done.has(n)&&d<best){next=n;best=d}
+      if(!next||best>limit)return false
+      if(next===b)return true
+      done.add(next)
+      for(const l of next.links)if(kept.has(l)) {
+        const other=l.a===next?l.b:l.a,d=best+l.length
+        if(d<(distances.get(other)??Infinity))distances.set(other,d)
+      }
+    }
+  }
+  let trimmed=true
+  while(trimmed) {
+    trimmed=false
+    for(const candidate of optional) {
+      if(!kept.has(candidate))continue
+      const removed=new Set(),affected=new Set()
+      function remove(l) {
+        kept.delete(l);removed.add(l);affected.add(l.a);affected.add(l.b)
+      }
+      remove(candidate)
+      // A single deletion may open a whole chain of empty cul-de-sacs.
+      // Remove them before deciding whether the original loop was useful.
+      let tails=true,valid=true
+      while(tails&&valid) {
+        tails=false
+        for(const n of affected)if(degree(n)===1) {
+          const last=n.links.find(l=>kept.has(l))
+          if(required.has(last)) {
+            if(n.edges.length>1){valid=false;break}
+          } else {remove(last);tails=true}
+        }
+      }
+      if(valid&&kept.size) {
+        // Also discard any wholly vacant component cut off by a bridge.
+        const anchor=required.values().next().value??kept.values().next().value
+        const seen=new Set([anchor.a])
+        for(const n of seen)for(const l of n.links)if(kept.has(l))seen.add(l.a===n?l.b:l.a)
+        for(const l of kept)if(!seen.has(l.a)) {
+          if(required.has(l)){valid=false;break}
+          remove(l)
+        }
+      } else valid=false
+      if(valid) {
+        const boundary=[...affected].filter(n=>degree(n)>0)
+        // One attachment means this was genuinely a pointless excursion.
+        // Two attachments are removable if the remaining route is no
+        // longer than the excursion. Do not turn through-roads into long
+        // detours simply to minimize the number of road pieces.
+        const length=[...removed].reduce((n,l)=>n+l.length,0)
+        valid=boundary.length<=1||(boundary.length===2&&nearbyConnection(boundary[0],boundary[1],length+.01))
+      }
+      if(valid) {
+        const trial=cornerMiters()
+        if(validMiters(trial)){repairs=trial;trimmed=true;continue}
+      }
+      for(const l of removed)kept.add(l)
+    }
+  }
+  const extraTrimmed=[...beforeTrim].filter(l=>!kept.has(l))
   const indices=new Set([...kept].flatMap(l=>l.indices))
   const streets=new Map()
   for(const [i,r] of roads.entries()) {
     if(!streets.has(r.street))streets.set(r.street,[])
     streets.get(r.street).push(i)
   }
-  const remaining=[]
+  const remaining=[],sourceIndices=[]
   let streetCount=0
   // If an old street is cut in two, give each independent run its own
   // street ID so paint/lamps do not continue across the missing section.
@@ -216,7 +307,7 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
         if(j===chain.length-1)delete r.endMiter
       }
       for(const [field,{value}] of Object.entries(repairs.get(i)??{}))r[field]=value
-      remaining.push(r)
+      remaining.push(r);sourceIndices.push(i)
     }
   }
   // Reflect only actual retained junctions, not the pre-cleanup network.
@@ -236,8 +327,8 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
       if(angle>0)junctions.add(angle)
     }
   }
-  return {roads:remaining,streetCount,junctions:[...junctions].sort((a,b)=>a-b),
-    stats:{removedLinks:links.length-kept.size,removedLength:Math.round(links.filter(l=>!kept.has(l)).reduce((n,l)=>n+l.length,0)),
+  return {roads:remaining,sourceIndices,streetCount,junctions:[...junctions].sort((a,b)=>a-b),
+    stats:{emptyLoopLinksRemoved:extraTrimmed.length,emptyLoopLengthRemoved:Math.round(extraTrimmed.reduce((n,l)=>n+l.length,0)),removedLinks:links.length-kept.size,removedLength:Math.round(links.filter(l=>!kept.has(l)).reduce((n,l)=>n+l.length,0)),
       crossroadsBefore:[...nodes.values()].filter(n=>n.edges.length>=3).length,crossroadsAfter:crossroads,
       deadEndsReconnected:deadEndsBefore-[...nodes.values()].filter(leaf).length,deadEndsAfter:[...incident.values()].filter(r=>r.length===1).length,
       repairedCorners:new Set([...repairs.values()].flatMap(f=>Object.values(f).map(v=>v.node))).size}}
