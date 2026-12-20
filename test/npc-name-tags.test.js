@@ -5,6 +5,7 @@ import { npcTagMode,npcNameTag,npcNameTagView } from '../client/npc-name-tags.js
 import { worldTag } from '../client/world-tags.js'
 import { roamingCharacter,spawnCharacters,homeCharacters } from '../client/npcs.js'
 import { npcVisibility } from '../client/npc-visibility.js'
+import { remotePlayers } from '../client/shared.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const camera=()=>{
@@ -161,9 +162,35 @@ test('human label uses one lazy texture for name, smaller job/workplace and temp
     tag.apply('show')
     assert.equal(paints[3].length,3)
     assert.ok(tag.label.material.map)
+    tag.setActivity('Walking to work')
+    tag.apply('show')
+    assert.equal(paints[4].at(-1)[0],'Walking to work')
+    const walking=tag.label.material.map
+    tag.setActivity('Walking to work')
+    tag.apply('show')
+    assert.equal(tag.label.material.map,walking)
+    tag.setActivity('Eating lunch')
+    tag.apply('hold')
+    assert.equal(paints.length,5)
+    tag.apply('show')
+    assert.equal(paints[5].at(-1)[0],'Eating lunch')
     tag.apply('drop')
     assert.equal(tag.label.material.map,null)
     tag.dispose()
+    const dormant=npcNameTag({name:'Joe',species:'human',lying:{sleeping:true}})
+    dormant.apply('show')
+    assert.equal(paints[6].at(-1)[0],'Sleeping')
+    dormant.dispose()
+    const actor=roamingCharacter({model:'male1',name:'Jane Doe',species:'human',jobTitle:'Cook'})
+    const pose={id:'jane',x:0,y:0,z:0,yaw:0,pitch:0,grounded:true,state:'Walking to work'}
+    const tracks=remotePlayers()
+    tracks.update([pose])
+    actor.update(tracks.sample(1,1/60)[0],false,0)
+    assert.equal(paints[7].at(-1)[0],'Walking to work')
+    tracks.update([{...pose,state:'At assigned workplace'}])
+    actor.update(tracks.sample(1,1/60)[0],false,1)
+    assert.equal(paints[8].at(-1)[0],'At assigned workplace')
+    actor.dispose()
   } finally {
     if(old===undefined) delete globalThis.document
     else globalThis.document=old

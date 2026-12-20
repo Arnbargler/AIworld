@@ -10,7 +10,7 @@ import { localPoint, siteAt, doorId, nearbyDoor } from '../client/buildings.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { roadStrip } from '../client/assets/road-surface.js'
 import { buildingLots } from '../lots.js'
-import { villageApron } from '../villages.js'
+import { villageApron, roadLights } from '../villages.js'
 import { buildingSites } from '../addresses.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 
@@ -23,6 +23,60 @@ function project(road,x,z) {
   return {along:dx*c+dz*s,across:dz*c-dx*s}
 }
 const residences = w=>[...w.houses,...w.bungalows,...w.apartments]
+
+test('streetlights use the whole road network, regularly spaced and facing the road',()=>{
+  const roads=[{x:0,z:0,length:100,angle:0},{x:0,z:0,length:80,angle:Math.PI/2}]
+  const paths=[{x:-37.5,z:-6,length:3,angle:Math.PI/2,width:3}]
+  const lamps=roadLights(roads,paths,[],[],8)
+  assert.equal(lamps.length,8)
+  assert.deepEqual(lamps,roadLights(roads,paths,[],[],8))
+  const curb=roadWidth/2+sidewalkWidth
+  for(const road of roads) {
+    const onRoad=lamps.filter(l=>{
+      const p=project(road,l.x,l.z)
+      return near(Math.abs(p.across),curb+.35)&&Math.abs(p.along)<road.length/2
+    })
+    assert.equal(onRoad.length,4)
+    const stations=onRoad.map(l=>project(road,l.x,l.z).along).sort((a,b)=>a-b)
+    for(let i=1;i<stations.length;i++) assert.ok(Math.abs(stations[i]-stations[i-1]-road.length/4)<3)
+    for(const lamp of onRoad) {
+      const {across}=project(road,lamp.x,lamp.z)
+      assert.ok(near(Math.cos(lamp.angle+road.angle),0))
+      assert.equal(Math.sign(Math.sin(lamp.angle+road.angle)),Math.sign(across))
+    }
+  }
+  for(const lamp of lamps) {
+    assert.ok(roads.every(r=>{
+      const p=project(r,lamp.x,lamp.z)
+      return Math.abs(p.across)>=roadWidth/2+.17||Math.abs(p.along)>r.length/2
+    }))
+    const p=project(paths[0],lamp.x,lamp.z)
+    assert.ok(Math.abs(p.across)>=paths[0].width/2+.17||Math.abs(p.along)>=paths[0].length/2+.17)
+  }
+})
+
+test('generated streetlights retain 80 percent of the old frontage budget and clear access paths',()=>{
+  const w=generate('Meadow',{spacing:4,mediumVillages:3,smallHouses:42,policeStations:3,
+    policeStationsPerVillage:true,smallApartments:3,roadRatio:150,lakes:0,coast:0})
+  assert.ok(w.villages.length>0)
+  for(const v of w.villages) {
+    // Previously each driveway had one light, and each odd-numbered
+    // ordinary footpath had one. A driveway followed its entrance.
+    let old=0
+    for(let i=0;i<v.paths.length;i++) {
+      if(v.paths[i].surface==='asphalt') {old++;continue}
+      if(v.paths[i+1]?.surface!=='asphalt'&&i%2===0) old++
+    }
+    assert.equal(v.lamps.length,Math.round(old*.8))
+    for(const lamp of v.lamps) {
+      assert.ok(w.props.some(p=>p.type==='streetlight'&&p.x===lamp.x&&p.z===lamp.z))
+      for(const path of v.paths) {
+        const p=project(path,lamp.x,lamp.z)
+        assert.ok(Math.abs(p.across)>=(path.width??1.55)/2+.17||Math.abs(p.along)>=path.length/2+.17)
+      }
+    }
+  }
+})
 
 test('village options respect inventory, size, density and random variation',()=>{
   assert.equal(settings().smallVillages,0)

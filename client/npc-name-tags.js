@@ -26,8 +26,8 @@ export function npcNameTagView(camera) {
 // Debug and furniture labels use worldTag directly and are unaffected.
 // One sprite / texture for all text. Fixed dimensions keep existing
 // frustum/occlusion cache valid across a status change.
-const detailWidth=384,detailHeight=160,worldWidth=2.1
-function residentTexture(name,jobTitle,workplace,status) {
+const detailWidth=384,detailHeight=192,worldWidth=2.1
+function residentTexture(name,jobTitle,workplace,status,activity) {
   const canvas=document.createElement('canvas')
   canvas.width=detailWidth
   canvas.height=detailHeight
@@ -37,7 +37,8 @@ function residentTexture(name,jobTitle,workplace,status) {
   const lines=[{text:name,font:'600 40px system-ui',height:46,color:'#f6f8f9'},
     {text:jobTitle,font:'500 27px system-ui',height:31,color:'#d8e6ef'},
     ...(workplace?[{text:workplace,font:'500 25px system-ui',height:28,color:'#d8e6ef'}]:[]),
-    ...(status?[{text:status,font:'600 27px system-ui',height:31,color:'#ffda91'}]:[])]
+    ...(status?[{text:status,font:'600 27px system-ui',height:31,color:'#ffda91'}]:[]),
+    ...(activity?[{text:activity,font:'500 25px system-ui',height:28,color:'#aee4c5'}]:[])]
   const height=lines.reduce((sum,line)=>sum+line.height,0)+16
   const width=Math.min(detailWidth,Math.ceil(Math.max(...lines.map(line=>{
     ctx.font=line.font
@@ -58,24 +59,26 @@ function residentTexture(name,jobTitle,workplace,status) {
   texture.colorSpace=T.SRGBColorSpace
   return texture
 }
-export function npcNameTag({name,firstName,lastName,species,jobTitle,workplace}) {
+export function npcNameTag({name,firstName,lastName,species,jobTitle,workplace,state,lying}) {
   const lines=firstName&&lastName?[firstName,lastName]:[name]
   const label=worldTag({name,lines,deferTexture:true})
   const human=species==='human'||!!jobTitle
   if(human) label.scale.set(worldWidth,worldWidth*detailHeight/detailWidth,1)
-  let status='',drawnStatus
+  let status='',drawnStatus,activity=state??(lying?'Sleeping':''),drawnActivity
   label.visible=false
   return {label,
     setStatus(override) {
       status=override?.status?(override.status+(override.destination?' · '+override.destination:'')):''
     },
+    setActivity(state) {activity=state??''},
     apply(mode='all',visible=true) {
       label.visible=visible&&(mode==='all'||mode==='show')
       const material=label.material
-      if((label.visible||mode==='all')&&(!material.map||(human&&status!==drawnStatus))) {
+      if(label.visible&&(!material.map||(human&&(status!==drawnStatus||activity!==drawnActivity)))) {
         material.map?.dispose()
-        material.map=human?residentTexture(name,jobTitle??'Unemployed',workplace,status):worldTagTexture(lines)
+        material.map=human?residentTexture(name,jobTitle??'Unemployed',workplace,status,activity):worldTagTexture(lines)
         drawnStatus=status
+        drawnActivity=activity
         material.needsUpdate=true
       } else if(mode==='drop'&&material.map) {
         material.map.dispose()

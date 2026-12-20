@@ -26,6 +26,21 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Road-network streetlights and live resident activity tags (v79)
+
+Streetlights use 80% of the former frontage-based count (rounded per
+settlement), distributed by road length, including streets without buildings.
+Poles alternate verges where possible and avoid junctions, entrance paths,
+driveways, buildings and tree trunks. Fixed spawn-area lights remain unchanged.
+No new random draws or changes to lot placement or world-state networking.
+Regenerate the island to see the new placement.
+
+Resident overhead tags include a separate current-action line sourced from
+the existing server snapshot, and dormant sleepers show Sleeping. Existing
+role, workplace and temporary status are retained. Canvas textures are
+redrawn only for visible tags when text changes; distance/gaze and occlusion
+culling remain in effect. Animals retain their existing tags.
+
 ## Occupancy-driven light switching and floor depth (v78)
 
 Colossus tracks actual private-home and assigned workplace presence at the

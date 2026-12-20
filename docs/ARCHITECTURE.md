@@ -182,8 +182,9 @@ frustum/occlusion test; body visibility is unchanged. Lazy canvas textures
 are retained within 35 m and released beyond it or on removal. Static animal
 and dormant resident labels share the policy. The server roster, navigation
 overlays and furniture labels remain separate. Human tags use one canvas sprite
-with name, smaller role/workplace, and an optional live status/destination;
-unchanged status never redraws the texture.
+with name, smaller role/workplace, an optional live status/destination,
+and the current action (the snapshot state passed through pose interpolation).
+Unchanged text never redraws the texture, and hidden labels defer repainting.
 Separately, [NPC interest management](../npc-interest.js) projects the full
 authoritative snapshot into a per-connection replacement list using the
 authoritative player X/Z, entering at 120 m or 180 m in a vehicle, leaving

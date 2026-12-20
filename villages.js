@@ -324,6 +324,80 @@ function findPad(heights,levels,result,plan,random) {
   }
 }
 
+// Spend the old frontage-based lamp budget on the entire road network,
+// including connectors and empty frontages. No random draws: changing the
+// lighting must not rearrange lots, trees, or the seeded world.
+export function roadLights(roads,paths,trees,buildings,budget) {
+  const lamps=[]
+  if(!budget||!roads.length) return lamps
+  const axes=roads.map(road=>({...road,c:Math.cos(road.angle),s:Math.sin(road.angle),count:0}))
+  const bounds=(site,width,length)=>({
+    ...site,c:Math.cos(site.angle),s:Math.sin(site.angle),halfWidth:width/2,halfLength:length/2})
+  const obstacles=[...paths.map(p=>bounds(p,p.width??1.55,p.length)),
+    ...buildings.map(b=>bounds(b,b.width,b.length))]
+  const inside=(p,b,margin)=>{
+    const dx=p.x-b.x,dz=p.z-b.z
+    return Math.abs(dx*b.c+dz*b.s)<b.halfLength+margin&&
+      Math.abs(dz*b.c-dx*b.s)<b.halfWidth+margin
+  }
+  const crossings=axes.map(r=>({...r,halfWidth:curb,halfLength:r.length/2}))
+  // Cover distinct streets first where the budget permits, then assign
+  // extra lamps to the longest remaining distance per lamp.
+  const longest=[...axes].sort((a,b)=>b.length-a.length)
+  for(const road of longest.slice(0,budget)) road.count++
+  for(let i=Math.min(budget,axes.length);i<budget;i++) {
+    const road=axes.reduce((best,r)=>r.length/r.count>best.length/best.count?r:best)
+    road.count++
+  }
+  function candidate(road,index,t,side) {
+    const offset=side*(curb+.35)
+    const p={x:road.x+road.c*t-road.s*offset,z:road.z+road.s*t+road.c*offset,
+      angle:side*Math.PI/2-road.angle}
+    if(crossings.some((r,i)=>i!==index&&inside(p,r,.6))||
+      obstacles.some(b=>inside(p,b,.4))||
+      trees.some(tree=>Math.hypot(p.x-tree.x,p.z-tree.z)<.8)||
+      lamps.some(lamp=>Math.hypot(p.x-lamp.x,p.z-lamp.z)<2)) return
+    return p
+  }
+  // Give each lamp a uniformly sized road segment. Search outwards from
+  // its midpoint, trying the opposite verge before moving along the road.
+  function station(road,index,t,limit,side) {
+    for(let d=0;d<=limit;d+=.5) {
+      for(const shift of d?[d,-d]:[0]) {
+        const along=t+shift
+        if(Math.abs(along)>road.length/2-1) continue
+        const lamp=candidate(road,index,along,side)??candidate(road,index,along,-side)
+        if(lamp) return lamp
+      }
+    }
+  }
+  axes.forEach((road,index)=>{
+    const step=road.length/road.count
+    for(let i=0;i<road.count;i++) {
+      const lamp=station(road,index,-road.length/2+step*(i+.5),step/2,(i+index)%2?1:-1)
+      if(lamp) lamps.push(lamp)
+    }
+  })
+  // If a short/obstructed segment could not fit a pole, fill the deficit
+  // at the most widely separated safe point on another road.
+  while(lamps.length<budget) {
+    let best,clearance=0
+    axes.forEach((road,index)=>{
+      for(let t=-road.length/2+1;t<=road.length/2-1;t+=2) {
+        for(const side of [-1,1]) {
+          const p=candidate(road,index,t,side)
+          if(!p) continue
+          const distance=Math.min(road.length,...lamps.map(l=>Math.hypot(l.x-p.x,l.z-p.z)))
+          if(distance>clearance) {best=p;clearance=distance}
+        }
+      }
+    })
+    if(!best) break
+    lamps.push(best)
+  }
+  return lamps
+}
+
 export function placeVillages(result,heights,levels,config,random,pads) {
   const categorical = usesBuildingCategories(config)
   const keys = categorical ? categoryKeys : Object.keys(designs)
@@ -468,12 +542,16 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const polygons = [plan.outline.map(([u,v])=>point(u,v)),
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
     pads.push({x,y,z,hx,hz,apron:villageApron,polygons})
-    const paths = [], lamps = [], trees = [], id = result.villages.length
+    const paths = [], trees = [], buildings = [], id = result.villages.length
+    let oldLampCount=0
     for (const lot of plan.lots) {
       const {name,side,setback} = lot
-      const {type,front,doorZ=front,entryX=0,driveway} = designs[name]
+      const {type,front,back,halfWidth,doorZ=front,entryX=0,driveway} = designs[name]
       const heading = orientation.angle+lot.angle
       const yaw = (side<0 ? 0 : Math.PI)-heading
+      const center=rotate(0,side*(back-front)/2,lot.angle)
+      buildings.push({...point(lot.x+center.x,lot.z+center.z),angle:heading,
+        length:2*halfWidth,width:front+back})
       const sites = result[name]
       sites.push({...point(lot.x,lot.z),y,yaw,id:sites.length,village:id,...(type && {type})})
       function frontage(u,distance) {
@@ -489,13 +567,14 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         paths.push({...frontage(-side*driveway.x,curb+access/2),
           length:access,width:driveway.width,surface:'asphalt',angle:heading+Math.PI/2})
         // Roadside furnishings must not occupy the parking aisle.
-        lamps.push({...frontage(-side*(entryX-1.6),curb+.35),angle:side*Math.PI/2-heading})
+        oldLampCount++
       } else {
-        if (paths.length%2) lamps.push({...frontage(lampSide*2.3,curb+.35),angle:side*Math.PI/2-heading})
+        if (paths.length%2) oldLampCount++
         if (config.forest && config.birch)
           trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
       }
     }
+    const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
     result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:size.label.toLowerCase(),junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio})
   }
 }

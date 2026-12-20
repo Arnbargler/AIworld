@@ -85,8 +85,9 @@ or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
 `streamedCharacters` creates and disposes client rigs with that membership.
 The full roster, global active and shift-worker counts, navigation debug actor and
 remote reserved job/temporary-routine slots remain available. Human name tags use the roster
-job title, shift and workplace address plus live temporary status/destination,
-with one lazy texture per visible label. Animals keep their original labels. Actor routines, beds, job ownership,
+job title, shift and workplace address plus live temporary status/destination
+and current action from the existing snapshot, with one lazy texture per visible label.
+Dormant resident tags show Sleeping. Animals keep their original labels. Actor routines, beds, job ownership,
 and all other shared state continue unchanged regardless of distance.
 
 By default, [batchNpcBody](../client/assets/people/batch.js) converts each active
