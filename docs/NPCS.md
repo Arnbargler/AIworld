@@ -1,7 +1,7 @@
 # Adding NPCs
 
 The **Population** slider in Generate → Shared island requests 0–1,000 human residents
-(default 20). Dog1 and Cat1 are separate from that count. The authoritative roster,
+(Generate default 1,000; legacy settings fallback 20). Dog1 and Cat1 are separate from that count. The authoritative roster,
 home/job assignments, preferences and individual appearances live in
 `world.population.npcs`; the 20 human avatar models are just reusable mesh templates.
 The requested population is not limited by housing: residents without an available

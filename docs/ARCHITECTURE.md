@@ -37,6 +37,14 @@ Use plain modules with no dependency on Three.js in the world-generation and sim
 
 ## World generation and consistency
 
+The first Generate dialog and its Defaults button share the explicit UI
+preset in `client/generation.js`: two cities, 1,000 humans, 1,000 requested
+bed places and the user's selected buildings and terrain. Old API configs
+continue to validate with the existing `client/settings.js` fallback
+values; an existing island's configuration is not overwritten by opening
+the dialog.
+
+
 - Generate deterministic height samples, biome/environment suitability, water, spawn and scenery placement from seed, settings and generator version.
 - The server publishes the world definition. Clients either receive canonical generated data or reconstruct from an identical versioned generator and verify consistency before entering. Start with server-generated terrain and prop data; avoid unnecessary duplicated simulation.
 - Keep terrain height queries consistent with the actual mesh triangles.
@@ -67,6 +75,7 @@ instances based on a previous camera test. Native Three.js camera and shadow
 frusta cull the active mesh bounds, so objects outside the eye view can still
 cast shadows. Both representations are cached for independent F3 A/B tests.
 World lamps, collision, IDs, simulation, and networking are unchanged.
+Since v66 this experiment defaults off (still independently toggleable).
 
 Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
 
@@ -112,6 +121,20 @@ simulation, triangle geometry or snapshot transport. Independently, active
 NPC visibility culling uses the actual rendered camera frustum and conservative
 opaque architectural box tests to detach hidden rigs and skip their pose
 updates. Visibility is local only; the server continues every active routine.
+[Animation LOD](../client/npc-animation-lod.js) runs after visibility:
+visible active bodies sample their articulated local joint poses at the full
+render rate inside 15 m of the eye, 30 Hz at 15–40 m, 15 Hz at 40–80 m and
+8 Hz beyond, using 3D distance including aircraft altitude. Hashed actor IDs
+stagger absolute-time sample buckets without replaying missed samples.
+Root translation and yaw, name positions and the cached flat contact shadow
+follow the interpolated actor every frame. Changes of rate, movement/rest
+mode or seat/bed anchor, pointing gestures, reattachment and mesh recreation
+invalidate the held pose. Both body renderers use this scheduler; the
+checkbox defaults on and disabling it restores per-frame pose evaluation.
+World-matrix traversal and GPU skinning still run when required. No change
+to server simulation, navigation, networking, collision, player avatars
+or geometry. The Perf panel distinguishes visible bodies from newly posed
+and reused bodies on the sampled frame.
 Separately, [NPC interest management](../npc-interest.js) projects the full
 authoritative snapshot into a per-connection replacement list using the
 authoritative player X/Z, entering at 120 m or 180 m in a vehicle, leaving

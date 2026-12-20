@@ -1,20 +1,25 @@
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
   villageSizes, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
 
-const defaults = {
-  population:20,
-  smallVillages:1, mediumVillages:1, largeVillages:1, hugeVillages:1, cities:0,
-  lakes:0,
-  smallHouses:110, smallHousesRural:20,
-  mediumHouses:27, mediumHousesRural:8,
-  smallApartments:10, smallApartmentsRural:0,
-  restaurants:1, restaurantsRural:0, restaurantsPerVillage:true,
-  schools:1, schoolsRural:0, schoolsPerVillage:true,
-  hospitals:0, hospitalsRural:0,
-  policeStations:0, policeStationsRural:0,
-  furnitureStores:0, furnitureStoresRural:0,
-  prisons:0, prisonsRural:0
-}
+// UI preset only. Do not change the server's low-level fallback settings
+// for legacy configurations, explicit fixtures or older clients.
+export const generateDefaults = Object.freeze({
+  population:1000, cars:58,
+  smallVillages:0, mediumVillages:0, largeVillages:0, hugeVillages:0, cities:2,
+  roadRatio:100, density:65, layoutRandomness:50,
+  hills:15, mountains:35, roughness:10, spacing:2,
+  island:435, coast:100, lakes:0, lakeSize:1,
+  forest:60, pine:100, oak:100, birch:100, 'dead-tree':100, rocks:35, plants:100,
+  smallHouses:219, smallHousesRural:20,
+  mediumHouses:3, mediumHousesRural:8,
+  smallApartments:50, smallApartmentsRural:0,
+  restaurants:8, restaurantsRural:0, restaurantsPerVillage:true,
+  schools:3, schoolsRural:0, schoolsPerVillage:true,
+  hospitals:2, hospitalsRural:0, hospitalsPerVillage:true,
+  policeStations:1, policeStationsRural:0, policeStationsPerVillage:true,
+  furnitureStores:1, furnitureStoresRural:0, furnitureStoresPerVillage:true,
+  prisons:0, prisonsRural:1
+})
 
 export function generationMenu(send) {
   const dialog = document.querySelector('dialog')
@@ -128,7 +133,7 @@ export function generationMenu(send) {
       current ? 'Replacing this island will return everyone to spawn.' : 'Create the first island for everyone in this session.'
     if (host && current?.summary) notice.textContent = current.summary+' '+notice.textContent
     seed.value = current?.seed ?? 'Meadow'
-    populate(current?.config ?? defaults)
+    populate(current?.config ?? generateDefaults)
     if (!dialog.open) dialog.showModal()
   }
   launch.onclick = ()=>{
@@ -139,7 +144,7 @@ export function generationMenu(send) {
   dialog.oncancel = event=>{
     if (!current || pending) event.preventDefault()
   }
-  form.querySelector('#defaults').onclick = ()=>populate(defaults)
+  form.querySelector('#defaults').onclick = ()=>populate(generateDefaults)
   form.querySelector('#random').onclick = ()=>{
     seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
   }

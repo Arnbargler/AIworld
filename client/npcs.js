@@ -5,6 +5,7 @@ import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
 import { batchNpcBody } from './assets/people/batch.js'
 import { npcEnvelope } from './npc-visibility.js'
+import { npcPoseSampler } from './npc-animation-lod.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
 
@@ -125,8 +126,10 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true) {
   const root=new T.Group(),label=nameTag(site)
-  let model,envelope
+  let model,envelope,poseUpdated=false
+  const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   function create() {
+    sampler.reset()
     model=createNpcModel(site.model,site.appearance)
     if(!envelopes.has(site.model)) envelopes.set(site.model,npcEnvelope(model))
     envelope=envelopes.get(site.model)
@@ -151,18 +154,34 @@ export function roamingCharacter(site,batched=true) {
     batched=enabled
     create()
     apply(model.root)
-  },update(p,overhead,time,visibility) {
+  },get poseUpdated() {return poseUpdated},update(p,overhead,time,visibility,animationEye) {
+    poseUpdated=false
     root.visible=!!p&&!overhead
-    if(!root.visible) {model.root.removeFromParent();return 'absent'}
+    if(!root.visible) {model.root.removeFromParent();sampler.reset();return 'absent'}
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+1.35:2.05),p.z)
     const state=visibility?.classify(p,envelope,label)??{body:'visible',label:'visible'}
     model.root.visible=state.body==='visible'
     label.visible=state.label==='visible'
     root.visible=model.root.visible||label.visible
     if(model.root.visible) {
-      if(model.root.parent!==root) root.add(model.root)
-      model.pose(p,false,()=>p.y,time)
-    } else model.root.removeFromParent()
+      if(model.root.parent!==root) {
+        root.add(model.root)
+        sampler.reset()
+      }
+      if(sampler.due(p,animationEye,time)) {
+        model.pose(p,false,()=>p.y,time)
+        poseUpdated=true
+      } else {
+        // Hold the joint pose, not the location or heading. NPC shadows
+        // use a flat surface at the authoritative foot height (p.y), so
+        // the cached contact shadow moves correctly with the root too.
+        model.root.position.set(p.x,p.y,p.z)
+        model.root.rotation.y=p.lying?p.lying.yaw+Math.PI:p.seated?p.seated.yaw:p.yaw
+      }
+    } else {
+      model.root.removeFromParent()
+      sampler.reset()
+    }
     return state.body
   },visitDetached(visitor) {
     // Detached rigs still retain their buffers; include them in memory stats.

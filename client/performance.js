@@ -8,7 +8,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:true}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,npcAnimationLod:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -34,7 +34,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
     shadow.dispatchEvent(new Event('input',{bubbles:true}))
     resetSamples()
   }
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta','buildingSpatial']) byId(key).onchange = event=>{
+  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta','buildingSpatial','npcAnimationLod']) byId(key).onchange = event=>{
     options[key] = event.target.checked
     if(key==='npcStreaming') stream(options[key])
     if(key==='npcDelta') delta(options[key])
@@ -82,7 +82,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
         ['NPC streamed / active',(info.npcs?.length??0)+' / '+(info.npcSummary?.total??info.npcs?.length??0)],
         ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m · +20 m buffer':'Unlimited'],
         ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' changed · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],
-        ['NPC posed / offscreen / occluded',stats.npcCounts.visible+' / '+stats.npcCounts.offscreen+' / '+stats.npcCounts.occluded],
+        ['NPC visible / offscreen / occluded',stats.npcCounts.visible+' / '+stats.npcCounts.offscreen+' / '+stats.npcCounts.occluded],
+        ['NPC pose updates / reused',stats.npcCounts.updated+' / '+stats.npcCounts.reused],
         ['Geometry buffers',(stats.bytes/1048576).toFixed(1)+' MiB'],
         ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
         ['Players / vehicles',info.players.length+' / '+info.vehicles.length],

@@ -26,6 +26,43 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## NPC animation LOD and Generate preset (v66)
+
+The user's street-level v65 comparison on Thinker showed fewer submitted
+building triangles (2,485,528 → 1,953,004) but 126 → 150 total calls and
+521 → 416 render FPS. Visible NPC counts also changed (2 → 9), so it is
+not a fully controlled benchmark. Spatial building batching is now
+**off by default**, but still available for A/B tests on other machines.
+
+**F3 → NPC animation LOD** defaults on, independently of batching, culling
+and networking. Visible active residents use actual 3D camera distance:
+full-rate inside 15 m, 30 Hz at 15–40 m, 15 Hz at 40–80 m, 8 Hz farther.
+The ID-staggered absolute time buckets skip repeated joint and flat
+contact-shadow evaluation, while the interpolated root position, yaw and
+label update every frame. Movement/rest transitions, changing seat/bed
+anchors, pointing, LOD-band changes, renewed visibility and batching
+rebuilds refresh immediately. No new meshes, no server changes. Three.js
+still traverses world matrices and skins the meshes; this only reduces
+pose evaluation and contact-shadow updates, not draw calls. The new
+**NPC pose updates / reused** row counts full evaluations versus held
+poses for the sampled frame. Distant limb motion is intentionally stepped;
+actual FPS and visual quality still need LAN/browser testing. Automated
+tests cover both mesh modes, cadence, staggering, immediate transitions,
+cached shadows, interpolation and toggling. All 218 Node tests pass,
+including the recursive HTTP browser module smoke test.
+
+The Generate startup and Defaults button use the user's screenshot
+settings, including two cities, population 1,000, 58 cars, 219/20
+urban/rural small houses, 3/8 medium houses, 50 urban apartments, 8
+restaurants, 3 schools, 2 hospitals, 1 police station and 1 furniture
+store per city, and one rural prison. Terrain hills 15%, peak 35 m,
+roughness 10%, grid 2 m, radius 435 m, coast 100%, zero lakes, lake size 1;
+trees 60%, subtype 100%, rocks 35%, ground cover 100%. Road ratio 100%,
+density 65%, layout randomness 50%. The seed and API fallback defaults
+are unchanged. Tested the `Meadow` preset: two cities, 1,000 actual bed
+places, 1,000 housed residents. New defaults request 302 urban and 29
+rural buildings; placement is still seed/terrain dependent.
+
 ## Spatial building batching (v65)
 
 The user confirmed v64 reduced observed inbound WebSocket traffic to

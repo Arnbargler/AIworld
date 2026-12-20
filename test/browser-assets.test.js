@@ -44,6 +44,7 @@ test('browser entry point and its static module dependencies are served', {timeo
   }
   assert.ok(seen.has(base+'/showroom-tags.js'))
   assert.ok(seen.has(base+'/world-tags.js'))
+  assert.ok(seen.has(base+'/npc-animation-lod.js'))
   assert.ok(seen.has(base+'/three.core.js'))
 
   const socket=new WebSocket(base.replace('http:','ws:')+'/play',{origin:base})
