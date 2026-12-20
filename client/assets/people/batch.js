@@ -14,7 +14,7 @@ export function batchNpcBody(model) {
   const transform=new T.Matrix4(),normalMatrix=new T.Matrix3()
   const vertex=new T.Vector3(),normal=new T.Vector3(),center=new T.Vector3()
   const parts=[]
-  root.traverse(part=>{if(part.isMesh&&part!==shadow) parts.push(part)})
+  root.traverse(part=>{if(part.isMesh&&part!==shadow&&!part.userData.poseAccessory) parts.push(part)})
   let radius=0
   for(const part of parts) {
     let joint=part.parent

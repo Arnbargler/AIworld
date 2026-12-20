@@ -62,7 +62,7 @@ test('per-village quotas and regular jobs are reserved before assigning students
       tally[job.role] = (tally[job.role]??0)+1
     }
   }
-  assert.deepEqual(tally,{'Guard':12,'Counter worker':4,'Cook':4,'Teacher':4})
+  assert.deepEqual(tally,{'Guard':6,'Counter worker':4,'Cook':4,'Teacher':4,Janitor:6})
   const serialized = island.json
   joinGround(island)
   joinGround(island)
@@ -110,7 +110,7 @@ test('shift roles compete with all employment roles before students',()=>{
       .map(([role,people])=>[role,people.length]))
   }
   const people=w.population.npcs.filter(n=>n.species==='human')
-  const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2}
-  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),{Teacher:2,Doctor:2,Nurse:1,Receptionist:1})
-  assert.deepEqual(countRoles(w.population),{...staff,Student:2})
+  const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2,Janitor:2}
+  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),{Teacher:1,Doctor:1,Nurse:1,Receptionist:1,Janitor:2})
+  assert.deepEqual(countRoles(w.population),staff)
 })

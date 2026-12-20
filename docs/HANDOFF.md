@@ -26,6 +26,20 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Gym staffing and cleaning patrols (v101)
+
+Gym: three Trainers and one Custodian. Pocket Park, School, Hospital and
+each of the six restaurant designs add one Janitor. These are ordinary
+jobs, allocated from the existing resident population and included in
+Generate's job count; the eight round-the-clock hospital staff are unchanged.
+Trainers circulate without reserving exercise equipment. Cleaners patrol
+authored, collision-checked aisle/path/landing points at 40% of their normal
+personal walking speed, including all hospital storeys. The reusable work
+rounds system handles lunch, shift end, doors and reservations. A low-poly
+broom and two-handed sweep pose are allocated lazily for rendered cleaners;
+the normal delta and pose-LOD systems handle animation state changes.
+See [mobile work rounds](BEHAVIOURS.md#mobile-work-rounds-v101).
+
 ## Stairwell glazing and curtain colours (v100)
 
 Apartments 2–6 had an opaque rear stair partition in front of a real facade

@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 import { contactShadow } from '../rig-parts.js'
+import { sweepingPose } from './sweeping.js'
 export { joint, oval, piece, profile, strip } from '../rig-parts.js'
 
 // The meshes attach to rigid joints. Both appearances use the same posing code.
@@ -65,7 +66,9 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     shoulder.quaternion.slerp(pointing,gesture.weight)
     elbow.rotation.x*=1-gesture.weight
   }
+  let sweep
   function pose(p,firstPerson,terrain,time=0) {
+    sweep?.hide()
     if(p.lying) {lyingPose(p,firstPerson);return}
     if(p.seated?.exercise) {
       const station=p.seated,phase=time*4+(p.x+p.z)*.23
@@ -140,9 +143,11 @@ export function articulatedPerson(root,body,chest,head,limbs) {
         s*(.105+air*.68+Math.abs(side)*.02))
       elbow.rotation.x = .21+.28*weight+.63*run+air*.42
     }
-    pointLeft(p)
+    if(p.workPose==='sweep') (sweep??=sweepingPose(root,body,chest,limbs)).pose(time)
+    else pointLeft(p)
   }
   function sit(p,pilot,firstPerson=false) {
+    sweep?.hide()
     root.position.set(0,0,0)
     root.rotation.y = 0
     shadow.visible = false

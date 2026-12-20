@@ -34,11 +34,11 @@ test('Generate startup and Defaults share the specified city preset, with 302 ur
 test('requested jobs count shifts and per-city workers separately from student places',async()=>{
   const {requestedJobCapacity}=await import('../client/job-capacity.js')
   const {jobCapacity,workplaceRoles}=await import('../workplace-shifts.js')
-  assert.deepEqual(requestedJobCapacity(settings(generateDefaults)),{jobs:98,students:60,maxJobs:146})
+  assert.deepEqual(requestedJobCapacity(settings(generateDefaults)),{jobs:124,students:60,maxJobs:172})
   assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:0})),{jobs:8,students:0})
-  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:1})),{jobs:53,students:30,maxJobs:77})
-  assert.deepEqual(jobCapacity(workplaceRoles.hospital),{jobs:8,students:0})
-  assert.deepEqual(jobCapacity(workplaceRoles.school),{jobs:2,students:10})
+  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:1})),{jobs:66,students:30,maxJobs:90})
+  assert.deepEqual(jobCapacity(workplaceRoles.hospital),{jobs:9,students:0})
+  assert.deepEqual(jobCapacity(workplaceRoles.school),{jobs:3,students:10})
 })
 
 test('city count constrains diameter consistently for UI and server',()=>{

@@ -51,16 +51,19 @@ const hospitalRole=(role,stations)=>shiftedRole(role,[
   {...nightShift,stations:stations.map(index=>index*2+1)}
 ],{handoverMinutes:120})
 
+const janitor={role:"Janitor",capacity:1}
 export const workplaceRoles = {
-  ...Object.fromEntries(restaurantTypes.map(type=>[type,restaurantRoles(type)])),
-  burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1}],
+  ...Object.fromEntries(restaurantTypes.map(type=>[type,[...restaurantRoles(type),janitor]])),
+  burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1},janitor],
   furnitureStore:[{role:'Salesman',capacity:1}],
-  pub:[{role:'Bartender',capacity:2}],
+  pub:[{role:'Bartender',capacity:2},janitor],
+  gym:[{role:'Trainer',capacity:3},{role:'Custodian',capacity:1}],
+  pocketPark:[janitor],
   prison:[sharedDayNight('Guard',[0,1,2,3])],
-  school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
+  school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10},janitor],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
   hospital:[hospitalRole('Doctor',[0]),hospitalRole('Nurse',[0,1]),
-    hospitalRole('Receptionist',[0])]
+    hospitalRole('Receptionist',[0]),janitor]
 }
 
 // Capacity counts actual employment slots, including distinct shift workers.

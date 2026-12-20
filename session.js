@@ -307,6 +307,7 @@ export class Island {
   releaseWork(member) {
     if(member.seat&&!this.standUp(member)) return false
     member.work=null
+    delete member.p.workPose
     return true
   }
 
@@ -487,7 +488,7 @@ export class Island {
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
       players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
-        ...(work?{work}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
+        ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
       ...(this.generation&&{generation:this.generation.state==='building'?

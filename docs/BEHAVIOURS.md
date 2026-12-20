@@ -728,3 +728,29 @@ schedule or pathfinder: curtains use the resident's seeded
 `performAction` with open/close. Other activation objects are observed
 without changing their states. Add future inspection effects here rather
 than duplicating the tour activity, and keep effects idempotent.
+
+
+## Mobile work rounds (v101)
+
+Mobile jobs use the existing workstation reservation and `doWork` action.
+Declare ordinary capacity in `client/workplace-shifts.js`, then create
+a logical standing work post in `job-stations.js` with a base approach
+and local `roundPoints` (floor coordinates). These transform with the lot
+and are validated by the same route planner as object-targeted rounds.
+Outdoor sites use their paved path rectangles rather than an indoor grid;
+hospital routes use the existing doors and stair flights. Each leg also
+has a validated return-to-base route for lunch or shift end.
+
+Optional `roundLabels` describe the base, walk, and stop states;
+`roundSpeed` multiplies the resident's personal walking speed only during
+work rounds. `workPose: 'sweep'` turns on the broom animation during work,
+including the short checkpoint pauses. The pose is omitted on ordinary
+commutes, lunch and release. The existing snapshots/deltas carry pose
+transitions; the renderer updates the same humanoid joints and lazily
+adds one tiny 36-triangle broom mesh for the character, hidden outside
+that pose. Existing visibility and pose LOD still apply. There is no
+simulated dirt inventory, new per-tick search or additional NPC population.
+
+Gym trainers use ordinary-speed rounds with no claimed customer workout
+slots. All cleaning roles use ordinary schedules, shared lunch policy
+and the resident cap; hospital medical teams retain both existing shifts.

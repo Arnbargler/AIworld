@@ -4,6 +4,28 @@ import { restaurantSpecs,restaurantTables } from './restaurant-specs.js'
 // the assembled building's local space, before the site transform.
 import { interactionObject } from './interaction-kit.js'
 
+// Walkable aisle/landing checkpoints in local metres. A mobile job uses
+// the normal work reservation and rounds executor, without claiming seats.
+const cleaningPatrols={
+  gym:[[0,0,5],[6,0,5],[6,0,2],[-7,0,2],[-7,0,-1],[0,0,-1],[5,0,-1]],
+  pocketPark:[[0,0,4.5],[0,0,-2],[-4,0,-2],[4,0,-2]],
+  school:[[0,0,5],[-7,0,5],[-5,0,1],[-7,0,-5],[7,0,5],[5,0,1],[7,0,-5]],
+  hospital:[[-1.5,0,6],[-9,0,6],[8,0,6],[3,0,3],[3,3.4,3],[9,3.4,3],[3,6.8,3],[9,6.8,3],[3,10.2,3],[9,10.2,3]],
+  pub:[[0,0,3],[0,0,0],[3,0,0],[3,0,-2]],
+  burgerWorld:[[0,0,5],[0,0,1],[5,0,0],[5,0,-2],[0,0,-2]],
+  fastFood2:[[0,0,4],[0,0,1],[-4,0,3],[4,0,3],[5,0,0],[5,0,-3],[0,0,-3]],
+  fastFood3:[[0,0,5],[0,0,1],[-5,0,3],[5,0,3],[6,0,0],[6,0,-3],[0,0,-3]],
+  familyRestaurant1:[[0,0,6],[0,0,1],[-7,0,6],[-7,0,-1],[7,0,6],[7,0,-1],[7,0,-4],[0,0,-4]],
+  familyRestaurant2:[[0,0,7],[0,0,2],[-8,0,2],[8,0,2],[8,0,-2],[0,0,-2],[8,0,-5],[0,0,-5]]
+}
+function mobileWork(role,index,points,metadata={}) {
+  const [[x,y,z],...roundPoints]=points.map(([x,y,z])=>[x,y+.0625,z])
+  return interactionObject('mobile-work-'+role+'-'+index,'workPost',[{
+    id:'work',actions:['work'],pose:'standing',anchor:[x,y+1.1,z-.4],
+    approaches:[[x,y,z]],facing:[0,0,-1],jobRole:role,jobIndex:index,roundPoints,...metadata
+  }])
+}
+
 export function attachJobStations(type,objects) {
   const find=id=>objects.find(o=>o.id===id)
   function standing(id,role,index,anchor,approach,roundTo,roundLabels,roundApproachOffset) {
@@ -79,5 +101,13 @@ export function attachJobStations(type,objects) {
       }]))
     }
   }
+  if(cleaningPatrols[type]) objects.push(mobileWork(type==='gym'?'Custodian':'Janitor',0,cleaningPatrols[type],{
+    workPose:'sweep',roundSpeed:.4,roundLabels:{base:'Sweeping floor',walk:'Sweeping',stop:'Sweeping floor'}
+  }))
+  if(type==='gym') for(const [i,points] of [
+    [[-6,0,-1],[-7,0,2],[-5,0,5]],
+    [[0,0,-3],[0,0,-1],[0,0,2]],
+    [[6.5,0,3],[6,0,5],[5,0,-1]]
+  ].entries()) objects.push(mobileWork('Trainer',i,points,{roundLabels:{walk:'Checking on gym members',stop:'Available to assist'}}))
   return objects
 }

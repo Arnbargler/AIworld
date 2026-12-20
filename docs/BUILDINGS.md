@@ -21,7 +21,9 @@ racks and two mats), a changing area, lockers, a bench and a dumbbell rack.
 The separate `exercise-equipment.js` catalogue is reusable in other
 recreation designs without changing the furniture store inventory.
 Each machine supplies an `exercise` activation, a contact anchor, facing,
-collision footprint and floor approaches. There are no new employee roles.
+collision footprint and floor approaches. Three Trainers circulate through the gym
+and one Custodian cleans its walkable aisles (v101). No employee claims a
+public exercise station.
 The Recreation category mixes gym and Pocket Park using the seeded
 balanced model picker, accepting 0–50 urban/rural lots.
 
@@ -33,7 +35,7 @@ rectangles once for both geometry and navigation. Leave panes and doors
 empty; the renderer skips glazing, and the chase camera has no indoor
 ceiling constraint. Reserve adequate level rural pads, prevent scenery
 and parked cars overlapping the park, and test every bench approach.
-No residential or employment capacity is required. See BEHAVIOURS.md
+No residential capacity is required. Each Pocket Park has one Janitor (v101). See BEHAVIOURS.md
 for the automatic lunch/idle destination provider.
 
 ### Interactive furniture and objects
@@ -111,8 +113,9 @@ Choose `style:'ribbon'` for recessed, low-profile three-bay glazing with vertica
 dimensions, seating centres and role counts. `restaurant-variants.js`
 compiles shells, glazing, signs, kitchen fittings and seating with
 ordinary low-rise modules. Each fast-food design has four booths
-(16 customer seats) and two jobs; the two family restaurants have four
-and six round tables (16 and 24 seats) with five jobs apiece. All
+(16 customer seats) and three jobs (including a Janitor); the two family
+restaurants have four and six round tables (16 and 24 seats) with six jobs
+apiece (including a Janitor). All
 four support rural/urban placement, ordinary workplace occupancy lighting,
 multiplayer interactions, hovertext addresses, and shared instancing.
 Restaurants select from all six designs by seed, max 20 per category
@@ -166,11 +169,11 @@ from the two-per-house mixed catalogue count.
 
 ## Pub
 
-The 9 × 8 m Pub combines cream siding and buff brick under two flat roof levels. Its geometric PUB sign reuses the restaurant lettering kit. Two booths flank a clear entrance aisle; a solid service counter and back bar leave a staff aisle accessible on the right. The pub is a seeded variant in Restaurants with two Bartender job slots.
+The 9 × 8 m Pub combines cream siding and buff brick under two flat roof levels. Its geometric PUB sign reuses the restaurant lettering kit. Two booths flank a clear entrance aisle; a solid service counter and back bar leave a staff aisle accessible on the right. The pub is a seeded variant in Restaurants with two Bartender job slots and one Janitor.
 
 ## Hospital
 
-The hospital in `client/assets/buildings/hospital.js` has a 23.5 × 16 m ground-level clinic, four-storey rear-right tower, furnished reception, two examination rooms, side emergency entrance and six upstairs single-patient rooms, each with one bed and a low-poly medical cart with drawers, casters and a monitor. The tower uses the existing stair stack for its three switchbacks and floor slabs with a stairwell opening. The upper stair enclosure walls meet the ward fronts without gaps. Each floor has separate collision walls and door elevations; the lower clinic wing does not gain virtual upper floors. Three blue emissive geometric strokes form the elevated H, while the shared lettering kit forms the HOSPITAL and EMERGENCY signs. The hospital uses the existing 24 m large rural pads, with wider site/aircraft and scenery clearance. Its independent Hospital category defaults to zero and provides one Doctor, two Nurse and one Receptionist per shift (two shifts), plus six ward bed interaction slots per site for temporary admissions (not jobs). Shift roles are defined in [workplace-shifts.js](../workplace-shifts.js); see [shift authoring](BEHAVIOURS.md#reusable-workplace-shifts-and-multi-stop-rounds).
+The hospital in `client/assets/buildings/hospital.js` has a 23.5 × 16 m ground-level clinic, four-storey rear-right tower, furnished reception, two examination rooms, side emergency entrance and six upstairs single-patient rooms, each with one bed and a low-poly medical cart with drawers, casters and a monitor. The tower uses the existing stair stack for its three switchbacks and floor slabs with a stairwell opening. The upper stair enclosure walls meet the ward fronts without gaps. Each floor has separate collision walls and door elevations; the lower clinic wing does not gain virtual upper floors. Three blue emissive geometric strokes form the elevated H, while the shared lettering kit forms the HOSPITAL and EMERGENCY signs. The hospital uses the existing 24 m large rural pads, with wider site/aircraft and scenery clearance. Its independent Hospital category defaults to zero and provides one Doctor, two Nurse and one Receptionist per shift (two shifts), one ordinary daytime Janitor, plus six ward bed interaction slots per site for temporary admissions (not jobs). Shift roles are defined in [workplace-shifts.js](../workplace-shifts.js); see [shift authoring](BEHAVIOURS.md#reusable-workplace-shifts-and-multi-stop-rounds).
 
 ## Medium House 1
 
@@ -198,11 +201,11 @@ Set `style:'double-hung'` on any `kind:'window'` opening to reuse the tall windo
 
 The 14 × 12 m restaurant in `client/assets/buildings/burger-world.js` uses the shared wall, window, awning, slab and lighting modules. The furniture catalogue provides booths, service counters and kitchen equipment. The open kitchen is accessible around the right end of the counter. A double-sided pole sign marks the site and uses geometric lettering from `restaurant-kit.js`.
 
-The shell, fixtures and sign share one opaque instance batch. Windows and working front doors use separate batches. The counter, booths and signpost are solid during walking, and aircraft clearance includes the sign.
+The shell, fixtures and sign share one opaque instance batch. Windows and working front doors use separate batches. The counter, booths and signpost are solid during walking, and aircraft clearance includes the sign. One Counter worker, one Cook and one Janitor work here.
 
 ## School
 
-The single-storey school uses a shared shell, awning, ceiling lights and geometric sign lettering. A front lobby opens into two classrooms, each with five student desks and a teacher desk. The desks have walking collision. The front door uses shared session state.
+The single-storey school uses a shared shell, awning, ceiling lights and geometric sign lettering. A front lobby opens into two classrooms, each with five student desks and a teacher desk. The desks have walking collision. The front door uses shared session state. Two Teachers, one Janitor and ten Student places use the shared workplace system.
 
 ## Apartments 1
 

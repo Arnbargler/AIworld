@@ -404,6 +404,7 @@ const reverseRoute=route=>[...route].reverse().map((p,i)=>{
 const lengthOf=route=>route.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-route[i].x,p.y-route[i].y,p.z-route[i].z),0)
 
 export function workplaceRoute(site,start,end) {
+  if(lowRiseDesigns[site.type]?.plan.outdoor) return parkRoute(site,start,end)
   const type=site.type,design=lowRiseDesigns[type],doors=design?.model.doors??(type==='prison'?prison.doors:[])
   const nodes=[start,end],edges=new Map()
   const link=(i,j,route)=>{edges.set(i+':'+j,route);edges.set(j+':'+i,reverseRoute(route))}
@@ -458,6 +459,13 @@ export function workplaceRoute(site,start,end) {
 // Route from the exterior front approach to an installed interaction point.
 // Preserves door and stair markers for any facility, not just employees.
 export function buildingEntry(site,point) {
+  const plan=lowRiseDesigns[site.type]?.plan
+  if(plan?.outdoor) {
+    const front=plan.depth/2
+    const path=parkRoute(site,worldPoint(site,0,.0625,front-.1),point)
+    if(path) return [worldPoint(site,0,0,front+1.2),...path]
+    return
+  }
   const door=site.type==='prison'?prison.doors[0]:lowRiseDesigns[site.type]?.model.doors[0]
   if(!door||door.turn) return
   const x=door.x+door.width/2,z=door.z,y=site.type==='prison'?prisonLift:.0625
@@ -481,13 +489,13 @@ export function workplaceStation(site,role,index) {
     const point=workPoint(site,approach),entry=buildingEntry(site,point)
     if(!entry) continue
     let rounds
-    if(slot.roundTo) {
-      const ids=Array.isArray(slot.roundTo)?slot.roundTo:[slot.roundTo]
+    if(slot.roundTo||slot.roundPoints?.length) {
+      const stops=slot.roundPoints??(Array.isArray(slot.roundTo)?slot.roundTo:[slot.roundTo])
       rounds=[]
       let at=point
-      for(const id of ids) {
-        const target=objects.find(o=>o.id===site.type+'/'+site.id+'/'+id)
-        const contact=target?.slots[0]
+      for(const stop of stops) {
+        const target=typeof stop==='string'?objects.find(o=>o.id===site.type+'/'+site.id+'/'+stop):null
+        const contact=Array.isArray(stop)?{approaches:[stop],anchor:[stop[0],stop[1]+1.1,stop[2]-.4]}:target?.slots[0]
         // Prefer the more distant cart approach for visiting staff, leaving the
         // primary contact for whoever owns that workstation.
         const approaches=contact?[...contact.approaches]:[]
@@ -506,11 +514,11 @@ export function workplaceStation(site,role,index) {
         if(!leg) break
         rounds.push(leg)
       }
-      if(rounds.length!==ids.length) continue
+      if(rounds.length!==stops.length) continue
       rounds.push({route:rounds.at(-1).back,anchor:slot.anchor,base:true})
     }
     const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,
-      anchor:slot.anchor,facing:slot.facing,entry,...(rounds?{rounds,...(slot.roundLabels?{roundLabels:slot.roundLabels}:{})}:{})}
+      anchor:slot.anchor,facing:slot.facing,entry,...(slot.workPose?{workPose:slot.workPose}:{}),...(slot.roundSpeed?{roundSpeed:slot.roundSpeed}:{}),...(rounds?{rounds,...(slot.roundLabels?{roundLabels:slot.roundLabels}:{})}:{})}
     cache.set(key,station);return station
   }
   cache.set(key,null)
@@ -520,19 +528,14 @@ export function workplaceStation(site,role,index) {
 const parkPathCache=new Map(),parkTypes=Object.keys(lowRiseDesigns).filter(type=>lowRiseDesigns[type].plan.outdoor)
 const parkSeats=new WeakMap()
 const onParkPath=(plan,x,z)=>plan.paths.some(([u,v,w,d])=>Math.abs(x-u)<=w/2+1e-6&&Math.abs(z-v)<=d/2+1e-6)
-export function parkEntry(site,index=0) {
-  const {plan}=lowRiseDesigns[site.type]??{}
-  if(!plan?.outdoor) return
-  if(!parkSeats.has(site)) parkSeats.set(site,siteInteractions(site).flatMap(o=>o.slots.filter(s=>s.actions.includes('sit')&&s.approaches.length)
-    .map(s=>({target:o.id,slot:s.id,approach:s.approaches[0]}))))
-  const seats=parkSeats.get(site)
-  if(!seats.length) return
-  const i=index%seats.length,seat=seats[i],key=site.type+':'+i
-  const q=localPoint(site,seat.approach[0],seat.approach[2])
-  const front=plan.depth/2
+function parkRoute(site,start,end) {
+  const {plan}=lowRiseDesigns[site.type]
+  const a=localPoint(site,start.x,start.z),b=localPoint(site,end.x,end.z)
+  const u=[a.x,a.z],v=[b.x,b.z],front=plan.depth/2
+  const key=site.type+':'+[...u,...v].map(n=>Math.round(n*1e6)).join(',')
   if(!parkPathCache.has(key)) {
     const check=([x,z])=>onParkPath(plan,x,z)&&!siteBlocked(site,x,z,.0625,undefined,radius+.025)? .0625:null
-    let points=gridRoute([0,front-.1],[q.x,q.z],{bounds:[-plan.width/2,-front,plan.width/2,front],spacing:.35,check,straight:true})
+    let points=gridRoute(u,v,{bounds:[-plan.width/2,-front,plan.width/2,front],spacing:.35,check,straight:true})
     if(points) {
       const smooth=[points[0]]
       for(let j=0;j<points.length-1;) {
@@ -544,11 +547,16 @@ export function parkEntry(site,index=0) {
     }
     parkPathCache.set(key,points)
   }
-  const points=parkPathCache.get(key)
-  if(!points) return
-  const route=[worldPoint(site,0,0,front+1.2)]
-  appendPath(route,site,points,.0625)
-  return {route,seat:{target:seat.target,slot:seat.slot},seats:seats.map(({target,slot})=>({target,slot}))}
+  return parkPathCache.get(key)?.map(([x,z])=>worldPoint(site,x,.0625,z))
+}
+export function parkEntry(site,index=0) {
+  if(!lowRiseDesigns[site.type]?.plan.outdoor) return
+  if(!parkSeats.has(site)) parkSeats.set(site,siteInteractions(site).flatMap(o=>o.slots.filter(s=>s.actions.includes('sit')&&s.approaches.length)
+    .map(s=>({target:o.id,slot:s.id,approach:s.approaches[0]}))))
+  const seats=parkSeats.get(site)
+  if(!seats.length) return
+  const seat=seats[index%seats.length],route=buildingEntry(site,workPoint(site,seat.approach))
+  if(route) return {route,seat:{target:seat.target,slot:seat.slot},seats:seats.map(({target,slot})=>({target,slot}))}
 }
 
 // All public destinations share a provider catalogue. Adding a venue needs

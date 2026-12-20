@@ -229,8 +229,8 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
 
 export function npcSnapshots(actors) {
   return [...actors.values()].map(actor=>{
-    const {x,y,z,yaw,pitch,grounded,seated,lying}=actor.p
-    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(seated?{seated}:{}),...(lying?{lying}:{}),
+    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose}=actor.p
+    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
       index:actor.index,direction:actor.direction,state:actor.state,cycles:actor.cycles,
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),

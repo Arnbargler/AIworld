@@ -62,13 +62,13 @@ test('every job capacity has a unique clickable station and a collision-tested o
       const memory={},bindings={station,until:Infinity}
       const work=()=>npcActions.doWork.run({island,actor:a,step:{station:'station',until:'until'},bindings,memory})
       assert.equal(work(),'running')
-      assert.equal(a.work.state,'At assigned workplace')
+      assert.equal(a.work.state,station.roundLabels?.base??'At assigned workplace')
       if(station.pose==='seated') assert.equal(a.p.seated?.slot,station.slot)
       if(station.pose==='lying') assert.equal(a.p.lying?.slot,station.slot)
       bindings.until=0
       assert.equal(work(),'done')
       assert.ok(!a.work&&!a.p.seated&&!a.p.lying)
-      if(station.rounds) {
+      if(station.rounds&&!station.workPose) {
         rounds++
         assert.ok(station.entry.some(p=>p.stair))
         const floors=new Set()
@@ -89,7 +89,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
     }
     assert.equal(stationKeys.size,0)
   }
-  assert.equal(total,32);assert.equal(rounds,6)
+  assert.equal(total,36);assert.equal(rounds,6)
 })
 
 test('players and NPCs share reservations, job poses and hospital rounds; cancellation and disconnect free them',()=>{

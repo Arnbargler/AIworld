@@ -28,10 +28,10 @@ const seatsOf=site=>siteInteractions(site).filter(o=>['diningBooth','diningChair
 test('four restaurants are genuine urban and rural lots, normal businesses, rendered assets and distinct addresses',()=>{
   for(const cities of [0,1]) {
     const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,cities,citySize:3,houses:20,population:30,...counts})
-    assert.deepEqual(jobCapacity(w.population.jobs),{jobs:14,students:0})
-    assert.deepEqual(requestedJobCapacity(w.config),{jobs:14,students:0})
+    assert.deepEqual(jobCapacity(w.population.jobs),{jobs:18,students:0})
+    assert.deepEqual(requestedJobCapacity(w.config),{jobs:18,students:0})
     const workers=w.population.npcs.filter(n=>n.job)
-    assert.equal(workers.length,14)
+    assert.equal(workers.length,18)
     const scene=buildingScene(w),ids=new Set()
     for(const type of restaurantTypes) {
       const [site]=w[type],spec=restaurantSpecs[type],d=lowRiseSites[type]

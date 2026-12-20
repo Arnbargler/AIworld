@@ -14,7 +14,7 @@ import { npcActions } from '../npc-actions.js'
 import { advanceNeeds } from '../npc-needs.js'
 import { tick } from '../client/movement.js'
 
-test('Pocket Parks generate urban and rural lots with real seats, level floors and no glazing or jobs',()=>{
+test('Pocket Parks generate urban and rural lots with real seats, level floors and no glazing and one janitor each',()=>{
   const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,pocketParks:1,
     pocketParksRural:1,bungalows:0,population:0})
   const scene=buildingScene(world)
@@ -25,7 +25,7 @@ test('Pocket Parks generate urban and rural lots with real seats, level floors a
     for(const site of world[key]) {
       assert.ok(site.address.includes('Pocket Park'))
       const {plan}=lowRiseDesigns[type],objects=siteInteractions(site)
-      assert.equal(objects.flatMap(o=>o.slots).length,n)
+      assert.equal(objects.flatMap(o=>o.slots.filter(s=>s.actions.includes('sit'))).length,n)
       for(const x of [-plan.width/2,plan.width/2]) for(const z of [-plan.depth/2,plan.depth/2]) {
         const p=worldPoint(site,x,0,z)
         assert.ok(Math.abs(ground(world.heights,p.x,p.z)-site.y)<.001)
@@ -46,7 +46,7 @@ test('Pocket Parks generate urban and rural lots with real seats, level floors a
     }
   }
   assert.ok(!scene.root.getObjectByName('windows'))
-  assert.equal(world.population.jobs.length,0)
+  assert.deepEqual(world.population.jobs.map(j=>[j.role,j.capacity]),[['Janitor',1],['Janitor',1]])
 })
 
 test('resident chooses a park in free time, walks there, sits, reduces comfort need and returns to assigned home',async t=>{

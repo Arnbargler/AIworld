@@ -87,7 +87,7 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point,workPose,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
   view.syncDoors(snapshot.openDoors)
@@ -110,7 +110,7 @@ function update(snapshot,id) {
   const changed = vehicleId!==p.vehicleId
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
   const workChanged=!!p.working!==!!work
-  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,working:work})
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work})
   if(work) {p.yaw=yaw;p.pitch=pitch}
   if(workChanged) {motion.reset(p);gait=locomotion()}
   if(seatChanged) {
@@ -247,6 +247,7 @@ function frame() {
   avatar.vehicleId = p.vehicleId
   avatar.seated = p.seated
   avatar.lying = p.lying
+  avatar.workPose = p.workPose
   avatar.point = p.point
   const prompt=$('#action-hint')
   let actionText=''

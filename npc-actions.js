@@ -18,11 +18,11 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 
 // Every walk, including seat detours, uses the same terrain, wall and vehicle
 // collision rules. No action is allowed to teleport a standing actor.
-function walkPoint(island,actor,target) {
+function walkPoint(island,actor,target,speedScale=1) {
   const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
-  const reached=navigationStep(island.world,p,target,walkingSpeedFor(actor)*tick,island.openDoors)
+  const reached=navigationStep(island.world,p,target,walkingSpeedFor(actor)*speedScale*tick,island.openDoors)
   if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
     Object.assign(p,old)
     return 'blocked'
@@ -79,7 +79,7 @@ export const npcActions = {
         if(!near||!island.setDoor(near,true)) {actor.state='Waiting for door';return 'running'}
         memory.opened=near
       }
-      const result=walkPoint(island,actor,target)
+      const result=walkPoint(island,actor,target,step.speedScale??1)
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=step.label??step.action
       if(result!=='reached') return 'running'
@@ -351,6 +351,7 @@ export const npcActions = {
         if(!island.reserveWork(actor,station)) return delay(actor,memory,'Waiting for work station')
       }
       if(memory.phase==='break') {
+        delete actor.p.workPose
         const result=runLunch(context,npcActions)
         if(result==='running') return result
         delete actor.work.away
@@ -380,18 +381,19 @@ export const npcActions = {
         memory.pause=secondsToTicks(5)
         memory.leg=0
       }
+      if(station.workPose) actor.p.workPose=station.workPose
       if(memory.phase==='base') {
-        status('At assigned workplace')
+        status(station.roundLabels?.base??'At assigned workplace')
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
-        if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) return 'running'
+        if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) {delete actor.p.workPose;return 'running'}
         if(!station.rounds?.length||--memory.pause>0) return 'running'
         memory.phase='round';memory.walk={}
       }
       if(memory.phase==='round'||memory.phase==='return') {
         const leg=station.rounds[memory.leg],returning=memory.phase==='return'
         status(station.roundLabels?.walk??'Making rounds')
-        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:1,label:station.roundLabels?.walk??'Making rounds'},
+        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:1,speedScale:station.roundSpeed??1,label:station.roundLabels?.walk??'Making rounds'},
           bindings:{round:returning?leg.back:leg.route},memory:memory.walk})
         if(result!=='done') return result
         face(returning?station.anchor:leg.anchor)

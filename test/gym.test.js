@@ -30,7 +30,8 @@ test('Recreation mixes the gym and pocket park in urban and rural lots; retired 
     assert.equal(list.filter(p=>p.village===undefined).length,2)
   }
   assert.ok(!Object.hasOwn(settings({mediumParks:20}),'mediumParks'))
-  assert.equal(world.population.jobs.length,0)
+  assert.equal(world.population.jobs.length,12)
+  assert.equal(world.population.jobs.reduce((n,j)=>n+j.capacity,0),20)
   const scene=buildingScene(world)
   assert.equal(scene.root.getObjectByName('gym').count,world.gyms.length)
   for(const site of world.gyms) {

@@ -32,7 +32,7 @@ export function placeInteractions(objects=[],{x=0,y=0,z=0,turn=0,yaw,prefix=''}=
     initialState:{...o.initialState},
     slots:o.slots.map(slot=>({...slot,actions:[...slot.actions],
       anchor:point(slot.anchor),facing:vector(slot.facing),
-      approaches:slot.approaches.map(point),...(slot.exit?{exit:point(slot.exit)}:{})}))}))
+      approaches:slot.approaches.map(point),...(slot.roundPoints?{roundPoints:slot.roundPoints.map(point)}:{}),...(slot.exit?{exit:point(slot.exit)}:{})}))}))
 }
 
 export function placementId(name,x,z,turn) {
