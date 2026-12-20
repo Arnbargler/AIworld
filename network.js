@@ -1,14 +1,16 @@
 import { WebSocketServer, WebSocket } from 'ws'
 import { npcInterest, npcSnapshotContext } from './npc-interest.js'
+import { npcDeltaEncoder, npcDeltaContext } from './npc-delta.js'
 import { tick } from './client/movement.js'
 
 export function connect(server,island) {
   const sockets = new WebSocketServer({server,path:'/play',maxPayload:2048,
     verifyClient:({origin,req})=>origin==='http://'+req.headers.host})
   const streams = new WeakMap()
-  const send = (socket,snapshot,context,id)=>{
+  const send = (socket,snapshot,context,fields,id)=>{
     if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
-      const data=streams.get(socket).snapshot(snapshot,context)
+      const {stream,delta}=streams.get(socket)
+      const data=delta.snapshot(stream.snapshot(snapshot,context),fields)
       socket.send(JSON.stringify(id===undefined?data:{id,...data}))
     }
   }
@@ -16,7 +18,8 @@ export function connect(server,island) {
     if (island.members.size>=8) return socket.close(1013,'Island full')
     const id = island.join()
     const stream = npcInterest(id)
-    streams.set(socket,stream)
+    const delta=npcDeltaEncoder()
+    streams.set(socket,{stream,delta})
     socket.alive = true
     socket.on('pong',()=>{socket.alive=true})
     socket.on('error',()=>socket.terminate())
@@ -26,6 +29,8 @@ export function connect(server,island) {
         const message=JSON.parse(data)
         if(message?.type==='npcStream') {
           stream.setEnabled(message.enabled)
+        } else if(message?.type==='npcDelta') {
+          delta.setEnabled(message.enabled)
         } else island.command(id,message)
       }
       catch (error) {
@@ -34,7 +39,7 @@ export function connect(server,island) {
       }
     })
     const snapshot=island.snapshot()
-    send(socket,snapshot,npcSnapshotContext(snapshot,island.world),id)
+    send(socket,snapshot,npcSnapshotContext(snapshot,island.world),npcDeltaContext(),id)
   })
 
   let last = performance.now(), lag = 0
@@ -53,7 +58,8 @@ export function connect(server,island) {
     if (steps) stepMs = .9*stepMs+.1*(performance.now()-now)/steps
     const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4))}
     const context = npcSnapshotContext(snapshot,island.world)
-    for (const socket of sockets.clients) if(streams.has(socket)) send(socket,snapshot,context)
+    const fields=npcDeltaContext()
+    for (const socket of sockets.clients) if(streams.has(socket)) send(socket,snapshot,context,fields)
   },1000/30)
   const heartbeat = setInterval(()=>{
     for (const socket of sockets.clients) {

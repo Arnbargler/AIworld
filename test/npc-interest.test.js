@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { WebSocket } from 'ws'
 import { npcInterest, npcSnapshotContext } from '../npc-interest.js'
 import { connect } from '../network.js'
+import { npcDeltaDecoder } from '../client/npc-delta.js'
 import { remotePlayers } from '../client/shared.js'
 import { streamedCharacters } from '../client/npcs.js'
 
@@ -141,4 +142,67 @@ test('real WebSocket clients receive distinct streams and toggle independently',
   assert.deepEqual(ids(JSON.parse(message)),['far'])
   a.send(JSON.stringify({type:'npcStream',enabled:true,revision:1}))
   assert.deepEqual(ids(await matching(a,s=>s.npcStream.enabled)),['near','edge'])
+})
+
+test('WebSocket delta opt-in, independent preferences, streaming changes and world replacement', {timeout:5000},async t=>{
+  const state=fixture(),members=new Map()
+  let next=1
+  const island={world,members,join(){const id=next++;members.set(id,true);return id},
+    leave(id){members.delete(id)},advance(){},snapshot(){return state},command(){}}
+  const http=createServer(),server=connect(http,island),clients=[]
+  t.after(async()=>{
+    for(const socket of clients) socket.terminate()
+    await new Promise(resolve=>server.close(resolve))
+    await new Promise(resolve=>http.close(resolve))
+  })
+  http.listen(0,'127.0.0.1')
+  await once(http,'listening')
+  const base='127.0.0.1:'+http.address().port
+  const join=async()=>{
+    const socket=new WebSocket('ws://'+base+'/play',{origin:'http://'+base})
+    clients.push(socket)
+    const decoder=npcDeltaDecoder(),packets=[]
+    socket.on('message',message=>{
+      const wire=JSON.parse(message)
+      packets.push({wire,decoded:decoder.decode(wire)})
+    })
+    await once(socket,'message')
+    return {socket,packets,send:(type,enabled)=>socket.send(JSON.stringify({type,enabled,revision:state.revision}))}
+  }
+  async function wait(client,predicate) {
+    for(let i=0;i<30;i++) {
+      const result=client.packets.find(predicate)
+      if(result) return result
+      await once(client.socket,'message')
+    }
+    assert.fail('packet not received')
+  }
+  const a=await join(),b=await join()
+  assert.deepEqual(ids(a.packets[0].decoded),['near','edge'])
+  a.send('npcDelta',true)
+  await wait(a,p=>p.wire.npcDeltaEnabled&&p.wire.npcs)
+  const idle=await wait(a,p=>p.wire.npcDelta)
+  assert.deepEqual(idle.wire.npcDelta,{})
+  assert.deepEqual(ids(idle.decoded),['near','edge'])
+  state.npcs[0].x=18
+  state.npcs[1].x=150
+  const moved=await wait(a,p=>p.wire.npcDelta?.remove?.includes('edge'))
+  assert.deepEqual(ids(moved.decoded),['near'])
+  assert.equal(moved.decoded.npcs[0].x,18)
+  assert.ok(b.packets.every(p=>p.wire.npcs&&!p.wire.npcDelta))
+  a.send('npcStream',false)
+  const all=await wait(a,p=>p.decoded.npcStream?.enabled===false)
+  assert.deepEqual(ids(all.decoded),ids(state))
+  assert.ok(!Object.hasOwn(all.decoded,'npcDebug'))
+  assert.deepEqual(all.decoded.npcReservedWork,[])
+  a.send('npcStream',true)
+  await wait(a,p=>p.wire.npcDelta?.remove?.includes('far'))
+  state.revision++
+  state.npcs=[npc('near',19)]
+  const fresh=await wait(a,p=>p.wire.revision===2)
+  assert.ok(fresh.wire.npcs)
+  assert.deepEqual(ids(fresh.decoded),['near'])
+  a.send('npcDelta',false)
+  await wait(a,p=>p.wire.revision===2&&!p.wire.npcDeltaEnabled&&p.wire.npcs)
+  assert.ok(b.packets.every(p=>!p.wire.npcDeltaEnabled))
 })

@@ -26,6 +26,40 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## NPC network delta updates (v64)
+
+The user measured 1,000 active residents on Thinker at up to 539 render
+FPS indoors, 164 outdoors at night, and a worst observed 87 in morning
+traffic. Outdoors the incoming WS rate was about 4,700 KiB/s (298
+streamed residents); up to 4,971 KiB/s with 392 streamed during daytime.
+These are user observations, not controlled benchmarks.
+
+Added per-connection field-level JSON deltas after interest management,
+with complete keyframes on initial opt-in, regeneration and re-enable,
+and explicit actor and optional-field removal. First contact remains
+compatible with older full-snapshot clients. No changes to the 1,000
+active cap, proximity radius, simulation or rendering. Global debug,
+staffing counts and remote work reservations are cached and transmitted
+when changed. The browser reconstructs complete immutable-by-convention
+records before the existing rendering/interaction pipeline, including
+while downloading the map. No position quantization or new dependency.
+See [Architecture](ARCHITECTURE.md#scripted-npc-simulation) for the
+packet layout. F3 → NPC network deltas (default on in the new browser)
+can be toggled without regeneration; NPC wire records and WS KiB/s show
+the immediate packet record count and payload rate.
+
+Synthetic test: 400 streamed residents, 160 moving at each of 30
+simulated snapshots, 3,470.6 → 325.9 KiB/s (90.6% reduction), excluding
+the initial keyframe. Exact reconstructed JSON equality. WebSocket
+integration exercises independent clients, toggles, re-entry and
+revision changes. Actual 1,000-actor fixture with proximity streaming disabled also compares
+complete decoded state against the full snapshot across 30 simulated
+dusk updates: 8,811.4 → 45.0 KiB/s (99.5% reduction), excluding the initial
+keyframe. Most actors are stationary at dusk; not a rush-hour benchmark.
+All 211 Node tests pass.
+Live LAN and browser FPS/traffic comparison remain outstanding. Z-fighting
+fix and animation/building optimizations are separate future tasks.
+
 ## Apartment inventory limit (v63)
 
 Small Apartments now accepts 0–50 in each Urban and Rural slider, including

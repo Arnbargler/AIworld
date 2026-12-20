@@ -108,8 +108,31 @@ remote job reservations remain available without distant body snapshots.
 The initial map/roster and all non-NPC live state remain shared. The client
 disposes departed rigs and builds them at the latest authoritative pose on
 re-entry. The full internal snapshot is still computed once per network tick;
-each socket serializes its own projection. No delta encoding, simulation LOD
-or binary protocol is introduced.
+each socket serializes its own projection.
+
+The next layer, [NPC deltas](../npc-delta.js), is independent of proximity
+streaming and operates after interest management. New browsers opt in via
+`{type:"npcDelta",enabled:true}`; legacy clients continue receiving full
+`npcs` arrays. Each socket holds a last-sent baseline keyed by NPC ID.
+The first enabled snapshot, new world revision, re-enable, or unexpected
+actor reorder sends a full list. Later packets replace that list with
+`npcDelta` containing optional `add: [[index, fullRecord]]`,
+`change: [[id, changedFields, optionalRemovedFieldNames]]`, and
+`remove: [id]` arrays. Unchanged fields and actors are omitted; explicit
+field removals distinguish a stopped interaction from a continuing one.
+Nested fields compare by serialized content, with per-tick signatures
+shared across recipients. NPC summary, remote debug record and remote
+work reservations are sent only on change (null clears missing metadata).
+Non-NPC fields remain complete snapshots. No coordinate quantization,
+simulation LOD, binary protocol or change to tick rates.
+
+On reliable ordered WebSockets the baseline advances only when a send
+passes the socket/backpressure check. New sockets negotiate from scratch.
+The [browser decoder](../client/npc-delta.js) applies every received packet,
+even while the world JSON is loading, and rebuilds the complete ordered
+list before updating poses, rigs, occupancy and debug. A missing matching
+baseline triggers reconnect. Perf independently toggles delta mode and
+reports the latest wire record count and received payload rate.
 
 ## AI inhabitants (later)
 

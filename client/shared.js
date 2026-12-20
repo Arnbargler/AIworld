@@ -1,7 +1,8 @@
 import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
+import { npcDeltaDecoder } from './npc-delta.js'
 
-export function session({enter,update,offline,traffic,npcStreaming=()=>true}) {
+export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true}) {
   let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
   async function load(version,connection) {
@@ -21,6 +22,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true}) {
   }
   function open() {
     const connection = new WebSocket('ws://'+location.host+'/play')
+    const decoder=npcDeltaDecoder()
     socket = connection
     connection.onmessage = event=>{
       // Snapshots contain ASCII numeric fields. Count WS payload, excluding framing.
@@ -33,11 +35,21 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true}) {
         down = up = 0
         last = now
       }
-      latest = JSON.parse(event.data)
+      try { latest = decoder.decode(JSON.parse(event.data)) }
+      catch(error) {
+        console.error(error)
+        connection.close()
+        return
+      }
       if (latest.id) {
         id = latest.id
         // Preferences are connection-local, not part of the generated world.
         // Restore an unchecked Perf setting on reconnect, even before loading.
+        if(npcDelta()) {
+          const data=JSON.stringify({type:'npcDelta',enabled:true,revision:latest.revision})
+          up+=data.length
+          connection.send(data)
+        }
         if(!npcStreaming()) {
           const data=JSON.stringify({type:'npcStream',enabled:false,revision:latest.revision})
           up+=data.length

@@ -312,10 +312,10 @@ function frame() {
 }
 try {
   renderer = createRenderer(canvas)
-  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}))
+  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}))
   window.onresize = resize
   window.onresize()
-  send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming})
+  send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming,npcDelta:()=>dev.options.npcDelta})
   setInterval(()=>{ if (document.pointerLockElement) transmit() },1000/30)
   requestAnimationFrame(frame)
 } catch (error) {

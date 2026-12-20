@@ -7,6 +7,8 @@ import { aimedInteraction } from '../client/assets/buildings/interaction-runtime
 import { npcActions,npcSpeed } from '../npc-actions.js'
 import { createNpcActor } from '../npc-controller.js'
 import { tick } from '../client/movement.js'
+import { npcDeltaEncoder } from '../npc-delta.js'
+import { npcDeltaDecoder } from '../client/npc-delta.js'
 import { npcInterest,npcSnapshotContext } from '../npc-interest.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 
@@ -232,5 +234,23 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.equal(near.npcs.length,snapshot.npcs.filter(n=>Math.hypot(n.x-snapshot.players[0].x,n.z-snapshot.players[0].z)<=near.npcStream.radius).length)
   interest.setEnabled(false)
   assert.equal(interest.snapshot(snapshot,context).npcs.length,1000)
+  // Actual actor records, all streamed: compare a second of real simulation
+  // snapshots, including full player/vehicle/door state and work reservations.
+  const encoder=npcDeltaEncoder(),decoder=npcDeltaDecoder()
+  encoder.setEnabled(true)
+  const baseline=encoder.snapshot(interest.snapshot(snapshot,context))
+  decoder.decode(JSON.parse(JSON.stringify(baseline)))
+  let fullBytes=0,deltaBytes=0
+  for(let frame=0;frame<30;frame++) {
+    for(let step=0;step<4;step++) island.advance()
+    const state=island.snapshot(),projected=interest.snapshot(state,npcSnapshotContext(state,island.world))
+    const full=JSON.stringify(projected),delta=JSON.stringify(encoder.snapshot(projected))
+    const {npcWire,...decoded}=decoder.decode(JSON.parse(delta))
+    assert.deepEqual(decoded,JSON.parse(full))
+    fullBytes+=Buffer.byteLength(full)
+    deltaBytes+=Buffer.byteLength(delta)
+  }
+  assert.ok(deltaBytes<fullBytes*.6,'delta mode substantially reduces actual snapshot payload')
+  console.log(`1000 active and streamed, dusk: ${(fullBytes/1024).toFixed(1)} → ${(deltaBytes/1024).toFixed(1)} KiB/s (${(100*(1-deltaBytes/fullBytes)).toFixed(1)}% reduction)`)
   assert.ok(actors.every(a=>[a.p.x,a.p.y,a.p.z].every(Number.isFinite)))
 })
