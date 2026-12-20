@@ -10,7 +10,7 @@ import { residentHomes } from '../resident-homes.js'
 import { npcInterest,npcSnapshotContext } from '../npc-interest.js'
 import { npcDeltaEncoder } from '../npc-delta.js'
 import { npcDeltaDecoder } from '../client/npc-delta.js'
-import { npcSpeed } from '../npc-actions.js'
+import { walkingSpeedFor } from '../npc-mobility.js'
 import { tick } from '../client/movement.js'
 
 const cfg={spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,schools:1,population:24,bungalows:0}
@@ -57,7 +57,7 @@ test('admission reserves a real ward bed, walks both ways, feeds hunger, release
       const previous={...actor.p}
       advanceNpc(island,actor)
       if(condition()) return
-      if(!actor.p.lying&&!previous.lying) assert.ok(Math.hypot(actor.p.x-previous.x,actor.p.z-previous.z)<=npcSpeed*tick+.0001)
+      if(!actor.p.lying&&!previous.lying) assert.ok(Math.hypot(actor.p.x-previous.x,actor.p.z-previous.z)<=walkingSpeedFor(actor)*tick+.0001)
     }
     assert.fail('Routine stuck: '+actor.state+' at waypoint '+actor.index)
   }

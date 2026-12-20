@@ -1,4 +1,5 @@
 import { npcPreferences } from './npc-personality.js'
+import { residentWalkingSpeedPercent } from './npc-mobility.js'
 import { residentSchedule } from './npc-schedule.js'
 import { residentRoster } from './npc-roster.js'
 import { apartmentUnitsFor } from './client/assets/buildings/apartments.js'
@@ -39,7 +40,8 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
 
   const npcs = roster.map(({id,name,firstName,lastName,model,species='human',gender,appearance})=>
     ({id,name,model,species,gender,home:null,job:null,
-      ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance}}:{}),
+      ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance},
+        walkingSpeedPercent:residentWalkingSpeedPercent(world.seed,id)}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
   // Allocate actual bed slots, one vacancy in each district per pass.

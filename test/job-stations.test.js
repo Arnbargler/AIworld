@@ -4,7 +4,8 @@ import { Island } from '../session.js'
 import { activeResidentLimit,workplaceStation } from '../navigation.js'
 import { siteInteractions } from '../client/buildings.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
-import { npcActions,npcSpeed } from '../npc-actions.js'
+import { npcActions } from '../npc-actions.js'
+import { walkingSpeedFor } from '../npc-mobility.js'
 import { createNpcActor } from '../npc-controller.js'
 import { tick } from '../client/movement.js'
 import { npcDeltaEncoder } from '../npc-delta.js'
@@ -25,7 +26,7 @@ function walk(island,actor,route,direction) {
   for(let n=0;n<120*200;n++) {
     const old={...actor.p}
     const result=npcActions.walkRoute.run({island,actor,step:{route:'trip',direction,label:'Walking'},bindings:{trip:route},memory})
-    assert.ok(Math.hypot(actor.p.x-old.x,actor.p.z-old.z)<=npcSpeed*tick+.0001,'no teleport')
+    assert.ok(Math.hypot(actor.p.x-old.x,actor.p.z-old.z)<=walkingSpeedFor(actor)*tick+.0001,'no teleport')
     if(result==='done') return
     assert.notEqual(result,'failed')
   }

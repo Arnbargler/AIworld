@@ -278,7 +278,8 @@ function frame() {
       ' · discharge Day '+(Math.floor((n.override.untilMinute-360)/1440)+1)+' '+time(n.override.untilMinute):
       n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
       n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
-    const timetable=currentWorld.population?.npcs.find(r=>r.id===demo?.id)?.schedule
+    const resident=currentWorld.population?.npcs.find(r=>r.id===demo?.id)
+    const timetable=resident?.schedule
     const outing=timetable&&(demo.activity==='visitPub'?timetable.pub:demo.activity==='workShift'?timetable.work:timetable.walk)
     const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.shift).map(n=>n.id))
     const staff=activeNpcStates.filter(n=>staffIds.has(n.id))
@@ -293,6 +294,7 @@ function frame() {
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
       npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
       timetable?'Wake '+time(timetable.wake)+' · '+(outing?(demo.activity==='visitPub'?'Pub ':demo.activity==='workShift'?'Work ':'Walk ')+time(outing.depart)+'–'+time(outing.end)+' · ':'')+'Bed '+time(timetable.bed):'',
+      Number.isFinite(resident?.walkingSpeedPercent)?'Walking speed: '+resident.walkingSpeedPercent.toFixed(1)+'%':'',
       npcState?.needs?'Hunger '+npcState.needs.hunger+'/100 · Comfort need '+(npcState.needs.comfort??'—')+'/100'+(timetable?.lunch?' · Lunch '+time(timetable.lunch.depart):''):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
       npcState?.override?'Temporary destination: '+npcState.override.destination:npcState?.parkAddress?'Park destination: '+npcState.parkAddress:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),

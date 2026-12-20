@@ -5,7 +5,8 @@ import { scheduleClock } from './npc-schedule.js'
 import { nearbyDoor } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
-export const npcSpeed=1.8
+import { walkingSpeedFor } from './npc-mobility.js'
+export { npcSpeed } from './npc-mobility.js'
 export const retryTicks=Math.ceil(1/tick)
 const secondsToTicks=seconds=>Math.ceil(seconds/tick)
 const point=value=>value&&['x','y','z'].every(key=>Number.isFinite(value[key]))
@@ -15,10 +16,11 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 
 // Every walk, including seat detours, uses the same terrain, wall and vehicle
 // collision rules. No action is allowed to teleport a standing actor.
-function walkPoint(island,p,target) {
+function walkPoint(island,actor,target) {
+  const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
-  const reached=navigationStep(island.world,p,target,npcSpeed*tick,island.openDoors)
+  const reached=navigationStep(island.world,p,target,walkingSpeedFor(actor)*tick,island.openDoors)
   if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
     Object.assign(p,old)
     return 'blocked'
@@ -68,7 +70,7 @@ export const npcActions = {
         if(!near||!island.setDoor(near,true)) {actor.state='Waiting for door';return 'running'}
         memory.opened=near
       }
-      const result=walkPoint(island,p,target)
+      const result=walkPoint(island,actor,target)
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=step.label??step.action
       if(result!=='reached') return 'running'
@@ -104,7 +106,7 @@ export const npcActions = {
       actor.state='Walking to another seat'
       const route=memory.detour
       actor.next=route.route[route.index]
-      const result=walkPoint(island,actor.p,actor.next)
+      const result=walkPoint(island,actor,actor.next)
       if(result==='blocked') return delay(actor,memory,'Waiting for seat')
       if(result!=='reached'||++route.index<route.route.length) return 'running'
       return sit(route.seat)?'done':delay(actor,memory,'Waiting for seat')
@@ -242,7 +244,7 @@ export const npcActions = {
       actor.state=step.label??step.action
       const route=memory.detour
       actor.next=route.route[route.index]
-      const result=walkPoint(island,p,actor.next)
+      const result=walkPoint(island,actor,actor.next)
       if(result==='blocked') return delay(actor,memory,'Waiting for route')
       return result==='reached'&&++route.index===route.route.length?'done':'running'
     }

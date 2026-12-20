@@ -4,6 +4,7 @@ import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
+import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
@@ -11,6 +12,7 @@ import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './
 export function createNpcActor(record,pose,opportunities,seed) {
   const {x,y,z,yaw=0}=pose
   return {id:record.id,record,seed,opportunities,
+    walkingSpeed:npcSpeed*(record.walkingSpeedPercent??100)/100,
     ...(record.species==='human'?{needs:initialNeeds(seed,record.id)}:{}),
     p:{x,y,z,yaw,pitch:0,grounded:true,vy:0,supportY:y},keys:new Set(),jump:false,
     activity:null,stepIndex:0,actionState:{},state:'Idle',cycles:0,index:0,direction:1,
@@ -58,7 +60,7 @@ function choosePark(actor,seconds,deadline,catalogue,actions) {
   actor.parkNextCheck=absolute+(trip===undefined?1:30)
   actor.parkPlanning=trip===undefined
   if(!trip) return null
-  const walk=trip.length/1.8+15
+  const walk=trip.length/walkingSpeedFor(actor)+15
   const dwell=45+Math.floor(npcRandom(actor.seed,actor.id,'park-duration:'+day)*31)
   if(seconds+2*walk+dwell+15>secondsAtMinute(deadline)) return null
   const untilMinute=scheduleClock(seconds+walk+dwell).absolute
@@ -79,7 +81,7 @@ function chooseHomeRest(actor,seconds,deadline,catalogue,actions) {
   const seats=option?.bindings.homeSeats,weight=actor.record.preferences?.stayHome??0
   if(!seats?.length||weight<=0) return null
   const now=scheduleClock(seconds).absolute
-  const travel=Math.max(...seats.map(s=>s.length))/1.8+3
+  const travel=Math.max(...seats.map(s=>s.length))/walkingSpeedFor(actor)+3
   // Leave time to walk back to the home-route origin before the next event.
   const untilMinute=Math.min(now+30+Math.floor(weight*.6),
     scheduleClock(Math.max(seconds,secondsAtMinute(deadline)-travel)).absolute)

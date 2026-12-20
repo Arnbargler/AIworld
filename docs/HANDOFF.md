@@ -26,6 +26,15 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Individual resident walking speeds (v76)
+
+Give each human a stable seeded walking-speed percentage, 85.0–105.0% of
+the existing 1.8 m/s base, in 0.1 percentage-point steps. Store it in the
+resident record and derive the actor's movement speed once when created.
+All shared walking actions and optional outing/meal timing use the same
+speed. Manual player work retains the base speed. This reduces synchronized
+walking stacks but is not crowd collision or passing logic.
+
 ## Apartments 2 stair lighting and residential seating (v75)
 
 Mount the open stairwell fixtures on the rear wall instead of unsupported

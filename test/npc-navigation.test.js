@@ -4,7 +4,7 @@ import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { buildingSites } from '../addresses.js'
 import { gridRoute,planNearbySeat } from '../navigation.js'
-import { npcSpeed } from '../npc-actions.js'
+import { walkingSpeedFor } from '../npc-mobility.js'
 import { tick } from '../client/movement.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
@@ -69,7 +69,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
     minY=Math.min(minY,p.y)
     if(p.seated) {seatedTicks++;everSeated=true}
     if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
-      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick+1e-7)
       assert.ok(Math.abs(p.y-previous.y)<=.45+1e-7)
       if(i%17===0) {
         const site=siteAt(island.world,p.x,p.z)
@@ -172,7 +172,7 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
     const actor=demoActor(island),p=actor.p,previous={...p}
     island.advance()
     if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
-      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=npcSpeed*tick+1e-7)
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick+1e-7)
       if(i%7===0) {
         const site=siteAt(island.world,p.x,p.z)
         if(site) {

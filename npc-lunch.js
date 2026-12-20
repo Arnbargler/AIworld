@@ -4,6 +4,7 @@
 import { lunchWindow,secondsAtMinute } from './npc-schedule.js'
 import { satisfyNeed } from './npc-needs.js'
 import { npcRandom } from './npc-personality.js'
+import { walkingSpeedFor } from './npc-mobility.js'
 
 export function lunchDue(actor,memory,until,minute) {
   if(memory.lunchDone) return false
@@ -34,7 +35,7 @@ export function beginLunch(context,until,minute) {
   // employee arrived late or coverage is unavailable, eat at the station.
   const remaining=secondsAtMinute(until)-now
   if(remaining<20) {memory.lunchDone=true;return false}
-  const walkSeconds=o=>o.length/1.8+12
+  const walkSeconds=o=>o.length/walkingSpeedFor(actor)+12
   const viable=(bindings.meals??[]).filter(o=>remaining>=2*walkSeconds(o)+window.seconds+15)
   const choice=minute<=window.end?chooseMeal(actor,viable,(target,slot)=>island.seatOccupied(target,slot),until):null
   let destination=choice

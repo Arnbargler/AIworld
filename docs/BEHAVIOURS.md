@@ -35,6 +35,20 @@ separate nightly obligation: follow the switch
 route if available, turn off lights, sleep in the assigned bed until wake-up,
 get up at the foot and turn lights back on.
 
+## Individual walking speeds
+
+Each human record stores `walkingSpeedPercent`, a stable seeded draw from
+85.0% to 105.0% inclusive in 0.1 percentage-point increments. The shared
+base speed is 1.8 m/s (range 1.53–1.89 m/s). The actor computes its speed
+once at creation; it stays the same for commutes, stairs, work rounds,
+seat detours, hospital stays, home relaxation and every other shared walk
+action. Park, lunch and home-rest round-trip time budgets use that same
+actor speed. Player-assisted jobs retain the previous base pace.
+The navigation panel displays the selected resident's percentage from
+their static record; no extra movement snapshot fields are needed.
+This is speed variation, not collision avoidance: residents can still pass
+through each other or briefly overlap, and random draws can repeat.
+
 ## Daily timetables
 
 `npc-schedule.js` supplies every human record with `schedule`:
