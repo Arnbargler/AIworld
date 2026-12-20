@@ -30,6 +30,14 @@ function outside(polygon,cut) {
   return pieces
 }
 
+// Reject nonintersecting road bounds before polygon clipping. A segmented
+// curve adds local cuts, not work against every other street in the city.
+function bounds(points) {
+  return [Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),
+    Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]
+}
+const overlap=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1]
+
 // Bake pavement, sidewalks and paint into one indexed mesh.
 export function villageRoads(villages) {
   const positions = [], colors = [], indices = []
@@ -39,6 +47,8 @@ export function villageRoads(villages) {
     const heading = r=>r.angle??(r.vertical ? Math.PI/2 : 0)
     const axes = roads.map(r=>({...r,angle:heading(r)}))
     const pavement = axes.map(road=>roadStrip(road,roadWidth))
+    const boxes=pavement.map(bounds)
+    const streetDistance=new Map()
     function add(polygon,color,lift=0) {
       const first = positions.length/3
       for (const [x,z] of polygon) {
@@ -53,7 +63,8 @@ export function villageRoads(villages) {
     axes.forEach((road,i)=>{
       add(pavement[i],asphalt)
       const half = road.length/2
-      const crossings = pavement.filter((_,j)=>i!==j)
+      const outer=bounds(roadStrip(road,roadWidth+2*sidewalkWidth))
+      const crossings = pavement.filter((_,j)=>i!==j&&overlap(outer,boxes[j]))
       function strip(width,color,offset=0,lift=0,start=-half,end=half) {
         const shape = roadStrip(road,width,offset,start,end)
         const pieces = crossings.reduce((parts,crossing)=>parts.flatMap(p=>outside(p,crossing)),[shape])
@@ -63,7 +74,18 @@ export function villageRoads(villages) {
         strip(sidewalkWidth,concrete,side*(roadWidth/2+sidewalkWidth/2))
         strip(.1,edge,side*(roadWidth/2-.18),.014)
       }
-      for (let start=-half+1;start+2<half;start+=5) strip(.13,paint,0,.018,start,start+2)
+      if(road.street===undefined) {
+        for (let start=-half+1;start+2<half;start+=5) strip(.13,paint,0,.018,start,start+2)
+      } else {
+        // Carry the 5 m dash phase across joined pieces, splitting a dash
+        // at the miter rather than restarting it at every curve chord.
+        const from=streetDistance.get(road.street)??0,to=from+road.length
+        for(let n=Math.max(0,Math.floor((from-3)/5)+1);1+5*n<to;n++) {
+          const a=1+5*n,b=a+2
+          strip(.13,paint,0,.018,a<=from?-half:a-from-half,b>=to?half:b-from-half)
+        }
+        streetDistance.set(road.street,to)
+      }
     })
   }
   const geometry = new T.BufferGeometry()

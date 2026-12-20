@@ -166,7 +166,7 @@ function lotCorners(lot,front=designs[lot.name].front) {
 // A city is a connected grid rather than a fixed number of angled village
 // streets. Derive the number of blocks from the requested lot inventory.
 // Each block frontage is populated on both sides of its street.
-function cityLayout(names,config,random,rowCount,columnCount) {
+function cityLayout(names,config,random,rowCount,columnCount,phase) {
   const {variation,setback,spacing,lotGap}=frontageSpacing(config)
   const rows=Array.from({length:rowCount},()=>({
     cells:Array.from({length:columnCount},()=>({lots:[],ends:[0,0]})),
@@ -208,10 +208,11 @@ function cityLayout(names,config,random,rowCount,columnCount) {
       cell.lots.push({name,x,z:side*distance,setback:distance,side,angle:0})
     }
   }
-  return {rows,columnCount}
+  return {rows,columnCount,shape:config.cityShape/100,phase}
 }
 
-function materializeCity({rows,columnCount},extra) {
+function materializeCity({rows,columnCount,shape,phase},extra) {
+  if(shape) return materializeWonkyCity(rows,columnCount,extra,shape,phase)
   // Measure the actual mixed-width lots rather than allocating a fixed-size
   // plot to every house. Shared cross streets start at each column boundary.
   const margin=curb+1.2
@@ -238,6 +239,107 @@ function materializeCity({rows,columnCount},extra) {
   const near=roadStrip(roads[0],2*curb),far=roadStrip(roads.at(-1),2*curb)
   return {roads:[...roads,...vertical],lots,outline:[near[0],far[1],far[2],near[3]],
     junctions:[90],streetCount:roads.length+vertical.length}
+}
+
+// Keep the frontages straight and their buildings rigid. Cross streets
+// follow a seeded, bounded lateral drift, with two independent outward
+// perimeter profiles and short, mitred curve chords between junctions.
+function materializeWonkyCity(rows,columnCount,extra,shape,phase) {
+  let z=0,previousBack=0
+  const fronts=rows.map((row,i)=>{
+    const extent=side=>Math.max(curb,...row.cells.flatMap(cell=>cell.lots)
+      .filter(lot=>lot.side===side).map(lot=>lot.setback+designs[lot.name].back))
+    if(i) z+=previousBack+extent(-1)+row.spacing
+    previousBack=extent(1)
+    return {row,z}
+  })
+  const height=z
+  for(const front of fronts) {
+    const t=front.z/height
+    // Drift, taper and curve derivatives together stay below 1, so
+    // every real intersection remains at least 45 degrees.
+    front.shift=shape*(.1*(front.z-height/2)*Math.cos(phase)+
+      Math.min(48,.09*height)*Math.sin(1.5*Math.PI*t+phase))
+    front.left=shape*Math.min(24,.045*height)*(1+Math.sin(Math.PI*t+phase))
+    front.right=shape*Math.min(24,.045*height)*(1+Math.cos(1.5*Math.PI*t+phase))
+  }
+  // Reserve the full swept connector clearance for each lane. Lots on
+  // opposite sides of a frontage can have different horizontal margins.
+  // This keeps building rectangles and access paths out of angled roads.
+  const margin=curb+1.2+shape*1.6
+  const lanes=fronts.map((front,i)=>front.row.cells.map(cell=>[-1,1].map(side=>{
+    const lots=cell.lots.filter(lot=>lot.side===side)
+    const adjacent=fronts[i+side]
+    const slope=adjacent?(adjacent.shift-front.shift)/(adjacent.z-front.z):0
+    const depth=Math.max(0,...lots.map(lot=>lot.setback+designs[lot.name].back))
+    const drift=slope*side*depth
+    const left=margin+Math.max(0,drift),right=margin+Math.max(0,-drift)
+    const length=Math.max(0,...lots.map(lot=>lot.x+designs[lot.name].halfWidth))
+    return {lots,left,width:left+length+right}
+  })))
+  const widths=Array.from({length:columnCount},(_,col)=>Math.max(2*margin+1,
+    ...lanes.flatMap(row=>row[col].map(lane=>lane.width)))+extra/(rows.length*columnCount))
+  const columns=[0]
+  for(const width of widths) columns.push(columns.at(-1)+width)
+  const width=columns.at(-1),lots=[],roads=[],polygons=[]
+  for(const [i,front] of fronts.entries()) {
+    const left=front.shift-front.left,right=front.shift+width+front.right
+    roads.push({x:(left+right)/2,z:front.z,length:right-left,angle:0})
+    lanes[i].forEach((cell,col)=>cell.forEach(lane=>lane.lots.forEach(lot=>
+      lots.push({...lot,x:lot.x+columns[col]+lane.left+front.shift,z:lot.z+front.z}))))
+  }
+  // Both perimeter chains share sample heights, so each strip of the
+  // irregular interior is a convex quadrilateral for terrain grading.
+  // Interior streets use the direct chord between successive junctions;
+  // selected perimeter spans use a small outward quadratic arc.
+  const samples=[]
+  for(let i=0;i<fronts.length-1;i++) {
+    const a=fronts[i],b=fronts[i+1],gap=b.z-a.z
+    const curved=shape>=.25&&gap>=24
+    const steps=curved?Math.min(5,Math.max(3,Math.ceil(gap/12))):1
+    const bulge=curved?shape*Math.min(5,gap*.04):0
+    const leftCurve=(i+Math.floor(phase*2))%2===0
+    for(let j=0;j<=steps;j++) {
+      if(i&&j===0) continue
+      const t=j/steps,s=a.shift+(b.shift-a.shift)*t
+      const bow=4*t*(1-t)*bulge
+      samples.push({z:a.z+gap*t,
+        left:s-(a.left+(b.left-a.left)*t)-(leftCurve?bow:bow*.35),
+        right:s+width+a.right+(b.right-a.right)*t+(leftCurve?bow*.35:bow),
+        junction:j===0||j===steps})
+    }
+  }
+  for(let i=1;i<samples.length;i++) {
+    const a=samples[i-1],b=samples[i]
+    polygons.push([[a.left,a.z],[b.left,b.z],[b.right,b.z],[a.right,a.z]])
+  }
+  const junctions=new Set()
+  for(const [col,x] of columns.entries()) {
+    const outer=col===0||col===columnCount
+    const points=outer?samples.map(p=>[col===0?p.left:p.right,p.z]):
+      fronts.map(p=>[x+p.shift,p.z])
+    const chain=[]
+    for(let i=1;i<points.length;i++) {
+      const [ax,az]=points[i-1],[bx,bz]=points[i]
+      const angle=Math.atan2(bz-az,bx-ax)
+      const road={x:(ax+bx)/2,z:(az+bz)/2,length:Math.hypot(bx-ax,bz-az),angle,street:'cross:'+col}
+      if(chain.length) joinCorner(chain.at(-1),'end',road,'start')
+      chain.push(road)
+      if(!outer||samples[i-1].junction||samples[i].junction)
+        junctions.add(Math.round(Math.acos(Math.min(1,Math.abs(Math.cos(angle))))*360/Math.PI)/2)
+    }
+    if(outer) {
+      const end=col===0?'start':'end'
+      joinCorner(roads[0],end,chain[0],'start')
+      joinCorner(roads[fronts.length-1],end,chain.at(-1),'end')
+    }
+    roads.push(...chain)
+  }
+  // The interior strips reach road centrelines; grade the actual sidewalk
+  // edges and mitred corners as well, including exterior curve verges.
+  polygons.push(...roads.map(road=>roadStrip(road,2*curb)))
+  return {roads,lots,polygons,junctions:[...junctions].sort((a,b)=>a-b),
+    streetCount:rows.length+columns.length}
 }
 
 // Several aspect ratios let the same number of blocks follow available
@@ -330,7 +432,16 @@ function findPad(heights,levels,result,plan,random) {
 export function roadLights(roads,paths,trees,buildings,budget) {
   const lamps=[]
   if(!budget||!roads.length) return lamps
-  const axes=roads.map(road=>({...road,c:Math.cos(road.angle),s:Math.sin(road.angle),count:0}))
+  const axes=roads.map((road,index)=>({...road,c:Math.cos(road.angle),s:Math.sin(road.angle),index}))
+  const groups=new Map()
+  for(const axis of axes) {
+    const key=axis.street??axis.index
+    if(!groups.has(key)) groups.set(key,{length:0,count:0,parts:[]})
+    const street=groups.get(key)
+    street.parts.push(axis)
+    street.length+=axis.length
+  }
+  const streets=[...groups.values()]
   const bounds=(site,width,length)=>({
     ...site,c:Math.cos(site.angle),s:Math.sin(site.angle),halfWidth:width/2,halfLength:length/2})
   const obstacles=[...paths.map(p=>bounds(p,p.width??1.55,p.length)),
@@ -343,10 +454,10 @@ export function roadLights(roads,paths,trees,buildings,budget) {
   const crossings=axes.map(r=>({...r,halfWidth:curb,halfLength:r.length/2}))
   // Cover distinct streets first where the budget permits, then assign
   // extra lamps to the longest remaining distance per lamp.
-  const longest=[...axes].sort((a,b)=>b.length-a.length)
+  const longest=[...streets].sort((a,b)=>b.length-a.length)
   for(const road of longest.slice(0,budget)) road.count++
-  for(let i=Math.min(budget,axes.length);i<budget;i++) {
-    const road=axes.reduce((best,r)=>r.length/r.count>best.length/best.count?r:best)
+  for(let i=Math.min(budget,streets.length);i<budget;i++) {
+    const road=streets.reduce((best,r)=>r.length/r.count>best.length/best.count?r:best)
     road.count++
   }
   function candidate(road,index,t,side) {
@@ -361,20 +472,26 @@ export function roadLights(roads,paths,trees,buildings,budget) {
   }
   // Give each lamp a uniformly sized road segment. Search outwards from
   // its midpoint, trying the opposite verge before moving along the road.
-  function station(road,index,t,limit,side) {
+  function station(street,t,limit,side) {
     for(let d=0;d<=limit;d+=.5) {
       for(const shift of d?[d,-d]:[0]) {
-        const along=t+shift
-        if(Math.abs(along)>road.length/2-1) continue
-        const lamp=candidate(road,index,along,side)??candidate(road,index,along,-side)
-        if(lamp) return lamp
+        let distance=t+shift
+        if(distance<0||distance>street.length) continue
+        for(const road of street.parts) {
+          if(distance>road.length) {distance-=road.length;continue}
+          const along=distance-road.length/2
+          if(Math.abs(along)>road.length/2-1) break
+          const lamp=candidate(road,road.index,along,side)??candidate(road,road.index,along,-side)
+          if(lamp) return lamp
+          break
+        }
       }
     }
   }
-  axes.forEach((road,index)=>{
+  streets.forEach((road,index)=>{
     const step=road.length/road.count
     for(let i=0;i<road.count;i++) {
-      const lamp=station(road,index,-road.length/2+step*(i+.5),step/2,(i+index)%2?1:-1)
+      const lamp=station(road,step*(i+.5),step/2,(i+index)%2?1:-1)
       if(lamp) lamps.push(lamp)
     }
   })
@@ -490,7 +607,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         const reservedCount=Math.min(reservedModels.length,n)
         const selected=[...reservedModels.slice(0,reservedCount),...models.slice(models.length-(n-reservedCount))]
         for(const [rows,columns] of cityDimensions(n)) {
-          const base=cityLayout(selected,config,random,rows,columns)
+          const base=cityLayout(selected,config,random,rows,columns,angle)
           for(const fraction of [1,.75,.5,.25,0]) {
             roadRatio=100+fraction*(config.roadRatio-100)
             plan=expandRoads(base,roadRatio,materializeCity)
@@ -539,7 +656,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     }
     const roads = plan.roads.map(r=>({...r,...point(r.x,r.z),angle:r.angle+orientation.angle}))
     // Keep each occupied frontage level all the way to its sidewalk.
-    const polygons = [plan.outline.map(([u,v])=>point(u,v)),
+    const polygons = [...(plan.polygons??[plan.outline]).map(polygon=>polygon.map(([u,v])=>point(u,v))),
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
     pads.push({x,y,z,hx,hz,apron:villageApron,polygons})
     const paths = [], trees = [], buildings = [], id = result.villages.length

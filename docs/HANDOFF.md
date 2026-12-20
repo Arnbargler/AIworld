@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their seventeen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected demand-sized block grids with a Rectangular ↔ Wonky perimeter/road-shape control, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their seventeen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,33 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Angular and curved city streets (v80)
+
+Generate → Settlements includes **Rectangular ↔ Wonky** (0–100%). The
+UI preset defaults to 65%; old API presets and explicitly rectangular
+cities retain the original grid at 0. Villages are unaffected. Straight
+building frontages shift laterally and the two perimeter edges taper
+independently. Cross streets connect successive frontages; selected outer
+spans gain 3–5 short chords of a gentle outward curve from 25% upward.
+The seeded drift, taper and bow slopes are bounded below 1:1, so actual
+road-to-frontage junctions remain at least 45°. A bend within a single
+street is not an intersection.
+
+Road pieces share mitered pavement and sidewalk edges, using the existing
+road mesh. Logical cross-street IDs keep lamp allocation and paint dash
+spacing continuous across their pieces. The renderer filters disjoint
+pavement cuts before clipping. Navigation indexes the same mitered
+surfaces. Lot widths reserve the swept road clearance for both sides of
+each frontage; convex interior strips plus road footprints keep grading
+flat at bends without passing a concave polygon to the terrain grader.
+
+On the Meadow UI preset (2 m grid), 0, 65 and 100 all placed 302 urban
+buildings, 1,000 housed residents and 122 road lights in two cities.
+At 100 the smallest measured junction was 65.5°. Terrain fit can still
+reduce the number of buildings for other seeds or settings. Regenerate
+to apply the new shape. Live browser and target-machine checks remain
+outstanding.
 
 ## Road-network streetlights and live resident activity tags (v79)
 

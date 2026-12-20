@@ -266,9 +266,9 @@ function outdoorQueries(world) {
     return getProps(x,z).every(p=>Math.hypot(x-Math.max(p.x-(p.halfLength??0),Math.min(p.x+(p.halfLength??0),x)),z-p.z)>=p.radius+radius+margin)
   }
   const strips=[]
-  function strip({x,z,length,angle=0},width,weight,offset=0) {
+  function strip({x,z,length,angle=0,startMiter=0,endMiter=0},width,weight,offset=0) {
     const c=Math.cos(angle),s=Math.sin(angle)
-    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,weight})
+    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,weight,offset,startMiter,endMiter})
   }
   for(const v of world.villages) {
     for(const r of v.roads) {
@@ -282,7 +282,8 @@ function outdoorQueries(world) {
     strip({x:(x+u)/2,z:(z+v)/2,length:distance([x,z],[u,v]),angle:Math.atan2(v-z,u-x)},dirtPathWidth,.65)
   }
   const getStrips=spatialIndex(strips,r=>{
-    const x=Math.abs(r.c)*r.half+Math.abs(r.s)*r.width+1,z=Math.abs(r.s)*r.half+Math.abs(r.c)*r.width+1
+    const half=r.half+Math.max(Math.abs(r.startMiter),Math.abs(r.endMiter))*(Math.abs(r.offset)+r.width)
+    const x=Math.abs(r.c)*half+Math.abs(r.s)*r.width+1,z=Math.abs(r.s)*half+Math.abs(r.c)*r.width+1
     return [r.x-x,r.z-z,r.x+x,r.z+z]
   })
   function check([x,z]) {
@@ -303,8 +304,9 @@ function outdoorQueries(world) {
     let min=3.5
     for(const r of getStrips(x,z)) {
       const dx=x-r.x,dz=z-r.z
-      if(Math.abs(dx*r.c+dz*r.s)<=r.half+lengthPad&&Math.abs(-dx*r.s+dz*r.c)<=r.width+widthPad)
-        min=Math.min(min,r.weight)
+      const along=dx*r.c+dz*r.s,across=-dx*r.s+dz*r.c,side=across+r.offset
+      if(along>=-r.half+side*r.startMiter-lengthPad&&along<=r.half+side*r.endMiter+lengthPad&&
+        Math.abs(across)<=r.width+widthPad) min=Math.min(min,r.weight)
     }
     return min
   }

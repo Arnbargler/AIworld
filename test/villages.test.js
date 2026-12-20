@@ -13,6 +13,7 @@ import { buildingLots } from '../lots.js'
 import { villageApron, roadLights } from '../villages.js'
 import { buildingSites } from '../addresses.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
+import { outdoorRoute } from '../navigation.js'
 
 const config = {mediumVillages:5,houses:60,bungalows:15,apartments1:5,cars:36,island:435,coast:0,lakes:0}
 const frontOf = b=>b.type==='apartments1' ? 11.8 : b.type==='house' ? 4 : 8.4
@@ -546,9 +547,93 @@ test('city allocates 300 houses, apartments and mixed public services on a conne
   assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
 })
 
+// Convex footprint separating-axis test in world coordinates.
+function separatePolygons(a,b) {
+  return [a,b].some(poly=>poly.some(([x,z],i)=>{
+    const [u,v]=poly[(i+1)%poly.length],nx=v-z,nz=x-u
+    const one=a.map(p=>nx*p[0]+nz*p[1]),two=b.map(p=>nx*p[0]+nz*p[1])
+    return Math.max(...one)<=Math.min(...two)+1e-6||Math.max(...two)<=Math.min(...one)+1e-6
+  }))
+}
+
+test('city shape slider preserves rectangular mode and creates connected mitred curves with safe junctions and lots',()=>{
+  const options={spacing:2,lakes:0,cities:1,island:435,coast:0,density:100,smallHouses:120,
+    smallApartments:12,restaurants:4,schools:1,hospitals:1,policeStations:1,population:0}
+  const baseline=generate('Meadow',options)
+  assert.deepEqual(baseline.villages,generate('Meadow',{...options,cityShape:0}).villages)
+  const minAngle=[]
+  for(const cityShape of [35,100]) {
+    const w=generate('Meadow',{...options,cityShape}),[city]=w.villages
+    assert.equal(w.villages.length,1)
+    assert.notDeepEqual(city.roads,baseline.villages[0].roads)
+    assert.equal(city.paths.length,baseline.villages[0].paths.length)
+    assert.equal(city.lamps.length,baseline.villages[0].lamps.length)
+    const frontages=city.roads.filter(r=>!r.street)
+    assert.ok(new Set(frontages.map(r=>Math.round(r.length))).size>1,'the perimeter tapers')
+    const actual=[]
+    for(const front of frontages) for(const cross of city.roads.filter(r=>r.street)) {
+      if(intersection(front,cross)===undefined) continue
+      actual.push(Math.round(Math.acos(Math.min(1,Math.abs(Math.cos(front.angle-cross.angle))))*360/Math.PI)/2)
+    }
+    assert.deepEqual([...new Set(actual)].sort((a,b)=>a-b),city.junctionAngles)
+    assert.ok(actual.every(angle=>angle>=45))
+    minAngle.push(Math.min(...actual))
+    const chains=new Map()
+    for(const r of city.roads.filter(r=>r.street)) {
+      if(!chains.has(r.street)) chains.set(r.street,[])
+      chains.get(r.street).push(r)
+    }
+    assert.equal(city.streetCount,frontages.length+chains.size)
+    assert.ok([...chains.values()].some(chain=>chain.length>frontages.length-1),'outer road has curve chords')
+    for(const chain of chains.values()) {
+      for(let i=1;i<chain.length;i++) {
+        const a=chain[i-1],b=chain[i]
+        assert.ok(Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))<=Math.PI/2,
+          'road bends never make a sharp turn')
+        const aEnd=roadStrip(a,roadWidth+2*sidewalkWidth).slice(2)
+        const bStart=roadStrip(b,roadWidth+2*sidewalkWidth).slice(0,2)
+        assert.ok(aEnd.every(([x,z])=>bStart.some(([u,v])=>near(x,u)&&near(z,v))),'mitred edges meet')
+      }
+      assert.ok(intersection(chain[0],frontages[0])!==undefined)
+      assert.ok(intersection(chain.at(-1),frontages.at(-1))!==undefined)
+    }
+    assert.ok(city.paths.every(path=>frontages.some(road=>serves(road,path))))
+    const roads=city.roads.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
+    for(const r of roads) for(const [x,z] of r) {
+      assert.equal(ground(w.levels,x,z),0)
+      assert.ok(near(ground(w.heights,x,z),city.y),'graded road including mitred outside edge')
+    }
+    const lots=[...buildingSites(w)].filter(b=>b.site.village===city.id).map(({type,site})=>{
+      const d=lowRiseSites[type]??(type==='apartments1'?{halfWidth:11,front:11.8,back:8.3}:
+        {halfWidth:17,front:14.25,back:13})
+      return [[-d.halfWidth,-d.back],[-d.halfWidth,d.front],[d.halfWidth,d.front],[d.halfWidth,-d.back]]
+        .map(([x,z])=>[site.x+Math.cos(site.yaw)*x+Math.sin(site.yaw)*z,
+          site.z-Math.sin(site.yaw)*x+Math.cos(site.yaw)*z])
+    })
+    for(const [i,lot] of lots.entries()) {
+      assert.ok(roads.every(road=>separatePolygons(lot,road)),'no road overlaps a building')
+      for(const other of lots.slice(i+1)) assert.ok(separatePolygons(lot,other),'no overlapping buildings')
+    }
+    const mesh=villageRoads(w.villages)
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+    assert.ok(mesh.geometry.index.count>0)
+    mesh.geometry.dispose();mesh.material.dispose()
+    const a=frontages[0],b=frontages.at(-1),curb=roadWidth/2+sidewalkWidth/2
+    const sidewalk=r=>({x:r.x-Math.sin(r.angle)*curb,y:city.y,z:r.z+Math.cos(r.angle)*curb})
+    const route=outdoorRoute(w,sidewalk(a),sidewalk(b),true)
+    assert.ok(route?.length>2,'NPCs can navigate between angled streets')
+    assert.ok(route.every(p=>near(p.y,city.y)))
+    assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
+  }
+  assert.ok(minAngle[1]<minAngle[0],'higher shape setting yields more angular approaches')
+  const villageOptions={spacing:4,lakes:0,mediumVillages:1,houses:12}
+  assert.deepEqual(generate('Meadow',villageOptions).villages,
+    generate('Meadow',{...villageOptions,cityShape:100}).villages)
+})
+
 test('a populated city routes residents to mechanically usable workplaces',()=>{
   const island=new Island()
-  island.build('Meadow',{spacing:4,lakes:0,cities:1,density:100,smallHouses:300,
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,cityShape:65,density:100,smallHouses:300,
     smallApartments:20,hospitals:1,restaurants:4,policeStations:1,prisons:1,population:80})
   assert.equal(island.world.villages[0].size,'city')
   assert.equal(island.npcActors.size,80)
