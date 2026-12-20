@@ -334,7 +334,7 @@ function populate(roads,requests,designs,seed) {
         const paths=[access(d.entryX??0,d.doorZ??d.front,1.55)]
         if(d.driveway)paths.push(access(d.driveway.x,d.front,d.driveway.width))
         if(paths.some(p=>pavement.blocked(p)||occupied.blocked(p)))continue
-        chosen={lot:{name,x,z,angle:r.angle,side,setback},footprint,paths};break
+        chosen={lot:{name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i},footprint,paths};break
       }
       if(chosen){nextCandidate.set(key,ci+1);break}
     }
@@ -360,22 +360,21 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
   const meanDepth=requests.length?requests.reduce((sum,r)=>sum+r.setback+designs[r.name].back,0)/requests.length:22
   const meanWidth=requests.length?requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length:15
   const pitch=Math.max(36,meanDepth*1.65+5,meanWidth*2.55)
-  return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs,
-    ratio:config.roadRatio}
+  return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs}
 }
 
 // Size specifies the target diameter across the rounded street district,
 // not a building or street quota. A broad oval is allowed for terrain fit.
 // Roads are laid out even when the user requests no buildings.
 export function cityPlan(template,designs,span,aspect=1,small=false) {
-  const {shape,seed,requests,meanDepth,culDeSacs,ratio}=template
+  const {shape,seed,requests,meanDepth,culDeSacs}=template
   // Reserve space for outward-facing lots and roadside furnishings. A
   // narrow/small town has fewer blocks, not compressed roads or buildings.
   const reserve=small?12:Math.max(28,Math.min(56,meanDepth*2))
   const run=Math.max(42,span-reserve)
-  const long=small?1:Math.max(2,Math.round(run/(template.pitch*(1-.18*Math.min(1,(ratio-100)/400)))))
+  const long=small?1:Math.max(2,Math.round(run/template.pitch))
   const short=small?0:Math.max(2,Math.round(long*aspect))
-  let pitch=small?run*(.85+.15*Math.min(1,(ratio-100)/400)):run/long
+  let pitch=small?run*.85:run/long
   // Roads and lots must stay inside the requested span. Shape variation
   // and perimeter bulbs can increase it, so re-fit the road scale if needed.
   for(let attempt=0;attempt<5;attempt++) {

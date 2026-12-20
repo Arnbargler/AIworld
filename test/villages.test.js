@@ -59,7 +59,7 @@ test('streetlights use the whole road network, regularly spaced and facing the r
 
 test('generated streetlights retain 80 percent of the old frontage budget and clear access paths',()=>{
   const w=generate('Meadow',{spacing:4,cities:3,citySize:2,smallHouses:42,policeStations:3,
-    policeStationsPerVillage:true,smallApartments:3,roadRatio:150,lakes:0,coast:0})
+    policeStationsPerVillage:true,smallApartments:3,lakes:0,coast:0})
   assert.ok(w.villages.length>0)
   for(const v of w.villages) {
     // Previously each driveway had one light, and each odd-numbered
@@ -86,7 +86,7 @@ test('city count and continuous size settings replace the old village tiers',()=
   assert.equal(settings({smallVillages:3}).cities,3)
   assert.equal(settings({smallVillages:3}).citySize,1)
   for (const c of [{cities:21},{cities:-1},{citySize:0},{citySize:11},{citySize:1.5},{citySize:true},
-    {density:-1},{layoutRandomness:101},{roadRatio:95},{roadRatio:505}])
+    {density:-1},{layoutRandomness:101}])
     assert.throws(()=>settings(c),RangeError)
   const build=options=>generate('Meadow',{spacing:4,cities:1,citySize:1,smallHouses:60,...options})
   assert.equal(build({cities:0}).villages.length,0)
@@ -98,8 +98,8 @@ test('city count and continuous size settings replace the old village tiers',()=
   assert.equal(empty.roads.length,1)
   assert.equal(empty.paths.length,0)
   assert.equal(empty.targetSpan,small.targetSpan)
-  assert.equal(settings().roadRatio,100)
-  assert.equal(settings({roadRatio:'500'}).roadRatio,500)
+  assert.ok(!Object.hasOwn(settings(),'roadRatio'))
+  assert.ok(!Object.hasOwn(settings({roadRatio:'500'}),'roadRatio'))
 })
 
 test('Urban and Rural counts stay separate and only Urban can be Per village',()=>{
@@ -241,11 +241,11 @@ test('roads are graded while distant terrain is left undisturbed',()=>{
   for(const [x,z] of distant) assert.equal(ground(w.heights,x,z),ground(original,x,z))
 })
 
-test('road ratio adds length within the selected size',()=>{
+test('legacy road ratio is ignored',()=>{
   const build=roadRatio=>generate('Meadow',{cities:1,citySize:1,houses:6,bungalows:0,roadRatio,spacing:4,island:435,coast:0,lakes:0}).villages[0]
   const base=build(100),max=build(500)
-  assert.ok(max.roads[0].length>base.roads[0].length)
-  assert.ok(max.span<=max.targetSpan)
+  assert.deepEqual(max,base)
+  assert.ok(!Object.hasOwn(base,'roadRatio'))
 })
 
 // Project the intersection of two finite road centre lines onto the
@@ -598,4 +598,27 @@ test('late join reuses the village plan and open doors',()=>{
   joinGround(island)
   assert.equal(w,island.world)
   assert.deepEqual(island.snapshot().openDoors,[doorId(b,0)])
+})
+
+test('large sparse city removes empty crossroads without losing buildings or navigable frontages',()=>{
+  const options={spacing:4,cities:1,citySize:10,cityShape:65,smallHouses:36,smallApartments:6,
+    restaurants:2,hospitals:1,culDeSacs:3,island:435,coast:0,lakes:0,population:0,cars:30}
+  const w=generate('Meadow',options),[city]=w.villages
+  assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,45)
+  assert.ok(city.roadCleanup.removedLength>0)
+  assert.ok(city.roadCleanup.crossroadsAfter<city.roadCleanup.crossroadsBefore/2)
+  assert.equal(city.culDeSacs,3)
+  checkStreetEnds(city)
+  assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+  for(const lamp of city.lamps)assert.ok(city.roads.some(r=>{
+    const q=project(r,lamp.x,lamp.z)
+    return near(Math.abs(q.across),roadWidth/2+sidewalkWidth+.35)&&Math.abs(q.along)<=r.length/2
+  }))
+  const a=city.paths[0],b=city.paths.reduce((far,p)=>Math.hypot(p.x-a.x,p.z-a.z)>Math.hypot(far.x-a.x,far.z-a.z)?p:far)
+  const sidewalk=path=>{
+    const r=city.roads.find(r=>serves(r,path)),q=project(r,path.x,path.z)
+    const offset=Math.sign(q.across)*(roadWidth/2+sidewalkWidth/2)
+    return {x:r.x+q.along*Math.cos(r.angle)-offset*Math.sin(r.angle),y:city.y,z:r.z+q.along*Math.sin(r.angle)+offset*Math.cos(r.angle)}
+  }
+  assert.ok(outdoorRoute(w,sidewalk(a),sidewalk(b),true)?.length>2)
 })

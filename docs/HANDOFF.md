@@ -16,7 +16,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 | Area | Entry points |
 | --- | --- |
-| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `city-layout.js`, `grading.js`, `dirt-paths.js` |
+| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `city-layout.js`, `road-cleanup.js`, `grading.js`, `dirt-paths.js` |
 | Generate settings and presets | `client/settings.js`, `client/generation.js` |
 | Server and multiplayer | `server.js`, `network.js`, `session.js`, `vehicles.js`, `client/shared.js` |
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
@@ -25,6 +25,27 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Connected city road cleanup (v87)
+
+After the final city fit and building placement, `road-cleanup.js` traces
+the road pieces as whole junction-to-junction links. It preserves frontage
+links (including driveways), short local connections between developed
+junctions and requested cul-de-sacs with their access junctions. It joins
+the remaining protected components by shortest additional road paths,
+then drops redundant empty branches and block loops. Curved links are
+kept intact; disconnected runs get separate street IDs for paint and lamps.
+The original reserved and graded district, lot positions, seed and capacity
+are unchanged. Vacant blocks become open grass. Streetlights and
+navigation use the cleaned network. Each city has `roadCleanup` diagnostics
+for removed links/metres and junction counts before/after. The Road to
+houses slider and ratio calculation are gone; older presets carrying that
+field are accepted and ignore it. No new client work or simulation loop.
+All 278 Node tests pass. A size-10 Meadow city with 45 buildings and three
+cul-de-sacs retains 23 of 200 junctions, removing 12,782 m of road while
+preserving all frontages and a route between distant lots. The default
+two-city preset (4 m test grid) retains all 302 Urban buildings and removes
+2,223 m of road. Live visual checks on Colossus remain outstanding.
 
 ## Size-aware bench seating and hospital waiting (v86)
 

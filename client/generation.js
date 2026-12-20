@@ -8,7 +8,7 @@ import { jobCapacity } from './workplace-shifts.js'
 export const generateDefaults = Object.freeze({
   population:1000, cars:58,
   cities:2, citySize:5,
-  roadRatio:100, density:65, layoutRandomness:50, cityShape:65, culDeSacs:3,
+  density:65, layoutRandomness:50, cityShape:65, culDeSacs:3,
   hills:15, mountains:35, roughness:10, spacing:2,
   island:435, coast:100, lakes:0, lakeSize:1,
   forest:60, pine:100, oak:100, birch:100, 'dead-tree':100, rocks:35, plants:100,
@@ -38,7 +38,7 @@ export function generationMenu(send) {
     'Coast & water':['island','coast','lakes','lakeSize'],
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
-    'Settlements · 6 m roads':['cities','citySize','roadRatio','density','layoutRandomness','cityShape','culDeSacs'],
+    'Settlements · 6 m roads':['cities','citySize','density','layoutRandomness','cityShape','culDeSacs'],
     'Shared island':['population','cars']
   }
   const panel = form.querySelector('#controls')
@@ -55,7 +55,7 @@ export function generationMenu(send) {
     if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{
-      output.value = ['density','layoutRandomness','roadRatio','cityShape'].includes(key) ? input.value+'%' :
+      output.value = ['density','layoutRandomness','cityShape'].includes(key) ? input.value+'%' :
         key==='spacing' ? gridSpacings[input.value] : key==='mountains' && input.value==='0' ? 'Off' : input.value
     }
     row.append(label,input,output)
@@ -69,7 +69,7 @@ export function generationMenu(send) {
       const spec = key==='spacing' ? [controls[key][0],0,gridSpacings.length-1,gridSpacings.indexOf(controls[key][3]),1] : controls[key]
       slider(group,key,spec)
     }
-    if (keys.includes('roadRatio')) {
+    if (keys.includes('citySize')) {
       const info = document.createElement('small')
       info.id = 'villageInfo'
       group.append(info)

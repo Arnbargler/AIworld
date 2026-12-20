@@ -81,6 +81,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] City shape control with road-first irregular blocks, rounded turns, shorter streets and footprint-checked building placement on curves (v81; supersedes v80).
 - [x] Remove spawn land reserve, aerial host spawn and requested/actual employment capacity (v84).
 - [x] Unified city count and 1–10 size scale, replacing village tiers (v83).
+- [x] Post-placement road pruning, connected occupied frontage clusters, and removal of the road-to-buildings control (v87).
 - [x] Whole-city tapered and shifted footprints, 0–10 cul-de-sacs per city, curved frontage priority and shape-aware terrain/scenery reservations (v82).
 - [x] Conservative building interior/floor visibility and integrated two-column graphics/performance panel with independent A/B toggle (v73).
 - [ ] Additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.

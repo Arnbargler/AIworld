@@ -42,7 +42,6 @@ export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey
 export const controls = {
   cities: ['Cities',0,20,0,1],
   citySize: ['City diameter',1,10,5,1],
-  roadRatio: ['Road to houses',100,500,100,5],
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
   cityShape: ['Regular ↔ Wonky',0,100,0,1],

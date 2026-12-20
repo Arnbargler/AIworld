@@ -1,5 +1,6 @@
 import { roadStrip } from './client/assets/road-surface.js'
 import { cityTemplate,cityPlan } from './city-layout.js'
+import { pruneUnusedRoads } from './road-cleanup.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
 import { categoryKeys, pickBuilding, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
@@ -318,13 +319,13 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       if(best){({plan,pad}=best);break}
     }
     if(!pad)continue
-    const roadRatio=config.roadRatio
+    const cleanup=pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex))
     const {x,y,z,hx,hz,orientation} = pad
     function point(u,v) {
       const p = orientation.local(u,v)
       return {x:x+p.x,z:z+p.z}
     }
-    const roads = plan.roads.map(r=>({...r,...point(r.x,r.z),angle:r.angle+orientation.angle}))
+    const roads = cleanup.roads.map(r=>({...r,...point(r.x,r.z),angle:r.angle+orientation.angle}))
     // Keep each occupied frontage level all the way to its sidewalk.
     const polygons = [...plan.polygons.map(polygon=>polygon.map(([u,v])=>point(u,v))),
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
@@ -382,6 +383,6 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         if(obstructions.some(poly=>close(trees[i],poly)))trees.splice(i,1)
     }
     const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:plan.junctions,streetCount:plan.streetCount,roadRatio,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)})
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:cleanup.junctions,streetCount:cleanup.streetCount,roadCleanup:cleanup.stats,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)})
   }
 }
