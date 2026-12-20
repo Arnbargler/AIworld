@@ -9,7 +9,7 @@ bed slot have `home:null` and do not spawn until we add a shelter. Jobs require
 an assigned home in the matching district. Generate displays the requested
 sleeping places as housing sliders change and the actual count after generation.
 
-Each small house has two single beds, each medium house has one two-place double and one single (three places),
+Each small house has two sleeping places (one double or two singles), each medium house has three (one double and one single or three singles),
 and each apartment unit has its own single. `population.residences[].beds`
 contains the actual valid sleep slots, each with `target`, `slot`, and `shared`.
 A resident's `home` holds the residence ID, its slot index, and the exact object

@@ -1,3 +1,4 @@
+import { smallHouseKeys } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseKeys } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 import { assignAddresses } from './addresses.js'
@@ -46,7 +47,7 @@ export function generate(seed,options,workplaceRoles) {
   }
   const lots=buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
   const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,bungalows,apartments,apartments2,prisons} = lots
-  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...townSquares]
+  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...townSquares]
   for (const site of buildings) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
     if (beds.length) site.beds=beds
@@ -115,7 +116,7 @@ export function generate(seed,options,workplaceRoles) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, props:scenery}
+  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.spawn = groundSpawn(world)
   assignAddresses(world)

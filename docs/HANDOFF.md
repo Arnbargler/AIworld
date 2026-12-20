@@ -26,6 +26,17 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Small house catalogue (v94)
+
+House5–House8 extend Small Houses to eight seeded variants. Each new
+house has two sleep slots and compact dimensions, light furnishings,
+and the same door, bed, seat, light and occupancy handling as existing
+homes. One has an authored two-storey stair route. Explicit model keys
+are supported in both city and rural lots. The Generate preview now
+counts two spaces per mixed small house without claiming that every
+space is a single bed; the default total is unchanged (1,011).
+See [BUILDINGS.md](BUILDINGS.md#house5house8-v94).
+
 ## Medium house catalogue and roofline labels (v93)
 
 Added four more Medium Houses (3–6), each with real three-person

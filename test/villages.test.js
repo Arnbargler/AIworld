@@ -1,3 +1,4 @@
+import { smallHouseKeys } from '../client/assets/buildings/small-house-specs.js'
 import { mediumHouseKeys } from '../client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes,variantBedCounts } from '../client/assets/buildings/apartment-specs.js'
 import { joinGround } from '../fixtures/players.js'
@@ -137,7 +138,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
     smallApartments:2,smallApartmentsRural:0,restaurants:1,restaurantsPerVillage:true,
     schools:1,schoolsPerVillage:true,prisons:0,prisonsRural:1}
   const w = generate('Meadow',options)
-  const small = [...w.houses,...w.houses2,...w.houses3,...w.houses4], medium = [...w.mediumHouses1,...w.bungalows,...mediumHouseKeys.flatMap(key=>w[key])]
+  const small = [...w.houses,...w.houses2,...w.houses3,...w.houses4,...smallHouseKeys.flatMap(key=>w[key])], medium = [...w.mediumHouses1,...w.bungalows,...mediumHouseKeys.flatMap(key=>w[key])]
   assert.equal(w.villages.length,2)
   for (const {id} of w.villages) {
     assert.equal(small.filter(b=>b.village===id).length,3)
@@ -147,15 +148,14 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   }
   assert.equal(small.filter(b=>b.village===undefined).length,15)
   assert.equal(medium.filter(b=>b.village===undefined).length,12)
-  for (const designs of [w.houses,w.houses2,w.houses3,w.houses4])
-    assert.ok(designs.some(b=>b.village===undefined))
+  assert.ok(new Set(small.filter(b=>b.village===undefined).map(b=>b.type)).size>=4)
   assert.equal(w.apartments.length+w.apartments2.length+apartmentVariantTypes.reduce((n,type)=>n+w[type].length,0),2)
   assert.ok([...w.apartments,...w.apartments2,...apartmentVariantTypes.flatMap(type=>w[type])].every(b=>b.village!==undefined))
   assert.equal(w.prisons.length,1)
   assert.equal(w.prisons[0].village,undefined)
   assert.deepEqual(settings(w.config),w.config)
   const repeated = generate('Meadow',w.config)
-  assert.deepEqual(small,[...repeated.houses,...repeated.houses2,...repeated.houses3,...repeated.houses4])
+  assert.deepEqual(small,[...repeated.houses,...repeated.houses2,...repeated.houses3,...repeated.houses4,...smallHouseKeys.flatMap(key=>repeated[key])])
   assert.deepEqual(medium,[...repeated.mediumHouses1,...repeated.bungalows,...mediumHouseKeys.flatMap(key=>repeated[key])])
   assert.throws(()=>settings({smallHouses:2001}),RangeError)
   assert.throws(()=>settings({smallApartmentsRural:51}),RangeError)
@@ -181,7 +181,7 @@ test('every building type can use a dry standalone lot outside the city',()=>{
 
 test('explicit urban requests remain unfilled when a small city is full',()=>{
   const w=generate('Meadow',{spacing:4,cities:1,citySize:1,smallHouses:60,smallHousesRural:3})
-  const houses=[...w.houses,...w.houses2,...w.houses3,...w.houses4]
+  const houses=[...w.houses,...w.houses2,...w.houses3,...w.houses4,...smallHouseKeys.flatMap(key=>w[key])]
   assert.equal(houses.filter(h=>h.village===undefined).length,3)
   assert.ok(houses.filter(h=>h.village===0).length<60)
 })

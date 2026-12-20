@@ -114,6 +114,21 @@ The server grades each compact pad before placing scenery. The renderer shares t
 
 Both 8 × 8 m designs reuse the compact pads, interior room layout conventions and working front doors. House3 has sage siding, cedar entry panels and a single shed roof using a triangular end-panel primitive. House4 rotates the existing gable roof module while leaving the brick shell and entrance facing the street. Both expose two residence slots and are seeded variants in Small Houses.
 
+## House5–House8 (v94)
+
+The compact catalogue now has eight designs. `small-house-specs.js`
+supplies the shared footprints, storey counts and bed placements used by
+`small-house-variants.js`, the generator and residential bed resolver.
+The four new homes have 7–8 m shell dimensions, two real sleep slots,
+working front doors, master switches and separate porch circuits,
+bench seating, a counter and refrigerator. Three are single-storey
+and one has a second storey with a switchback stair, cutout slab and
+reachable upstairs seats and beds. All use the existing residential
+routines, shared components and instanced batches. Small Houses
+continues to select designs by seed with no change to its count limits.
+The capacity preview distinguishes exact explicit single/double counts
+from the two-per-house mixed catalogue count.
+
 ## Pub
 
 The 9 × 8 m Pub combines cream siding and buff brick under two flat roof levels. Its geometric PUB sign reuses the restaurant lettering kit. Two booths flank a clear entrance aisle; a solid service counter and back bar leave a staff aisle accessible on the right. The pub is a seeded variant in Restaurants with two Bartender job slots.

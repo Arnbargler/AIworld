@@ -1,3 +1,4 @@
+import { smallHouseTypes,smallHouseSite } from './small-house-specs.js'
 import { mediumHouseTypes,mediumHouseSite } from './medium-house-specs.js'
 import { apartmentVariantTypes,variantSite } from './apartment-specs.js'
 // Shared dimensions for lot placement, frontage paths and building lookup.
@@ -5,7 +6,8 @@ export const houseSites = Object.freeze({
   house:{key:'houses',label:'house1',halfWidth:5,front:4,back:4.5,oldRadius:6,entryX:0,footprint:[4,5.1,4]},
   house2:{key:'houses2',label:'house2',halfWidth:4.5,front:3.5,back:3.9,oldRadius:6,entryX:-1.85,footprint:[3.95,4.5,3.75]},
   house3:{key:'houses3',label:'house3',halfWidth:4.65,front:4,back:4.4,oldRadius:6,entryX:0,footprint:[4.35,4.35,4.35]},
-  house4:{key:'houses4',label:'house4',halfWidth:4.65,front:4,back:4.4,oldRadius:6,entryX:.35,footprint:[4.38,4.38,4.38]}
+  house4:{key:'houses4',label:'house4',halfWidth:4.65,front:4,back:4.4,oldRadius:6,entryX:.35,footprint:[4.38,4.38,4.38]},
+  ...Object.fromEntries(smallHouseTypes.map(type=>[type,smallHouseSite(type)]))
 })
 
 export const lowRiseSites = Object.freeze({

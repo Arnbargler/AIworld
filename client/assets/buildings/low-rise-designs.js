@@ -1,3 +1,4 @@
+import { smallHouseDesigns } from './small-house-variants.js'
 import { mediumHouseDesigns } from './medium-house-variants.js'
 import { apartmentVariantDesigns } from './apartment-variants.js'
 import { house, housePlan, houseDoor } from './house.js'
@@ -22,6 +23,7 @@ export const lowRiseDesigns = Object.freeze({
   pocketPark,townSquare,
   ...apartmentVariantDesigns,
   ...mediumHouseDesigns,
+  ...smallHouseDesigns,
   apartments2:{model:apartments2,plan:apartments2Plan,door:apartments2Door,storeys:apartments2Storeys},
   house:{model:house,plan:housePlan,door:houseDoor},
   house2:{model:house2,plan:house2Plan,door:house2Door},

@@ -1,3 +1,4 @@
+import { smallHouseKeys } from './assets/buildings/small-house-specs.js'
 import { mediumHouseKeys } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
@@ -125,7 +126,7 @@ export function generationMenu(send) {
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
     const beds=requestedResidentialBeds(config),balance=beds.spaces-value('population')
     form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
-      beds.singles+' single, '+beds.doubles+' double'+(beds.mediumSpaces?', '+beds.mediumSpaces+' medium-house places (mixed design)':'')+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
+      beds.singles+' single, '+beds.doubles+' double'+(beds.smallSpaces?', '+beds.smallSpaces+' small-house places (mixed design)':'')+(beds.mediumSpaces?', '+beds.mediumSpaces+' medium-house places (mixed design)':'')+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
       '. Actual capacity depends on lots that fit.'
     const jobs=requestedJobCapacity(config)
     form.querySelector('#jobInfo').textContent='Requested jobs: '+jobs.jobs+' · '+jobs.students+' student places. Includes all shifts; actual capacity depends on lots that fit.'
@@ -237,7 +238,7 @@ export function generationMenu(send) {
       const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
       const note=(villages.length<requested.cities?' Some requested cities could not fit.':'')+
         (reduced?' Dry land limited the size of '+reduced+' cities.':'')
-      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
+      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])

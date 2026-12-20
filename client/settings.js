@@ -1,3 +1,4 @@
+import { smallHouseTypes,smallHouseKeys,smallHouseKey,smallHouseSpecs } from './assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKeys,mediumHouseSpecs,mediumHouseKey } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes,variantBedCounts } from './assets/buildings/apartment-specs.js'
 export const gridSpacings = [1,2,4]
@@ -12,11 +13,11 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4','mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
-  smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4'],max:2000},
+  smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4',...smallHouseKeys],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows',...mediumHouseKeys],max:200},
   smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
   restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
@@ -57,6 +58,7 @@ export const controls = {
   houses2: ['House2',0,1000,0,1],
   houses3: ['House3',0,1000,0,1],
   houses4: ['House4',0,1000,0,1],
+  ...Object.fromEntries(smallHouseTypes.map(type=>[smallHouseKey(type),['House'+type.slice(-1),0,1000,0,1]])),
   mediumHouses1: ['Medium House 1',0,100,0,1],
   ...Object.fromEntries(mediumHouseTypes.map(type=>[mediumHouseKey(type),['Medium House '+type.slice(-1),0,100,0,1]])),
   burgerWorlds: ['Burger World',0,20,0,1],
@@ -163,7 +165,9 @@ export function requestedResidentialBeds(config) {
   const mediumSpaces=3*count('mediumHouses')
   const legacyMedium=count('mediumHouses1')+count('bungalows')
   const houseMix=mediumHouseTypes.map(type=>({n:count(mediumHouseKey(type)),double:mediumHouseSpecs[type].double}))
-  const doubles=legacyMedium+houseMix.reduce((sum,h)=>sum+(h.double?h.n:0),0)+5*count('apartments2')+variants.reduce((sum,v)=>sum+v.count*v.doubles,0)
-  const singles=2*count('smallHouses')+legacyMedium+houseMix.reduce((sum,h)=>sum+h.n*(h.double?1:3),0)+10*count('apartments1')+variants.reduce((sum,v)=>sum+v.count*v.singles,0)
-  return {singles,doubles,mediumSpaces,apartmentSpaces:10*mixed,spaces:singles+2*doubles+mediumSpaces+10*mixed}
+  const smallSpaces=2*count('smallHouses')
+  const compactMix=smallHouseTypes.map(type=>({n:count(smallHouseKey(type)),double:smallHouseSpecs[type].double}))
+  const doubles=compactMix.reduce((sum,h)=>sum+(h.double?h.n:0),0)+legacyMedium+houseMix.reduce((sum,h)=>sum+(h.double?h.n:0),0)+5*count('apartments2')+variants.reduce((sum,v)=>sum+v.count*v.doubles,0)
+  const singles=2*['houses','houses2','houses3','houses4'].reduce((sum,key)=>sum+count(key),0)+compactMix.reduce((sum,h)=>sum+(h.double?0:2*h.n),0)+legacyMedium+houseMix.reduce((sum,h)=>sum+h.n*(h.double?1:3),0)+10*count('apartments1')+variants.reduce((sum,v)=>sum+v.count*v.singles,0)
+  return {singles,doubles,smallSpaces,mediumSpaces,apartmentSpaces:10*mixed,spaces:singles+2*doubles+smallSpaces+mediumSpaces+10*mixed}
 }

@@ -1,3 +1,4 @@
+import { smallHouseTypes,smallHouseBeds } from './small-house-specs.js'
 import { mediumHouseTypes,mediumHouseSpecs,mediumRooms,mediumLift,mediumRise } from './medium-house-specs.js'
 import { apartmentVariants,apartmentVariantTypes,variantUnits,variantRise,variantLift } from './apartment-specs.js'
 import { furniture } from './furniture.js'
@@ -27,7 +28,9 @@ const mediumLayouts=Object.fromEntries(mediumHouseTypes.map(type=>[type,mediumRo
   id:'bed-'+(i+1),x:(r.left+r.right)/2,z:-mediumHouseSpecs[type].Z+1.55,
   y:mediumLift+r.level*mediumRise,level:r.level,models:r.kind==='double'?doubles:singles,width:r.kind==='double'?1.65:1.05
 }))]))
+const smallLayouts=Object.fromEntries(smallHouseTypes.map(type=>[type,smallHouseBeds(type).map(({double,...p})=>({...p,models:double?doubles:singles,width:double?1.65:1.05}))]))
 const layouts={
+  ...smallLayouts,
   ...mediumLayouts,
   ...variantLayouts,
   house:small(-2.95,-.65,-2.35),

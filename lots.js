@@ -1,3 +1,4 @@
+import { smallHouseKeys } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKey,mediumHouseKeys } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
@@ -8,7 +9,7 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys].map(key=>[key,[]])),prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result

@@ -1,9 +1,10 @@
+import { smallHouseTypes } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseTypes } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 // Readable, deterministic addresses for this generated island. The model/id
 // pair is the durable instance key; no street-name system is implied yet.
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
-const designs={...Object.fromEntries(mediumHouseTypes.map(type=>[type,'Medium House '+type.slice(-1)])),...Object.fromEntries(apartmentVariantTypes.map((type,i)=>[type,'Apartments '+(i+3)])),house:'House 1',house2:'House 2',house3:'House 3',house4:'House 4',
+const designs={...Object.fromEntries(smallHouseTypes.map(type=>[type,"House "+type.slice(-1)])),...Object.fromEntries(mediumHouseTypes.map(type=>[type,'Medium House '+type.slice(-1)])),...Object.fromEntries(apartmentVariantTypes.map((type,i)=>[type,'Apartments '+(i+3)])),house:'House 1',house2:'House 2',house3:'House 3',house4:'House 4',
   mediumHouse1:'Medium House 1',bungalow:'Medium House 2',apartments1:'Apartments 1',apartments2:'Apartments 2',
   burgerWorld:'Burger World',pub:'Pub',school:'School',hospital:'Hospital',
   policeStation:'Police Station',furnitureStore:'Furniture Store',prison:'Prison',pocketPark:'Pocket Park',townSquare:'Town Square'}
