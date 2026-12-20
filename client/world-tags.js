@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Shared camera-facing, depth-tested world labels.
-export function worldTag({name,lines=[name],width:worldWidth=1.40}) {
+export function worldTagTexture(lines) {
   const lineHeight = 48
   const canvas = document.createElement('canvas')
   canvas.width = 256
@@ -21,10 +21,14 @@ export function worldTag({name,lines=[name],width:worldWidth=1.40}) {
 
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  const sprite = new T.Sprite(new T.SpriteMaterial({map:texture,depthWrite:false,
+  return texture
+}
+
+export function worldTag({name,lines=[name],width:worldWidth=1.40,deferTexture=false}) {
+  const sprite = new T.Sprite(new T.SpriteMaterial({map:deferTexture?null:worldTagTexture(lines),depthWrite:false,
     toneMapped:false,fog:false}))
   sprite.name = name+' label'
   sprite.center.y = 0
-  sprite.scale.set(worldWidth,worldWidth*canvas.height/canvas.width,1)
+  sprite.scale.set(worldWidth,worldWidth*(48*lines.length+16)/256,1)
   return sprite
 }

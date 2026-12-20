@@ -78,7 +78,7 @@ test('explicit placement namespaces survive relocation and assembly ordering; du
 
 test('all existing building models expose unique interaction IDs and collision-clear approach points',()=>{
   const types=[...Object.keys(lowRiseDesigns),'bungalow','apartments1','prison']
-  const counts={house:2,house2:2,house3:2,house4:2,mediumHouse1:1,bungalow:1,apartments1:10,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:18,prison:7}
+  const counts={house:2,house2:2,house3:2,house4:2,mediumHouse1:2,bungalow:2,apartments1:10,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:18,prison:7}
   const world={}
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})
@@ -110,7 +110,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   }
   const all=[...worldInteractions(world)]
   assert.equal(new Set(all.map(o=>o.id)).size,all.length)
-  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,250)
+  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,254)
 })
 
 test('ward furniture and apartment doors keep separate storey elevations',()=>{

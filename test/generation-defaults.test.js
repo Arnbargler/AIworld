@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateDefaults } from '../client/generation.js'
 import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,villageSizes } from '../client/settings.js'
 
-test('Generate startup and Defaults share the specified city preset, with 302 urban buildings and 1000 requested beds',()=>{
+test('Generate startup and Defaults share the specified city preset, with 302 urban buildings and 1011 requested beds',()=>{
   const config=settings(generateDefaults)
   assert.deepEqual(villageSizes.map(v=>config[v.key]),[0,0,0,0,2])
   assert.deepEqual(categoryKeys.map(key=>[key,config[key],config[ruralKey(key)],config[perVillageKey(key)]]),[
@@ -12,7 +12,7 @@ test('Generate startup and Defaults share the specified city preset, with 302 ur
     ['policeStations',1,0,true],['furnitureStores',1,0,true],['prisons',0,1,false]
   ])
   assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?2:1),0),302)
-  assert.deepEqual(requestedResidentialBeds(config),{singles:978,doubles:11,spaces:1000})
+  assert.deepEqual(requestedResidentialBeds(config),{singles:989,doubles:11,spaces:1011})
   assert.equal(config.population,1000)
   assert.equal(config.cars,58)
   assert.deepEqual([config.hills,config.mountains,config.roughness,config.spacing,config.island,config.coast,config.lakes,config.lakeSize],[15,35,10,2,435,100,0,1])

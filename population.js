@@ -9,7 +9,7 @@ import { workplaceRoles } from './workplace-shifts.js'
 export function populationFor(world,roster=residentRoster(world.seed,world.config.population),work=workplaceRoles) {
   const residences = [], jobs = [], sites = new Map()
   const groups = [
-    ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,2],['bungalow',world.bungalows,2],
+    ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,3],['bungalow',world.bungalows,3],
     ['apartments1',world.apartments,1],['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],['furnitureStore',world.furnitureStores??[]],
     ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]]
   ]

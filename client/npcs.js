@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { worldTag } from './world-tags.js'
+import { npcNameTag } from './npc-name-tags.js'
 import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
@@ -59,12 +59,8 @@ function standingCharacter(site,terrain,material) {
   return {figure,height:geometry.boundingBox.max.y}
 }
 
-function nameTag({name,firstName,lastName}) {
-  return worldTag({name,lines:firstName && lastName ? [firstName,lastName] : [name]})
-}
-
 export function spawnCharacters(sites,terrain) {
-  const root = new T.Group(), labels = new T.Group()
+  const root = new T.Group(), labels = new T.Group(), tags=[]
   root.name = 'Spawn characters'
   labels.name = 'NPC names'
   root.add(labels)
@@ -73,12 +69,18 @@ export function spawnCharacters(sites,terrain) {
     for (const site of sites) {
       const {figure,height} = standingCharacter(site,terrain,material)
       root.add(figure)
-      const label = nameTag(site)
-      label.position.set(site.x,site.y+height+.105,site.z)
-      labels.add(label)
+      const tag=npcNameTag(site)
+      tag.label.position.set(site.x,site.y+height+.105,site.z)
+      labels.add(tag.label)
+      tags.push(tag)
     }
   }
-  return {root,labels}
+  return {root,labels,updateTags(filter,overhead,stats) {
+    for(const tag of tags) {
+      tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
+      tag.count(stats)
+    }
+  }}
 }
 
 // Dormant residents remain at their real beds in the world data. Bake
@@ -89,12 +91,11 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
   const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true})
   let last
   function remove(id,entry) {
-    root.remove(entry.figure,entry.label)
+    root.remove(entry.figure)
     entry.figure.traverse(o=>{
       if(o.isMesh) {o.geometry?.dispose();if(o.material!==material)o.material?.dispose()}
     })
-    entry.label.material.map?.dispose()
-    entry.label.material.dispose()
+    entry.tag.dispose()
     loaded.delete(id)
   }
   return {root,update(p,overhead) {
@@ -109,11 +110,16 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
     for(const [id,entry] of loaded) if(!ids.has(id)) remove(id,entry)
     for(const site of nearby) if(!loaded.has(site.npcId)) {
       const {figure,height}=standingCharacter(site,terrain,material)
-      const label=nameTag(site)
-      label.position.set(site.x,site.y+height+.105,site.z)
+      const tag=npcNameTag(site)
+      tag.label.position.set(site.x,site.y+height+.105,site.z)
       apply(figure)
-      root.add(figure,label)
-      loaded.set(site.npcId,{figure,label})
+      root.add(figure,tag.label)
+      loaded.set(site.npcId,{figure,tag})
+    }
+  },updateTags(filter,overhead,stats) {
+    for(const {tag} of loaded.values()) {
+      tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
+      tag.count(stats)
     }
   },dispose() {
     for(const [id,entry] of loaded) remove(id,entry)
@@ -125,7 +131,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true) {
-  const root=new T.Group(),label=nameTag(site)
+  const root=new T.Group(),tag=npcNameTag(site),label=tag.label
   let model,envelope,poseUpdated=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   function create() {
@@ -154,14 +160,17 @@ export function roamingCharacter(site,batched=true) {
     batched=enabled
     create()
     apply(model.root)
-  },get poseUpdated() {return poseUpdated},update(p,overhead,time,visibility,animationEye) {
+  },get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  update(p,overhead,time,visibility,animationEye,tagFilter) {
     poseUpdated=false
     root.visible=!!p&&!overhead
-    if(!root.visible) {model.root.removeFromParent();sampler.reset();return 'absent'}
+    if(!root.visible) {model.root.removeFromParent();sampler.reset();tag.apply('hold',false);return 'absent'}
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+1.35:2.05),p.z)
-    const state=visibility?.classify(p,envelope,label)??{body:'visible',label:'visible'}
+    const mode=tagFilter?.(label.position)??'all'
+    const eligible=mode==='all'||mode==='show'
+    const state=visibility?.classify(p,envelope,label,eligible)??{body:'visible',label:'visible'}
     model.root.visible=state.body==='visible'
-    label.visible=state.label==='visible'
+    tag.apply(mode,state.label==='visible')
     root.visible=model.root.visible||label.visible
     if(model.root.visible) {
       if(model.root.parent!==root) {
@@ -188,8 +197,7 @@ export function roamingCharacter(site,batched=true) {
     if(!model.root.parent) model.root.traverse(visitor)
   },dispose() {
     disposeModel()
-    label.material.map?.dispose()
-    label.material.dispose()
+    tag.dispose()
     root.removeFromParent()
   }}
 }

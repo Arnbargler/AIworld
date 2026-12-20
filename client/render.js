@@ -6,6 +6,7 @@ import { terrainTiles, sceneryDetail } from './detail.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
 import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
+import { npcNameTagView } from './npc-name-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
@@ -183,7 +184,7 @@ export function landscape(world) {
   const navigation=npcNavigationDebug(world.npcDemo)
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
-  let npcState,npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0}
+  let npcState,npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   scene.add(human.root)
@@ -355,12 +356,16 @@ export function landscape(world) {
       // feet, and classify current interpolated poses before updating rigs.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
       culling?.begin(camera)
-      npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0}
+      npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
+      const tagFilter=dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
+      npcs.updateTags(tagFilter,overhead,npcCounts)
+      dormant.updateTags(tagFilter,overhead,npcCounts)
       for(const [id,character] of roaming) {
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter)
         npcCounts[state]++
+        character.countTags(npcCounts)
         if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++
       }
       const timing = dev.gpu?.begin(performance.now())

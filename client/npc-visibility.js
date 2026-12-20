@@ -184,29 +184,32 @@ export function npcVisibility(boxes=[]) {
       right.setFromMatrixColumn(camera.matrixWorld,0)
       up.setFromMatrixColumn(camera.matrixWorld,1)
     },
-    classify(p,envelope,label) {
+    classify(p,envelope,label,wantsTag=true) {
       const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height
       // Exact reuse only while eye/projection, door state and the relevant
       // interpolated pose are unchanged. Never reuse stale occlusion after
       // moving, turning, opening a door or changing posture.
       if(previous?.revision===revision&&previous.x===p.x&&previous.y===p.y&&previous.z===p.z&&
-        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.envelope===envelope)
+        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.envelope===envelope&&previous.wantsTag===wantsTag)
         return previous.result
       const body=envelope?classify(npcBodyBounds(p,envelope,bodyBox,transform),previous?.bodyBlocker):{state:'visible'}
       // The tag is a depth-tested camera-facing sprite with its origin at
       // the bottom. Test it separately; a visible name must not disappear
       // just because the body is behind a sill or partition.
-      tagBox.makeEmpty()
-      for(let i=0;i<4;i++) {
-        point.copy(label.position)
-          .addScaledVector(right,((i&1?1:0)-label.center.x)*label.scale.x)
-          .addScaledVector(up,((i&2?1:0)-label.center.y)*label.scale.y)
-        tagBox.expandByPoint(point)
+      let tag={state:'hidden',blocker:previous?.tagBlocker}
+      if(wantsTag) {
+        tagBox.makeEmpty()
+        for(let i=0;i<4;i++) {
+          point.copy(label.position)
+            .addScaledVector(right,((i&1?1:0)-label.center.x)*label.scale.x)
+            .addScaledVector(up,((i&2?1:0)-label.center.y)*label.scale.y)
+          tagBox.expandByPoint(point)
+        }
+        tagBox.expandByScalar(.015)
+        tag=classify(tagBox,previous?.tagBlocker)
       }
-      tagBox.expandByScalar(.015)
-      const tag=classify(tagBox,previous?.tagBlocker)
       const result={body:body.state,label:tag.state}
-      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,envelope,
+      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,envelope,wantsTag,
         result,bodyBlocker:body.blocker,tagBlocker:tag.blocker})
       return result
     }

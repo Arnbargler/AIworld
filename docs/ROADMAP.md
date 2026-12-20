@@ -67,7 +67,9 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] NPC field-level snapshot deltas layered over proximity streaming, independent live A/B toggle and byte-count regression.
 - [x] Adaptive spatial building batches with shared geometry/materials and independent live performance toggle.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
-- [ ] Profile other NPC distance detail (geometry, names and skinning) independently if needed.
+- [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
+- [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
+- [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
 - [ ] Unhoused-resident routines, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.

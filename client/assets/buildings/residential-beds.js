@@ -7,7 +7,10 @@ const singles=['domesticBed1','domesticBed2','domesticBed3','domesticBed4']
 const doubles=['domesticDoubleBed1','domesticDoubleBed2','domesticDoubleBed3']
 const colors=[0x91b5d7,0x8eaa93,0x903b49,0x4e628a,0xd1ac71,0x956e9c,0xe1d8bf,0x468d89]
 const small=(x1,x2,z)=>[x1,x2].map((x,i)=>({id:'bed-'+(i+1),x,z,y:.0625,level:0,models:singles,width:1.05}))
-const double=(x,z,y,level)=>[{id:'bed-1',x,z,y,level,models:doubles,width:1.65}]
+const medium=(x1,x2,z,y,level)=>[
+  {id:'bed-1',x:x1,z,y,level,models:doubles,width:1.65},
+  {id:'bed-2',x:x2,z,y,level,models:singles,width:1.05}
+]
 const layouts={
   house:small(-2.95,-.65,-2.35),
   // The shallower House 2 bedroom needs its beds across the room so
@@ -16,8 +19,8 @@ const layouts={
     turn:3,models:singles,width:1.05})),
   house3:small(-2.95,-.75,-2.35),
   house4:small(-2.95,-.75,-2.35),
-  mediumHouse1:double(-2.76,-2.45,3.2625,1),
-  bungalow:double(-5,-3.7,.0625,0),
+  mediumHouse1:medium(-2.76,2.76,-2.45,3.2625,1),
+  bungalow:medium(-5,5,-3.7,.0625,0),
   apartments1:apartmentUnits.map(unit=>({id:'unit-'+unit.number+'-bed',unit:unit.number,
     x:unit.side*8.85,z:-1.5,y:slab+unit.level*rise,level:unit.level,models:singles,width:1.05}))
 }

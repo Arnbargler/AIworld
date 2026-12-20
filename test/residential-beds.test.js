@@ -10,7 +10,7 @@ import { buildingScene } from '../client/assets/buildings/render.js'
 import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { bungalow,bungalowPlan } from '../client/assets/buildings/bungalow.js'
 import { siteInteractions,siteBlocked,localPoint,doorId,walkingHeight } from '../client/buildings.js'
-import { gridRoute } from '../navigation.js'
+import { gridRoute,homeExit } from '../navigation.js'
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} != ${b}`)
 const types=['house','house2','house3','house4','mediumHouse1','bungalow']
@@ -40,14 +40,14 @@ test('three double beds share a footprint, customizable bedding and two independ
   }
 })
 
-test('each residential design has two accessible sleeping positions and clear room approaches',()=>{
+test('each residential design has the correct accessible sleeping capacity and clear room approaches',()=>{
   for(const type of types) {
     const site={type,id:0,x:0,y:0,z:0,turn:0}
     const design=lowRiseDesigns[type]
     const beds=homeBeds(site),plan=design?.plan??bungalowPlan
     const objects=siteInteractions(site).filter(o=>o.model.startsWith('domestic'))
     assert.equal(objects.length,beds.length,type)
-    assert.equal(objects.flatMap(o=>o.slots).length,2,type)
+    assert.equal(objects.flatMap(o=>o.slots).length,types.slice(4).includes(type)?3:2,type)
     for(const bed of beds) {
       assert.ok(homeBedBlocked(site,bed.x,bed.z,bed.level,.3))
       if(bed.level===1) assert.ok(!homeBedBlocked(site,bed.x,bed.z,0,.3))
@@ -85,7 +85,7 @@ test('seeded home furniture varies independently by site, with matching rendered
   for(const {site,beds} of records) {
     const type=site.type??'bungalow'
     const homes=world.population.residences.filter(r=>r.building===type+':'+site.id)
-    assert.equal(homes.reduce((sum,r)=>sum+r.capacity,0),type==='apartments1'?10:2)
+    assert.equal(homes.reduce((sum,r)=>sum+r.capacity,0),type==='apartments1'?10:types.slice(4).includes(type)?3:2)
     for(const bed of beds) {
       const mesh=meshes.find(m=>m.name==='home-bed/'+bed.model+'/'+bed.finish)
       assert.ok(mesh?.isInstancedMesh)
@@ -119,5 +119,22 @@ test('one bed per apartment unit, its own floor and residence, foot accessible f
     const check=([x,z])=>siteBlocked(site,x,z,y,undefined,.3)?null:y
     assert.ok(gridRoute([unit.side*3.5,3.5],[x,z],{bounds:[-10,-8,10,8],spacing:.2,check}),
       'unit '+unit.number)
+  }
+})
+
+test('all three medium-house sleeping slots exit through the proper doors, including rotated sites',()=>{
+  for(const type of ['mediumHouse1','bungalow']) for(const yaw of [0,.63,Math.PI/2,Math.PI]) {
+    const site={type,id:9,x:23,y:8,z:-13,yaw}
+    const beds=siteInteractions(site).filter(o=>o.model.startsWith('domestic'))
+    assert.deepEqual(beds.map(b=>b.slots.length),[2,1])
+    for(const [i,bed] of beds.entries()) for(const slot of bed.slots) {
+      const [x,y,z]=slot.exit
+      const route=homeExit({site,home:{},foot:{x,y,z}})
+      assert.ok(route,type+'/'+i+'/'+yaw)
+      assert.ok(Math.hypot(route[0].x-x,route[0].y-y,route[0].z-z)<1e-5)
+      const doors=route.filter(p=>p.door).map(p=>p.door)
+      assert.deepEqual(doors,type==='mediumHouse1'?[doorId(site,i===0?2:3),doorId(site,0)]:[doorId(site,0)])
+      assert.equal(route.some(p=>p.stair===true),type==='mediumHouse1')
+    }
   }
 })

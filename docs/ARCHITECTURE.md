@@ -38,7 +38,7 @@ Use plain modules with no dependency on Three.js in the world-generation and sim
 ## World generation and consistency
 
 The first Generate dialog and its Defaults button share the explicit UI
-preset in `client/generation.js`: two cities, 1,000 humans, 1,000 requested
+preset in `client/generation.js`: two cities, 1,000 humans, 1,011 requested
 bed places and the user's selected buildings and terrain. Old API configs
 continue to validate with the existing `client/settings.js` fallback
 values; an existing island's configuration is not overwritten by opening
@@ -135,6 +135,14 @@ World-matrix traversal and GPU skinning still run when required. No change
 to server simulation, navigation, networking, collision, player avatars
 or geometry. The Perf panel distinguishes visible bodies from newly posed
 and reused bodies on the sampled frame.
+[Name-tag distance culling](../client/npc-name-tags.js) is a separate local
+render option, on by default: actual 3D camera-to-label distance allows names
+within 15 m, an 8° central gaze cone allows names from 15–30 m, and names
+beyond 30 m are hidden. Active labels that fail this gate skip the independent
+frustum/occlusion test; body visibility is unchanged. Lazy canvas textures
+are retained within 35 m and released beyond it or on removal. Static animal
+and dormant resident labels share the policy. The server roster, navigation
+overlays and furniture labels are unchanged.
 Separately, [NPC interest management](../npc-interest.js) projects the full
 authoritative snapshot into a per-connection replacement list using the
 authoritative player X/Z, entering at 120 m or 180 m in a vehicle, leaving

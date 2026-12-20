@@ -1,6 +1,6 @@
 # Modular buildings
 
-Medium House 2 is a 16 × 12 m bungalow with a 3.25 m ceiling and 1.6 m openings. The front faces local +Z. An open living and kitchen area connects the entry to two rear bedrooms and a central bathroom. Rooms are unfurnished.
+Medium House 2 is a 16 × 12 m bungalow with a 3.25 m ceiling and 1.6 m openings. The front faces local +Z. An open living and kitchen area connects the entry to two rear bedrooms and a central bathroom. Generated homes have one double bed and one single bed in the two bedrooms, using the shared residential furniture layout.
 
 ## Adding a building type
 

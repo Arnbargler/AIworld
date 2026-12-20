@@ -9,7 +9,7 @@ bed slot have `home:null` and do not spawn until we add a shelter. Jobs require
 an assigned home in the matching district. Generate displays the requested
 sleeping places as housing sliders change and the actual count after generation.
 
-Each small house has two single beds, each medium house has one two-place double,
+Each small house has two single beds, each medium house has one two-place double and one single (three places),
 and each apartment unit has its own single. `population.residences[].beds`
 contains the actual valid sleep slots, each with `target`, `slot`, and `shared`.
 A resident's `home` holds the residence ID, its slot index, and the exact object
@@ -74,7 +74,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 ## Render and validate
 
 `spawnCharacters` bakes the stationary animals into one opaque mesh each.
-`homeCharacters` lazily bakes nearby dormant sleeping rigs and name tags, up to
+`homeCharacters` lazily bakes nearby dormant sleeping rigs, up to
 48 within 32 m and roughly the same floor (5 m vertical range). It disposes
 meshes as the player moves away. `roamingCharacter` animates each active actor
 using the common humanoid rig and interpolated server snapshots. The active
@@ -120,7 +120,18 @@ visibility results may be reused while camera, pose and doors remain unchanged,
 and previous blockers are revalidated whenever those inputs change. Detached
 rigs retain their buffers and are disposed on regeneration, or upon switching
 the mesh batching option. Dormant sleepers, animals and player/visitor rigs
-retain their original visibility policies.
+retain their original body visibility policies.
+
+Independent **NPC name-tag distance culling** defaults on in Perf. The actual
+rendered camera eye and gaze determine eligibility: all names within 15 m,
+only names within an 8° crosshair cone at 15–30 m, none beyond 30 m. This
+applies to active residents, dormant sleepers and animals. Active NPC tags
+still pass the independent visibility test when enabled; hidden-distance tags
+skip that test. Textures are lazy, retained through short glances away, and
+disposed beyond 35 m or when the NPC is removed. The Perf tag counts track
+visible sprite flags and allocated textures. Turning the option off restores
+the prior distance-unlimited tags, subject to visibility culling. Furniture
+and debug labels are not affected.
 
 - Run `npm test`; `test/resident-homes.test.js` checks the live capacity formula,
   unique owned beds, mixed-gender double beds, static reservations and complete

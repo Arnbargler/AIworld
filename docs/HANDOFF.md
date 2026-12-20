@@ -26,6 +26,34 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## NPC name-tag culling and three-person medium homes (v67)
+
+**F3 → NPC name-tag distance culling** defaults on. NPC names are eligible
+within 15 m of the rendered camera, limited to the central 8° gaze cone
+between 15 and 30 m, and hidden beyond 30 m. Distances include altitude.
+This gates the separate active name visibility test, not body visibility or
+animation; the server and transport are unchanged. Dormant resident and
+animal labels use the same distance policy. Canvases/textures are created
+only when needed and released outside a 35 m retention radius or when
+their actor is removed. The independent **NPC tags shown / textures** metric
+counts selected visible sprites and allocated textures, not actual
+camera-frustum draw calls. Debug and furniture labels still use the original
+world-tag path. Unchecking restores distance-unlimited NPC name tags, with
+the existing visibility culling still applicable.
+
+Both medium-house layouts now have a double bed in the original bedroom
+and a seeded single in the other bedroom, with stable bed placement IDs.
+The shared home-bed layout drives visual instances, collision, sleep
+interactions, capacity and ownership. Both upstairs bedroom doors in
+Medium House 1 route to the existing staircase; every bed retains foot
+approach and wake-up points. Small houses still have two single beds,
+and double sharing still requires a male/female pair. The existing Generate
+preset slider values stay unchanged; requested capacity becomes 1,011
+(989 single beds, 11 doubles), up from 1,000. Actual capacity still depends
+on placed buildings and compatible occupancy. Regenerate to apply the new
+housing layout and assignments. Live LAN frame rates and visual results
+remain to be measured.
+
 ## NPC animation LOD and Generate preset (v66)
 
 The user's street-level v65 comparison on Thinker showed fewer submitted

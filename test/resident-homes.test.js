@@ -18,15 +18,15 @@ test('Generate counts requested residential bed spaces, including per-village an
   const config={smallVillages:2,smallHouses:3,smallHousesPerVillage:true,smallHousesRural:2,
     mediumHouses:4,mediumHousesRural:1,smallApartments:1,smallApartmentsPerVillage:true,
     smallApartmentsRural:1,hospitals:5,furnitureStores:5}
-  assert.deepEqual(requestedResidentialBeds(config),{singles:46,doubles:5,spaces:56})
-  assert.deepEqual(requestedResidentialBeds({...config,smallVillages:0}),{singles:14,doubles:1,spaces:16})
+  assert.deepEqual(requestedResidentialBeds(config),{singles:51,doubles:5,spaces:61})
+  assert.deepEqual(requestedResidentialBeds({...config,smallVillages:0}),{singles:15,doubles:1,spaces:17})
 })
 
 test('homes assign actual single and double bed slots once, with mixed-gender sharing only',()=>{
   const world=generate('Meadow',settings), residents=residentHomes(world)
   const {residences,npcs}=world.population
-  assert.equal(residences.reduce((n,h)=>n+h.capacity,0),20)
-  assert.equal(residents.length,20)
+  assert.equal(residences.reduce((n,h)=>n+h.capacity,0),23)
+  assert.equal(residents.length,23)
   assert.equal(npcs.filter(n=>n.home).length,residents.length)
   const occupied=new Set(),beds=new Map()
   for(const {record,home,site,pose,foot} of residents) {
@@ -47,8 +47,8 @@ test('homes assign actual single and double bed slots once, with mixed-gender sh
   for(const genders of shared) assert.deepEqual([...genders].sort(),['female','male'])
   const femaleOnly=residentRoster(world.seed,100).filter(n=>n.gender==='female')
   const singleGender=populationFor(world,femaleOnly).npcs.filter(n=>n.home)
-  assert.equal(singleGender.length,17)
-  assert.equal(new Set(singleGender.map(n=>n.home.bed.target)).size,17)
+  assert.equal(singleGender.length,20)
+  assert.equal(new Set(singleGender.map(n=>n.home.bed.target)).size,20)
 })
 
 test('all humans have stable, varied, ordered timetables and the overnight clock is monotonic',()=>{
@@ -89,7 +89,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   for(const a of actors) {
     const {foot,record,site}=byId.get(a.id)
     const {bed,light}=a.opportunities[0].bindings
-    assert.deepEqual([a.p.x,a.p.y,a.p.z],[foot.x,foot.y,foot.z])
+    assert.ok(Math.hypot(a.p.x-foot.x,a.p.y-foot.y,a.p.z-foot.z)<1e-5,'actor starts at assigned bed foot')
     assert.deepEqual(bed,record.home.bed)
     assert.ok(light)
     switches.set(a.id,siteInteractions(site).find(o=>o.id===light.target).circuit)

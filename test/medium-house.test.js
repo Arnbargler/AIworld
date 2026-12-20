@@ -37,7 +37,7 @@ test('Medium house 1 is graded, lit and included in village and population count
   assert.equal(scene.root.getObjectByName('medium-house-1').count,2)
   assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,3)
   assert.ok(scene.fixtures.some(f=>f.site===site && f.position.y>site.y+6))
-  assert.equal(world.population.residences.find(r=>r.building==='mediumHouse1:0').capacity,2)
+  assert.equal(world.population.residences.find(r=>r.building==='mediumHouse1:0').capacity,3)
 
   const village = generate('Meadow',{
     spacing:4,bungalows:0,smallVillages:2,houses:6,mediumHouses1:1,mediumHouses1PerVillage:true

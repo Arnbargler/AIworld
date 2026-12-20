@@ -314,9 +314,13 @@ export function homeExit({site,home,foot}) {
   const type=site.type??'bungalow',route=[],hinges=lowRiseDesigns[type]?.model.doors??bungalow.doors
   let at=start
   if(type==='mediumHouse1') {
-    const door=hinges[2],x=door.x+door.width/2,y=door.floorY
+    // Each upper bedroom has its own door; choose it from the assigned
+    // bed's local foot position rather than assuming the west bedroom.
+    const bedroom=hinges.findIndex(d=>d.floorY>0&&Math.sign(d.x+d.width/2)===Math.sign(at[0]))
+    if(bedroom<0) return
+    const door=hinges[bedroom],x=door.x+door.width/2,y=door.floorY
     if(!appendPath(route,site,indoor(type,1,at,[x,door.z-.85]),y) ||
-        !throughDoor(route,site,2,x,door.z+.85,y)) return
+        !throughDoor(route,site,bedroom,x,door.z+.85,y)) return
     const flight=mediumHouse1StairRoute,top=flight.at(-1)
     if(!appendPath(route,site,indoor(type,1,[x,door.z+.85],[top[0],top[2]]),y)) return
     for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
