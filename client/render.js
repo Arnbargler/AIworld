@@ -133,12 +133,13 @@ export function landscape(world) {
       vehicles.get(v.id).update(v,pilot??v,dt)
     }
   }
-  function disposeObject(obj) {
-    if (obj.isSprite) obj.material.map?.dispose()
-    else obj.geometry?.dispose()
-    obj.material?.dispose()
-    obj.skeleton?.dispose()
-    obj.dispose?.()
+  function disposeObject(obj,disposed=new Set()) {
+    for(const resource of [obj.isSprite?obj.material.map:obj.geometry,obj.material,obj.skeleton,obj]) {
+      if(resource?.dispose&&!disposed.has(resource)) {
+        resource.dispose()
+        disposed.add(resource)
+      }
+    }
   }
   function posePlayer(model,pose,states,firstPerson,overhead) {
     const ride = states.find(v=>v.pilot===pose.id || v.passenger===pose.id)
@@ -245,10 +246,11 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,npcCounts}
+      return {meshes,instances,bytes,shadow,npcCounts,buildings:homes?.stats(frustum)}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,npcPoses=[]) {
       renderer.info.reset()
+      if (homes?.setSpatial(dev.buildingSpatial!==false)) sun.shadow.needsUpdate = true
       if (dev.chunks && !tiles) {
         tiles = terrainTiles(land,world.heights)
         scene.add(tiles)
@@ -348,6 +350,7 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      homes?.selectSpatial(camera)
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
@@ -375,7 +378,8 @@ export function landscape(world) {
       filter?.dispose()
       dormant.dispose()
       streamedActors.dispose()
-      scene.traverse(disposeObject)
+      const disposed=new Set()
+      scene.traverse(obj=>disposeObject(obj,disposed))
       lightFixtures.dispose()
       sun.shadow.dispose()
     }

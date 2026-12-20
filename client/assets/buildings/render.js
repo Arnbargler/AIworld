@@ -3,6 +3,7 @@ import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
 import { buildingMaterial } from './surface.js'
+import { spatialBuildingBatches } from './spatial.js'
 import { homeBeds,homeBedModule } from './residential-beds.js'
 import { buildingSwitch, buildingCircuit } from './light-switch.js'
 import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
@@ -149,8 +150,10 @@ export function buildingScene(world,lampLevel) {
   }
   addResidentialBeds(root,world,lampLevel)
   for (const update of updates) update(open)
+  const spatial=spatialBuildingBatches(root)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
+    setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,
     syncLights(off) {
       for (const {sites,power,perSite=1,unitMask,units} of lighting.circuits) {
         let changed=false
@@ -164,12 +167,14 @@ export function buildingScene(world,lampLevel) {
         }
         if(changed) power.needsUpdate=true
       }
+      spatial.sync()
     },
     sync(ids) {
       if (ids.length===open.size && ids.every(id=>open.has(id))) return false
       open.clear()
       for (const id of ids) open.add(id)
       for (const update of updates) update(open)
+      spatial.sync()
       return true
     },
     // Keep the chase camera on the player's side of walls and ceilings.

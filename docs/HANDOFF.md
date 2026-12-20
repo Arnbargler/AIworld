@@ -26,6 +26,47 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Spatial building batching (v65)
+
+The user confirmed v64 reduced observed inbound WebSocket traffic to
+50.7 KiB/s at 1,000 active, 266 streamed and six changed NPC records,
+versus an earlier 4,718 KiB/s at a different viewpoint. 102 render FPS,
+over four million triangles. Not a controlled benchmark.
+
+The browser now lazily subdivides expensive building instance meshes into
+128 m horizontal grid cells. Source meshes retain the original transform
+and circuit arrays. Chunk meshes share original geometry vertex attributes
+and materials; only their instance transforms and per-instance attributes
+are copied. Door edits update copies and invalidate affected bounds; light
+switches update the relevant circuit attribute, without duplicated lamp
+metadata. This covers opaque shells/furniture, windows and door leaves,
+including patio panes and residential bed variants when their batches
+meet the 8,192 triangle threshold. Smaller/single-cell batches stay global.
+At 100 ms intervals use the selected camera to estimate savings; retain the
+original batch when splitting adds calls without enough savings, using
+8,192 saved triangles per additional call as a starting heuristic.
+Native frustum testing remains in control per render pass; shadows are
+not clipped by main-camera visibility. No per-frame re-baking or new
+dependency. Both representations are kept in memory for the A/B toggle
+(default on), with only one drawn for each source mesh. Shared materials
+and geometry objects are disposed once on landscape disposal.
+
+**F3 → Spatial building batching** toggles this independently. Building
+tris / batches reports camera-only submitted building triangles and
+visible/selected batches. The existing total triangle/call rows include
+other objects and shadow passes. Regression on Meadow (300 small houses,
+50 apartments plus services, one dense city) with a street-level camera:
+1,714,740 → 326,760 submitted building triangles, 26 → 26 visible
+building draws (~81% lower triangle count). Wide map view kept the same
+69 draws and 2,424,668 building triangles. Aerial view 2,420,504 →
+2,354,872 building triangles, 63 → 67 building draws. These are frustum
+counts, not actual GPU timings. Additional tests compare all instance
+attributes and matrices after light/door edits, switching modes,
+re-enabling, wide-view fallback and separate shadow-style frustum bounds
+on 100 apartment buildings. All 214 Node tests pass. LAN browser FPS, transparency ordering and
+visual shadow quality remain to be checked by the user. Z-fighting and
+NPC animation LOD are left untouched for independent tests.
+
 ## NPC network delta updates (v64)
 
 The user measured 1,000 active residents on Thinker at up to 539 render

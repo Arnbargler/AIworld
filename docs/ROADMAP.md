@@ -65,6 +65,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Enable round-the-clock police and prison staffing using existing shared workstations and the general shift system.
 - [x] Raise the total active limit to 1,000 and add a shared seated checkpoint guard workstation.
 - [x] NPC field-level snapshot deltas layered over proximity streaming, independent live A/B toggle and byte-count regression.
+- [x] Adaptive spatial building batches with shared geometry/materials and independent live performance toggle.
 - [ ] Profile NPC distance detail and animation throttling separately.
 - [ ] Unhoused-resident routines, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).

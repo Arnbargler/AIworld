@@ -51,6 +51,23 @@ Use Three.js WebGLRenderer, native ES modules, locally served dependencies, mesh
 
 `client/day-cycle.js` derives the visible sun and moon directions and horizon fades from the shared clock. The lighting rig in `client/night-lighting.js` uses that state for the atmosphere, directional light, fog and water highlights. `client/assets/atmosphere.js` draws the sky at far depth and instances 49 low-poly clouds. Their seeded positions drift with clock time above the 250 m flight ceiling. The overhead camera hides both meshes. The sky and clouds are derived on the client without adding objects to the world payload.
 
+[Spatial building batching](../client/assets/buildings/spatial.js) is a
+client-only alternative to island-wide design batches. It lazily partitions
+expensive instanced meshes into fixed 128 m X/Z cells (by instance origin),
+sharing vertex/index attributes and the existing materials. Where present,
+instance-scoped light/circuit attributes are sliced into each local geometry.
+The original meshes hold authoritative transforms and circuit values; only
+changed local attributes are uploaded, and only changed transforms invalidate
+a chunk's bounds. Original meshes and local ones are never visible together.
+Small batches (under 8,192 triangles) and single-cell batches stay global.
+Every 100 ms the client estimates camera-frustum triangle savings versus extra
+submissions, using 8,192 saved triangles per added draw as an initial heuristic.
+It selects the global representation in broad views, but never hides individual
+instances based on a previous camera test. Native Three.js camera and shadow
+frusta cull the active mesh bounds, so objects outside the eye view can still
+cast shadows. Both representations are cached for independent F3 A/B tests.
+World lamps, collision, IDs, simulation, and networking are unchanged.
+
 Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
 
 ## Assets

@@ -8,7 +8,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
   const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
   let elapsed = 0, baseline, latest, samples = [], world, info, shadows = '2048'
   const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true}
+  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:true}
   function resetSamples() {
     options.gpu?.reset()
     options.gpu = panel.hidden ? null : gpuTimer(gl)
@@ -34,7 +34,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
     shadow.dispatchEvent(new Event('input',{bubbles:true}))
     resetSamples()
   }
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta']) byId(key).onchange = event=>{
+  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcCulling','npcStreaming','npcDelta','buildingSpatial']) byId(key).onchange = event=>{
     options[key] = event.target.checked
     if(key==='npcStreaming') stream(options[key])
     if(key==='npcDelta') delta(options[key])
@@ -78,6 +78,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
       byId('stats').innerHTML = [
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
+        ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
         ['NPC streamed / active',(info.npcs?.length??0)+' / '+(info.npcSummary?.total??info.npcs?.length??0)],
         ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m · +20 m buffer':'Unlimited'],
         ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' changed · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],
