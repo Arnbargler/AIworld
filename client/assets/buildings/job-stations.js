@@ -1,3 +1,4 @@
+import { restaurantSpecs,restaurantTables } from './restaurant-specs.js'
 // Work slots belong to the installed object, not every copy of a furniture
 // model (a showroom crash cart is not a hospital job). Coordinates are in
 // the assembled building's local space, before the site transform.
@@ -5,14 +6,14 @@ import { interactionObject } from './interaction-kit.js'
 
 export function attachJobStations(type,objects) {
   const find=id=>objects.find(o=>o.id===id)
-  function standing(id,role,index,anchor,approach,roundTo) {
+  function standing(id,role,index,anchor,approach,roundTo,roundLabels,roundApproachOffset) {
     const object=find(id)
     if(!object) throw Error('Missing workstation '+type+'/'+id)
     const a=anchor??object.slots[0].anchor
     const dx=a[0]-approach[0],dz=a[2]-approach[2],len=Math.hypot(dx,dz)
     object.slots.push({id:'work-'+index,actions:['work'],pose:'standing',
       anchor:[...a],approaches:[[...approach]],facing:[dx/len,0,dz/len],
-      jobRole:role,jobIndex:index,...(roundTo?{roundTo}:{})})
+      jobRole:role,jobIndex:index,...(roundTo?{roundTo,...(roundLabels?{roundLabels,roundApproachOffset}:{})}:{})})
   }
   function rest(id,role,index) {
     const slot=find(id)?.slots[0]
@@ -45,6 +46,20 @@ export function attachJobStations(type,objects) {
   if(type==='burgerWorld') {
     standing('register-2/cashRegister','Counter worker',0,null,[1.55,0,-1.9375])
     standing('cooktop-3/cooktop','Cook',0,null,[-2,0,-4.46])
+  }
+  if(restaurantSpecs[type]) {
+    const {family,Z,counterZ}=restaurantSpecs[type],kitchenZ=-Z+.75
+    for(const [i,x] of [-2,...(family?[2]:[])].entries())
+      standing('cooktop-'+(i+1)+'/cooktop','Cook',i,null,[x,0,kitchenZ+.9])
+    if(!family) standing('register/cashRegister','Counter worker',0,null,[0,0,counterZ-.95])
+    else {
+      const tables=restaurantTables(type).map((_,i)=>'table-'+(i+1)+'/roundTable')
+      for(const [i,x] of [-3,0,3].entries()) {
+        const offset=Math.floor(i*tables.length/3)
+        standing('service-counter/serviceCounter','Server',i,[x,1.11,counterZ],[x,0,counterZ+.94],
+          [...tables.slice(offset),...tables.slice(0,offset)],{walk:'Serving tables',stop:'Attending table'},i)
+      }
+    }
   }
   if(type==='furnitureStore')
     standing('display-receptionCounter/item/receptionCounter','Salesman',0,null,[-8.5,0,6.765])

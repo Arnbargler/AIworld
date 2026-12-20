@@ -44,6 +44,8 @@ const stock=[
   ]),
   ...['domesticDoubleBed1','domesticDoubleBed2','domesticDoubleBed3'].map((id,i)=>
     ({id,category:'Bedroom',x:[-8.55,-3.15,5.85][i],z:3.25,turn:1})),
+  {id:'roundTable',category:'Commercial',x:3.15,z:.95,turn:0},
+  {id:'diningChair',category:'Seating',x:8.55,z:.95,turn:0},
   {id:'rangeHood',category:'Kitchen',x:-7.6,z:-8.35,turn:0,
     stand:{width:4.6,depth:1.03,height:1.55}},
   {id:'chalkboard',category:'School',x:7.6,z:-8.55,turn:0,options:{baseY:1.15}},
@@ -82,10 +84,10 @@ export const showroomDisplays=stock.map(({id,category,x,z,turn,stand,options={}}
     bounds:out.walls.map(w=>({...w}))}
 })
 
-// Twenty-one remaining compact-display bays, not
+// Nineteen remaining compact-display bays, not
 // duplicated furniture. The main aisle stays open as the catalogue grows.
 export const showroomReserve=[.95,3.25,5.55].flatMap(z=>
-  columns.filter(x=>z!==3.25||![-8.55,-3.15,5.85].includes(x)).map(x=>({x,z,width:2.5,depth:1.35})))
+  columns.filter(x=>(z!==3.25||![-8.55,-3.15,5.85].includes(x))&&(z!==.95||![3.15,8.55].includes(x))).map(x=>({x,z,width:2.5,depth:1.35})))
 for (const {x,z,width,depth} of showroomReserve)
   p.paint(0xb2b3af,width,.01,depth,x,.069,z)
 

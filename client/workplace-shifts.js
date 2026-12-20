@@ -1,3 +1,4 @@
+import { restaurantTypes,restaurantRoles } from './assets/buildings/restaurant-specs.js'
 // Civil-minute ranges, sampled independently per resident using the world seed.
 // Times may extend beyond midnight; shifts can be defined for any role.
 export const dayShift={id:'day',wake:[180,205],depart:[230,250],end:[1110,1120],bed:[1215,1240]}
@@ -51,6 +52,7 @@ const hospitalRole=(role,stations)=>shiftedRole(role,[
 ],{handoverMinutes:120})
 
 export const workplaceRoles = {
+  ...Object.fromEntries(restaurantTypes.map(type=>[type,restaurantRoles(type)])),
   burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1}],
   furnitureStore:[{role:'Salesman',capacity:1}],
   pub:[{role:'Bartender',capacity:2}],

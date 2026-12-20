@@ -32,7 +32,7 @@ const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
 const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
 
 test('one reachable master switch for every house and ordinary workplace, no switches for public safety buildings',()=>{
-  assert.equal(switchedBuildingTypes.length,18)
+  assert.equal(switchedBuildingTypes.length,22)
   for(const type of switchedBuildingTypes) {
     const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
     const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')
@@ -57,7 +57,7 @@ test('one reachable master switch for every house and ordinary workplace, no swi
 })
 
 test('all installed seats can be aimed at from a clear approach',()=>{
-  for(const type of ['pub','burgerWorld','school','hospital','policeStation','furnitureStore',...mediumHouseTypes]) {
+  for(const type of ['pub','burgerWorld','fastFood2','fastFood3','familyRestaurant1','familyRestaurant2','school','hospital','policeStation','furnitureStore',...mediumHouseTypes]) {
     const b=site(type,0,50,-20,.6),world={[key(type)]:[b]}
     for(const o of siteInteractions(b)) for(const s of o.slots) {
       if(!s.actions.includes('sit')) continue

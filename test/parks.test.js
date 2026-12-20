@@ -1,3 +1,4 @@
+import { restaurantTypes } from '../client/assets/buildings/restaurant-specs.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -90,7 +91,7 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
 test('park meals use real work-to-park round trips and relax is idempotent, including standing visitors',()=>{
   const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
   const meals=mealPlanner(world)
-  const destination=[...world.pubs,...world.burgerWorlds].flatMap(work=>{
+  const destination=[...world.pubs,...world.burgerWorlds,...restaurantTypes.flatMap(type=>world[type])].flatMap(work=>{
     const station=workplaceStation(work,work.type==='pub'?'Bartender':'Cook',0)
     return station?meals(work,station):[]
   }).find(d=>d.kind==='park')

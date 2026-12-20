@@ -4,7 +4,7 @@ Import `furniture` from `client/assets/buildings/furniture.js`. Each factory acc
 
 ## Interaction metadata
 
-Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide independent slots based on installed seat length: three at 2.1 m or longer, two at 1.4–2.09 m, one below 1.4 m. Backless benches use depth as their seat length. A dining booth provides two per side (four total).
+Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide independent slots based on installed seat length: three at 2.1 m or longer, two at 1.4–2.09 m, one below 1.4 m. Backless benches use depth as their seat length. A dining booth provides two per side (four total). A dining chair has one independently reservable seat; round tables have standing contact approaches at all four diagonals for service rounds.
 
 ## Catalogue
 
@@ -30,6 +30,8 @@ All factories accept `width`, `height` and `depth` in metres along local X, Y an
 | `domesticDoubleBed3` | 1.65 × 1.18 × 2.10 | Padded divan; `finish` `0x4e628a`, `frame` `0x776e7a`, `base` `0xc4b9b0`, `mattress` ivory, `pillow` plaster |
 | `medicalCart` | 0.74 × 1.51 × 0.66 | `finish` zinc, `top` blue-siding, `drawers` ivory, `frame` steel, `screen` `0x61b6aa` |
 | `diningBooth` | 2.59 × 1.05 × 1.45 | `finish` red-siding (seats), `frame` steel, `top` ivory |
+| `roundTable` | 1.35 × 0.81 × 1.35 | `finish` oak, `frame` steel, `detail` brass-colour |
+| `diningChair` | 0.55 × 0.95 × 0.56 | `finish` green upholstery, `frame` cedar, `detail` brass-colour |
 | `serviceCounter` | 3.00 × 1.11 × 0.85 | `finish` red-siding, `top` slate-metal, `trim` zinc |
 | `receptionCounter` | 4.50 × 1.11 × 0.85 | `finish` sage-siding, `top` slate-metal, `trim` zinc |
 | `refrigerator` | 1.66 × 2.35 × 0.98 | `finish` zinc, `trim` steel |

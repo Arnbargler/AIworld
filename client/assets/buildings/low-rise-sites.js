@@ -1,3 +1,4 @@
+import { restaurantTypes,restaurantSite } from './restaurant-specs.js'
 import { smallHouseTypes,smallHouseSite } from './small-house-specs.js'
 import { mediumHouseTypes,mediumHouseSite } from './medium-house-specs.js'
 import { apartmentVariantTypes,variantSite } from './apartment-specs.js'
@@ -12,6 +13,7 @@ export const houseSites = Object.freeze({
 
 export const lowRiseSites = Object.freeze({
   ...houseSites,
+  ...Object.fromEntries(restaurantTypes.map(type=>[type,restaurantSite(type)])),
   ...Object.fromEntries(mediumHouseTypes.map(type=>[type,mediumHouseSite(type)])),
   ...Object.fromEntries(apartmentVariantTypes.map(type=>[type,variantSite(type)])),
   apartments2:{key:"apartments2",label:"apartments2",halfWidth:6.3,front:8,back:6.8,doorZ:6.5,oldRadius:12,entryX:.2,footprint:[6.3,8,6.8]},

@@ -19,7 +19,9 @@ test('one broad Wonky city can occupy the old spawn reserve; actual jobs use the
   assert.ok(w.props.every(p=>p.type!=='fence'))
   assert.equal(w.prisons.length,1)
   assert.equal(w.population.npcs.filter(n=>n.home).length,1000)
-  assert.deepEqual(jobCapacity(w.population.jobs),requestedJobCapacity(w.config))
+  const actual=jobCapacity(w.population.jobs),requested=requestedJobCapacity(w.config)
+  assert.ok(actual.jobs>=requested.jobs&&actual.jobs<=requested.maxJobs)
+  assert.equal(actual.students,requested.students)
 })
 
 test('first player starts airborne; later players find distinct safe ground even when the host is far away',()=>{

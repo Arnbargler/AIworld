@@ -1,3 +1,4 @@
+import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 // Server-only route planner. Fine, design-local indoor grids; coarse
 // outdoor search biased toward the generated paths and sidewalks.
@@ -217,12 +218,13 @@ function apartment2Exit(site,unit,start) {
   route.push(worldPoint(site,x,0,z+1.2))
   return route
 }
+const diningSeatModels=new Set(['diningBooth','diningChair'])
 function diningEntry(site) {
   const entrance=lowRiseDesigns[site.type]?.model.doors[0]??pub.doors[0],x=entrance.x+entrance.width/2,z=entrance.z
   const route=[worldPoint(site,x,0,z+.95),worldPoint(site,x,.0625,z+.85)]
   if(!throughDoor(route,site,0,x,z-.85,.0625)) return
   for(const object of siteInteractions(site)) for(const slot of object.slots) {
-    if(object.model!=='diningBooth'||!slot.actions.includes('sit')) continue
+    if(!diningSeatModels.has(object.model)||!slot.actions.includes('sit')) continue
     for(const approach of slot.approaches) {
       const q=localPoint(site,approach[0],approach[2])
       const points=indoor(site.type??'pub',0,[x,z-.85],[q.x,q.z])
@@ -490,6 +492,10 @@ export function workplaceStation(site,role,index) {
         // primary contact for whoever owns that workstation.
         const approaches=contact?[...contact.approaches]:[]
         if(target?.model==='medicalCart') approaches.reverse()
+        if(slot.roundApproachOffset&&approaches.length) {
+          const offset=slot.roundApproachOffset%approaches.length
+          approaches.push(...approaches.splice(0,offset))
+        }
         let leg
         for(const p of approaches) {
           const dest=workPoint(site,p),route=workplaceRoute(site,at,dest)
@@ -504,7 +510,7 @@ export function workplaceStation(site,role,index) {
       rounds.push({route:rounds.at(-1).back,anchor:slot.anchor,base:true})
     }
     const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,
-      anchor:slot.anchor,facing:slot.facing,entry,...(rounds?{rounds}:{})}
+      anchor:slot.anchor,facing:slot.facing,entry,...(rounds?{rounds,...(slot.roundLabels?{roundLabels:slot.roundLabels}:{})}:{})}
     cache.set(key,station);return station
   }
   cache.set(key,null)
@@ -550,6 +556,7 @@ export function parkEntry(site,index=0) {
 // by the simulation on arrival.
 export const mealDestinationProviders=[
   {key:'burgerWorlds',kind:'restaurant',preference:'visitRestaurant',entry:diningEntry},
+  ...restaurantTypes.map(key=>({key,kind:'restaurant',preference:'visitRestaurant',entry:diningEntry})),
   {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry},
   ...parkTypes.map(type=>({key:lowRiseSites[type].key,kind:'park',preference:'visitPark',entry:parkEntry}))
 ]
@@ -563,7 +570,7 @@ function destinationEntries() {
   return venue=>{
     if(!entries.has(venue)) {
       const entry=venue.provider.entry(venue.site)
-      const seats=entry?.seats??siteInteractions(venue.site).filter(o=>o.model==='diningBooth')
+      const seats=entry?.seats??siteInteractions(venue.site).filter(o=>diningSeatModels.has(o.model))
         .flatMap(o=>o.slots.filter(s=>s.actions.includes('sit')).map(s=>({target:o.id,slot:s.id})))
       entries.set(venue,entry&&{...entry,seats})
     }

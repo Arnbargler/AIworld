@@ -16,6 +16,7 @@ function primitive(shape, variant) {
       return new T.ExtrudeGeometry(outline,{depth:1,bevelEnabled:false}).translate(0,0,-.5)
     }
     case 'box': return new T.BoxGeometry()
+    case 'round': return new T.CylinderGeometry(.5,.5,1,12)
     case 'pole': return new T.CylinderGeometry(.39,.5,1,6)
     case 'cone': return new T.ConeGeometry(.5,1,8)
     case 'blade': return new T.ConeGeometry(.5,1,3)

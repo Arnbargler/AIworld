@@ -1,3 +1,4 @@
+import { part } from '../shapes.js'
 import { assembly } from './kit.js'
 import { finish } from './finishes.js'
 import { furnitureInteraction } from './furniture-interactions.js'
@@ -293,11 +294,30 @@ const windowCounter = sized(2.42,.13,1.03,{finish:'steel'},(out,{finish})=>{
   out.box(finish,2.42,.13,1.03,0,.065,0)
 },mounted)
 
+// A compact pedestal table and upholstered, gilt-trim dining chair.
+const roundTable=sized(1.35,.81,1.35,{finish:'oak',frame:'steel',detail:0xc8a56b},(out,{finish,frame,detail})=>{
+  out.parts.push(part('round',finish,1.35,.075,1.35,0,.7725,0),
+    part('round',detail,1.24,.045,1.24,0,.718,0),
+    part('round',frame,.21,.68,.21,0,.36,0),
+    part('round',detail,.52,.075,.52,0,.045,0))
+  footprint(out,1.35,1.35)
+})
+const diningChair=sized(.55,.95,.56,{finish:0x426d60,frame:'cedar',detail:0xc8a56b},(out,{finish,frame,detail})=>{
+  for(const x of [-.21,.21])for(const z of [-.21,.21])out.box(frame,.065,.41,.065,x,.205,z)
+  out.box(frame,.55,.075,.56,0,.405,0)
+  out.box(finish,.50,.075,.51,0,.4425,-.015)
+  for(const x of [-.225,.225])out.box(frame,.065,.50,.07,x,.70,.245)
+  out.box(finish,.43,.36,.105,0,.731,.235)
+  out.box(detail,.53,.065,.12,0,.9175,.245)
+  out.box(detail,.42,.027,.115,0,.568,.235)
+  footprint(out,.55,.56)
+})
+
 const models = {
   desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,
   domesticBed1,domesticBed2,domesticBed3,domesticBed4,
   domesticDoubleBed1,domesticDoubleBed2,domesticDoubleBed3,medicalCart,
-  diningBooth,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
+  diningBooth,roundTable,diningChair,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
   refrigerator,chalkboard,windowCounter
 }
 

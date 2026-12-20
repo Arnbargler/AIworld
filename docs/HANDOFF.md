@@ -26,6 +26,23 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Restaurant catalogue and table-service circuits (v95)
+
+Four additional low-poly restaurants join the existing Restaurants
+category: two fast-food designs (one counter worker and one cook each)
+and two family restaurants (two cooks and three servers each). The
+mixed category's requested employment preview reports the minimum
+and maximum; the generated employment capacity still comes from actual
+lots and roles. New round tables and upholstered dining chairs are
+normal reusable showroom furniture; each chair has an individual sit
+slot. Customers use the same meal/leisure destination and occupancy
+checks as existing venues. The work-station circuit metadata now allows
+custom status labels and approach ordering: restaurant servers visit
+every table from separate reserved counter stations, return between
+circuits and use ordinary shift/lunch/lighting rules. Table service
+is a movement/status activity, not an order or economy simulation.
+See [BUILDINGS.md](BUILDINGS.md#restaurant-variants-v95).
+
 ## Small house catalogue (v94)
 
 House5–House8 extend Small Houses to eight seeded variants. Each new

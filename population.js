@@ -1,3 +1,4 @@
+import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { smallHouseTypes,smallHouseKey } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKey } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
@@ -14,7 +15,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const residences = [], jobs = [], sites = new Map()
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],...smallHouseTypes.map(type=>[type,world[smallHouseKey(type)]??[],2]),['mediumHouse1',world.mediumHouses1,3],...mediumHouseTypes.map(type=>[type,world[mediumHouseKey(type)]??[],3]),['bungalow',world.bungalows,3],
-    ['apartments1',world.apartments,1],['apartments2',world.apartments2??[],2],...apartmentVariantTypes.map(type=>[type,world[type]??[],true]),['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],['furnitureStore',world.furnitureStores??[]],
+    ['apartments1',world.apartments,1],['apartments2',world.apartments2??[],2],...apartmentVariantTypes.map(type=>[type,world[type]??[],true]),['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],...restaurantTypes.map(type=>[type,world[type]??[]]),['furnitureStore',world.furnitureStores??[]],
     ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]]
   ]
   for (const [type,list,capacity] of groups) {

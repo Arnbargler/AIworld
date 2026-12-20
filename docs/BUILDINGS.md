@@ -92,9 +92,31 @@ const entry = assembleModules(placements, components)
 
 Choose `style:'ribbon'` for recessed, low-profile three-bay glazing with vertical mullions and no transom. The narrower-height `style:'security-slit'` adds close-set vertical bars. Both are reusable opening styles in `kit.js` and produce solid collision from the same opening plan.
 
+## Restaurant variants (v95)
+
+`restaurant-specs.js` defines the four extra models' names, footprint,
+dimensions, seating centres and role counts. `restaurant-variants.js`
+compiles shells, glazing, signs, kitchen fittings and seating with
+ordinary low-rise modules. Each fast-food design has four booths
+(16 customer seats) and two jobs; the two family restaurants have four
+and six round tables (16 and 24 seats) with five jobs apiece. All
+four support rural/urban placement, ordinary workplace occupancy lighting,
+multiplayer interactions, hovertext addresses, and shared instancing.
+Restaurants select from all six designs by seed, max 20 per category
+as before. Explicit model counts remain supported.
+
+The family restaurants' three Server jobs reserve unique work slots
+at the service counter. Each slot contains a rotated table circuit
+and approach offset. Generic work rounds use the route worker to
+validate every table leg and return leg. No new NPC update loop or
+independent pathfinding system is required. Add future service rounds
+through `job-stations.js` with optional `roundLabels` and
+`roundApproachOffset` metadata; unchanged hospital rounds retain
+their existing labels. Customers reserve seats only upon arrival.
+
 ## Furniture Store
 
-The 26 × 18 m warehouse showroom in `client/assets/buildings/furniture-store.js` combines the existing building kit with three glazed sawtooth roof spans, an open floor, a timber entrance and geometric FURNITURE lettering. It uses the same shell, glazing and door batches as other low-rise buildings. The showroom's wider rural sites reserve 32 m level cores before ordinary large buildings. All 27 furniture factories appear once at their default size; mounted fittings use plain display stands or the rear wall. Twenty-one remaining reserved bays of 2.5 × 1.35 m fit future compact pieces; wider pieces can use adjacent bays. A clear central aisle runs from the entrance to the back.
+The 26 × 18 m warehouse showroom in `client/assets/buildings/furniture-store.js` combines the existing building kit with three glazed sawtooth roof spans, an open floor, a timber entrance and geometric FURNITURE lettering. It uses the same shell, glazing and door batches as other low-rise buildings. The showroom's wider rural sites reserve 32 m level cores before ordinary large buildings. All 29 furniture factories appear once at their default size; mounted fittings use plain display stands or the rear wall. Nineteen remaining reserved bays of 2.5 × 1.35 m fit future compact pieces; wider pieces can use adjacent bays. A clear central aisle runs from the entrance to the back.
 
 `showroomDisplays` is shared data with catalogue IDs, readable names, categories, local location and rotation, label elevations and local collision bounds. `client/showroom-tags.js` uses the shared NPC label helper to recycle one set of camera-facing sprites between stores, showing nearby exhibits only while a player is inside and not viewing the map. The furniture store does not modify the existing furniture factories or house layouts. See [the furniture guide](FURNITURE.md) for adding future stock. Buying, moving furniture and NPC shopping are future systems; no store jobs have been specified.
 

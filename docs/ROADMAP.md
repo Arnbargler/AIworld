@@ -73,6 +73,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Four more procedural small apartment designs, real residential bed slots and local building resident hovertext (v92).
 - [x] Four compact three-resident medium-house designs and roofline resident labels (v93).
 - [x] Four lightly furnished compact two-resident small houses, including a two-storey design (v94).
+- [x] Four restaurant variants, reusable round tables and dining chairs, and table-service work circuits (v95).
 - [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
 - [x] Reusable, staggered mid-shift lunch breaks with restaurant/pub visits, workplace coverage and basic hunger needs.
 - [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.

@@ -1,3 +1,4 @@
+import { buildingCategories } from '../client/settings.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -74,7 +75,13 @@ test('coverage and late-start rules do not replay a missed lunch or send the las
 test('real night hospital team walks to pub, sits, eats and returns with its station reserved; staggered fallback retains coverage',()=>{
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,restaurants:2,hospitals:1,population:24})
+  // Keep the original deterministic pub/ward layout for this specific
+  // handover test, independent of later additions to the mixed catalogue.
+  const category=buildingCategories.restaurants,models=category.models
+  try {
+    category.models=['burgerWorlds','pubs']
+    island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,restaurants:2,hospitals:1,population:24})
+  } finally {category.models=models}
   const player=island.join()
   const shiftStaff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   const staff=shiftStaff.filter(a=>a.record.job.shift==='night')

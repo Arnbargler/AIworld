@@ -387,8 +387,8 @@ export const npcActions = {
       }
       if(memory.phase==='round'||memory.phase==='return') {
         const leg=station.rounds[memory.leg],returning=memory.phase==='return'
-        status('Making rounds')
-        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:1,label:'Making rounds'},
+        status(station.roundLabels?.walk??'Making rounds')
+        const result=npcActions.walkRoute.run({...context,step:{route:'round',direction:1,label:station.roundLabels?.walk??'Making rounds'},
           bindings:{round:returning?leg.back:leg.route},memory:memory.walk})
         if(result!=='done') return result
         face(returning?station.anchor:leg.anchor)
@@ -400,7 +400,7 @@ export const npcActions = {
         return 'running'
       }
       if(memory.phase==='ward') {
-        status('Checking ward')
+        status(station.roundLabels?.stop??'Checking ward')
         if(expired||step.until&&lunchDue(actor,memory,until,minute)) {memory.phase='return';memory.walk={}}
         else if(--memory.pause<=0) {memory.phase='round';memory.leg++;memory.walk={}}
       }

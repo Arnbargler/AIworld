@@ -1,3 +1,4 @@
+import { restaurantTypes } from './assets/buildings/restaurant-specs.js'
 import { smallHouseKeys } from './assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKeys } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
@@ -25,7 +26,7 @@ const cell = value=>Math.floor(value/16)
 const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,...smallHouseKeys.map(key=>world[key]),world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
-    world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,
+    world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.hospitals,world.policeStations,
     world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
@@ -108,6 +109,7 @@ export function doorId(site,index) {
   if(apartmentVariantTypes.includes(site.type)) return 'a'+site.type.slice(10)+'/'+site.id+':'+index
   if (site.type==='hospital') return 'hospital/'+site.id+':'+index
   if (site.type==='school') return 's'+site.id+':'+index
+  if (restaurantTypes.includes(site.type)) return site.type+'/'+site.id+':'+index
   if (site.type==='burgerWorld') return 'bw'+site.id+':'+index
   if (site.type==='prison') return 'p'+site.id+':'+index
   return site.type==='apartments1' ? 'a'+site.id+':'+index : site.id

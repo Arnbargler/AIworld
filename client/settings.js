@@ -1,3 +1,4 @@
+import { restaurantTypes,restaurantSpecs } from './assets/buildings/restaurant-specs.js'
 import { smallHouseTypes,smallHouseKeys,smallHouseKey,smallHouseSpecs } from './assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKeys,mediumHouseSpecs,mediumHouseKey } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes,variantBedCounts } from './assets/buildings/apartment-specs.js'
@@ -13,14 +14,14 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
   smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4',...smallHouseKeys],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows',...mediumHouseKeys],max:200},
   smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
-  restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
+  restaurants:{label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:20},
   schools:{label:'School',models:['schools']},
   hospitals:{label:'Hospital',models:['hospitals']},
   policeStations:{label:'Police Station',models:['policeStations']},
@@ -63,6 +64,7 @@ export const controls = {
   ...Object.fromEntries(mediumHouseTypes.map(type=>[mediumHouseKey(type),['Medium House '+type.slice(-1),0,100,0,1]])),
   burgerWorlds: ['Burger World',0,20,0,1],
   pubs: ['Pub',0,20,0,1],
+  ...Object.fromEntries(restaurantTypes.map(type=>[type,[restaurantSpecs[type].name,0,20,0,1]])),
   schools: ['School',0,20,0,1],
   hospitals: ['Hospital',0,5,0,1],
   policeStations: ['Police Station',0,5,0,1],
