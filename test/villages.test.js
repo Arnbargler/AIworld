@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate,inSettlement } from '../world.js'
@@ -556,7 +557,7 @@ test('a populated city routes residents to mechanically usable workplaces',()=>{
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   assert.equal(staff.length,22)
   assert.ok(staff.every(a=>a.opportunities[0].activity==='workShift'))
-  island.join()
+  joinGround(island)
   for(let i=0;i<120;i++) island.advance()
   assert.equal(island.snapshot().npcs.length,80)
   assert.equal(staff.filter(a=>a.work).length,11)
@@ -585,7 +586,7 @@ test('late join reuses the village plan and open doors',()=>{
   assert.deepEqual(plan,generate('Meadow',w.config).villages)
   for (const prison of w.prisons) for (const v of plan)
     assert.ok(Math.abs(prison.x-v.x)>v.hx+24 || Math.abs(prison.z-v.z)>v.hz+24)
-  const id = island.join(), b = w.houses[0]
+  const id = joinGround(island), b = w.houses[0]
   const p = island.members.get(id).p
   const angle = b.yaw
   Object.assign(p,{x:b.x+5*Math.sin(angle),y:b.y,z:b.z+5*Math.cos(angle)})
@@ -597,7 +598,7 @@ test('late join reuses the village plan and open doors',()=>{
   const q = localPoint(b,door.x,door.z)
   assert.ok(near(q.x,0) && near(q.z,4))
   island.command(id,{type:'interact',revision:1})
-  island.join()
+  joinGround(island)
   assert.equal(w,island.world)
   assert.deepEqual(island.snapshot().openDoors,[doorId(b,0)])
 })

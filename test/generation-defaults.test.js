@@ -29,3 +29,13 @@ test('Generate startup and Defaults share the specified city preset, with 302 ur
   for(const cityShape of [-1,101,1.5,true]) assert.throws(()=>settings({cityShape}),RangeError)
   assert.equal(settings().population,20,'legacy server fallback is not the UI preset')
 })
+
+test('requested jobs count shifts and per-city workers separately from student places',async()=>{
+  const {requestedJobCapacity}=await import('../client/job-capacity.js')
+  const {jobCapacity,workplaceRoles}=await import('../workplace-shifts.js')
+  assert.deepEqual(requestedJobCapacity(settings(generateDefaults)),{jobs:98,students:60})
+  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:0})),{jobs:8,students:0})
+  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:1})),{jobs:53,students:30})
+  assert.deepEqual(jobCapacity(workplaceRoles.hospital),{jobs:8,students:0})
+  assert.deepEqual(jobCapacity(workplaceRoles.school),{jobs:2,students:10})
+})

@@ -1,7 +1,7 @@
 import { randomStream } from './random.js'
 import { drawNpcNames } from './npc-names.js'
 import { npcRandom } from './npc-personality.js'
-import { ground } from './client/ground.js'
+import { groundSpawn } from './ground-spawn.js'
 
 // Appearance catalogue, not a list of residents. The model describes mesh
 // geometry; an individual can use the same model as any number of others.
@@ -65,14 +65,13 @@ export function residentRoster(seed,count) {
     {id:'npc:cat1',name:'Cat1',model:'cat1',species:'cat',gender:null}]
 }
 
-// The animals still occupy the dry graded spawn pad. Humans spawn at home.
-export function animalSpawns(residents,spawn,heights) {
-  const animals=residents.filter(npc=>npc.species!=='human')
-  return animals.map((npc,i)=>{
-    const offset=((animals.length-1)/2-i)*1.4
-    const x=spawn.x+offset,z=spawn.z+13.2
-    const {id,name,model,species,gender}=npc
-    return {npcId:id,name,model,species,gender,x,y:ground(heights,x,z),z,
-      yaw:Math.atan2(offset,z-spawn.z)}
-  })
+// Animals use safe natural ground on the finished island, not a fixed lineup.
+export function animalSpawns(residents,world) {
+  const animals=residents.filter(npc=>npc.species!=='human'),spawns=[]
+  for(const {id,name,model,species,gender} of animals) {
+    const pose=groundSpawn(world,{origin:{x:world.spawn.x+8,z:world.spawn.z+8},
+      clearance:.6,occupied:[world.spawn,...spawns],separation:2})
+    spawns.push({npcId:id,name,model,species,gender,...pose,yaw:0})
+  }
+  return spawns
 }

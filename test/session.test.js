@@ -1,3 +1,5 @@
+import { parkAircraft } from '../fixtures/players.js'
+import { siteAt } from '../client/buildings.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -10,21 +12,27 @@ test('joins reuse terrain, preserve existing players and spawn apart',()=>{
   island.build('Meadow',{})
   const a = island.join()
   const terrain = island.world
+  const initial=island.snapshot().players[0]
+  assert.deepEqual([initial.x,initial.y,initial.z,initial.vehicleId,initial.grounded],[0,130,0,1,false])
   const input = {revision:1,type:'input',yaw:0,pitch:0,keys:['KeyW'],x:500}
   island.command(a,input)
   for(let i=0;i<24;i++) island.advance()
   const before = island.snapshot().players[0]
-  assert.ok(Math.abs(before.z-31)<1e-6)
+  assert.ok(before.z<0)
   assert.equal(before.x,0)
   const b = island.join()
   const [first,second] = island.snapshot().players
   assert.deepEqual(first,before)
   assert.equal(island.world,terrain)
-  assert.ok(Math.hypot(first.x-second.x,first.z-second.z)>2)
+  assert.equal(second.vehicleId,null)
+  assert.ok(second.grounded)
+  assert.equal(second.y,ground(terrain.heights,second.x,second.z))
+  assert.ok(!siteAt(terrain,second.x,second.z,.6))
+  assert.ok(Math.hypot(second.x,second.z)<50)
   island.command(b,{...input,jump:true,keys:['KeyD']})
   island.advance()
   assert.equal(island.members.get(b).p.grounded,false)
-  assert.equal(island.members.get(a).p.grounded,true)
+  assert.equal(island.members.get(a).p.grounded,false)
   for(let i=0;i<180;i++) island.advance()
   assert.equal(island.members.get(b).keys.size,0)
 })
@@ -44,6 +52,9 @@ test('host handoff, regeneration for everyone and stale input rejection',async()
   assert.equal(island.world.seed,'Together')
   assert.equal(island.world.config.spacing,4)
   assert.deepEqual(island.snapshot().players.map(p=>p.id),[b,c])
+  assert.equal(island.fleet.vehicles[0].pilot,b)
+  assert.equal(island.snapshot().players[0].y,130)
+  assert.ok(island.snapshot().players[1].grounded)
   island.command(c,{revision:1,type:'input',yaw:0,pitch:0,keys:['KeyW']})
   assert.equal(island.members.get(c).keys.size,0)
   island.members.clear()
@@ -91,9 +102,9 @@ test('one pilot controls flight, exits on land and releases the seat on disconne
       island.advance()
     }
   }
-  const v = island.fleet.vehicles[0]
+  const v = parkAircraft(island,a)
   const start = {...v}
-  interact(a)
+  Object.assign(island.members.get(b).p,{x:v.x+2.5,y:v.y,z:v.z})
   interact(b)
   assert.equal(v.pilot,a)
   assert.equal(island.snapshot().players[0].vehicleId,v.id)
@@ -113,12 +124,15 @@ test('one pilot controls flight, exits on land and releases the seat on disconne
   assert.equal(island.members.get(a).p.x,v.x)
   island.members.delete(a)
   island.advance()
-  assert.deepEqual(v,{...start,passenger:b})
-  assert.equal(island.members.get(b).p.y,start.y)
+  assert.equal(v.pilot,null)
+  assert.ok(v.grounded)
+  assert.equal(v.passenger,b)
+  assert.equal(v.y,ground(island.world.heights,v.x,v.z))
+  assert.equal(island.members.get(b).p.y,v.y)
   interact(b)
   assert.equal(v.passenger,null)
   island.build('Next',{spacing:4})
-  assert.equal(island.fleet.vehicles[0].pilot,null)
+  assert.equal(island.fleet.vehicles[0].pilot,b)
 })
 
 test('flight stays within bounds, hovers over water and rejects distant boarding',()=>{
@@ -128,11 +142,10 @@ test('flight stays within bounds, hovers over water and rejects distant boarding
   const {p} = island.members.get(id)
   const v = island.fleet.vehicles[0]
   const toggle = ()=>island.command(id,{revision:1,type:'interact'})
-  p.x = 50
-  toggle()
-  assert.equal(v.pilot,null)
-  p.x = 0
-  toggle()
+  const guest=island.join()
+  island.command(guest,{revision:1,type:'interact'})
+  assert.equal(v.passenger,null)
+  assert.equal(v.pilot,id)
   for (let i=0;i<180;i++) {
     island.command(id,{revision:1,type:'input',keys:['Space'],yaw:0,pitch:0})
     for (let j=0;j<30;j++) island.advance()
@@ -154,10 +167,11 @@ test('passenger rides without steering, a third player stays outside, and seats 
   const island = new Island()
   island.build('Pair',{spacing:4})
   const [a,b,c] = [island.join(),island.join(),island.join()]
-  const v = island.fleet.vehicles[0]
+  const v = parkAircraft(island,a)
+  v.pilot=null
   const toggle = id=>island.command(id,{revision:1,type:'interact'})
   const state = id=>island.snapshot().players.find(p=>p.id===id)
-  for (const member of island.members.values()) Object.assign(member.p,island.world.spawn)
+  for (const member of island.members.values()) Object.assign(member.p,{x:v.x+2.5,y:v.y,z:v.z,vehicleId:null,grounded:true})
   assert.equal(state(a).boardAs,'pilot')
   toggle(a)
   assert.equal(state(b).boardAs,'passenger')

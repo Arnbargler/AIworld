@@ -8,7 +8,8 @@ import { buildingLots } from './lots.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
 import { catalogue } from './client/assets/catalogue.js'
 import { settings } from './client/settings.js'
-import { relief, carve, gradeSpawnLineup, habitats } from './geography.js'
+import { relief, carve, habitats } from './geography.js'
+import { groundSpawn } from './ground-spawn.js'
 import { edge, grid, ground } from './client/ground.js'
 
 // Organic cities keep the vegetation in their unused margins. Row spans
@@ -28,7 +29,6 @@ export function generate(seed,options,workplaceRoles) {
   const random = randomStream(seed)
   const {heights,b,c} = relief(config,random)
   const {levels,rivers} = carve(heights,config,randomStream(seed+"-lakes"))
-  gradeSpawnLineup(heights,levels)
   // Keep river surfaces and beds aligned when setting the summit elevation.
   if (config.mountains) {
     const scale = config.mountains/heights.reduce((a,b)=>Math.max(a,b))
@@ -53,7 +53,6 @@ export function generate(seed,options,workplaceRoles) {
   const biomes = habitats(heights,levels,b,c)
   const {stride,spacing} = grid(heights)
   const habitat = (x,z) => biomes[Math.round((z+edge)/spacing)*stride+Math.round((x+edge)/spacing)]
-  const spawn = { x:0, z:32, y:ground(heights,0,32) }
   const props = []
   const appearance = randomStream(seed+"-appearance")
   function place(type,x,z,angle = appearance()*2*Math.PI) {
@@ -70,11 +69,6 @@ export function generate(seed,options,workplaceRoles) {
     props.push(prop)
   }
 
-  // Two short railings frame the spawn clearing.
-  for (const side of [-1,1]) {
-    place('streetlight',side*5,26,side===1 ? Math.PI : 0)
-    for (const distance of [6.5,9.5,12.5]) place('fence',side*distance,24,0)
-  }
   for (let i = -edge; i < edge; i += 10) {
     for (let j = -edge; j < edge; j += 10) {
       const x = i+2+random()*6, z = j+2+random()*6
@@ -83,8 +77,7 @@ export function generate(seed,options,workplaceRoles) {
       const rocky = biome==='rock' || biome==='highland'
       const density = biome==='forest' ? .82 : biome==='meadow' ? .17 : .32
       const slope = Math.hypot(ground(heights,x+1,z)-y,ground(heights,x,z+1)-y)
-      const clear = Math.abs(x)<18 && z>12 && z<50
-      if (!clear && y>0.7) {
+      if (y>0.7) {
         const roll = random()
         const rock = random()<.13+slope*.65 || y<2 || rocky
         const type = rock
@@ -93,22 +86,21 @@ export function generate(seed,options,workplaceRoles) {
         const rate = rock ? config.rocks/100 : config.forest*config[type]/10000
         if (random()<density*rate) place(type,x,z)
       }
-      // Smaller plants occupy separate patches, including inside the clearing.
+      // Smaller plants occupy separate patches, on natural ground.
       const px = i+1+random()*8, pz = j+1+random()*8
       const h = ground(heights,px,pz)
-      if (h<=0 || Math.hypot(px,pz-32)<2 || (Math.abs(px)<16 && Math.abs(pz-25)<2)) continue
+      if (h<=0) continue
       const patch = habitat(px,pz)
       if (patch==='rock' || patch==='highland' || patch==='beach') continue
       const chance = random(), roll = random()
       if (patch==='wetland' || h-ground(levels,px,pz)<.85) {
         if (chance<config.plants/100) place('reeds',px,pz)
       } else if (chance<.48*config.plants/100) {
-        if (!clear && patch==='forest' && roll<.5) place('bush',px,pz)
+        if (patch==='forest' && roll<.5) place('bush',px,pz)
         else place(h<18 && roll<.42 ? 'flowers' : 'grass',px,pz)
       }
     }
   }
-  for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
   const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
     Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='townSquare'?20:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
@@ -120,21 +112,21 @@ export function generate(seed,options,workplaceRoles) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
+  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
+  world.spawn = groundSpawn(world)
   assignAddresses(world)
   world.population = populationFor(world,undefined,workplaceRoles)
   world.spawnNpcs = homeSpawns(world)
   return world
 }
 
-// Prefer flatter dry ground and leave the spawn clearing open.
+// Prefer flatter dry ground.
 function placeCars(world,sites,random,onPath) {
-  const {config,spawn,heights,levels} = world
+  const {config,heights,levels} = world
   const lots = []
   const pitch = sites.length ? 12 : 13
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
-    if (Math.hypot(x-spawn.x,z-spawn.z)<55) continue
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
     if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type==='townSquare'?24:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)

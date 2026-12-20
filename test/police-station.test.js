@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -92,7 +93,7 @@ test('ribbon window has three recessed panes visually and a solid collision boun
 test('players can enter the station and holding cell only through the synchronized doors',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,bungalows:0,policeStations:1})
-  const w=island.world,[site]=w.policeStations,id=island.join(),p=island.members.get(id).p
+  const w=island.world,[site]=w.policeStations,id=joinGround(island),p=island.members.get(id).p
   const scene=buildingScene(w),barred=scene.root.getObjectByName('barred-door')
   assert.equal(site.turn,0)
   Object.assign(p,{x:site.x-6,z:site.z+6.8,y:site.y,yaw:0})
@@ -132,6 +133,6 @@ test('players can enter the station and holding cell only through the synchroniz
   walkTo(6.85,-.25)
   use(2)
   assert.deepEqual(barred.instanceMatrix.array,leaf)
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(site,0),doorId(site,1)])
 })

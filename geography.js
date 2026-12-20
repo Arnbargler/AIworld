@@ -31,33 +31,10 @@ export function relief({spacing,mountains,hills,roughness,island,coast},random) 
       let h = 24 + hills/50*(13*Math.sin(x/91+a)*Math.cos(z/80+b) + 8*Math.cos((x+z)/68+c))
         + ridge*mountains*.8 + Math.min(1,Math.max(0,70-inland)/40)*cliffs*12
       h += detail*roughness/55*(1+ridge*2)
-      h = Math.max(h,3-Math.hypot(x,z-32)*.15)
       heights.push(Math.fround(Math.max(-7,Math.min(shore,Math.max(1,h)))))
     }
   }
-  // Level the parking spot and blend its edges into the spawn clearing.
-  const stride = 2*edge/spacing+1
-  const pad = heights[(edge+28)/spacing*stride+edge/spacing]
-  for (let x=-12;x<=12;x+=spacing) for (let z=16;z<=40;z+=spacing) {
-    const i = (z+edge)/spacing*stride+(x+edge)/spacing
-    const blend = Math.min(1,Math.max(0,(12-Math.hypot(x,z-28))/6))
-    heights[i] = Math.fround(heights[i]+blend*(pad-heights[i]))
-  }
   return {heights,b,c}
-}
-
-// Extend the clearing behind spawn after carving, where a large lake can
-// otherwise lower the edge of the lineup. Blend into the surrounding slope.
-export function gradeSpawnLineup(heights,levels) {
-  const {spacing,stride} = grid(heights)
-  const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
-  const pad = heights[index(0,32)]
-  for (let x=-24;x<=24;x+=spacing) for (let z=32;z<=56;z+=spacing) {
-    const i = index(x,z)
-    if (levels[i]>0) continue
-    const blend = 1-Math.max(0,Math.abs(x)-16,40-z,z-48)/8
-    heights[i] = Math.fround(heights[i]+blend*(pad-heights[i]))
-  }
 }
 
 // Reserve separate drainage directions. Compare low sites on the same

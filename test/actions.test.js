@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -70,7 +71,7 @@ test('all installed seats can be aimed at from a clear approach',()=>{
 test('click commands synchronize isolated light circuits, reject wrong targets, and expire the pointing gesture',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,houses:2,pubs:1,population:0})
-  const a=island.join(),b=island.join(),p=island.members.get(a).p
+  const a=joinGround(island),b=joinGround(island),p=island.members.get(a).p
   const [house,other]=island.world.houses
   assert.ok(house && other)
   const object=switchAt(house),target=switchAt(other)
@@ -83,7 +84,7 @@ test('click commands synchronize isolated light circuits, reject wrong targets, 
   assert.deepEqual(snapshot.offLights.filter(id=>id!==porchCircuit(house)),[object.circuit])
   assert.deepEqual(snapshot.players.find(p=>p.id===a).point.target,object.slots[0].anchor)
   assert.equal(snapshot.players.find(p=>p.id===b).point,undefined)
-  const late=island.join()
+  const late=joinGround(island)
   assert.ok(late)
   assert.deepEqual(island.snapshot().offLights,snapshot.offLights)
   for(let i=0;i<85;i++) island.advance()
@@ -188,7 +189,7 @@ test('all private-house porch bulbs and their illumination switch independently 
 test('seating reserves individual slots, holds position, permits safe exit, and releases on leave',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,pubs:1})
-  const a=island.join(),b=island.join()
+  const a=joinGround(island),b=joinGround(island)
   const site=island.world.pubs[0],object=siteInteractions(site).find(o=>o.model==='diningBooth')
   const [slot,second]=object.slots
   const move=(id,s)=>Object.assign(island.members.get(id).p,at(object,s))
@@ -235,7 +236,7 @@ test('every installed standalone bench allows two independent players to sit',()
       seen.add(object.model)
       assert.equal(object.slots.length,2)
       const players=object.slots.map(slot=>{
-        const id=island.join(),p=island.members.get(id).p
+        const id=joinGround(island),p=island.members.get(id).p
         const approach=slot.approaches.find(point=>{
           const hit=aimedInteraction(island.world,at(object,slot,point),island.openDoors)
           return hit?.object.id===object.id&&hit.slot.id===slot.id
@@ -335,7 +336,7 @@ test('all installed beds can be aimed at from the foot, even on a rotated upper 
 test('sleep and getUp share authoritative bed occupancy, movement lock and exact foot exits',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,bungalows:0,mediumHouses1:1,apartments1:1,population:0})
-  const first=island.join(),second=island.join(),site=island.world.mediumHouses1[0]
+  const first=joinGround(island),second=joinGround(island),site=island.world.mediumHouses1[0]
   const object=siteInteractions(site).find(o=>o.model.startsWith('domesticDoubleBed'))
   const [left,right]=object.slots
   const a=island.members.get(first),b=island.members.get(second)

@@ -24,7 +24,8 @@ test('kilometre bounds, dry clear spawn, lakes and valid scenery',()=>{
     assert.ok(heights.some(h=>h<water))
     assert.ok(spawn.y>water)
     assert.equal(spawn.y,ground(heights,spawn.x,spawn.z))
-    assert.deepEqual(new Set(props.map(p=>p.type)),new Set(Object.keys(catalogue)))
+    assert.ok(props.every(p=>Object.hasOwn(catalogue,p.type)))
+    assert.ok(props.every(p=>p.type!=='fence'&&p.type!=='streetlight'))
     for (const p of props) {
       assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))+p.radius<=edge)
       assert.equal(p.y,ground(heights,p.x,p.z))
@@ -51,27 +52,28 @@ for (const spacing of [1,2,4]) test('ground matches ray hits on both triangles a
 })
 
 test('walk follows slopes, sprint doubles distance, jumps land and cannot repeat midair',()=>{
-  const p = player(world)
+  const fixture={...world,props:[],bungalows:[],spawn:{x:0,z:32,y:ground(world.heights,0,32)}}
+  const p = player(fixture)
   const keys = new Set(['KeyW'])
-  for(let i=0;i<120;i++) step(p,world,keys,false)
+  for(let i=0;i<120;i++) step(p,fixture,keys,false)
   assert.ok(Math.abs(p.z-27)<1e-6)
   assert.equal(p.y,ground(world.heights,p.x,p.z))
   keys.add('ShiftLeft')
-  for(let i=0;i<120;i++) step(p,world,keys,false)
+  for(let i=0;i<120;i++) step(p,fixture,keys,false)
   assert.ok(Math.abs(p.z-17)<1e-6)
   keys.clear()
   const start = p.y
-  step(p,world,keys,true)
+  step(p,fixture,keys,true)
   const velocity = p.vy
-  step(p,world,keys,true)
+  step(p,fixture,keys,true)
   assert.ok(p.y>start && p.vy<velocity)
-  for(let i=0;i<120;i++) step(p,world,keys,false)
+  for(let i=0;i<120;i++) step(p,fixture,keys,false)
   assert.ok(p.grounded)
   assert.equal(p.y,start)
 })
 
 test('solid props and world edges stop sprinting',()=>{
-  const fixture = {...world,heights:world.heights.map(()=>0),props:[{x:0,z:28,radius:1}]}
+  const fixture = {...world,bungalows:[],spawn:{x:0,y:0,z:32},heights:world.heights.map(()=>0),props:[{x:0,z:28,radius:1}]}
   const p = player(fixture)
   const keys = new Set(['KeyW','ShiftLeft'])
   for(let i=0;i<120;i++) step(p,fixture,keys,false)
@@ -99,12 +101,13 @@ test('all catalogue models produce finite instanced geometry and valid placement
 })
 
 test('plants allow walking and fence rails block between posts',()=>{
-  const p = player({...world,props:[
+  const fixture={...world,bungalows:[],spawn:{x:0,z:32,y:ground(world.heights,0,32)},props:[
     {x:0,z:31,radius:0},
     {x:1,z:29,radius:.09,halfLength:1.5}
-  ]})
+  ]}
+  const p=player(fixture)
   const keys = new Set(['KeyW'])
-  for(let i=0;i<120;i++) step(p,world,keys,false)
+  for(let i=0;i<120;i++) step(p,fixture,keys,false)
   assert.equal(p.z,29.39)
   assert.equal(p.x,0)
 })
@@ -186,11 +189,11 @@ test('all grids carry descending channels from springs to sea level',()=>{
   }
 })
 
-test('the animals at spawn stay level and dry beside a large lake',()=>{
+test('the animals choose safe dry ground beside a large lake',()=>{
   for (const spacing of [1,2,4]) {
     const island = generate('Meadow',{spacing,island:350,coast:100,lakeSize:5,population:100})
     for (const npc of island.spawnNpcs.filter(n=>n.species!=='human')) {
-      assert.ok(Math.abs(npc.y-island.spawn.y)<1e-6)
+      assert.equal(npc.y,ground(island.heights,npc.x,npc.z))
       assert.ok(npc.y>ground(island.levels,npc.x,npc.z))
     }
   }

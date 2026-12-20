@@ -27,5 +27,5 @@ export function homeSpawns(world) {
     const {id,name,model,species,gender,firstName,lastName,appearance}=record
     return {npcId:id,name,model,species,gender,firstName,lastName,appearance,homeId:home.id,...pose}
   })
-  return [...homes,...animalSpawns(world.population.npcs,world.spawn,world.heights)]
+  return [...homes,...animalSpawns(world.population.npcs,world)]
 }

@@ -58,7 +58,7 @@ export function buildingLots(heights,levels,config,random) {
         const reach = radius+(random()-.5)*6
         const u = reach*Math.cos(angle)*stretch, v = reach*Math.sin(angle)
         const x = snap(cx+u*c-v*s), z = snap(cz+u*s+v*c)
-        if (Math.hypot(x,z-32)<70 || pads.some(p=>overlaps(x,z,half,p)) ||
+        if (pads.some(p=>overlaps(x,z,half,p)) ||
             reserved.some(p=>overlaps(x,z,half,p)) || ring.some(p=>overlaps(x,z,half,p))) break
         const terrain = dryPad(x,z,half)
         if (!terrain) break
@@ -97,7 +97,7 @@ export function buildingLots(heights,levels,config,random) {
     if (remaining>list.length) {
       const pitch = 2*radius, limit = Math.floor(448/pitch)*pitch
       for (let x=-limit;x<=limit;x+=pitch) for (let z=-limit;z<=limit;z+=pitch)
-        if (Math.hypot(x,z-32)>70 && preferred.every(([u,v])=>Math.max(Math.abs(x-u),Math.abs(z-v))>=pitch))
+        if (preferred.every(([u,v])=>Math.max(Math.abs(x-u),Math.abs(z-v))>=pitch))
           consider(x,z)
     }
     const scattered = list.sort((a,b)=>a.score-b.score).slice(0,remaining).map(({x,y,z,turn})=>{
@@ -112,8 +112,9 @@ export function buildingLots(heights,levels,config,random) {
     for (const lot of candidates(24,preferred,count))
       prisons.push({...lot,id:prisons.length,type:'prison'})
   }
-  if (ruralPrisons) placePrisons([[-40,0]],ruralPrisons)
+  // Cities have first claim on land; rural prisons no longer reserve the centre.
   if (villagesEnabled) placeVillages(result,heights,levels,config,random,pads)
+  if (ruralPrisons) placePrisons(villages.length ? [] : [[-40,0]],ruralPrisons)
   // Draw a design for every Rural request and distribute the designs across
   // the available lots. Keep pad selection based on the building's size.
   const ruralModels = categorical ? categoryKeys.flatMap(category=>
@@ -211,7 +212,7 @@ export function buildingLots(heights,levels,config,random) {
     const grouped = clusteredLots(8,needed-previews.length,previews)
     // Scan each row at grid-aligned offsets to fit around larger pads.
     if (needed>previews.length+grouped.length) for (let z=-480;z<=480;z+=12) for (let x=-480;x<=480;x+=4) {
-      if (Math.hypot(x,z-32)<56 || previews.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<12)) continue
+      if (previews.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<12)) continue
       const before = choices.length
       consider(x,z)
       if (choices.length>before) x+=8
@@ -249,7 +250,7 @@ export function buildingLots(heights,levels,config,random) {
       }
       choices.length = 0
       for (let z=-480;z<=480;z+=4) for (let x=-480;x<=480;x+=4) {
-        if (!occupied[slot(x,z)] && Math.hypot(x,z-32)>=56) consider(x,z)
+        if (!occupied[slot(x,z)]) consider(x,z)
       }
       for (const lot of choices.sort((a,b)=>a.score-b.score)) {
         if (occupied[slot(lot.x,lot.z)]) continue

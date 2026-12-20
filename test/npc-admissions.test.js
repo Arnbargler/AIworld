@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -26,7 +27,7 @@ test('admission reserves a real ward bed, walks both ways, feeds hunger, release
   let now=0
   const island=new Island(()=>now)
   island.build('Meadow',cfg)
-  const playerId=island.join(),player=island.members.get(playerId)
+  const playerId=joinGround(island),player=island.members.get(playerId)
   const [hospital]=island.world.hospitals,beds=wardBeds(hospital)
   assert.equal(beds.length,6)
   assert.equal(island.admissions.capacity,6)
@@ -90,7 +91,7 @@ test('admission reserves a real ward bed, walks both ways, feeds hunger, release
 test('periodic provider selects eligible residents, never creates new jobs or overbooks beds; network deltas remove reservations and status',async t=>{
   const island=new Island(()=>0)
   island.build('Meadow',cfg)
-  const id=island.join(),minute=scheduleClock(island.worldTime()).absolute
+  const id=joinGround(island),minute=scheduleClock(island.worldTime()).absolute
   const provider=hospitalAdmissions(island.world,residentHomes(island.world))
   t.after(()=>island.close())
   const size=island.npcActors.size

@@ -1,4 +1,4 @@
-import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
+import { nearbyDoor, localPoint, doorHit, doorElevation } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
 import { OccupancyLighting } from './lighting-occupancy.js'
@@ -7,9 +7,10 @@ import { buildingCircuit,porchCircuit,porchFollowChance } from './client/assets/
 import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
 import { Fleet } from './vehicles.js'
+import { groundSpawn } from './ground-spawn.js'
 import { Worker } from 'node:worker_threads'
 import { prepareIsland } from './island-generation.js'
-import { ground, edge } from './client/ground.js'
+import { ground } from './client/ground.js'
 import { player, step } from './client/movement.js'
 import { hospitalAdmissions } from './npc-admissions.js'
 import { PathfindingQueue,queuedParkPlanner } from './pathfinding.js'
@@ -168,31 +169,11 @@ export class Island {
 
   spawn(id) {
     const p = player(this.world)
-    const others = [...this.members.values()].map(m=>m.p)
-    const anchor = others[0]
-    if (anchor) {
-      // Search outward from the host's line of sight. Fall back to the
-      // original clearing if the host is on a cliff or in dense scenery.
-      outer: for (const base of [anchor,p]) {
-        for (const radius of [4,6,8]) for (let i=0;i<16;i++) {
-          const angle = base.yaw + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/8
-          const x = base.x-Math.sin(angle)*radius, z = base.z-Math.cos(angle)*radius
-          if (Math.max(Math.abs(x),Math.abs(z))>edge-1) continue
-          let y = ground(this.world.heights,x,z)
-          const site = siteAt(this.world,x,z)
-          if (site) {
-            const point = localPoint(site,x,z)
-            y += walkingHeight(site,point.x,point.z,base.y-site.y)
-            if (siteBlocked(site,point.x,point.z,y-site.y,this.openDoors)) continue
-          }
-          if (y<=ground(this.world.levels,x,z) || Math.abs(y-base.y)>2) continue
-          if (this.fleet.overlaps(x,y,z)) continue
-          if (others.some(o=>Math.hypot(o.x-x,o.z-z)<1.5)) continue
-          if (this.world.props.some(o=>o.radius && Math.hypot(o.x-x,o.z-z)<o.radius+(o.halfLength??0)+.6)) continue
-          Object.assign(p,{x,y,z,yaw:angle+Math.PI,pitch:Math.atan2(base.y-y,radius)-.12})
-          break outer
-        }
-      }
+    if(!this.members.size) this.fleet.startPilot(id,p)
+    else {
+      const occupied=[...this.members.values()].map(m=>m.p).filter(Boolean)
+      occupied.push(...this.fleet.vehicles,...this.world.spawnNpcs.filter(n=>!n.lying),...([...this.npcActors.values()].map(a=>a.p)))
+      Object.assign(p,groundSpawn(this.world,{occupied}))
     }
     this.members.set(id,{id,p,keys:new Set(),jump:false,age:0})
   }

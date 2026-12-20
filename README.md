@@ -18,7 +18,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 
 Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. In first person, look at a nearby wall switch, seat or bed and left-click to use it; click again or move to stand up or wake up at the foot of the bed. F continues to operate doors and vehicles. Click the landscape again to resume.
 
-Open the same URL in another browser or tab to join the current island as another player. The first connection is host. New arrivals spawn near the host where possible. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then everyone moves to spawn. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+Open the same URL in another browser or tab to join the current island as another player. The first connection is host. The first player starts flying at the map centre (Y=130 m, raised if needed for clearance). Later arrivals spawn on safe ground near the map centre, independent of the host’s location. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then the host starts in the aircraft and other players return to safe ground near the centre. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
 ## Run on Colossus
 
@@ -62,7 +62,7 @@ Look down to see your body. Press **C** to switch between first-person and third
 
 Visit the homes to see the named residents, each assigned to an actual bed or one side of a double bed. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 20 models use the same joint animation code as the player.
 
-Dog1, an adult black Labrador, and Cat1, an adult calico, stand on the spawn clearing. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
+Dog1, an adult black Labrador, and Cat1, an adult calico, are placed on safe dry ground near the map centre after generation. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
 
 ## Home-based residents
 
@@ -168,10 +168,10 @@ simulation yet.
 
 ## Flying the gyrocopter
 
-Click the landscape and press **F** within five metres of the orange gyrocopter in the spawn clearing. The open cage has two seats. The first player boards as pilot. Press **F** near the grounded aircraft while someone is piloting to ride as passenger. Passengers can look around independently with the mouse. Both players can exit with **F** after landing. It flies like a helicopter with simplified hover controls.
+The first player starts as the orange gyrocopter’s pilot, hovering over the centre of the map. The open cage has two seats. When it is on the ground, approach within five metres and press **F** to board. Press **F** near the grounded aircraft while someone is piloting to ride as passenger. Passengers can look around independently with the mouse. Both players can exit with **F** after landing. It flies like a helicopter with simplified hover controls.
 
 - Hold **Space** to lift off. Use **W/S** for forward and reverse, **A/D** for sideways flight. Move the mouse horizontally to steer and vertically to adjust the camera.
-- Release movement keys to slow to a hover. Hold **Shift** to descend. Land on clear, dry ground and press **F** to step out. The aircraft stays where you parked it. If the pilot disconnects in flight, it returns to spawn with the passenger still seated.
+- Release movement keys to slow to a hover. Hold **Shift** to descend. Land on clear, dry ground and press **F** to step out. The aircraft stays where you parked it. If the pilot disconnects in flight, it returns to a safe ground location with the passenger still seated.
 - **C** switches between the cockpit and chase views. **M** toggles the map. Esc releases the mouse. Click again to resume.
 
 The server owns vehicle positions and seats in `vehicles.js`. The browser draws the model in `client/assets/vehicles/gyro.js`. The building kit checks the cabin and main rotor separately. The tail and rotor tilt are approximate, and trees and other scenery still use body clearance.
@@ -222,7 +222,7 @@ As host, release the mouse with Esc and click **Generate**. Edit the seed or cho
 
 Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
-- **Cities** selects 0–20 settlements. **City size** selects a shared size from 1–10: size 1 targets a 96 m single-street town, and size 10 targets 90% of the island diameter (783 m on the default 870 m island). Intermediate sizes interpolate between these endpoints. This is the longest local layout axis, not a guaranteed footprint or capacity. The generator tries different proportions and, if necessary, smaller sites to avoid water, the spawn, reserved rural prisons and other cities. Roads are 6 m wide with 1.5 m sidewalks. There are no village tiers or preset road/lot quotas.
+- **Cities** selects 0–20 settlements. **City size** selects a shared size from 1–10: size 1 targets a 96 m single-street town, and size 10 targets 90% of the island diameter (783 m on the default 870 m island). Intermediate sizes interpolate between these endpoints. This is the longest local layout axis, not a guaranteed footprint or capacity. The generator tries different proportions and, if necessary, smaller sites to avoid water and other cities. Cities are allocated before rural prisons; there is no reserved spawn area. Roads are 6 m wide with 1.5 m sidewalks. There are no village tiers or preset road/lot quotas.
 - **Rectangular ↔ Wonky** varies the road network and perimeter from orthogonal to tapered, offset rows, curved approaches and shorter streets. **Cul-de-sacs** requests 0–10 circular turnarounds per city, where sufficient room and connectivity permit. The smallest cities use a single street. Buildings can face any suitable curve or straight road; terrain and scenery reservations follow actual road, lot and cell envelopes.
 - **Building density** reduces frontage gaps and setbacks; **Layout randomness** varies them by building design. **Road to houses** favors wider road grids and longer single streets within the selected size. The city network is laid out before buildings are fitted. Even cities with no requested buildings have streets.
 - Each building category has an **Urban** and a **Rural** slider. Check **Per city** to apply the Urban count to every city or leave it unchecked to share across all requested cities. Rural counts apply across the entire island. If urban land runs out, explicit excess urban requests remain unfilled. Rural clusters can form looping dirt paths and join nearby lots up to 50 m apart where a dry route fits. City and rural grading blend into surrounding slopes.
@@ -247,6 +247,8 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 
 ## NPC homes and jobs
 
+Generate shows requested job slots and student places as sliders change. The current island summary shows actual employment capacity, filled and vacant jobs, and actual student capacity. All shifts count as distinct jobs; students do not count as employees.
+
 After generation the server builds a roster of the selected population (0–1,000 people, Generate default 1,000) and two animals. Each record includes a name, model, species and gender. The island data includes the residence and job lists plus the human NPCs’ assignments. House1, House2, House3 and House4 hold two residents each. Both medium house styles hold three (a double and a single in separate bedrooms). Apartments 1 units hold one resident, while Apartments 2 units hold two. Both apartment buildings provide ten sleeping places.
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
@@ -255,11 +257,11 @@ Burger World offers one Counter worker and one Cook, the Furniture Store has one
 
 ## Adding scenery
 
-At spawn, two short fences and streetlights frame the clearing. Streetlights illuminate the animal spawn clearing after dusk. Walk through grass, reeds, flowers and bushes. Fence rails block movement along their full length.
+The former fixed spawn fences, lights and clearing are gone. City streetlights remain; walk through grass, reeds, flowers and bushes. Fence rails, where placed as authored assets, block movement along their full length.
 
 1. Add a plain JavaScript model under `client/assets/trees`, `rocks`, `vegetation` or `structures`. Use `shapes.js` to describe coloured parts relative to a ground-level origin. The catalogue size range scales the whole model. A positive radius defines a solid circle at unit scale. Only X-aligned fence sections use a half-length.
 2. Register the model in `client/assets/catalogue.js`. Keep definitions serializable and independent of Three.js. The server picks up nested asset modules on restart.
-3. Add seeded placement rules in `world.js`. Check the spawn clearing, shore height and spacing. If introducing a primitive shape, implement it in `client/assets/models.js`, which batches coloured parts into one instanced mesh per type and variant.
+3. Add seeded placement rules in `world.js`. Check shore height, spacing, and dynamic spawn clearance. If introducing a primitive shape, implement it in `client/assets/models.js`, which batches coloured parts into one instanced mesh per type and variant.
 4. Run `npm test` and inspect the default seed in a browser after restarting.
 
 ## Documentation

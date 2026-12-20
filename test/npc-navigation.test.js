@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate } from '../world.js'
@@ -58,7 +59,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   const initial={...actor.p}
   for(let i=0;i<20;i++) island.advance()
   assert.deepEqual(actor.p,initial)
-  island.join()
+  joinGround(island)
   let seatedTicks=0,everSeated=false,lateJoined=false,minY=Infinity
   const doors=new Set()
   for(let i=0;i<120*300&&!actor.cycles;i++) {
@@ -81,7 +82,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
     }
     if(p.seated&&!lateJoined) {
       const before=island.snapshot().npcs[0]
-      island.join()
+      joinGround(island)
       assert.deepEqual(island.snapshot().npcs[0],before)
       const player=[...island.members.keys()].at(-1),member=island.members.get(player)
       const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
@@ -108,7 +109,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
 test('a player can sit opposite the pub NPC without breaking shared snapshots',()=>{
   const island=clockIsland()
   island.build('Meadow',village)
-  const id=island.join(),p=island.members.get(id).p,actor=demoActor(island)
+  const id=joinGround(island),p=island.members.get(id).p,actor=demoActor(island)
   for(let i=0;i<120*300&&!actor.p.seated;i++) island.advance()
   assert.ok(actor.p.seated)
   const plan=island.world.npcDemo
@@ -139,7 +140,7 @@ test('a player can sit opposite the pub NPC without breaking shared snapshots',(
   let state=broadcast()
   checkPlayer(state)
   assert.equal(state.npcs[0].seated.slot,occupied.id)
-  const guest=island.join()
+  const guest=joinGround(island)
   state=broadcast()
   checkPlayer(state)
   assert.ok(state.players.some(player=>player.id===guest))
@@ -159,7 +160,7 @@ test('a player can sit opposite the pub NPC without breaking shared snapshots',(
 
 // Seat a real connected player at the authored approach through the same
 // authoritative action executor the NPC uses (no direct seat mutation).
-function takeSeat(island,object,slot,id=island.join()) {
+function takeSeat(island,object,slot,id=joinGround(island)) {
   const p=island.members.get(id).p
   const [x,y,z]=slot.approaches[0]
   Object.assign(p,{x,y,z,grounded:true})
@@ -251,7 +252,7 @@ test('nearby seat query excludes other storeys and respects occupancy and search
 
 test('worlds without a pub still support daily walks, and regeneration resets the routes',()=>{
   const island=clockIsland()
-  island.build('Meadow',village);island.join()
+  island.build('Meadow',village);joinGround(island)
   assert.ok(demoActor(island))
   island.advance()
   island.build('Meadow',{...village,pubs:0})

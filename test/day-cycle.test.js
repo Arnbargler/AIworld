@@ -100,7 +100,7 @@ test('island time is shared, pauses when empty, and starts at dusk on regenerati
 
 test('all building types and streetlights contribute fixtures to the world light grid',()=>{
   const w = generate('Meadow',{
-    spacing:4,bungalows:1,houses:1,houses2:1,houses3:1,houses4:1,apartments1:1,prisons:1,burgerWorlds:1,pubs:1,
+    spacing:4,cities:1,citySize:3,bungalows:1,houses:1,houses2:1,houses3:1,houses4:1,apartments1:1,prisons:1,burgerWorlds:1,pubs:1,
     mediumHouses1:1,schools:1
   })
   const homes = buildingScene(w)

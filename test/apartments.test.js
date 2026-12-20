@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -64,7 +65,7 @@ test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per bu
 test('walk in, climb four storeys, enter a fifth-floor unit and return to ground level',()=>{
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,apartments1:1})
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.apartments[0]
   const use = ()=>island.command(id,{revision:1,type:'interact'})
   function move(key,metres) {
@@ -98,7 +99,7 @@ test('walk in, climb four storeys, enter a fifth-floor unit and return to ground
   use()
   move('KeyW',4)
   at(3.5,2,14)
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(b,0),doorId(b,10)])
   move('KeyS',4)
   use()
@@ -119,7 +120,7 @@ test('walk in, climb four storeys, enter a fifth-floor unit and return to ground
 test('a running jump down the stairs stays on the descending flight',()=>{
   const island = new Island()
   island.build('Jump',{spacing:4,bungalows:0,apartments1:1})
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.apartments[0]
   Object.assign(p,{x:b.x+1,y:b.y+rise+slab,z:b.z+.1})
   island.command(id,{revision:1,type:'input',keys:['ShiftLeft','KeyW'],jump:true,pitch:0,yaw:0})
@@ -136,7 +137,7 @@ test('a running jump down the stairs stays on the descending flight',()=>{
 test('upper patio doors share state and open onto guarded walkable decks',()=>{
   const island = new Island()
   island.build('Patio',{spacing:4,bungalows:0,apartments1:1})
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.apartments[0]
   const y = b.y+4*rise+slab
   Object.assign(p,{x:b.x+6.6,y,z:b.z+7.4})
@@ -148,7 +149,7 @@ test('upper patio doors share state and open onto guarded walkable decks',()=>{
   step(24)
   assert.ok(p.z-b.z<8)
   use()
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(b,18)])
   step(8)
   use()

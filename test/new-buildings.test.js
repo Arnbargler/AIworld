@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate } from '../world.js'
@@ -53,14 +54,14 @@ test('all three designs have level pads, clear entrances and synchronized doors 
     }
     assert.ok(blocksAircraft(w,site.x,site.y+2,site.z))
     assert.ok(!blocksAircraft(w,site.x,site.y+7,site.z))
-    const id = island.join(), p = island.members.get(id).p
+    const id = joinGround(island), p = island.members.get(id).p
     const yaw = site.yaw??site.turn*Math.PI/2
     const [x,z] = worldPoint(site,entryX,doorZ+1.2)
     Object.assign(p,{x,y:site.y,z,yaw})
     assert.equal(nearbyDoor(w,p).id,doorId(site,0))
     assert.ok(siteBlocked(site,entryX,doorZ,0))
     island.command(id,{type:'interact',revision:1})
-    island.join()
+    joinGround(island)
     assert.deepEqual(island.snapshot().openDoors,[doorId(site,0)])
     assert.ok(scene.sync(island.snapshot().openDoors))
     assert.ok(!siteBlocked(site,entryX,doorZ,0,new Set(island.snapshot().openDoors)))

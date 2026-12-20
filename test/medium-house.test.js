@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -50,7 +51,7 @@ test('walk through the house, climb to both bedrooms and descend the same stairs
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,mediumHouses1:1})
   const [site] = island.world.mediumHouses1
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const upper = doorElevation(mediumHouse1.doors[2])
   Object.assign(p,{x:site.x,z:site.z+4.9,y:site.y})
   const use = ()=>island.command(id,{revision:1,type:'interact'})
@@ -93,7 +94,7 @@ test('walk through the house, climb to both bedrooms and descend the same stairs
   use()
   move('KeyW',62)
   at(-2.75,-.933,upper)
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[0,1,3,2].map(i=>doorId(site,i)))
   move('KeyS',62)
   move('KeyD',82)

@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -46,14 +47,14 @@ test('bungalows have level pads and shared batches at maximum density',()=>{
   assert.ok(scene.sync([0]))
   doors.getMatrixAt(0,m)
   const pt = new T.Vector3(.8,0,0).applyMatrix4(m)
-  assert.ok(Math.abs(pt.z-world.bungalows[0].z-5.2)<.0001)
+  assert.ok(Math.abs(localPoint(world.bungalows[0],pt.x,pt.z).z-5.2)<.0001)
   assert.equal(scene.sync([0]),false)
 })
 
 test('players share doors, cannot close them on each other and can walk through rooms',()=>{
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:1})
-  const a = island.join(), p = island.members.get(a).p
+  const a = joinGround(island), p = island.members.get(a).p
   const home = island.world.bungalows[0]
   const use = id=>island.command(id,{type:'interact',revision:1})
   const move = (key,n)=>{
@@ -67,7 +68,7 @@ test('players share doors, cannot close them on each other and can walk through 
   move('KeyW',60)
   assert.ok(p.z>home.z+6)
   use(a)
-  const guest = island.join()
+  const guest = joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[0])
   Object.assign(island.members.get(guest).p,{x:home.x,z:home.z+7.5})
   move('KeyW',9)

@@ -113,7 +113,7 @@ function masksOverlap(a,x,z,b,u,v) {
   }
   return false
 }
-function findOrganicPad(heights,levels,result,plan,random,pads) {
+function findOrganicPad(heights,levels,result,plan,random,pads,preferred) {
   const {stride,spacing}=grid(heights),margin=12
   const index=(x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
   const candidates=[]
@@ -132,7 +132,6 @@ function findOrganicPad(heights,levels,result,plan,random,pads) {
     const w=hx+margin,d=hz+margin
     for(let x=-400;x<=400;x+=20)for(let z=-400;z<=400;z+=20) {
       if(Math.abs(x)+w>edge||Math.abs(z)+d>edge)continue
-      if(maskHitsRect(mask,x,z,-48,48,32-48,32+48))continue
       if(result.prisons.some(p=>maskHitsRect(mask,x,z,p.x-32,p.x+32,p.z-32,p.z+32)))continue
       if(result.villages.some(v=>{
         if(Math.abs(x-v.x)>=w+v.hx+margin||Math.abs(z-v.z)>=d+v.hz+margin)return false
@@ -148,7 +147,14 @@ function findOrganicPad(heights,levels,result,plan,random,pads) {
         if(levels[i]||heights[i]<=0){slope=Infinity;break}
         slope=Math.max(slope,Math.abs(heights[i]-y))
       }
-      if(Number.isFinite(slope))candidates.push({x,y,z,hx,hz,orientation,fitMask:mask,score:slope+random()*3})
+      if(Number.isFinite(slope)) {
+        // Multiple cities benefit from spreading across the island and
+        // orienting their longest axes tangentially. This is a soft fit
+        // preference, not another central exclusion or reserved parcel.
+        const packing=preferred?Math.hypot(x-preferred.x,z-preferred.z)*.12+
+          (Math.abs(preferred.ux)*hx+Math.abs(preferred.uz)*hz)*.16:0
+        candidates.push({x,y,z,hx,hz,orientation,fitMask:mask,score:slope+random()*3+packing})
+      }
     }
   }
   next:for(const pad of candidates.sort((a,b)=>a.score-b.score)) {
@@ -270,8 +276,13 @@ export function placeVillages(result,heights,levels,config,random,pads) {
   const groups=Array.from({length:config.cities},()=>[])
   shared.forEach(({name},i)=>groups[i%groups.length].push(name))
   const targetSpan=citySpan(config.citySize,config.island)
-  for(const names of groups) {
+  let phase
+  for(const [index,names] of groups.entries()) {
     const angle=random()*Math.PI*2
+    phase??=Math.round(angle/(Math.PI/2))*Math.PI/2
+    const direction=phase+index*Math.PI*2/groups.length
+    const ux=Math.cos(direction),uz=Math.sin(direction)
+    const preferredCenter=groups.length>1?{x:ux*config.island*.5,z:uz*config.island*.5,ux,uz}:undefined
     const resolve=(name,reserved)=>{
       const model=categorical?pickBuilding(name,random):name
       return {name:model==='apartments1'?'apartments':model,reserved}
@@ -287,15 +298,26 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     for(const span of spans) {
       const small=span<=110
       let best
-      for(const aspect of small?[0]:aspects) {
-        const candidate=cityPlan(template,designs,span,aspect,small)
-        if(!candidate)continue
-        candidate.angles=[0,Math.PI/2,angle,angle+Math.PI/2]
-        const site=findOrganicPad(heights,levels,result,candidate,random,pads)
-        if(!site)continue
-        const score=candidate.lots.length+candidate.lots.filter(l=>l.reserved).length*.1
-        if(!best||score>best.score)best={plan:candidate,pad:site,score}
-        if(candidate.lots.length===requests.length)break
+      // If neighbouring cities restrict width, try another organic outline
+      // before sacrificing lots. The inventory, span and shape setting stay
+      // fixed; only the seeded outline and candidate orientations change.
+      const tries=!small&&groups.length>1&&template.shape>0?4:1
+      for(let retry=0;retry<tries;retry++) {
+        if(retry&&(!best||best.plan.lots.length<requests.length*.75))break
+        const rotation=(angle+retry*Math.PI/4)%(Math.PI*2)
+        const variant=retry?{...template,seed:Math.floor(rotation*1e8)}:template
+        for(const aspect of small?[0]:aspects) {
+          const candidate=cityPlan(variant,designs,span,aspect,small)
+          if(!candidate)continue
+          const score=candidate.lots.length+candidate.lots.filter(l=>l.reserved).length*.1
+          if(best&&score<=best.score)continue
+          candidate.angles=[0,Math.PI/2,rotation,rotation+Math.PI/2]
+          const site=findOrganicPad(heights,levels,result,candidate,random,pads,preferredCenter)
+          if(!site)continue
+          best={plan:candidate,pad:site,score}
+          if(candidate.lots.length===requests.length)break
+        }
+        if(best?.plan.lots.length===requests.length)break
       }
       if(best){({plan,pad}=best);break}
     }

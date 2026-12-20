@@ -2,11 +2,15 @@ import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walking
 import { edge, ground } from './client/ground.js'
 import { tick } from './client/movement.js'
 import { flightCeiling } from './client/settings.js'
+import { groundSpawn } from './ground-spawn.js'
 
 function gyro(world,id) {
-  const x = 1, z = 28
-  return {id,type:'gyro',x,z,y:ground(world.heights,x,z),yaw:-1.2,
-    grounded:true,vx:0,vy:0,vz:0,pilot:null,passenger:null}
+  const x=0,z=0
+  // Begin at 130 m world elevation. Lift above terrain or a tall building
+  // if the highest terrain preset would obstruct the initial aircraft.
+  let y=Math.max(130,ground(world.heights,x,z)+5)
+  while(y<flightCeiling&&blocksAircraft(world,x,y,z))y+=2
+  return {id,type:'gyro',x,z,y,yaw:0,grounded:false,vx:0,vy:0,vz:0,pilot:null,passenger:null}
 }
 
 function blocked(p,x,y,z,radius) {
@@ -59,6 +63,13 @@ export class Fleet {
     this.openDoors = openDoors
     this.world = world
     this.vehicles = [types.gyro.create(world,1)]
+  }
+
+  startPilot(id,p) {
+    const v=this.vehicles[0]
+    Object.assign(v,types[v.type].create(this.world,v.id),{pilot:id})
+    Object.assign(p,{vehicleId:v.id,yaw:v.yaw,pitch:-.35})
+    this.sync(p,v)
   }
 
   overlaps(x,y,z) {
@@ -118,7 +129,11 @@ export class Fleet {
         this.sync(pilot.p,v)
       } else if (v.pilot) {
         // Return a stranded passenger with the aircraft on pilot disconnect.
-        if (!v.grounded) Object.assign(v,types[v.type].create(this.world,v.id),{passenger:v.passenger})
+        if (!v.grounded) {
+          const occupied=[...members.values()].map(m=>m.p).filter(Boolean)
+          const pose=groundSpawn(this.world,{clearance:3.6,separation:5,occupied})
+          Object.assign(v,pose,{grounded:true,vx:0,vy:0,vz:0})
+        }
         v.pilot = null
       }
       if (passenger) this.sync(passenger.p,v)

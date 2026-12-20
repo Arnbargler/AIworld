@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -48,7 +49,7 @@ test('apartment circuits remain independent across units, floors, buildings and 
   const objects=[...switches(a),...switches(b)]
   const homes=new Set(island.world.population.residences.map(h=>h.id))
   assert.ok(objects.every(o=>homes.has(o.residenceId)))
-  const id=island.join(),p=island.members.get(id).p
+  const id=joinGround(island),p=island.members.get(id).p
   const action=(object,action)=>island.command(id,{revision:1,type:'action',target:object.id,slot:'toggle',action})
   Object.assign(p,at(objects[0]))
   action(objects[2],'turnOff')
@@ -59,7 +60,7 @@ test('apartment circuits remain independent across units, floors, buildings and 
   action(objects[9],'turnOff')
   Object.assign(p,at(objects[10]))
   action(objects[10],'turnOff')
-  island.join()
+  joinGround(island)
   assert.deepEqual(new Set(island.snapshot().offLights),new Set([0,9,10].map(i=>objects[i].circuit)))
   Object.assign(p,at(objects[0]))
   action(objects[0],'turnOn')

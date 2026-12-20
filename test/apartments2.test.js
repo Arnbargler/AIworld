@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate } from '../world.js'
@@ -113,14 +114,14 @@ test('each new apartment has its own reachable switch, correct circuit mask and 
   scene.sync([doorId(a,0),doorId(b,5)])
   const island=new Island()
   island.build('Meadow',{spacing:4,apartments2:1,bungalows:0})
-  const [building]=island.world.apartments2,id=island.join(),p=island.members.get(id).p
+  const [building]=island.world.apartments2,id=joinGround(island),p=island.members.get(id).p
   const [sw,other]=switches(building)
   Object.assign(p,at(sw))
   island.command(id,{revision:1,type:'action',target:sw.id,slot:'toggle',action:'turnOff'})
   assert.deepEqual(island.snapshot().offLights,[sw.circuit])
   Object.assign(p,at(other))
   island.command(id,{revision:1,type:'action',target:other.id,slot:'toggle',action:'turnOff'})
-  island.join()
+  joinGround(island)
   assert.deepEqual(new Set(island.snapshot().offLights),new Set([sw.circuit,other.circuit]))
   const door=siteInteractions(building).find(o=>o.model==='door'&&o.legacyDoorId===doorId(building,5))
   Object.assign(p,at(door))

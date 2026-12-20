@@ -1,3 +1,4 @@
+import { parkAircraft } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -11,7 +12,7 @@ test('two riders fly from spawn into the prison, exit, reboard and take off',()=
   const island = new Island()
   island.build('Meadow',{spacing:4,prisons:1})
   const pilot = island.join(), passenger = island.join()
-  const aircraft = island.fleet.vehicles[0], yard = island.world.prisons[0]
+  const aircraft = parkAircraft(island,pilot), yard = island.world.prisons[0]
   const use = id=>island.command(id,{revision:1,type:'interact'})
   const dx = aircraft.x-yard.x+6, dz = aircraft.z-yard.z+4
   const yaw = Math.atan2(dx,dz)
@@ -21,7 +22,7 @@ test('two riders fly from spawn into the prison, exit, reboard and take off',()=
       island.advance()
     }
   }
-  use(pilot)
+  Object.assign(island.members.get(passenger).p,{x:aircraft.x+2.5,y:aircraft.y,z:aircraft.z})
   use(passenger)
   assert.equal(aircraft.passenger,passenger)
   fly(330,['Space'])

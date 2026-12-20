@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -87,13 +88,13 @@ test('the oversized store has level rural and urban pads, a separate category an
 test('a player can enter the showroom, walk its central aisle and cross the bed/office aisle',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,bungalows:0,furnitureStores:1})
-  const w=island.world,[site]=w.furnitureStores,id=island.join(),p=island.members.get(id).p
+  const w=island.world,[site]=w.furnitureStores,id=joinGround(island),p=island.members.get(id).p
   assert.equal(site.turn,0)
   Object.assign(p,{x:site.x,z:site.z+10.2,y:site.y,yaw:0})
   assert.equal(nearbyDoor(w,p).id,doorId(site,0))
   assert.ok(siteBlocked(site,0,9,0))
   island.command(id,{type:'interact',revision:1})
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(site,0)])
   const scene=buildingScene(w)
   assert.ok(scene.sync(island.snapshot().openDoors))

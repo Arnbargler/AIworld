@@ -77,11 +77,9 @@ export function gradeBuildingTerrain(heights,levels,pads) {
         }
         if (distance>=width) continue
 
-        // Fade into the coast and keep the parking area and NPC lineup
-        // on the graded spawn surface.
-        const spawnDistance = Math.max(Math.abs(px)-16,24-pz,pz-48,0)
+        // Fade into the coast; no special spawn grading reservation.
         const coast = 1-ease(distance/apron)*(1-ease(heights[i]/8))
-        const influence = (1-ease(distance/width))*coast*ease(spawnDistance/8)
+        const influence = (1-ease(distance/width))*coast
         // For one pad this yields exactly its influence. With several
         // pads the strongest weight dominates near its own core.
         if (influence===1) {

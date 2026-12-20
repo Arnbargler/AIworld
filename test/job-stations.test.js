@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -34,7 +35,7 @@ function walk(island,actor,route,direction) {
 }
 
 test('every job capacity has a unique clickable station and a collision-tested out-and-back route',()=>{
-  const island=new Island();island.build('Meadow',config);island.join()
+  const island=new Island();island.build('Meadow',config);joinGround(island)
   const groups=[island.world.hospitals,island.world.policeStations,island.world.schools,
     island.world.pubs,island.world.burgerWorlds,island.world.prisons,island.world.furnitureStores]
   let total=0,rounds=0
@@ -93,7 +94,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
 
 test('players and NPCs share reservations, job poses and hospital rounds; cancellation and disconnect free them',()=>{
   const island=new Island();island.build('Meadow',config)
-  const a=island.join(),b=island.join(),member=island.members.get(a),other=island.members.get(b)
+  const a=joinGround(island),b=joinGround(island),member=island.members.get(a),other=island.members.get(b)
   const hospital=island.world.hospitals[0]
   const target=(site,role,index=0)=>{
     const object=siteInteractions(site).find(o=>o.slots.some(s=>s.jobRole===role&&s.jobIndex===index))
@@ -164,7 +165,7 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
   let now=0
   const island=new Island(()=>now)
   island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,hospitals:1,population:24})
-  island.join()
+  joinGround(island)
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   assert.equal(staff.length,8)
   assert.equal(island.npcActors.size,island.world.population.npcs.filter(n=>n.home).length)
@@ -228,7 +229,7 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   const residences=new Map(island.world.population.residences.map(r=>[r.id,r]))
   const buildings=actors.map(a=>residences.get(a.record.home.id).building)
   assert.ok(new Set(buildings).size<actors.length,'multiple residents in the same buildings')
-  const player=island.join()
+  const player=joinGround(island)
   // Each facility gets its scheduled first minute; consume route results
   // only after the worker responds, not inside a synchronous fake-tick loop.
   for(let second=0;second<4;second++) {

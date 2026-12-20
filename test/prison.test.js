@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -53,7 +54,7 @@ test('five prisons have shared rendering batches and dry level lots clear of oth
 function visit(x,z) {
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,prisons:1})
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.prisons[0]
   Object.assign(p,{x:b.x+x,y:b.y,z:b.z+z})
   const use = ()=>island.command(id,{type:'interact',revision:1})
@@ -77,7 +78,7 @@ test('a shared sliding gate protects the yard, and stairs reach the observation 
   assert.equal(island.snapshot().players[0].fixture,'gate')
   assert.ok(siteBlocked(b,0,11.52,0))
   use()
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(b,0)])
   move('KeyW',1.5)
   use()

@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -61,7 +62,7 @@ test('hospital has a separate configurable category, level lots, a lit high H an
 test('hospital door opens for guests, all ward levels are reachable, and stairs descend safely',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,bungalows:0,hospitals:1})
-  const w=island.world,[site]=w.hospitals,id=island.join(),p=island.members.get(id).p
+  const w=island.world,[site]=w.hospitals,id=joinGround(island),p=island.members.get(id).p
   const scene=buildingScene(w)
   assert.equal(site.turn,0)
   Object.assign(p,{x:site.x-1.5,z:site.z+9.25,y:site.y,yaw:0})
@@ -83,7 +84,7 @@ test('hospital door opens for guests, all ward levels are reachable, and stairs 
   }
   const atFloor=i=>assert.ok(Math.abs(p.y-site.y-(.0625+i*hospitalRise))<1e-6)
   use(0)
-  island.join()
+  joinGround(island)
   assert.ok(scene.sync(island.snapshot().openDoors))
   walkTo(-1.5,1.2)
   atFloor(0)

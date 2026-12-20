@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -34,7 +35,7 @@ test('restaurant door syncs for guests and the kitchen is walkable around the co
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,burgerWorlds:1})
   const [site] = island.world.burgerWorlds
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   Object.assign(p,{x:site.x,y:site.y,z:site.z+7.2})
   const step = (key,n)=>{
     for (let i=0;i<n;i++) {
@@ -46,7 +47,7 @@ test('restaurant door syncs for guests and the kitchen is walkable around the co
   assert.ok(p.z>site.z+6)
   assert.equal(nearbyDoor(island.world,p).id,doorId(site,0))
   island.command(id,{type:'interact',revision:1})
-  island.join()
+  joinGround(island)
   assert.deepEqual(island.snapshot().openDoors,[doorId(site,0)])
   step('KeyW',195)
   assert.ok(p.z>site.z-1.1 && p.z<site.z)

@@ -1,5 +1,7 @@
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
   citySpan, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
+import { requestedJobCapacity } from './job-capacity.js'
+import { jobCapacity } from './workplace-shifts.js'
 
 // UI preset only. Do not change the server's low-level fallback settings
 // for legacy configurations, explicit fixtures or older clients.
@@ -76,6 +78,9 @@ export function generationMenu(send) {
       const info=document.createElement('small')
       info.id='bedInfo'
       group.append(info)
+      const jobs=document.createElement('small')
+      jobs.id='jobInfo'
+      group.append(jobs)
     }
     panel.append(group)
   }
@@ -116,6 +121,8 @@ export function generationMenu(send) {
     form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
       beds.singles+' single, '+beds.doubles+' double'+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
       '. Actual capacity depends on lots that fit.'
+    const jobs=requestedJobCapacity(config)
+    form.querySelector('#jobInfo').textContent='Requested jobs: '+jobs.jobs+' · '+jobs.students+' student places. Includes all shifts; actual capacity depends on lots that fit.'
     form.querySelector('#villageInfo').textContent = !count ? 'No cities requested. Rural buildings use standalone lots.' :
       count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m across each · '+
       urban+' Urban buildings requested. Actual size depends on dry land.'
@@ -255,8 +262,9 @@ export function generationMenu(send) {
         const capacity=population.residences.reduce((sum,home)=>sum+home.capacity,0)
         const students = population.npcs.filter(npc=>studentIds.has(npc.job?.id)).length
         const employed = population.npcs.filter(npc=>npc.job).length-students
+        const available=jobCapacity(population.jobs)
         people = ' Population: '+residents.length+' · '+housed+' housed / '+capacity+' actual bed places · '+
-          (residents.length-housed)+' unhoused · '+employed+' employed · '+students+' students · '+(hospitalBedCapacity??hospitals.length*6)+' hospital beds.'
+          (residents.length-housed)+' unhoused · '+employed+' employed / '+available.jobs+' jobs ('+(available.jobs-employed)+' vacant) · '+students+' students / '+available.students+' student places · '+(hospitalBedCapacity??hospitals.length*6)+' hospital beds.'
       }
       current = {seed,config:requested,summary:summary+note+scope+people}
       pending = false

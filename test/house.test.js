@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -35,7 +36,7 @@ test('compact houses are level, solid, rotatable building sites at all grid spac
 test('walk through a shared front door into the main room, bedroom, bathroom and kitchen',()=>{
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,houses:1})
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.houses[0]
   const scene = buildingScene(island.world)
   assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,3)
@@ -49,7 +50,7 @@ test('walk through a shared front door into the main room, bedroom, bathroom and
   move('KeyW',40)
   assert.ok(p.z>b.z+4)
   island.command(id,{type:'interact',revision:1})
-  island.join()
+  joinGround(island)
   const opened = island.snapshot().openDoors
   assert.deepEqual(opened,[doorId(b,0)])
   assert.ok(scene.sync(opened))
@@ -86,7 +87,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
   assert.ok(blocksAircraft(world,second.x,second.y+2,second.z))
   assert.ok(!blocksAircraft(world,second.x,second.y+5,second.z))
   const {entryX,front} = houseSites.house2
-  const id = island.join(), p = island.members.get(id).p
+  const id = joinGround(island), p = island.members.get(id).p
   Object.assign(p,{x:second.x+entryX,y:second.y,z:second.z+front+1})
   assert.equal(nearbyDoor(world,p).id,doorId(second,0))
   const step = (key,n)=>{
@@ -98,7 +99,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
   step('KeyW',30)
   assert.ok(p.z>second.z+front)
   island.command(id,{type:'interact',revision:1})
-  island.join()
+  joinGround(island)
   const open = island.snapshot().openDoors
   assert.deepEqual(open,[doorId(second,0)])
   assert.ok(scene.sync(open))

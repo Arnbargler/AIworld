@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate } from '../world.js'
@@ -63,8 +64,8 @@ test('per-village quotas and regular jobs are reserved before assigning students
   }
   assert.deepEqual(tally,{'Guard':12,'Counter worker':4,'Cook':4,'Teacher':4})
   const serialized = island.json
-  island.join()
-  island.join()
+  joinGround(island)
+  joinGround(island)
   assert.equal(island.json,serialized)
   assert.deepEqual(JSON.parse(serialized).population,generate('Meadow',options).population)
 
@@ -82,7 +83,7 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
   assert.equal(scene.root.getObjectByName('school').count,1)
   assert.ok(scene.fixtures.some(light=>light.site===site && light.kind==='room'))
   assert.ok(siteBlocked(site,0,-1,0))
-  const id = island.join(), player = island.members.get(id).p
+  const id = joinGround(island), player = island.members.get(id).p
   Object.assign(player,{x:site.x,y:site.y,z:site.z+7.4})
   island.command(id,{type:'interact',revision:1})
   assert.deepEqual(island.snapshot().openDoors,[doorId(site,0)])

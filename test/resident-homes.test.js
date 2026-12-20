@@ -1,3 +1,4 @@
+import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate } from '../world.js'
@@ -99,7 +100,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   assert.equal(island.canSwitchOffHome(shared),false,'awake housemate keeps lights on')
   const window=a=>a.record.schedule[a.opportunities[0].activity==='visitPub'?'pub':
     a.opportunities[0].activity==='workShift'?'work':'walk']
-  island.join()
+  joinGround(island)
   const update=()=>{
     const before=actors.map(a=>({lying:a.p.lying,action:a.action,activity:a.activityId}))
     now+=tick*1000
@@ -184,7 +185,7 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
     const target=cycleSeconds+(m-360)*daySeconds/840
     now+=(target-island.worldTime())*1000+.1
   }
-  let player=island.join()
+  let player=joinGround(island)
   setMinute(shift.depart-1)
   for(let n=0;n<120;n++) step()
   assert.equal(a.state,'At home')
@@ -202,7 +203,7 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   for(let n=0;n<120;n++) step()
   assert.equal(island.worldTime(),atWork)
   assert.deepEqual(a.p,entered)
-  player=island.join()
+  player=joinGround(island)
   setMinute(shift.end-1)
   for(let n=0;n<120;n++) step()
   assert.equal(a.state,'At assigned workplace')
