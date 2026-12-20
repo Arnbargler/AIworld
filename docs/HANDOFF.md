@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to six ordinary residents plus reachable assigned hospital shift staff execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
+- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 50 ordinary residents plus reachable assigned hospital shift staff execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -25,6 +25,32 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Larger active population (v54)
+
+The ordinary resident cap rises from six to 50; both reachable hospital shift
+teams remain exempt. Active selection still requires a real assigned bed and
+validated routes. Within each job-priority group, distinct residences are
+preferred (each apartment unit counts separately), then eligible housemates
+fill remaining places. The previous one-per-building rule and 36-attempt
+limit are removed. NPC bedtime switches avoid darkening a home with another
+awake active resident, even if that housemate is away; dormant sleepers do
+not participate in this rule. Player switch interactions remain unrestricted.
+No additional crowd avoidance or rendering changes were introduced.
+
+A local Node workload used seed Meadow, spacing 4, two large villages, 36
+small houses, ten apartments, four restaurants, two hospitals, two police
+stations and population 180. The resulting 172 housed residents included
+50 ordinary active actors, 16 active hospital staff, and 106 dormant sleepers
+(eight unhoused). Compared with v53 on the same fixture, build time was
+approximately 9.9 s versus 6.5 s; across 43,200 simulation ticks sampling
+180 s at dusk and 180 s from dawn, mean step time was 0.035 ms versus
+0.025 ms (p95 0.064 vs 0.040 ms). Mean JSON snapshot size was 26,705 vs
+10,105 bytes, or about 782 vs 296 KiB/s per client at 30 Hz before transport
+overhead. These are local Node measurements, not browser/GPU benchmarks;
+the workstation and live Colossus LAN performance remain to be measured.
+All 185 Node tests pass, including the 66-actor fixture, shared-home bedtime
+and wake-up cycles, and full hospital relief and ward coverage.
 
 ## Surface-preserving outdoor route smoothing (v53)
 

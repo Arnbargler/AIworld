@@ -188,7 +188,8 @@ export const npcActions = {
       if(result!=='done') return result
       if(memory.switched) return 'done'
       const {target,slot}=bindings.light
-      if(!island.performAction(actor.id,step.verb,target,slot)) return 'failed'
+      if((step.verb!=='turnOff'||island.canSwitchOffHome(actor))&&
+        !island.performAction(actor.id,step.verb,target,slot)) return 'failed'
       memory.switched=true
       memory.walk={}
       return 'running'

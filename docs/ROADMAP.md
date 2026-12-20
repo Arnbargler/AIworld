@@ -55,6 +55,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.
 - [x] Assigned work slots, shared NPC/player reservations and job poses; medical ward rounds with door and stair navigation.
 - [x] Day/night hospital teams and multi-floor medical rounds; cook and showroom salesman work stations.
+- [x] Expand the active ordinary resident group to 50 plus hospital shift teams; prefer distinct homes without excluding housemates.
 - [ ] Full-population activation, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.

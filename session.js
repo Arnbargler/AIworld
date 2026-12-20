@@ -171,6 +171,16 @@ export class Island {
       (m.seat?.id===target&&m.seat.slot===slot||m.work?.target===target&&m.work.slot===slot))
   }
 
+  // A shared household should not be darkened by its first resident to bed.
+  // Dormant sleepers do not participate; human players can still use switches.
+  canSwitchOffHome(actor) {
+    const home=actor.record.home?.id
+    return !home||[...this.npcActors.values()].every(other=>
+      other===actor||other.record.home?.id!==home||
+      other.p.lying?.sleeping||
+      (other.activityId==='sleepAtHome'&&other.activity&&other.stepIndex<=2))
+  }
+
   reserveWork(member,station) {
     if(member.work) return member.work.target===station.target&&member.work.slot===station.slot
     if(this.seatOccupied(station.target,station.slot)||member.p.seated||member.p.lying||member.p.vehicleId) return false

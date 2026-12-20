@@ -71,12 +71,12 @@ test('all humans have stable, varied, ordered timetables and the overnight clock
     .map(s=>scheduleClock(s).absolute),[1200,1439,1440,1799,1800])
 })
 
-test('six home-based residents follow world-clock outings, switches and overnight beds, then repeat next day',()=>{
+test('all housed residents follow world-clock outings, switches and overnight beds, then repeat next day',()=>{
   let now=0
   const island=new Island(()=>now)
   island.build('Meadow',settings)
   const residents=residentHomes(island.world),actors=[...island.npcActors.values()]
-  assert.equal(actors.length,6)
+  assert.equal(actors.length,residents.length)
   assert.equal(island.world.spawnNpcs.filter(n=>n.lying).length,residents.length-actors.length)
   assert.deepEqual(new Set(island.world.npcActive.map(n=>n.activity)),new Set(['visitPub','workShift','goForWalk']))
   const byId=new Map(residents.map(r=>[r.record.id,r]))
@@ -94,6 +94,9 @@ test('six home-based residents follow world-clock outings, switches and overnigh
     assert.ok(light)
     switches.set(a.id,siteInteractions(site).find(o=>o.id===light.target).circuit)
   }
+  const shared=actors.find(a=>actors.some(b=>b!==a&&b.record.home.id===a.record.home.id))
+  assert.ok(shared,'both occupants of a shared home can be active')
+  assert.equal(island.canSwitchOffHome(shared),false,'awake housemate keeps lights on')
   const window=a=>a.record.schedule[a.opportunities[0].activity==='visitPub'?'pub':
     a.opportunities[0].activity==='workShift'?'work':'walk']
   island.join()
@@ -120,7 +123,8 @@ test('six home-based residents follow world-clock outings, switches and overnigh
         assert.deepEqual({target:a.p.lying.target,slot:a.p.lying.slot},bed)
         if(!before[j].lying) {
           assert.ok(clock.local>=s.bed||clock.local<s.wake)
-          assert.ok(island.offLights.has(switches.get(a.id)))
+          if(actors.every(other=>other.record.home.id!==a.record.home.id||other.p.lying?.sleeping))
+            assert.ok(island.offLights.has(switches.get(a.id)))
           slept.add(a.id)
         }
       }
@@ -132,17 +136,18 @@ test('six home-based residents follow world-clock outings, switches and overnigh
     }
   }
   // Walk every centimetre of actual routes during the first evening.
-  for(let n=0;n<Math.ceil(450/tick)&&slept.size<6;n++) update()
-  assert.equal(slept.size,6,actors.map(a=>a.state).join(', '))
+  for(let n=0;n<Math.ceil(450/tick)&&slept.size<actors.length;n++) update()
+  assert.equal(slept.size,actors.length,actors.map(a=>a.state).join(', '))
   // Advance to after midnight without skipping a wake event.
   now=Math.max(now,350*1000)
   // All actors must still be sleeping when the in-world clock is after midnight.
   update()
   assert.ok(actors.every(a=>a.p.lying))
+  for(const circuit of switches.values()) assert.ok(island.offLights.has(circuit))
   // Jump to dawn; wake times vary, so let them advance normally through morning.
   now=(cycleSeconds-daySeconds)*1000
-  for(let n=0;n<Math.ceil(350/tick)&&woke.size<6;n++) update()
-  assert.equal(woke.size,6,actors.map(a=>a.state).join(', '))
+  for(let n=0;n<Math.ceil(350/tick)&&woke.size<actors.length;n++) update()
+  assert.equal(woke.size,actors.length,actors.map(a=>a.state).join(', '))
   for(let n=0;n<Math.ceil(40/tick);n++) update()
   for(const a of actors) assert.ok(!island.offLights.has(switches.get(a.id)))
   // Exercise the remainder of day two. Jump only when everyone is waiting

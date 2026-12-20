@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
-import { workplaceStation } from '../navigation.js'
+import { activeResidentLimit,workplaceStation } from '../navigation.js'
 import { siteInteractions } from '../client/buildings.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { npcActions,npcSpeed } from '../npc-actions.js'
@@ -149,7 +149,7 @@ test('hospital shift teams cover midnight, dawn and evening relief while ordinar
   island.join()
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   assert.equal(staff.length,8)
-  assert.ok(island.npcActors.size-staff.length<=6)
+  assert.equal(island.npcActors.size-staff.length,island.world.population.npcs.filter(n=>n.home).length-staff.length)
   const day=staff.filter(a=>a.record.job.shift==='day'),night=staff.filter(a=>a.record.job.shift==='night')
   assert.equal(day.length,4);assert.equal(night.length,4)
   const working=a=>a.action==='doWork'&&a.work
@@ -178,4 +178,29 @@ test('hospital shift teams cover midnight, dawn and evening relief while ordinar
   for(const [id,floors] of visited) assert.deepEqual([...floors].sort(),[0,1,2,3],id+' visited all floors')
   assert.equal(slept.size,staff.length)
   assert.ok(staff.every(a=>a.record.schedule.work.depart<a.record.schedule.work.end))
+})
+
+
+test('busy island reaches 50 ordinary actors plus both teams at two hospitals',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,lakes:0,largeVillages:2,smallHouses:36,
+    smallApartments:10,restaurants:4,hospitals:2,policeStations:2,population:180})
+  const actors=[...island.npcActors.values()]
+  const staff=actors.filter(a=>a.record.job?.shift)
+  assert.equal(island.world.hospitals.length,2)
+  assert.equal(staff.length,16)
+  assert.equal(actors.length-staff.length,activeResidentLimit)
+  assert.equal(activeResidentLimit,50)
+  const sleepers=island.world.spawnNpcs.filter(n=>n.lying)
+  const records=island.world.population.npcs.filter(n=>n.home)
+  assert.equal(actors.length+sleepers.length,records.length)
+  assert.equal(new Set([...actors.map(a=>a.id),...sleepers.map(n=>n.npcId)]).size,records.length)
+  assert.equal(new Set(actors.map(a=>a.record.home.bed.target+'/'+a.record.home.bed.slot)).size,actors.length)
+  const residences=new Map(island.world.population.residences.map(r=>[r.id,r]))
+  const buildings=actors.map(a=>residences.get(a.record.home.id).building)
+  assert.ok(new Set(buildings).size<actors.length,'multiple residents in the same buildings')
+  island.join()
+  for(let i=0;i<120;i++) island.advance()
+  assert.equal(island.snapshot().npcs.length,66)
+  assert.ok(actors.every(a=>[a.p.x,a.p.y,a.p.z].every(Number.isFinite)))
 })

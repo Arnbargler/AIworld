@@ -19,14 +19,15 @@ not contribute to capacity. Deterministic assignment uses the current world seed
 and roster, not avatar model keys.
 
 `residentHomes(world)` resolves every owned slot to its foot approach and lying
-pose. The server starts up to six ordinary active residents plus assigned reachable
+pose. The server starts up to 50 ordinary active residents plus assigned reachable
 hospital staff at their own bed feet, except the on-duty night team starts at
 work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
 does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
 are removed from this static list and their poses appear in shared snapshots;
 `world.npcActive` identifies them. There is no human lineup. Every human receives a seeded daily schedule, but
-only active actors execute it; see [NPC actions and behaviours](BEHAVIOURS.md).
+only active actors execute it. Each apartment is its own household; multiple
+residents may be active in the same household. See [NPC actions and behaviours](BEHAVIOURS.md).
 
 For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation.
 

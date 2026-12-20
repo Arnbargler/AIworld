@@ -80,8 +80,8 @@ workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Unemployed leisure trips have their own
 daytime walk and evening pub windows.
 
-Up to six ordinary residents (one per residential building), plus assigned and
-reachable hospital staff, execute the timetable using
+Up to 50 ordinary residents, plus assigned and reachable hospital staff, execute
+the timetable using
 the authoritative shared clock. They wait at home until an outing is due, walk
 to a reachable assigned workplace or leisure destination and return after the
 scheduled end. At bedtime they turn off their home lights via a reachable
@@ -97,11 +97,14 @@ Doctors and nurses make rounds of all six upper wards and the three ground-floor
 examination rooms, climbing stairs and opening doors as needed. Each hospital
 has a day and night team (one Doctor, two Nurses, one Receptionist each).
 Their scheduled departures and finishes overlap to allow a real commute and
-handover. Hospital jobs are filled first; teams are exempt from the six-actor
-cap and the one-per-house limit. At initial dusk generation the night team starts
+handover. Hospital jobs are filled first; teams are exempt from the ordinary
+50-actor cap. At initial dusk generation the night team starts
 at its designated work stations; all subsequent commutes are walked. Round-the-clock
 staffing requires enough housed residents with valid routes. Other housed residents
-have timetables but remain dormant sleepers for now.
+have timetables but remain dormant sleepers for now. Within each job-priority
+group, distinct residences (including individual apartment units) are preferred;
+housemates can also be active. Scheduled bedtime switches leave lights on if
+another active housemate is awake.
 
 Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
 home/destination addresses, current timetable, next scheduled action or deadline,

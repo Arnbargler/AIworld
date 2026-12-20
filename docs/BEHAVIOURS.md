@@ -52,8 +52,8 @@ allowed to finish. The game's day counter changes at dawn, so
 `scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
 This makes absolute minutes increase monotonically across both midnight and dawn.
 
-Only the active actors (up to six ordinary residents, one per residential
-building, plus reachable hospital shift staff) execute their timetables. The other residents have the same schedule data but are
+Only the active actors (up to 50 ordinary residents, plus reachable
+hospital shift staff) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
@@ -77,7 +77,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `getUp` | none | Wake or rise from a bed through the shared validated foot exit |
 | `standUp` | none | Release the seat via the session's validated standing exit; wait if blocked |
 | `useObject` | `target` binding, `verb:'turnOn'`, `'turnOff'`, `'sleep'` or `'lieDown'` | Use a reachable switch or reserve a reachable bed slot via the shared executor |
-| `homeLight` | `verb: 'turnOn'` or `'turnOff'`, optional light binding plus homePoint | Follow the validated round trip to the home switch, operate it, and return to the bed foot; no-op when unavailable |
+| `homeLight` | `verb: 'turnOn'` or `'turnOff'`, optional light binding plus homePoint | Follow the validated round trip to the home switch, operate it, and return to the bed foot; bedtime does not switch off while another active housemate is awake; no-op when unavailable |
 | `setDoor` | `door` binding, `open:true` or `false` | Set a nearby door's requested state using the session's door swing/actor checks |
 
 For `walkRoute`, waypoints are objects with `x,y,z` in world metres, optionally
@@ -196,7 +196,7 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-Up to six ordinary selected residents have active actors, plus both hospital
+Up to 50 ordinary selected residents have active actors, plus both hospital
 shift teams where assigned residents have validated routes.
 Other housed residents occupy their beds as dormant static sleepers (the client
 renders them nearby); residents without an assigned bed remain roster records.
