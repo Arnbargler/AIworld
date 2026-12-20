@@ -1,4 +1,4 @@
-import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
+import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { siteAt, localPoint, siteBlocked, walkingHeight } from './buildings.js'
 import { ground, edge } from './ground.js'
 
@@ -67,7 +67,7 @@ export function step(p, world, keys, jump, openDoors) {
   p.supportY = floor
   p.vy -= 16*tick
   p.y += p.vy*tick
-  if ((site?.type==='apartments1' || (site?.type==='apartments2'||apartmentVariantTypes.includes(site?.type)) || site?.type==='prison' || site?.type==='mediumHouse1' || site?.type==='hospital') && offset>0 && p.y>floor+1.25) {
+  if ((site?.type==='apartments1' || lowRiseDesigns[site?.type]?.storeys || site?.type==='prison') && offset>0 && p.y>floor+1.25) {
     p.y = floor+1.25
     p.vy = Math.min(0,p.vy)
   }

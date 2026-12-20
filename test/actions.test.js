@@ -1,3 +1,4 @@
+import { mediumHouseTypes } from '../client/assets/buildings/medium-house-specs.js'
 import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -31,7 +32,7 @@ const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
 const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
 
 test('one reachable master switch for every house and ordinary workplace, no switches for public safety buildings',()=>{
-  assert.equal(switchedBuildingTypes.length,10)
+  assert.equal(switchedBuildingTypes.length,14)
   for(const type of switchedBuildingTypes) {
     const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
     const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')
@@ -56,7 +57,7 @@ test('one reachable master switch for every house and ordinary workplace, no swi
 })
 
 test('all installed seats can be aimed at from a clear approach',()=>{
-  for(const type of ['pub','burgerWorld','school','hospital','policeStation','furnitureStore']) {
+  for(const type of ['pub','burgerWorld','school','hospital','policeStation','furnitureStore',...mediumHouseTypes]) {
     const b=site(type,0,50,-20,.6),world={[key(type)]:[b]}
     for(const o of siteInteractions(b)) for(const s of o.slots) {
       if(!s.actions.includes('sit')) continue
@@ -142,7 +143,7 @@ test('private porch follows actual master transitions with seeded 80% chances, f
 
 test('all private-house porch bulbs and their illumination switch independently of the interior',()=>{
   const types=switchedBuildingTypes.filter(type=>porchCircuit(site(type)))
-  assert.equal(types.length,6)
+  assert.equal(types.length,10)
   const world={bungalows:[],apartments:[site('apartments1',0,500)],apartments2:[site('apartments2',0,540)],prisons:[],
     pubs:[site('pub',0,580)],burgerWorlds:[site('burgerWorld',0,620)]}
   const homes=types.flatMap((type,i)=>world[key(type)]=[site(type,0,i*50),site(type,1,i*50+25)])
@@ -319,7 +320,7 @@ test('shared rigs sit and point the left arm toward a world target, then return 
 })
 
 test('all installed beds can be aimed at from the foot, even on a rotated upper floor',()=>{
-  for(const type of ['house','house2','house3','house4','mediumHouse1','bungalow','apartments1','hospital','furnitureStore']) {
+  for(const type of ['house','house2','house3','house4','mediumHouse1','bungalow','apartments1','hospital','furnitureStore',...mediumHouseTypes]) {
     const b=site(type,0,100,200,.73),world={[key(type)]:[b]}
     for(const object of siteInteractions(b)) for(const slot of object.slots.filter(s=>s.pose==='lying')) {
       assert.ok(slot.exit,object.id)

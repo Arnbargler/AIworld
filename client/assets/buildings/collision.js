@@ -9,6 +9,12 @@ function bounds({position:[x,y,z],scale:[w,h,d],tilt=0,yaw=0,shape}) {
   return {x,z,hx:(width*u+d*v)/2,hz:(width*v+d*u)/2,bottom,top:bottom+height}
 }
 
+// Conservative top of the authored model, including pitched roofs, trim
+// and projecting tower details. Compute once per model, not per site/frame.
+export function modelTop(design) {
+  return [...design.parts,...design.panes].reduce((top,p)=>Math.max(top,bounds(p).top),0)
+}
+
 function touches(box,x,z,radius) {
   const dx = Math.max(0,Math.abs(x-box.x)-box.hx)
   const dz = Math.max(0,Math.abs(z-box.z)-box.hz)

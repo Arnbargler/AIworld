@@ -1,3 +1,4 @@
+import { mediumHouseTypes,mediumHouseSpecs } from './medium-house-specs.js'
 import { assembly } from './kit.js'
 import { interactionObject } from './interaction-kit.js'
 
@@ -7,6 +8,7 @@ import { interactionObject } from './interaction-kit.js'
 const placements=Object.freeze({
   house:[1.02,4],house2:[-.85,3.5],house3:[-1.3,4],house4:[-.95,4],
   mediumHouse1:[1.23,3.9],bungalow:[1.28,6],
+  ...Object.fromEntries(mediumHouseTypes.map(type=>[type,[1.18,mediumHouseSpecs[type].Z]])),
   pub:[1.05,4],burgerWorld:[1.35,6],school:[1.45,6.5],furnitureStore:[1.65,9]
 })
 export const ordinaryWorkplaceTypes=Object.freeze(['pub','burgerWorld','school','furnitureStore'])
@@ -17,7 +19,7 @@ export function buildingCircuit(site) {
 }
 
 // Private entrance fixtures follow the master circuit probabilistically.
-const privatePorches=new Set(['house','house2','house3','house4','mediumHouse1','bungalow'])
+const privatePorches=new Set(['house','house2','house3','house4','mediumHouse1','bungalow',...mediumHouseTypes])
 export const porchFollowChance=.8
 export function porchCircuit(site) {
   return privatePorches.has(site.type??'bungalow')?buildingCircuit(site)+'/porch':null

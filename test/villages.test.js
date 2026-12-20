@@ -1,3 +1,4 @@
+import { mediumHouseKeys } from '../client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes,variantBedCounts } from '../client/assets/buildings/apartment-specs.js'
 import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
@@ -136,7 +137,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
     smallApartments:2,smallApartmentsRural:0,restaurants:1,restaurantsPerVillage:true,
     schools:1,schoolsPerVillage:true,prisons:0,prisonsRural:1}
   const w = generate('Meadow',options)
-  const small = [...w.houses,...w.houses2,...w.houses3,...w.houses4], medium = [...w.mediumHouses1,...w.bungalows]
+  const small = [...w.houses,...w.houses2,...w.houses3,...w.houses4], medium = [...w.mediumHouses1,...w.bungalows,...mediumHouseKeys.flatMap(key=>w[key])]
   assert.equal(w.villages.length,2)
   for (const {id} of w.villages) {
     assert.equal(small.filter(b=>b.village===id).length,3)
@@ -146,7 +147,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   }
   assert.equal(small.filter(b=>b.village===undefined).length,15)
   assert.equal(medium.filter(b=>b.village===undefined).length,12)
-  for (const designs of [w.houses,w.houses2,w.houses3,w.houses4,w.mediumHouses1,w.bungalows])
+  for (const designs of [w.houses,w.houses2,w.houses3,w.houses4])
     assert.ok(designs.some(b=>b.village===undefined))
   assert.equal(w.apartments.length+w.apartments2.length+apartmentVariantTypes.reduce((n,type)=>n+w[type].length,0),2)
   assert.ok([...w.apartments,...w.apartments2,...apartmentVariantTypes.flatMap(type=>w[type])].every(b=>b.village!==undefined))
@@ -155,7 +156,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   assert.deepEqual(settings(w.config),w.config)
   const repeated = generate('Meadow',w.config)
   assert.deepEqual(small,[...repeated.houses,...repeated.houses2,...repeated.houses3,...repeated.houses4])
-  assert.deepEqual(medium,[...repeated.mediumHouses1,...repeated.bungalows])
+  assert.deepEqual(medium,[...repeated.mediumHouses1,...repeated.bungalows,...mediumHouseKeys.flatMap(key=>repeated[key])])
   assert.throws(()=>settings({smallHouses:2001}),RangeError)
   assert.throws(()=>settings({smallApartmentsRural:51}),RangeError)
 })
@@ -685,9 +686,10 @@ test('dense size-10 city prunes additional empty blocks without sacrificing its 
 test('dense size-10 city preserves the original two-apartment road cleanup regression',()=>{
   // Freeze the v90 catalogue for this fixture; the six-design catalogue is
   // covered independently above. Restore the global catalogue even on failure.
-  const category=buildingCategories.smallApartments,models=category.models
+  const category=buildingCategories.smallApartments,models=category.models,medium=buildingCategories.mediumHouses,mediumModels=medium.models
   try {
     category.models=models.slice(0,2)
+    medium.models=mediumModels.slice(0,2)
     const [city]=generate('Meadow',{...generateDefaults,cities:1,citySize:10,density:100,spacing:4,population:0}).villages
     assert.equal(city.paths.length,288)
     assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000)
@@ -695,5 +697,5 @@ test('dense size-10 city preserves the original two-apartment road cleanup regre
     assert.equal(city.roadCleanup.deadEndsAfter,0)
     assert.equal(city.culDeSacs,3)
     assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
-  } finally {category.models=models}
+  } finally {category.models=models;medium.models=mediumModels}
 })

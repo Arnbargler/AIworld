@@ -34,3 +34,21 @@ test('building tags use avatar distance and gaze, lazily allocate and release te
   tags.update(camera,true,true);assert.equal(disposed,2)
   assert.equal(tags.root.children.length,0)
 })
+
+test('labels float above each authored roof including tall apartments, towers and rotated homes',async()=>{
+  const {lowRiseDesigns}=await import('../client/assets/buildings/low-rise-designs.js')
+  const {lowRiseSites}=await import('../client/assets/buildings/low-rise-sites.js')
+  const {modelTop}=await import('../client/assets/buildings/collision.js')
+  const {bungalow}=await import('../client/assets/buildings/bungalow.js')
+  const {apartmentModel,slab}=await import('../client/assets/buildings/apartments.js')
+  const {prison,prisonLift}=await import('../client/assets/buildings/prison.js')
+  const entries=[...Object.entries(lowRiseSites).map(([type,{key}])=>[type,key,lowRiseDesigns[type].model,0]),
+    ['apartments1','apartments',apartmentModel(),slab],['bungalow','bungalows',bungalow,0],['prison','prisons',prison,prisonLift]]
+  const w=Object.fromEntries(entries.map(([type,key])=>[key,[{type,id:0,x:12,y:4,z:-15,yaw:.7}]]))
+  const records=buildingTagRecords(w)
+  for(const [type,,model,lift] of entries) {
+    const {position}=records.find(r=>r.id===type+':0')
+    assert.deepEqual([position.x,position.z],[12,-15])
+    assert.ok(Math.abs(position.y-(4+modelTop(model)+lift+.65))<1e-8,type)
+  }
+})

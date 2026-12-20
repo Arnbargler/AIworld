@@ -26,6 +26,19 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Medium house catalogue and roofline labels (v93)
+
+Added four more Medium Houses (3–6), each with real three-person
+capacity and a site footprint smaller than the bungalow. Two have one
+double and one single bedroom; two have three single bedrooms. The
+shared specification/compiler uses existing doors, furniture, stair
+geometry, private lighting and bed-slot ownership. Medium Houses
+selects among all six models; defaults and category count limits remain.
+Generate now reports mixed medium-house spaces independently of the
+actual single/double composition. Building hovertext is centred over
+the roof or highest authored model detail; its 15/30/35 m visibility
+thresholds apply to the new anchor. See [BUILDINGS.md](BUILDINGS.md).
+
 ## Small apartment catalogue and resident labels (v92)
 
 Added four procedural apartment models (Apartments 3–6), with three to

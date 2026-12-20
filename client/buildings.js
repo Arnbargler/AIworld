@@ -1,3 +1,4 @@
+import { mediumHouseTypes,mediumHouseKeys } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
@@ -22,7 +23,7 @@ const indexes = new WeakMap()
 const cell = value=>Math.floor(value/16)
 const key = (i,j)=>i*128+j
 function buildingLists(world) {
-  return [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,
+  return [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
     world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,
     world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
@@ -97,7 +98,7 @@ export function blockedAt(x,z,open,radius=.3) {
 
 export function doorId(site,index) {
   if (site.type==='house') return 'h'+site.id+':'+index
-  if (site.type==='mediumHouse1') return 'mh1/'+site.id+':'+index
+  if (site.type==='mediumHouse1'||mediumHouseTypes.includes(site.type)) return 'mh'+site.type.slice(-1)+'/'+site.id+':'+index
   if (site.type==='house2') return 'h2/'+site.id+':'+index
   if (site.type==='house3') return 'h3/'+site.id+':'+index
   if (site.type==='house4') return 'h4/'+site.id+':'+index

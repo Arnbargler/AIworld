@@ -1,3 +1,4 @@
+import { mediumHouseKeys } from './medium-house-specs.js'
 import { apartmentVariantTypes } from './apartment-specs.js'
 import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
@@ -129,7 +130,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 // Generated furnishings are separate instanced batches, so bed choices
 // need not duplicate the shared building shells or change door indices.
 function addResidentialBeds(root,world,lampLevel,sources) {
-  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type])]
+  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),world.bungalows,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type])]
     .flatMap(list=>list??[])
   const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
     ({bed})=>bed.model+'/'+bed.finish)

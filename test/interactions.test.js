@@ -83,7 +83,7 @@ test('explicit placement namespaces survive relocation and assembly ordering; du
 
 test('all existing building models expose unique interaction IDs and collision-clear approach points',()=>{
   const types=[...Object.keys(lowRiseDesigns),'bungalow','apartments1','prison']
-  const counts={pocketPark:4,townSquare:8,house:2,house2:2,house3:2,house4:2,mediumHouse1:2,bungalow:2,apartments1:10,apartments2:27,apartments3:12,apartments4:13,apartments5:15,apartments6:21,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:21,prison:7}
+  const counts={pocketPark:4,townSquare:8,house:2,house2:2,house3:2,house4:2,mediumHouse1:2,mediumHouse3:6,mediumHouse4:8,mediumHouse5:7,mediumHouse6:9,bungalow:2,apartments1:10,apartments2:27,apartments3:12,apartments4:13,apartments5:15,apartments6:21,pub:4,burgerWorld:15,school:24,furnitureStore:27,policeStation:10,hospital:21,prison:7}
   const world={}
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})

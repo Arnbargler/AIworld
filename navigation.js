@@ -362,6 +362,16 @@ export function homeExit({site,home,foot}) {
     for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
     at=[flight[0][0],flight[0][2]]
   }
+  const design=lowRiseDesigns[type]
+  if(design?.stairRoutes && home.unit==null) {
+    const level=design.storeys.levelAt(foot.y-site.y)
+    for(let floor=level;floor>0;floor--) {
+      const flight=design.stairRoutes[floor-1],top=flight.at(-1)
+      if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]]),top[1])) return
+      for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
+      at=[flight[0][0],flight[0][2]]
+    }
+  }
   const door=hinges[0],x=door.x+door.width/2,z=door.z
   if(!appendPath(route,site,indoor(type,0,at,[x,z-.85]),.0625) ||
       !throughDoor(route,site,0,x,z+.85,.0625)) return
@@ -720,7 +730,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
       if(Math.abs(y-start.y)<=.2) {
         if(localWalkRoute(world,start,p,new Set())&&localWalkRoute(world,p,start,new Set()))
           plan.light={target:object.id,slot:slot.id,point:{x,y,z}}
-      } else if(resident.site.type==='mediumHouse1') {
+      } else if(resident.home.unit==null && lowRiseDesigns[resident.site.type]?.storeys) {
         const front=plan.route.findIndex(q=>q.door===doorId(resident.site,0))
         if(front<1) continue
         const prefix=plan.route.slice(0,front),last=prefix.at(-1)

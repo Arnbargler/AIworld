@@ -126,6 +126,22 @@ The hospital in `client/assets/buildings/hospital.js` has a 23.5 × 16 m ground-
 
 The 8.4 × 7.8 m two-storey house uses the shared switchback stairs, roof, awning and lighting. An upstairs slab fits around the stair opening. Rendering and movement share the same tread elevations, and upper doors use an explicit height in metres.
 
+### Medium Houses 3–6 (v93)
+
+`medium-house-specs.js` defines four new plans, their footprint, room
+divisions, and distinct bed types. `medium-house-variants.js` compiles
+their geometry and furnishings with the shared kit, with two plans using
+authoritative switchback stair routes. All four are smaller than the
+original bungalow, including their projections. Two have a double
+bedroom and smaller single bedroom; two have three single bedrooms.
+Every house exposes three actual sleep slots, a master light switch,
+a porch circuit and reachable bench seats. Private home routes consume
+the design stair routes, and occupancy lighting spans all registered
+storeys. The existing Medium Houses category chooses among six designs
+with the same slider limit. Its requested bed counter reports mixed
+medium-house spaces separately because the single/double mixture is
+known only after generation.
+
 Set `style:'double-hung'` on any `kind:'window'` opening to reuse the tall window style. It has a substantial meeting rail, a divided upper sash and a clear lower pane. It supports both wall axes and remains part of the shared glazing batch.
 
 ## Burger World
@@ -188,7 +204,7 @@ bed-route test at every floor, rather than copying the NPC systems.
 
 Building resident hovertext is a local developer option in F3.
 `client/building-tags.js` indexes the generated address/home/job roster once,
-then uses the avatar name-tag distance/gaze predicate and lazily allocated
+then positions labels above the highest authored model part (cached per design), uses the avatar name-tag distance/gaze predicate and lazily allocated
 depth-tested sprites. It lists assigned residents, not visitors or
 real-time physical occupancy. No extra simulation or network payload is needed.
 

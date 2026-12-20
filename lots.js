@@ -1,3 +1,4 @@
+import { mediumHouseTypes,mediumHouseKey,mediumHouseKeys } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { placeVillages, villageApron, maskHitsRect } from './villages.js'
@@ -7,7 +8,7 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries(apartmentVariantTypes.map(type=>[type,[]])),prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
@@ -165,6 +166,7 @@ export function buildingLots(heights,levels,config,random) {
     {key:'apartments2',sites:apartments2,type:'apartments2'},
     ...apartmentVariantTypes.map(type=>({key:type,sites:result[type],type})),
     {key:'mediumHouses1',sites:mediumHouses1,type:'mediumHouse1'},
+    ...mediumHouseTypes.map(type=>({key:mediumHouseKey(type),sites:result[mediumHouseKey(type)],type})),
     {key:'burgerWorlds',sites:burgerWorlds,type:'burgerWorld'},
     {key:'pubs',sites:pubs,type:'pub'},
     {key:'schools',sites:schools,type:'school'},
@@ -196,7 +198,7 @@ export function buildingLots(heights,levels,config,random) {
     let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>result[type]),...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
+    const reserved = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>result[type]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>result[key]),...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {

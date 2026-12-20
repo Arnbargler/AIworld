@@ -14,7 +14,7 @@ test('Generate startup and Defaults share the specified city preset, with 302 ur
     ['policeStations',1,0,true],['furnitureStores',1,0,true],['prisons',0,1,false],['smallParks',0,0,false],['mediumParks',0,0,false]
   ])
   assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?2:1),0),302)
-  assert.deepEqual(requestedResidentialBeds(config),{singles:489,doubles:11,apartmentSpaces:500,spaces:1011})
+  assert.deepEqual(requestedResidentialBeds(config),{singles:478,doubles:0,mediumSpaces:33,apartmentSpaces:500,spaces:1011})
   assert.equal(config.population,1000)
   assert.equal(config.cars,58)
   assert.deepEqual([config.hills,config.mountains,config.roughness,config.spacing,config.island,config.coast,config.lakes,config.lakeSize],[15,35,10,2,435,100,0,1])
