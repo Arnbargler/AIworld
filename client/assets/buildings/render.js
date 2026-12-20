@@ -7,7 +7,7 @@ import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
 import { spatialBuildingBatches } from './spatial.js'
 import { homeBeds,homeBedModule } from './residential-beds.js'
-import { buildingSwitch, buildingCircuit } from './light-switch.js'
+import { buildingSwitch, buildingCircuit, porchCircuit } from './light-switch.js'
 import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
 import { model } from '../models.js'
@@ -22,9 +22,10 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
   const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=['apartments1','apartments2','hospital','policeStation'].includes(type)
-  function batch(label,parts,count=sites.length,switched=false,unitCircuits=false) {
+  const porch=!!porchCircuit(sites[0])
+  function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits)
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits)
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label
@@ -32,8 +33,8 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     root.add(mesh)
     return mesh
   }
-  const parts=shellParts(design,type)
-  const shell = batch(name,parts,sites.length,!!sw||apartments,apartments)
+  const parts=shellParts(design,type).map(p=>porch&&p.lamp?.kind==='porch'?{...p,circuitUnit:1}:p)
+  const shell = batch(name,parts,sites.length,!!sw||apartments,apartments,porch)
   const plan=lighting.plans?.[type]
   lighting.sources.push({source:shell,sites:sites.slice().sort((a,b)=>a.id-b.id),plan:plan?.partCount===parts.length?plan:interiorPlan(parts,type)})
   const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments) : null
@@ -49,6 +50,11 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     shell.geometry.setAttribute('circuitPower',power)
     glass.geometry.setAttribute('circuitPower',power)
     lighting.circuits.push({sites,power})
+    if(porch) {
+      const porchPower=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(1),1)
+      shell.geometry.setAttribute('porchPower',porchPower)
+      lighting.circuits.push({sites,power:porchPower,porch:true})
+    }
   }
   if(glass) {
     glass.castShadow = false
@@ -103,7 +109,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     })
     lighting.siteBoxes.set(site,lighting.occluders.slice(start))
     lighting.fixtures.push(...placeEmitters(bulbs,site,yaw,lift).map(lamp=>({...lamp,
-      circuit:apartments?apartmentCircuit(site,lamp.circuitUnit):buildingCircuit(site),alwaysOn})))
+      circuit:apartments?apartmentCircuit(site,lamp.circuitUnit):porch&&lamp.kind==='porch'?porchCircuit(site):buildingCircuit(site),alwaysOn})))
   }
   return open=>{
     for (const {mesh,poses,pane} of fixtures) {
@@ -166,12 +172,12 @@ export function buildingScene(world,lampLevel) {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     syncLights(off) {
-      for (const {sites,power,perSite=1,unitMask,units,aptUnits} of lighting.circuits) {
+      for (const {sites,power,perSite=1,unitMask,units,aptUnits,porch} of lighting.circuits) {
         let changed=false
         for (const site of sites) {
           for (let i=0;i<perSite;i++) {
             const value=unitMask?aptUnits.reduce((mask,u)=>mask+(off.has(apartmentCircuit(site,u.index))?0:2**(u.index-1)),0)
-              :off.has(units?apartmentCircuit(site,units[i]):buildingCircuit(site))?0:1
+              :off.has(porch?porchCircuit(site):units?apartmentCircuit(site,units[i]):buildingCircuit(site))?0:1
             const index=site.id*perSite+i
             if (power.getX(index)!==value) {power.setX(index,value);changed=true}
           }

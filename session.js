@@ -1,6 +1,8 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
+import { npcRandom } from './npc-personality.js'
+import { buildingCircuit,porchCircuit,porchFollowChance } from './client/assets/buildings/light-switch.js'
 import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
 import { Fleet } from './vehicles.js'
@@ -24,6 +26,7 @@ export class Island {
   revision = 0
   openDoors = new Set()
   offLights = new Set()
+  porchSwitchCounts = new Map()
   nextId = 1
   clockElapsed = 0
   clockStarted = null
@@ -369,8 +372,21 @@ export class Island {
     const {object,slot,site,approaches}=target, p=member.p
     if(action==='work'&&slot.jobRole&&this.members.has(id)) return this.startManualWork(member,target)
     if(object.model==='lightSwitch' && (action==='turnOn'||action==='turnOff')) {
-      if(action==='turnOff') this.offLights.add(object.circuit)
+      const off=action==='turnOff', changed=this.offLights.has(object.circuit)!==off
+      if(off) this.offLights.add(object.circuit)
       else this.offLights.delete(object.circuit)
+      const porch=porchCircuit(site)
+      // A real master-circuit transition is the only trigger. Repeated
+      // commands do not reroll, and an already matching porch stays put.
+      if(changed && porch && object.circuit===buildingCircuit(site)) {
+        const count=(this.porchSwitchCounts.get(porch)??0)+1
+        this.porchSwitchCounts.set(porch,count)
+        if(this.offLights.has(porch)!==off &&
+          npcRandom(this.world.seed,porch,'porch-switch:'+count)<porchFollowChance) {
+          if(off) this.offLights.add(porch)
+          else this.offLights.delete(porch)
+        }
+      }
       // Send an authoritative gesture with a short lifetime, not a client
       // animation command. Every observer sees the same left arm point.
       member.point={target:[...slot.anchor],ticks:84}

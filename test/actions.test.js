@@ -2,9 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { Island } from '../session.js'
+import { createNpcActor } from '../npc-controller.js'
+import { npcRandom } from '../npc-personality.js'
+import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
+import { bungalow } from '../client/assets/buildings/bungalow.js'
+import { shellParts } from '../client/assets/buildings/interior-plan.js'
 import { siteInteractions,siteBlocked,localPoint } from '../client/buildings.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
-import { switchedBuildingTypes,buildingCircuit,buildingSwitch } from '../client/assets/buildings/light-switch.js'
+import { switchedBuildingTypes,buildingCircuit,buildingSwitch,porchCircuit,porchFollowChance } from '../client/assets/buildings/light-switch.js'
 import { aimedInteraction,nearbyInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { nightLighting } from '../client/night-lighting.js'
@@ -75,21 +80,109 @@ test('click commands synchronize isolated light circuits, reject wrong targets, 
   assert.deepEqual(island.snapshot().offLights,[])
   action(a,object,'turnOff')
   let snapshot=island.snapshot()
-  assert.deepEqual(snapshot.offLights,[object.circuit])
+  assert.deepEqual(snapshot.offLights.filter(id=>id!==porchCircuit(house)),[object.circuit])
   assert.deepEqual(snapshot.players.find(p=>p.id===a).point.target,object.slots[0].anchor)
   assert.equal(snapshot.players.find(p=>p.id===b).point,undefined)
   const late=island.join()
   assert.ok(late)
-  assert.deepEqual(island.snapshot().offLights,[object.circuit])
+  assert.deepEqual(island.snapshot().offLights,snapshot.offLights)
   for(let i=0;i<85;i++) island.advance()
   assert.equal(island.snapshot().players.find(p=>p.id===a).point,undefined)
   Object.assign(p,at(object))
   action(a,object,'turnOn')
-  assert.deepEqual(island.snapshot().offLights,[])
+  assert.deepEqual(island.snapshot().offLights.filter(id=>id!==porchCircuit(house)),[])
   island.performAction(a,'turnOff',object.id,'toggle')
-  assert.deepEqual(island.snapshot().offLights,[object.circuit])
+  assert.deepEqual(island.snapshot().offLights.filter(id=>id!==porchCircuit(house)),[object.circuit])
   island.build('New',{spacing:4,houses:1})
   assert.deepEqual(island.snapshot().offLights,[])
+  assert.equal(island.porchSwitchCounts.size,0)
+})
+
+test('private porch follows actual master transitions with seeded 80% chances, for NPCs and players',()=>{
+  const island=new Island(),house=site('house'),other=site('house',1,30),pub=site('pub',0,60)
+  island.world={seed:'porch-test',houses:[house,other],pubs:[pub]}
+  const object=switchAt(house),porch=porchCircuit(house),master=buildingCircuit(house)
+  const actor=createNpcActor({id:'resident',species:'human'},at(object),[],island.world.seed)
+  island.npcActors.set(actor.id,actor)
+  island.members.set(1,{p:at(object)})
+  const attempts=[0,0],successes=[0,0]
+  let expectedOff=false
+  for(let count=1;count<=1200;count++) {
+    const off=count%2===1,verb=off?'turnOff':'turnOn',id=count%4<2?actor.id:1
+    if(expectedOff!==off) {
+      const index=Number(off)
+      attempts[index]++
+      if(npcRandom(island.world.seed,porch,'porch-switch:'+count)<.8) {
+        expectedOff=off;successes[index]++
+      }
+    }
+    assert.ok(island.performAction(id,verb,object.id,'toggle'))
+    assert.equal(island.offLights.has(master),off)
+    assert.equal(island.offLights.has(porch),expectedOff)
+    assert.equal(island.porchSwitchCounts.get(porch),count)
+    // Duplicate commands must never give the porch another chance.
+    assert.ok(island.performAction(id,verb,object.id,'toggle'))
+    assert.equal(island.offLights.has(porch),expectedOff)
+    assert.equal(island.porchSwitchCounts.get(porch),count)
+    assert.equal(island.offLights.has(porchCircuit(other)),false)
+  }
+  assert.equal(porchFollowChance,.8)
+  for(let i=0;i<2;i++) {
+    assert.ok(attempts[i]>300)
+    assert.ok(successes[i]/attempts[i]>.74 && successes[i]/attempts[i]<.86)
+  }
+  const shopSwitch=switchAt(pub)
+  Object.assign(actor.p,at(shopSwitch))
+  assert.ok(island.performAction(actor.id,'turnOff',shopSwitch.id,'toggle'))
+  assert.equal(porchCircuit(pub),null)
+  assert.equal(island.offLights.has(shopSwitch.circuit),true)
+  assert.equal(island.porchSwitchCounts.size,1)
+})
+
+test('all private-house porch bulbs and their illumination switch independently of the interior',()=>{
+  const types=switchedBuildingTypes.filter(type=>porchCircuit(site(type)))
+  assert.equal(types.length,6)
+  const world={bungalows:[],apartments:[site('apartments1',0,500)],apartments2:[site('apartments2',0,540)],prisons:[],
+    pubs:[site('pub',0,580)],burgerWorlds:[site('burgerWorld',0,620)]}
+  const homes=types.flatMap((type,i)=>world[key(type)]=[site(type,0,i*50),site(type,1,i*50+25)])
+  const scene=buildingScene(world,{value:1}),lighting=nightLighting(scene.fixtures,{value:0})
+  lighting.apply(scene.root)
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>\n#include <project_vertex>',
+    fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>'}
+  scene.root.getObjectByName('house1').material.onBeforeCompile(shader)
+  assert.match(shader.vertexShader,/circuitUnit > 0.5 \? porchPower : circuitPower/)
+  const data=shader.uniforms.lightFixtures.value.image.data,original=data.slice()
+  const off=new Set(homes.map(home=>home.id===0?buildingCircuit(home):porchCircuit(home)))
+  scene.syncLights(off);lighting.syncLights(off)
+  for(const type of types) {
+    const shell=scene.root.getObjectByName(lowRiseSites[type]?.label??type)
+    const parts=shellParts(type==='bungalow'?bungalow:lowRiseDesigns[type].model,type)
+    const {circuitPower,porchPower,circuitUnit}=shell.geometry.attributes
+    assert.deepEqual([...circuitPower.array],[0,1],type)
+    assert.deepEqual([...porchPower.array],[1,0],type)
+    assert.ok(parts.some(p=>p.lamp?.kind==='porch'),type)
+    for(const [i,p] of parts.entries()) {
+      const [start,count]=shell.geometry.userData.partRanges[i]
+      const expected=p.lamp?.kind==='porch'?1:0
+      assert.ok(circuitUnit.array.subarray(start,start+count).every(v=>v===expected),type)
+    }
+    assert.ok(scene.fixtures.some(lamp=>lamp.site.type===type&&lamp.kind==='porch'))
+  }
+  scene.fixtures.forEach((lamp,i)=>{
+    if(types.includes(lamp.site.type))
+      assert.equal(lamp.circuit,lamp.kind==='porch'?porchCircuit(lamp.site):buildingCircuit(lamp.site))
+    else assert.ok(!lamp.circuit?.endsWith('/porch'))
+    const rgb=data.slice(i*12+8,i*12+11)
+    assert.deepEqual([...rgb],off.has(lamp.circuit)?[0,0,0]:[...original.slice(i*12+8,i*12+11)])
+  })
+  scene.syncLights(new Set());lighting.syncLights(new Set())
+  assert.deepEqual(data,original)
+  for(const type of types) {
+    const shell=scene.root.getObjectByName(lowRiseSites[type]?.label??type)
+    assert.deepEqual([...shell.geometry.attributes.porchPower.array],[1,1])
+    assert.deepEqual([...shell.geometry.attributes.circuitPower.array],[1,1])
+  }
+  lighting.dispose()
 })
 
 test('seating reserves individual slots, holds position, permits safe exit, and releases on leave',()=>{

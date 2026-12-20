@@ -4,7 +4,7 @@ import * as T from 'three'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { batchTriangles } from '../client/assets/buildings/spatial.js'
 import { apartmentDoors,apartmentCircuit } from '../client/assets/buildings/apartments.js'
-import { buildingCircuit } from '../client/assets/buildings/light-switch.js'
+import { buildingCircuit,porchCircuit } from '../client/assets/buildings/light-switch.js'
 import { doorId } from '../client/buildings.js'
 import { generate } from '../world.js'
 
@@ -74,7 +74,7 @@ test('spatial variants reuse vertex buffers and materials; instance poses and ci
   assert.equal(scene.sync(ids),true)
   assert.ok(doors.some((mesh,i)=>mesh.instanceMatrix.version>versions[i]&&mesh.boundingSphere===null),'changed sliding leaf invalidates local bounds')
   assert.ok(doors.some((mesh,i)=>mesh.instanceMatrix.version===versions[i]&&mesh.boundingSphere!==null),'unaffected chunks retain buffers and bounds')
-  const off=new Set([apartmentCircuit(apartments[0],1),apartmentCircuit(apartments[99],10),buildingCircuit(houses[0])])
+  const off=new Set([apartmentCircuit(apartments[0],1),apartmentCircuit(apartments[99],10),buildingCircuit(houses[0]),porchCircuit(houses[1])])
   scene.syncLights(off)
   const changed=records(scene)
   assert.notDeepEqual(changed,before)

@@ -2,7 +2,7 @@ import { assembly } from './kit.js'
 import { interactionObject } from './interaction-kit.js'
 
 // All locations are just inside the front door, on a solid section of wall.
-// One circuit per single-family house or restaurant. Apartment switches
+// One master circuit per single-family house or restaurant. Apartment switches
 // are authored per unit in apartments.js.
 const placements=Object.freeze({
   house:[1.02,4],house2:[-.85,3.5],house3:[-1.3,4],house4:[-.95,4],
@@ -13,6 +13,13 @@ export const switchedBuildingTypes=Object.freeze(Object.keys(placements))
 export function buildingCircuit(site) {
   const type=site.type??'bungalow'
   return Object.hasOwn(placements,type)?type+'/'+site.id:null
+}
+
+// Private entrance fixtures follow the master circuit probabilistically.
+const privatePorches=new Set(['house','house2','house3','house4','mediumHouse1','bungalow'])
+export const porchFollowChance=.8
+export function porchCircuit(site) {
+  return privatePorches.has(site.type??'bungalow')?buildingCircuit(site)+'/porch':null
 }
 
 export function lightSwitch() {

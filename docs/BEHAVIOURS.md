@@ -127,6 +127,12 @@ local same-storey grid, not a route through arbitrary buildings or stairs.
 A seat or switch binding is `{target:object.id,slot:slot.id}`. A door binding
 is its established `legacyDoorId` (some older ones are numeric).
 
+A private house's existing switch also gives its porch an 80% chance to
+follow each actual master-circuit transition, in either direction, when the
+porch is in the opposite state. The shared server action handles this for NPCs
+and players; blocked or redundant home-light actions do not reroll. No
+separate NPC task or route is required.
+
 ## Add a new activity
 
 1. Add a new, stable key and label to `npcActivities` in **npc-activities.js**.

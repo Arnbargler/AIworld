@@ -26,6 +26,16 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Residential porch-light following (v77)
+
+The six private-house designs use independent porch circuits derived from
+the existing master switch. On an actual master transition, an out-of-sync
+porch has an 80% chance to follow (including turning back on); otherwise it
+retains its existing state. Server-seeded per-house transition counters reset
+with the island. NPC and player switches share the same rule; no NPC activity,
+switch, draw call or new wire message is needed. Apartment common entrances
+and commercial circuits are unchanged.
+
 ## Individual resident walking speeds (v76)
 
 Give each human a stable seeded walking-speed percentage, 85.0–105.0% of
