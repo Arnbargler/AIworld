@@ -6,11 +6,11 @@ import { generate } from '../world.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { apartmentDoors, levels, rise, slab } from '../client/assets/buildings/apartments.js'
 import { blocksAircraft, doorId, siteBlocked } from '../client/buildings.js'
-import { settings } from '../client/settings.js'
+import { settings,categoryControls,requestedResidentialBeds } from '../client/settings.js'
 
 test('Apartments 1 uses shared lots, batches and distinct hinges on all five floors',()=>{
   assert.equal(settings().apartments1,0)
-  assert.throws(()=>settings({apartments1:21}),RangeError)
+  assert.throws(()=>settings({apartments1:51}),RangeError)
   const config = {spacing:4,apartments1:20,bungalows:100,houses:1000,cars:100,island:350,coast:100,lakeSize:5}
   const w = generate('hill',config)
   assert.deepEqual(generate('hill',config).apartments,w.apartments)
@@ -44,6 +44,21 @@ test('Apartments 1 uses shared lots, batches and distinct hinges on all five flo
     assert.equal(siteBlocked(site,side*5.4,-5,i*rise),true)
     assert.equal(siteBlocked(site,0,8,i*rise,new Set([doorId(site,0)])),i!==0)
   }
+})
+
+test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per building',()=>{
+  assert.equal(categoryControls.smallApartments[2],50)
+  for(const key of ['smallApartments','smallApartmentsRural','apartments1','apartments1Rural']) {
+    assert.equal(settings({[key]:'50'})[key],50)
+    assert.throws(()=>settings({[key]:51}),RangeError)
+  }
+  const config={spacing:4,lakes:0,cities:1,island:435,coast:0,density:100,
+    smallApartments:50,smallApartmentsRural:50,population:0}
+  assert.equal(requestedResidentialBeds(config).spaces,1000)
+  const w=generate('Meadow',config)
+  assert.equal(w.apartments.filter(a=>a.village!==undefined).length,50)
+  assert.equal(w.apartments.filter(a=>a.village===undefined).length,50)
+  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),1000)
 })
 
 test('walk in, climb four storeys, enter a fifth-floor unit and return to ground level',()=>{

@@ -50,7 +50,7 @@ export const controls = {
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
   prisons: ['Prisons',0,5,0,1],
-  apartments1: ['Apartments 1',0,20,0,1],
+  apartments1: ['Apartments 1',0,50,0,1],
   bungalows: ['Medium House 2',0,100,1,1],
   houses: ['House1',0,1000,0,1],
   houses2: ['House2',0,1000,0,1],

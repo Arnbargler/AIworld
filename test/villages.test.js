@@ -101,7 +101,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   assert.deepEqual(small,[...repeated.houses,...repeated.houses2,...repeated.houses3,...repeated.houses4])
   assert.deepEqual(medium,[...repeated.mediumHouses1,...repeated.bungalows])
   assert.throws(()=>settings({smallHouses:2001}),RangeError)
-  assert.throws(()=>settings({smallApartmentsRural:21}),RangeError)
+  assert.throws(()=>settings({smallApartmentsRural:51}),RangeError)
 })
 
 test('every building type can use a dry standalone lot outside the village apron',()=>{

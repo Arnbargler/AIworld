@@ -26,6 +26,19 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Apartment inventory limit (v63)
+
+Small Apartments now accepts 0–50 in each Urban and Rural slider, including
+legacy Apartments 1 settings. Each building houses ten residents; no NPC
+cap/geometry or allocation change. The city planner's grouping by lot
+depth intentionally places similar-sized apartment buildings on the
+same frontages to minimize unused ground. The user asked why this happens;
+the layout policy remains unchanged pending a decision on mixed-use
+street layouts. On Meadow, a 50 Urban + 50 Rural apartment-only fixture
+tests 1,000 actual bed spaces. All 206 Node tests pass. The user's v62 screenshot showed about
+185 render FPS, 608 active residents and 193 streamed; not a controlled
+benchmark.
+
 ## Cities and tighter density (v62)
 
 The user found that one huge village could not hold the requested 300+
