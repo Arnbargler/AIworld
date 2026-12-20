@@ -8,6 +8,8 @@ export const houseSites = Object.freeze({
 
 export const lowRiseSites = Object.freeze({
   ...houseSites,
+  pocketPark:{key:"pocketParks",label:"pocket-park",halfWidth:6,front:6,back:6,oldRadius:9,entryX:0,footprint:[6,6,6]},
+  townSquare:{key:"townSquares",label:"town-square",halfWidth:16,front:14,back:14,oldRadius:20,entryX:0,footprint:[16,14,14]},
   burgerWorld:{
     key:'burgerWorlds',label:'burger-world',halfWidth:10.4,front:9,back:6.3,
     doorZ:6,oldRadius:12,entryX:0,footprint:[10.2,9,6.3]

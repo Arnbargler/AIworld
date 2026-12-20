@@ -1,5 +1,5 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
-import { planResidentRoutines,workplaceStation,localWalkRoute } from './navigation.js'
+import { planResidentRoutines,parkPlanner,workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
 import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
@@ -47,6 +47,7 @@ export class Island {
     this.offLights.clear()
     this.world = world
     const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
+    const parkOpportunity=parkPlanner(world,residents)
     this.npcActors.clear()
     this.overrideReservations.clear()
     this.dormantBeds=new Set()
@@ -64,6 +65,7 @@ export class Island {
       const [start,next]=plan.route
       const yaw=Math.atan2(start.x-next.x,start.z-next.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
+      actor.parkOpportunity=parkOpportunity
       this.npcActors.set(record.id,actor)
       if(plan.activity==='workShift'&&record.job?.shift) {
         const key=record.job.id.slice(0,record.job.id.lastIndexOf(':'))
@@ -390,7 +392,7 @@ export class Island {
     }
     return {revision:this.revision,host:this.host,players,
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
-      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || this.world?.mediumHouses1?.length || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

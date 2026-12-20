@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their sixteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,27 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Public parks and comfort (v70)
+
+Small Parks (Pocket Park, 12 × 12 m, eight seats) and Medium Parks (Town
+Square, 32 × 28 m, sixteen seats) are independent Urban/Rural categories.
+Both use the same instanced building shell and interactive two-slot benches,
+with no doors, interior light circuits, job or residential capacity. The
+existing Generate preset is unchanged (new counts default to zero). Add
+parks via the new sliders. See [BEHAVIOURS](BEHAVIOURS.md#public-parks-and-comfort-v70)
+for the reusable park destination contract.
+
+Active residents can take a break there from home or work. Comfort need
+increases during waking hours and recovers during sleep or park rest.
+High comfort need outranks voluntary outings; work, sleep, and medical
+overrides retain priority. Park leisure checks are staggered, at most one
+visit per dawn-based day, and only start from home if the estimated round
+trip, seating and rest fit the next obligation. The server caches routes
+and budgets four new outdoor leisure connections per changed civil minute.
+The existing proximity/visibility/batching/delta optimizations still apply.
+No dedicated park employees or extra population. Park lunch uses the
+existing shift coverage, route and hunger mechanics.
 
 ## Temporary routine overrides and hospital admissions (v69)
 

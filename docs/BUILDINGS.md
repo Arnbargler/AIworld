@@ -12,6 +12,17 @@ Use [House2](../client/assets/buildings/house2.js) for a compact home with an of
 4. **Connect rendering, collision and door state.** Include the list in the building-scene check in `client/render.js`. `client/assets/buildings/render.js` reads both low-rise registries and creates instance batches for the shell, glazing and working doors. Include the list in the spatial index in `client/buildings.js` and give `doorId` a unique type prefix. Check that the site lookup radius covers the entrance and exterior fixtures. Include the list in the `openDoors` snapshot gate in `session.js`. Keep `site.id` stable within its type and equal to its position in that type's array, which also indexes its render instance. Keep the door opening order stable across placements. For multistorey designs, use the `storeys` interface in Medium house 1 and check the upper-floor movement rule in `client/movement.js`.
 5. **Set any population capacity.** Add the type and its world list to `population.js` if it provides homes or jobs. Choose a residence capacity or define the named roles and their slot counts. For individual units, give each unit its own stable residence ID. Add coverage in `test/population.test.js` when the new type contributes assignments.
 
+### Outdoor public parks
+
+`parks.js` demonstrates a doorless outdoor design. Register its real
+footprint and frontage, mark the plan `outdoor:true` and author its paved
+rectangles once for both geometry and navigation. Leave panes and doors
+empty; the renderer skips glazing, and the chase camera has no indoor
+ceiling constraint. Reserve adequate level rural pads, prevent scenery
+and parked cars overlapping the park, and test every bench approach.
+No residential or employment capacity is required. See BEHAVIOURS.md
+for the automatic lunch/idle destination provider.
+
 ### Interactive furniture and objects
 
 Use explicit semantic placement IDs for interactive modules. The shared assembly preserves their action slots and transforms their anchors, facing and approach points; future fixtures can define their own via the [interaction authoring guide](INTERACTIONS.md). When copying a storey with manual part offsets, copy its interaction metadata at the same height. Query the actual site to check clear approach endpoints.

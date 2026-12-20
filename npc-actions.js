@@ -86,6 +86,8 @@ export const npcActions = {
       // If closing time arrives while looking for a seat, return to the
       // route normally instead of waiting through the night.
       if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
+      memory.started??=island.worldTime()
+      if(step.maxWaitSeconds&&island.worldTime()-memory.started>=step.maxWaitSeconds) return 'done'
       if(delayed(memory)) return 'running'
       const preferred=bound(bindings,step.seat),allowed=bound(bindings,step.seats)
       const sit=seat=>island.performAction(actor.id,'sit',seat.target,seat.slot)
@@ -121,6 +123,19 @@ export const npcActions = {
     ready:(step,bindings)=>Number.isFinite(bound(bindings,step.until)),
     run({island,step,bindings}) {
       return scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)?'done':'running'
+    }
+  },
+  relax:{
+    ready:(step,bindings)=>Number.isFinite(bound(bindings,step.until)),
+    run({island,actor,step,bindings,memory}) {
+      const now=island.worldTime()
+      memory.start??=now
+      if(scheduleClock(now).absolute<bound(bindings,step.until)) return 'running'
+      if(!memory.relaxed) {
+        satisfyNeed(actor,'comfort',(actor.p.seated?45:25)*Math.min(1,(now-memory.start)/30))
+        memory.relaxed=true
+      }
+      return 'done'
     }
   },
   stayForMinutes:{

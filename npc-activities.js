@@ -18,6 +18,16 @@ export const npcActivities = {
     ]
   },
   visitRestaurant:{label:'Visit restaurant'},
+  visitPark:{
+    label:'Visit park',completionLabel:'At home',steps:[
+      {action:'walkRoute',route:'trip',direction:1,label:'Walking to park'},
+      {action:'sit',seat:'parkSeat',seats:'parkSeats',until:'untilMinute',maxWaitSeconds:10,label:'Finding a park bench'},
+      {action:'relax',until:'untilMinute',label:'Relaxing at park'},
+      {action:'standUp',label:'Leaving park bench'},
+      {action:'walkTo',point:'returnPoint',label:'Returning to park path'},
+      {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
+    ]
+  },
   goForWalk:outing('Go for a walk','Walking outside'),
   workShift:{
     label:'Attend assigned job',completionLabel:'At home',steps:[

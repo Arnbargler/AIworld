@@ -9,9 +9,11 @@ import { hospitalStairRoutes } from './client/assets/buildings/hospital.js'
 import { prison,prisonLift } from './client/assets/buildings/prison.js'
 import { mediumHouse1StairRoute } from './client/assets/buildings/medium-house1.js'
 import { pub,pubPlan } from './client/assets/buildings/pub.js'
+import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
 import { buildingSites } from './addresses.js'
+import { npcRandom } from './npc-personality.js'
 import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
 import { removeStraightPoints,smoothOutdoorPath } from './route-smoothing.js'
 
@@ -480,12 +482,92 @@ export function workplaceStation(site,role,index) {
   }
   cache.set(key,null)
 }
+// Open air parks use their actual paved rectangles, not the indoor grid
+// (no door to open). Cache each design-local route across all instances.
+const parkPathCache=new Map(),parkTypes=Object.keys(lowRiseDesigns).filter(type=>lowRiseDesigns[type].plan.outdoor)
+const parkSeats=new WeakMap()
+const onParkPath=(plan,x,z)=>plan.paths.some(([u,v,w,d])=>Math.abs(x-u)<=w/2+1e-6&&Math.abs(z-v)<=d/2+1e-6)
+export function parkEntry(site,index=0) {
+  const {plan}=lowRiseDesigns[site.type]??{}
+  if(!plan?.outdoor) return
+  if(!parkSeats.has(site)) parkSeats.set(site,siteInteractions(site).flatMap(o=>o.slots.filter(s=>s.actions.includes('sit')&&s.approaches.length)
+    .map(s=>({target:o.id,slot:s.id,approach:s.approaches[0]}))))
+  const seats=parkSeats.get(site)
+  if(!seats.length) return
+  const i=index%seats.length,seat=seats[i],key=site.type+':'+i
+  const q=localPoint(site,seat.approach[0],seat.approach[2])
+  const front=plan.depth/2
+  if(!parkPathCache.has(key)) {
+    const check=([x,z])=>onParkPath(plan,x,z)&&!siteBlocked(site,x,z,.0625,undefined,radius+.025)? .0625:null
+    let points=gridRoute([0,front-.1],[q.x,q.z],{bounds:[-plan.width/2,-front,plan.width/2,front],spacing:.35,check,straight:true})
+    if(points) {
+      const smooth=[points[0]]
+      for(let j=0;j<points.length-1;) {
+        let k=points.length-1
+        while(k>j+1&&!segment(points[j],points[k],check)) k--
+        smooth.push(points[k]);j=k
+      }
+      points=smooth
+    }
+    parkPathCache.set(key,points)
+  }
+  const points=parkPathCache.get(key)
+  if(!points) return
+  const route=[worldPoint(site,0,0,front+1.2)]
+  appendPath(route,site,points,.0625)
+  return {route,seat:{target:seat.target,slot:seat.slot},seats:seats.map(({target,slot})=>({target,slot}))}
+}
+
+// Lazy park leisure connections: share the expensive outdoor leg between
+// residents at the same building, and put a small world-wide budget on new
+// searches each simulated minute. Failed searches are cached as well.
+export function parkPlanner(world,residents) {
+  const sites=parkTypes.flatMap(type=>(world[lowRiseSites[type].key]??[]))
+  if(!sites.length) return undefined
+  const people=new Map(residents.map(r=>[r.record.id,r])),connections=new Map(),exits=new Map(),plans=new Map()
+  let budgetMinute=-Infinity,budget=0
+  return (actor,minute)=>{
+    if(plans.has(actor.id)) return plans.get(actor.id)
+    const resident=people.get(actor.id)
+    if(!resident) return
+    if(minute!==budgetMinute) {budgetMinute=minute;budget=4}
+    const home=resident.site
+    const candidates=sites.filter(p=>Math.hypot(p.x-home.x,p.z-home.z)<=120)
+      .sort((a,b)=>Math.hypot(a.x-home.x,a.z-home.z)-Math.hypot(b.x-home.x,b.z-home.z))
+    if(!candidates.length) {plans.set(actor.id,null);return}
+    if(!exits.has(actor.id)) exits.set(actor.id,homeExit(resident))
+    const exit=exits.get(actor.id)
+    if(!exit) {plans.set(actor.id,null);return}
+    for(const park of candidates) {
+      const first=parkEntry(park)
+      if(!first) continue
+      const entry=parkEntry(park,Math.floor(npcRandom(actor.seed,actor.id,'park-seat')*first.seats.length))
+      if(!entry) continue
+      // Exact exterior coordinates instead of just site id: residences
+      // sharing an entrance reuse the very same connection.
+      const start=exit.at(-1),key=JSON.stringify([start.x,start.z,park.type,park.id])
+      if(!connections.has(key)) {
+        if(budget<=0) return
+        budget--
+        connections.set(key,outdoorRoute(world,start,entry.route[0],home.village!==undefined&&home.village===park.village)??null)
+      }
+      const outside=connections.get(key)
+      if(!outside) continue
+      const route=[...exit,...outside.slice(1),...entry.route.slice(1)]
+      const result={route,seat:entry.seat,seats:entry.seats,address:park.address,length:lengthOf(route)}
+      plans.set(actor.id,result);return result
+    }
+    plans.set(actor.id,null)
+  }
+}
+
 // Destination providers resolve reachable meal approaches independently of
 // the shift runner. A future park can supply its own entry, seat list and
 // preference without changing a worker or its shift.
 export const mealDestinationProviders=[
   {key:'burgerWorlds',kind:'restaurant',preference:'visitRestaurant',entry:diningEntry},
-  {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry}
+  {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry},
+  ...parkTypes.map(type=>({key:lowRiseSites[type].key,kind:'park',preference:'visitPark',entry:parkEntry}))
 ]
 export function mealPlanner(world,providers=mealDestinationProviders) {
   const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
@@ -514,6 +596,7 @@ export function mealPlanner(world,providers=mealDestinationProviders) {
       const outside=same?null:outdoorRoute(world,entry[0],destination.route[0],
         work.village!==undefined&&work.village===venue.site.village)
       if(!same&&!outside) continue
+      if(venue.provider.kind==='park'&&outside&&lengthOf(entry)+lengthOf(outside)+lengthOf(destination.route)>150) continue
       options.push({venue,destination,outside,same})
       kinds.add(venue.provider.kind)
     }
@@ -631,6 +714,7 @@ export function localWalkRoute(world,p,end,openDoors) {
   const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
   const a=xz(start),b=xz(goal),plan=lowRiseDesigns[site.type]?.plan??(site.type==='apartments1'?{width:20,depth:16}:site.type===undefined||site.type==='bungalow'?bungalowPlan:undefined)
   const check=([x,z])=>{
+    if(plan?.outdoor&&!onParkPath(plan,x,z)) return null
     if(plan&&(Math.abs(x)>=plan.width/2||Math.abs(z)>=plan.depth/2)) return null
     const pos=worldPoint(site,x,floor,z)
     if(siteAt(world,pos.x,pos.z)!==site) return null

@@ -352,9 +352,9 @@ a world array key, meal kind, preference key and entry resolver
 and ends at the validated seat approach; `seat` is the preferred
 `{target,slot}` binding and `seats` lists other allowable dining seats.
 A destination with no seat can supply a validated standing approach. Burger
-World and Pub use existing dining-booth interactions. Add a future park
-provider here, with its own bench approaches/preferences; no change to the
-shift or needs scheduler is required. The provider caches the closest
+World and Pub use existing dining-booth interactions. Public parks use their
+bench approaches and visitPark preference; a full park remains eligible
+for a standing picnic, while a full dining venue is skipped. The provider caches the closest
 reachable destination of each kind within 100 m of the workplace, including
 the outdoor route once per workplace/venue and the connected route once
 per physical station. Full routes over 150 m are excluded. Same-workplace
@@ -495,3 +495,43 @@ disease/diagnosis, treatment, cost or ambulance system. N debug retains
 global patients and in-bed counts, prioritizes temporary statuses, and hides
 the ordinary cyan route if its selected actor is on an override (the live
 next waypoint still appears).
+
+
+## Public parks and comfort (v70)
+
+The outdoor park models in `client/assets/buildings/parks.js` publish
+`plan.outdoor: true` and non-overlapping local path rectangles
+`[centerX,centerZ,width,depth]` reaching the front entrance. Place ordinary
+furniture benches beside these paths facing inward. Their two approaches
+per slot must meet the paved surface and clear collision. `parkEntry(site,
+index)` resolves the chosen seat and all venue seats and routes from the
+exterior approach along the paved network; same-park seat detours use the
+same path surface. Design-local paths are cached across copies. Register
+new park designs in the appropriate existing Generate category using the
+building checklist, the low-rise registries and the world list. Navigation
+discovers outdoor park plans automatically; no new activity or shift policy
+per design. Park paths are static geometry, not additional simulations.
+
+`parkPlanner(world,residents)` is a server-only lazy leisure provider.
+It finds nearby parks within 120 m of the residence, chooses a seeded
+preferred bench, and combines the existing home exit, sidewalk route and
+park entry. Outdoor connections are reused for the same entrance and
+destination and capped at four new searches per civil minute; failed
+connections are cached. The actor's leisure check is staggered across
+the first 120 eligible civil minutes, then retried at 30-minute intervals.
+The activity uses the walking, sit (ten-second seat search), relax,
+standUp, walkTo and reverse-route actions. If no seat is free, standing
+relaxation is valid. It does not claim a permanent station.
+
+Comfort is a deprivation measure, 0 satisfied and 100 urgent. Seeded
+initial values are 15–45, awake increase is 5 per civil hour, sleeping
+decrease is 6 per hour. A 30-second rest or longer removes up to 45
+seated or 25 standing. Park lunch also satisfies hunger using the existing
+meal action. Comfort >=65 prefers park leisure over optional routines;
+otherwise an idle resident can visit as a fallback. This applies to all
+active housed residents, including off-duty shift workers. A home leisure
+visit is limited to once per dawn-based day, with a seeded 45–75 second
+rest and a conservative return-time budget. Work, sleep and temporary
+medical overrides retain precedence. No cancellation/replanning of a
+blocked in-progress outing is implemented yet (the existing route runner
+continues to retry). Unhoused and dormant residents are not simulated.

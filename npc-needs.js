@@ -3,7 +3,8 @@
 import { npcRandom } from './npc-personality.js'
 
 export const needDefinitions={
-  hunger:{initial:[25,45],awakePerHour:8,asleepPerHour:3,mealRelief:70}
+  hunger:{initial:[25,45],awakePerHour:8,asleepPerHour:3,mealRelief:70},
+  comfort:{initial:[15,45],awakePerHour:5,asleepPerHour:-6,restRelief:45}
 }
 const clamp=n=>Math.max(0,Math.min(100,n))
 export function initialNeeds(seed,id) {
@@ -19,6 +20,7 @@ export function advanceNeeds(actor,minutes) {
   if(!actor.needs||minutes<=0) return
   actor.needWire=null
   for(const [key,definition] of Object.entries(needDefinitions)) {
+    if(!Object.hasOwn(actor.needs,key)) continue
     const rate=actor.p.lying?.sleeping?definition.asleepPerHour:definition.awakePerHour
     actor.needs[key]=clamp(actor.needs[key]+minutes*rate/60)
   }

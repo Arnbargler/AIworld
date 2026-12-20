@@ -1,10 +1,10 @@
-import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot } from './npc-overrides.js'
+import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot,overrideReady } from './npc-overrides.js'
 import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
-import { scheduleClock,scheduleWindow,recurringWindow } from './npc-schedule.js'
+import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
 // the controller. Opportunities are supplied by world-specific providers.
@@ -44,6 +44,29 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
   return select(groups.at(-1))
 }
 
+// Optional visits start only from home. The next obligation bounds the
+// entire round trip, including time to find a seat and return from it.
+function choosePark(actor,seconds,deadline,catalogue,actions) {
+  if(!actor.parkOpportunity||!overrideReady(actor)) return null
+  const {day,absolute}=scheduleClock(seconds)
+  if(actor.scheduledDays.visitPark===day) return null
+  actor.parkNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'park-check')*120)
+  if(absolute<actor.parkNextCheck||secondsAtMinute(deadline)-seconds<70) return null
+  actor.parkNextCheck=absolute+30
+  const trip=actor.parkOpportunity(actor,absolute)
+  if(!trip) return null
+  const walk=trip.length/1.8+15
+  const dwell=45+Math.floor(npcRandom(actor.seed,actor.id,'park-duration:'+day)*31)
+  if(seconds+2*walk+dwell+15>secondsAtMinute(deadline)) return null
+  const untilMinute=scheduleClock(seconds+walk+dwell).absolute
+  const activity=catalogue.visitPark,bindings={trip:trip.route,parkSeat:trip.seat,parkSeats:trip.seats,
+    parkAddress:trip.address,returnPoint:trip.route.at(-1),untilMinute}
+  if(!activity?.steps?.every(step=>validAction(step,bindings,actions))) return null
+  actor.scheduledDays.visitPark=day
+  actor.scheduleNext=null
+  return {option:{activity:'visitPark'},activity,bindings}
+}
+
 // Scheduled opportunities are separate from the generic weighted selector.
 // Once an outing starts, its deadline is absolute and cannot drift on midnight,
 // disconnects, late arrivals or a new day. Missed windows are not replayed.
@@ -71,6 +94,8 @@ export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,ac
     }
     actor.scheduleNext=[{minute:work.next,label:'Attend assigned job'},{minute:sleep.next,label:'Bedtime'}]
       .sort((a,b)=>a.minute-b.minute)[0]
+    if(!work.active&&!sleep.active)
+      return choosePark(actor,seconds,Math.min(work.next,sleep.next),catalogue,actions)
     return null
   }
   const sleeping=local<schedule.wake||local>=schedule.bed
@@ -96,8 +121,10 @@ export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,ac
   // activities still use the weighted eligible-activity selector.
   const mandatory=due.find(option=>['sleepAtHome','workShift'].includes(option.activity)&&
     catalogue[option.activity]?.steps?.every(step=>validAction(step,option.bindings,actions)))
+  const obligation=Math.min(base+schedule.bed,...future.filter(o=>o.label==='Attend assigned job'||o.label==='Bedtime').map(o=>o.minute))
+  const park=()=>!sleeping&&choosePark(actor,seconds,Math.min(obligation,...future.map(o=>o.minute)),catalogue,actions)
   const chosen=mandatory?{option:mandatory,activity:catalogue[mandatory.activity],bindings:mandatory.bindings}:
-    chooseActivity(actor,catalogue,actions,due)
+    (actor.needs?.comfort>=65?park():null) || chooseActivity(actor,catalogue,actions,due) || park()
   if(chosen) {
     if(chosen.option.activity!=='sleepAtHome') actor.scheduledDays[chosen.option.activity]=day
     actor.scheduleNext=null
@@ -192,8 +219,9 @@ export function npcSnapshots(actors) {
       ...(actor.work?{work:actor.work}:{}),
       ...(actor.needs?{needs:needsSnapshot(actor)}:{}),
       ...(actor.lunch?{lunch:actor.lunch}:{}),
+      ...(actor.activity?.bindings.parkAddress?{parkAddress:actor.activity.bindings.parkAddress}:{}),
       ...(actor.override?{override:overrideSnapshot(actor)}:{}),
-      ...(['waitUntil','doWork'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
+      ...(['waitUntil','doWork','relax'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })
 }

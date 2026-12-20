@@ -4,7 +4,7 @@ import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 const designs={house:'House 1',house2:'House 2',house3:'House 3',house4:'House 4',
   mediumHouse1:'Medium House 1',bungalow:'Medium House 2',apartments1:'Apartments 1',
   burgerWorld:'Burger World',pub:'Pub',school:'School',hospital:'Hospital',
-  policeStation:'Police Station',furnitureStore:'Furniture Store',prison:'Prison'}
+  policeStation:'Police Station',furnitureStore:'Furniture Store',prison:'Prison',pocketPark:'Pocket Park',townSquare:'Town Square'}
 const groups={...Object.fromEntries(Object.entries(lowRiseSites).map(([type,v])=>[type,v.key])),
   bungalow:'bungalows',apartments1:'apartments',prison:'prisons'}
 export function* buildingSites(world) {

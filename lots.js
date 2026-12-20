@@ -6,13 +6,13 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],bungalows:[],apartments:[],prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,prisons} = result
+  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons} = result
   const pads = []
-  const clusterPads = []
+  const clusterPads = [],parkPads=[]
   let nextCluster = 0
   const {stride,spacing} = grid(heights)
   const index = (x,z)=>(z+edge)/spacing*stride+(x+edge)/spacing
@@ -85,7 +85,7 @@ export function buildingLots(heights,levels,config,random) {
     function consider(x,z,first=false) {
       if (prisons.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+24) ||
           furnitureStores.some(p=>p.village===undefined && Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+20) ||
-          clusterPads.some(p=>overlaps(x,z,radius-4,p))) return
+          [...clusterPads,...parkPads].some(p=>overlaps(x,z,radius-4,p))) return
       const terrain = dryPad(x,z,radius)
       if (!terrain) return
       const {y,slope} = terrain
@@ -139,6 +139,15 @@ export function buildingLots(heights,levels,config,random) {
       furnitureStores.push({...lot,id:furnitureStores.length,type:'furnitureStore'})
   }
 
+  for(const [key,type,sites,radius] of [["townSquares","townSquare",townSquares,20],["pocketParks","pocketPark",pocketParks,12]]) {
+    const count=target(key)-sites.length
+    if(count<=0) continue
+    for(const lot of candidates(radius,[],count)) {
+      sites.push({...lot,id:sites.length,type})
+      parkPads.push({x:lot.x,z:lot.z,hx:radius-4,hz:radius-4})
+    }
+  }
+
   // Use the rural budget for dry standalone pads after reserving villages.
   const large = [
     {key:'bungalows',sites:bungalows},
@@ -179,7 +188,7 @@ export function buildingLots(heights,levels,config,random) {
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
-      if (clusterPads.some(p=>overlaps(x,z,4,p))) return
+      if ([...clusterPads,...parkPads].some(p=>overlaps(x,z,4,p))) return
       // A compact lot can meet the outer edge of a bungalow pad.
       // Match its height so the shared row of vertices stays level.
       let shared

@@ -289,15 +289,15 @@ function frame() {
       const person=currentWorld.population.npcs.find(r=>r.id===n.id)
       const plan=currentWorld.npcActive?.find(r=>r.id===n.id)
       const role=plan?.role?' · '+plan.role+(plan.shift?' ('+plan.shift+')':''):''
-      return (person?.name??n.id)+role+(n.override?' · '+n.override.status:'')+' · '+n.state+(n.needs?' · H '+n.needs.hunger:'')+timing(n)
+      return (person?.name??n.id)+role+(n.override?' · '+n.override.status:'')+' · '+n.state+(n.parkAddress?' · '+n.parkAddress:'')+(n.needs?' · H '+n.needs.hunger+' C '+(n.needs.comfort??'—'):'')+timing(n)
     }
     const label=demo ? [
       demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
       npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
       timetable?'Wake '+time(timetable.wake)+' · '+(outing?(demo.activity==='visitPub'?'Pub ':demo.activity==='workShift'?'Work ':'Walk ')+time(outing.depart)+'–'+time(outing.end)+' · ':'')+'Bed '+time(timetable.bed):'',
-      npcState?.needs?'Hunger '+npcState.needs.hunger+'/100'+(timetable?.lunch?' · Lunch '+time(timetable.lunch.depart):''):'',
+      npcState?.needs?'Hunger '+npcState.needs.hunger+'/100 · Comfort need '+(npcState.needs.comfort??'—')+'/100'+(timetable?.lunch?' · Lunch '+time(timetable.lunch.depart):''):'',
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
-      npcState?.override?'Temporary destination: '+npcState.override.destination:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
+      npcState?.override?'Temporary destination: '+npcState.override.destination:npcState?.parkAddress?'Park destination: '+npcState.parkAddress:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
       'Active residents: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
       'Streamed residents: '+activeNpcStates.length,
@@ -306,7 +306,7 @@ function frame() {
       (npcSummary?.staff??staff.length)?'Shift workers: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork'&&n.work&&!n.work.away).length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
       ...others.slice(0,13).map(describe),
       others.length>13?'+ '+(others.length-13)+' other streamed residents':'',
-      npcState?.override?'Temporary routine · white next point · M map · N hide':'Cyan route · white next point · M map · N hide'
+      (npcState?.override||npcState?.parkAddress)?'Alternative routine · white next point · M map · N hide':'Cyan route · white next point · M map · N hide'
     ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
     if(nav.textContent!==label) nav.textContent=label
   }

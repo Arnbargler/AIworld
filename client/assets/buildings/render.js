@@ -31,7 +31,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     return mesh
   }
   const shell = batch(name,sw?[...design.parts,...sw.parts]:design.parts,sites.length,!!sw||apartments,apartments)
-  const glass = batch('windows',design.panes,sites.length,!!sw||apartments,apartments)
+  const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments) : null
   if (apartments) {
     // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
     // glazing in their existing single instanced batches.
@@ -45,8 +45,10 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     glass.geometry.setAttribute('circuitPower',power)
     lighting.circuits.push({sites,power})
   }
-  glass.castShadow = false
-  Object.assign(glass.material,{transparent:true,opacity:.28,depthWrite:false})
+  if(glass) {
+    glass.castShadow = false
+    Object.assign(glass.material,{transparent:true,opacity:.28,depthWrite:false})
+  }
   const matrix = new T.Matrix4()
   const kindOf = d=>d.leaf??(d.slide ? 'gate' : 'door')
   const groups = Map.groupBy(hinges,d=>[kindOf(d),d.width,d.height].join('/'))
@@ -86,7 +88,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   for (const site of sites) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
     shell.setMatrixAt(id,matrix.makeRotationY(yaw).setPosition(x,y+lift,z))
-    glass.setMatrixAt(id,matrix)
+    glass?.setMatrixAt(id,matrix)
     for(const p of design.parts) if(p.blocksLight)
       lighting.occluders.push(occluder(p,site,yaw,lift))
     hinges.forEach((d,i)=>{
@@ -195,7 +197,7 @@ export function buildingScene(world,lampLevel) {
         const indoors = multi ? Math.abs(x)<halfWidth && Math.abs(z)<halfDepth : (design?.storeys?.contains?.(x,z,feet)??inside(x,z,plan))
         const stairwell = multi ? Math.abs(x)<core && z<0 : design?.storeys?.isStair(x,z)
         const clipped = yard ? prison.cameraBlocked(x,z,y-prisonLift,feet-prisonLift)
-          : indoors && (stairwell || y>ceiling || y<.2)
+          : indoors && !plan.outdoor && (stairwell || y>ceiling || y<.2)
         if (clipped || siteBlocked(site,x,z,feet,open,.2)) {
           if (i<10) return true
           const t = (i-1)/n

@@ -61,12 +61,16 @@ test('all registered building designs contribute structural blockers without blo
   world.prisons=[site('prison',0,200,0,40,.2)]
   const scene=buildingScene(world)
   for(const b of Object.values(world).flat()) {
+    if(lowRiseDesigns[b.type]?.plan.outdoor) {
+      assert.ok(!scene.fixtures.some(l=>l.site===b&&l.kind==='room'))
+      continue
+    }
     assert.ok(scene.occluders.some(o=>o.origin.distanceTo(V(b.x,b.y,b.z))<15),b.type)
     const lamps=scene.fixtures.filter(l=>l.site===b&&l.kind==='room')
     assert.ok(lamps.length,b.type)
     assert.ok(lamps.some(l=>!blocked(scene.occluders,l.position.clone().add(V(0,-.5,0)),l.position)),b.type)
   }
-  assert.ok(Object.values(lowRiseDesigns).every(d=>d.model.parts.some(p=>p.blocksLight)))
+  assert.ok(Object.values(lowRiseDesigns).every(d=>d.plan.outdoor||d.model.parts.some(p=>p.blocksLight)))
 })
 
 test('light candidate lists conservatively retain occluders and skip distant architecture',()=>{

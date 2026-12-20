@@ -2,6 +2,7 @@
 // extra timers, or per-tick pathfinding. The parent work action retains
 // its station reservation and resumes at the same approach.
 import { lunchWindow,secondsAtMinute } from './npc-schedule.js'
+import { satisfyNeed } from './npc-needs.js'
 import { npcRandom } from './npc-personality.js'
 
 export function lunchDue(actor,memory,until,minute) {
@@ -15,7 +16,7 @@ export function lunchDue(actor,memory,until,minute) {
 }
 
 function chooseMeal(actor,options,occupied,until) {
-  const choices=options.filter(o=>!o.seats?.length||o.seats.some(s=>!occupied(s.target,s.slot)))
+  const choices=options.filter(o=>o.kind==='park'||!o.seats?.length||o.seats.some(s=>!occupied(s.target,s.slot)))
   // Prefer nearby destinations while preserving each person's seeded taste.
   const weights=choices.map(o=>(actor.record.preferences?.[o.preference]??50)/(25+o.length))
   const total=weights.reduce((a,b)=>a+b,0)
@@ -107,6 +108,7 @@ export function runLunch(context,actions) {
     status(label)
     const result=invoke('eat',{seconds:b.seconds,deadline:'deadline'},{deadline:b.deadline})
     if(result!=='done') return result
+    if(d?.kind==='park') satisfyNeed(actor,'comfort',(p.seated?45:25)*Math.min(1,Math.max(0,Math.min(b.seconds,b.deadline-b.action.start))/30))
     actor.lunches=(actor.lunches??0)+1
     if(!d) return 'done'
     phase('stand','returning')
