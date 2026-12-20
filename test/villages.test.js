@@ -561,43 +561,50 @@ test('city shape slider preserves rectangular mode and creates connected mitred 
     smallApartments:12,restaurants:4,schools:1,hospitals:1,policeStations:1,population:0}
   const baseline=generate('Meadow',options)
   assert.deepEqual(baseline.villages,generate('Meadow',{...options,cityShape:0}).villages)
-  const minAngle=[]
+  const geometries=[]
   for(const cityShape of [35,100]) {
     const w=generate('Meadow',{...options,cityShape}),[city]=w.villages
     assert.equal(w.villages.length,1)
     assert.notDeepEqual(city.roads,baseline.villages[0].roads)
     assert.equal(city.paths.length,baseline.villages[0].paths.length)
     assert.equal(city.lamps.length,baseline.villages[0].lamps.length)
-    const frontages=city.roads.filter(r=>!r.street)
-    assert.ok(new Set(frontages.map(r=>Math.round(r.length))).size>1,'the perimeter tapers')
     const actual=[]
-    for(const front of frontages) for(const cross of city.roads.filter(r=>r.street)) {
-      if(intersection(front,cross)===undefined) continue
-      actual.push(Math.round(Math.acos(Math.min(1,Math.abs(Math.cos(front.angle-cross.angle))))*360/Math.PI)/2)
+    for(const [i,road] of city.roads.entries()) for(const other of city.roads.slice(i+1)) {
+      if(road.street===other.street||intersection(road,other)===undefined) continue
+      actual.push(Math.round(Math.acos(Math.min(1,Math.abs(Math.cos(road.angle-other.angle))))*360/Math.PI)/2)
     }
     assert.deepEqual([...new Set(actual)].sort((a,b)=>a-b),city.junctionAngles)
     assert.ok(actual.every(angle=>angle>=45))
-    minAngle.push(Math.min(...actual))
     const chains=new Map()
-    for(const r of city.roads.filter(r=>r.street)) {
+    for(const r of city.roads) {
       if(!chains.has(r.street)) chains.set(r.street,[])
       chains.get(r.street).push(r)
     }
-    assert.equal(city.streetCount,frontages.length+chains.size)
-    assert.ok([...chains.values()].some(chain=>chain.length>frontages.length-1),'outer road has curve chords')
+    assert.equal(city.streetCount,chains.size)
+    assert.ok(new Set([...chains.values()].map(chain=>Math.round(chain.reduce((sum,r)=>sum+r.length,0)))).size>1,
+      'streets have different lengths')
+    const directions=new Set(city.roads.map(r=>Math.round((r.angle-city.roads[0].angle)*180/Math.PI)%90))
+    assert.ok(directions.size>5,'roads contain actual curved approaches')
+    let maxTurn=0
+    const turns=[]
     for(const chain of chains.values()) {
+      let totalTurn=0
       for(let i=1;i<chain.length;i++) {
         const a=chain[i-1],b=chain[i]
-        assert.ok(Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))<=Math.PI/2,
-          'road bends never make a sharp turn')
+        const turn=Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))
+        maxTurn=Math.max(maxTurn,turn);totalTurn+=turn
+        assert.ok(turn<=Math.PI/9,'road bends advance by at most 20 degrees per chord')
         const aEnd=roadStrip(a,roadWidth+2*sidewalkWidth).slice(2)
         const bStart=roadStrip(b,roadWidth+2*sidewalkWidth).slice(0,2)
         assert.ok(aEnd.every(([x,z])=>bStart.some(([u,v])=>near(x,u)&&near(z,v))),'mitred edges meet')
       }
-      assert.ok(intersection(chain[0],frontages[0])!==undefined)
-      assert.ok(intersection(chain.at(-1),frontages.at(-1))!==undefined)
+      turns.push(totalTurn)
     }
-    assert.ok(city.paths.every(path=>frontages.some(road=>serves(road,path))))
+    assert.ok(turns.some(t=>t>Math.PI/2-.01),'the road network includes gradual right-angle turns')
+    assert.ok(city.paths.every(path=>city.roads.some(road=>serves(road,path))))
+    assert.ok(city.paths.some(path=>city.roads.some(road=>serves(road,path)&&
+      Math.abs(Math.sin(2*(road.angle-city.roads[0].angle)))>.05)),'some lots directly serve curved roads')
+    geometries.push(city.roads)
     const roads=city.roads.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
     for(const r of roads) for(const [x,z] of r) {
       assert.equal(ground(w.levels,x,z),0)
@@ -618,6 +625,7 @@ test('city shape slider preserves rectangular mode and creates connected mitred 
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
     assert.ok(mesh.geometry.index.count>0)
     mesh.geometry.dispose();mesh.material.dispose()
+    const frontages=city.roads.filter(r=>r.length>8)
     const a=frontages[0],b=frontages.at(-1),curb=roadWidth/2+sidewalkWidth/2
     const sidewalk=r=>({x:r.x-Math.sin(r.angle)*curb,y:city.y,z:r.z+Math.cos(r.angle)*curb})
     const route=outdoorRoute(w,sidewalk(a),sidewalk(b),true)
@@ -625,7 +633,7 @@ test('city shape slider preserves rectangular mode and creates connected mitred 
     assert.ok(route.every(p=>near(p.y,city.y)))
     assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
   }
-  assert.ok(minAngle[1]<minAngle[0],'higher shape setting yields more angular approaches')
+  assert.notDeepEqual(geometries[0],geometries[1])
   const villageOptions={spacing:4,lakes:0,mediumVillages:1,houses:12}
   assert.deepEqual(generate('Meadow',villageOptions).villages,
     generate('Meadow',{...villageOptions,cityShape:100}).villages)

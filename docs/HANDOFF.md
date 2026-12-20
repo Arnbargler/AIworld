@@ -16,7 +16,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 | Area | Entry points |
 | --- | --- |
-| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `grading.js`, `dirt-paths.js` |
+| Shared generation | `world.js`, `geography.js`, `lots.js`, `villages.js`, `city-layout.js`, `grading.js`, `dirt-paths.js` |
 | Generate settings and presets | `client/settings.js`, `client/generation.js` |
 | Server and multiplayer | `server.js`, `network.js`, `session.js`, `vehicles.js`, `client/shared.js` |
 | Building plans and collision | [Building kit](BUILDINGS.md), `client/assets/buildings/`, `client/buildings.js`, `client/movement.js` |
@@ -25,6 +25,31 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Road-first organic cities (v81)
+
+Replaces the v80 nonzero city-shape algorithm. Zero retains the exact
+legacy rectangular generator; villages are unchanged. The existing
+Rectangular ↔ Wonky slider now controls unequal block dimensions,
+seeded lateral shifts, clipping of end blocks and the merging of some
+adjacent blocks. Streets may be shorter than their neighbours.
+Right-angle bends at degree-two corners become nine-piece circular arcs;
+between junctions, smooth cubic connectors have straight tangent leads.
+Intersections meet at right angles rather than using abrupt bends.
+
+`city-layout.js` constructs the connected road graph first and traces
+logical streets. Road pieces share mitered edges; the same serialized
+strips are used for rendering, lights, grading and pedestrian navigation.
+All verges, including curve chords, supply potential building lots.
+The generator reserves large footprints first and fills remaining space
+with smaller buildings. Indexed convex polygon tests reject pavement,
+sidewalk, building and access-corridor overlaps. Doorways are aligned to
+the actual road segment, and driveway sites require space for both access
+points. Lot spacing derives from the existing density and randomness
+settings; road-to-houses scaling is approximate for organic grids.
+
+City capacity remains subject to dry land and feasible site geometry.
+Regenerate to see the change. Live hardware testing remains necessary.
 
 ## Angular and curved city streets (v80)
 

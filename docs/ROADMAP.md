@@ -77,7 +77,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Park lunch and free-time destinations, comfort need and reusable Small/Medium park categories (v70).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
 - [x] Background world/city generation and initial routine planning; atomic revision swap and reuse of generation thread for runtime routes (v72).
-- [x] City shape control with angled cross streets, tapered perimeter curves and bounded junction angles (v80).
+- [x] City shape control with road-first irregular blocks, rounded turns, shorter streets and footprint-checked building placement on curves (v81; supersedes v80).
 - [x] Conservative building interior/floor visibility and integrated two-column graphics/performance panel with independent A/B toggle (v73).
 - [ ] Additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
