@@ -39,8 +39,12 @@ export function shiftedRole(role,shifts,{handoverMinutes=0}={}) {
   return {role,capacity:positions.length,shifts,positions}
 }
 
+// Twenty-four-hour staffing uses existing stations shared across teams.
+const sharedDayNight=(role,stations)=>shiftedRole(role,[
+  {...dayShift,stations},{...nightShift,stations}
+],{handoverMinutes:120})
+
 // Hospital uses existing separate carts/desks, allowing overlapping rounds.
-// Other roles can use identical station arrays for successive shifts.
 const hospitalRole=(role,stations)=>shiftedRole(role,[
   {...dayShift,stations:stations.map(index=>index*2)},
   {...nightShift,stations:stations.map(index=>index*2+1)}
@@ -50,9 +54,9 @@ export const workplaceRoles = {
   burgerWorld:[{role:'Counter worker',capacity:1},{role:'Cook',capacity:1}],
   furnitureStore:[{role:'Salesman',capacity:1}],
   pub:[{role:'Bartender',capacity:2}],
-  prison:[{role:'Guard',capacity:4}],
+  prison:[sharedDayNight('Guard',[0,1,2,3])],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10}],
-  policeStation:[{role:'Receptionist',capacity:1},{role:'Officer',capacity:2}],
+  policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
   hospital:[hospitalRole('Doctor',[0]),hospitalRole('Nurse',[0,1]),
     hospitalRole('Receptionist',[0]),{role:'Patient',capacity:6}]
 }

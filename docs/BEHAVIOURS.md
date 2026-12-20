@@ -264,11 +264,10 @@ full-population activation out of this slice.
 ### Reusable workplace shifts and multi-stop rounds
 
 All role definitions live in [workplace-shifts.js](../workplace-shifts.js).
-A simple `{role:'Officer',capacity:2}` keeps the usual seeded daytime schedule
+A simple `{role:'Teacher',capacity:2}` keeps the usual seeded daytime schedule
 (two distinct physical stations; bartenders retain their later schedule).
 For explicit shifts use `shiftedRole(role, shifts, {handoverMinutes})`.
-For example, to configure both teams at the existing police officer desks,
-replace the Officer definition in `workplaceRoles.policeStation` with:
+For example, the `sharedDayNight` helper defines the same station indices for both teams. The current police Officer definition is equivalent to:
 
 ```js
 shiftedRole('Officer', [
@@ -279,9 +278,9 @@ shiftedRole('Officer', [
 
 This creates four employment slots for two physical desks, **not** four new
 residents or desks. Both teams count toward the same population and 500-active
-limits. Likewise the four existing prison guard positions can be assigned
-two shifts with `stations:[0,1,2,3]` for each team. Default police and prison
-roles remain single-shift until these definitions are changed.
+limits. The police Receptionist uses station 0 in both shifts, and the four existing prison guard positions use
+`stations:[0,1,2,3]` for each team. These are the default 24-hour staffing
+definitions as of v60; all three roles use the same 120-minute relief grace.
 
 Each ordered shift has a unique `id`, inclusive integer range pairs
 `wake`, `depart`, `end`, `bed` in civil minutes, and `stations` (zero-based

@@ -96,14 +96,16 @@ and students sit at their desks, patients lie in their assigned hospital beds.
 Doctors and nurses make rounds of all six upper wards and the three ground-floor
 examination rooms, climbing stairs and opening doors as needed. Each hospital
 has a day and night team (one Doctor, two Nurses, one Receptionist each).
+Police stations (one Receptionist, two Officers per shift) and prisons
+(four Guards per shift) also have day and night teams that share the
+existing physical job stations.
 Their scheduled departures and finishes overlap to allow a real commute and
 handover. Shift schedules and station assignments are defined in
 `workplace-shifts.js` for any workplace role; all employees count toward the
 same 500-person cap and employment roles compete equally for residents.
 At initial dusk generation an on-duty shift team starts at available designated
 work stations; subsequent commutes are walked. Round-the-clock staffing
-requires enough housed and active residents with valid routes. Police and prison
-roles retain their existing single-shift defaults until configured otherwise. Other housed residents
+requires enough housed and active residents with valid routes. Other housed residents
 have timetables but remain dormant sleepers for now. Within each job-priority
 group, distinct residences (including individual apartment units) are preferred;
 housemates can also be active. Scheduled bedtime switches leave lights on if
@@ -205,7 +207,7 @@ After generation the server builds a roster of 20 people and two animals. Each r
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers one Receptionist and two Officer jobs, prisons offer four Guard jobs, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
+Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 

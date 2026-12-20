@@ -79,7 +79,9 @@ with individual deterministic world-clock work/leisure/sleep schedules.
 ranges, physical station indices and optional relief links. Employment slots
 are distinct from physical stations, so shifts can share existing desks.
 All roles use the same assignment/activation cap and route rules; no
-hospital-specific activation or shift scheduling path remains.
+hospital-specific activation or shift scheduling path remains. Hospitals, police
+stations and prisons use two overlapping shift teams by default; police and
+prison staff reuse the same physical workstations.
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. General city-wide routing and
 full-population activation remain future work.

@@ -56,9 +56,12 @@ test('police jobs and driveways are placed per village with unobstructed bays',(
   assert.deepEqual(w.policeStations,generate('Meadow',options).policeStations)
   for (const site of w.policeStations) {
     const jobs=w.population.jobs.filter(j=>j.building==='policeStation:'+site.id)
-    assert.deepEqual(jobs.map(j=>[j.role,j.capacity]),[['Receptionist',1],['Officer',2]])
+    assert.deepEqual(jobs.map(j=>[j.role,j.capacity]),[['Receptionist',2],['Officer',4]])
     if (site.village===undefined) continue
-    assert.equal(w.population.npcs.filter(n=>jobs.some(j=>j.id===n.job?.id)).length,3)
+    const staff=w.population.npcs.filter(n=>jobs.some(j=>j.id===n.job?.id))
+    assert.equal(staff.length,6)
+    assert.equal(staff.filter(n=>n.job.shift==='day').length,3)
+    assert.equal(staff.filter(n=>n.job.shift==='night').length,3)
     const v=w.villages[site.village], {entryX,doorZ,front,driveway}=lowRiseSites.policeStation
     for (const [x,z,surface] of [[entryX,doorZ,undefined],[driveway.x,front,'asphalt']]) {
       assert.ok(v.paths.some(p=>{

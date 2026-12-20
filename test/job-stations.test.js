@@ -182,16 +182,19 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
 })
 
 
-test('busy island reaches exactly 500 total including all four hospitals',()=>{
+test('busy island reaches exactly 500 total including hospital and police shift teams',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,lakes:0,largeVillages:4,smallHouses:50,
     smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:180,smallApartmentsRural:16,population:650})
   const actors=[...island.npcActors.values()]
   const staff=actors.filter(a=>a.record.job?.shift)
   assert.equal(island.world.hospitals.length,4)
-  assert.equal(staff.length,32)
-  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,16)
-  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,16)
+  assert.equal(island.world.policeStations.length,3)
+  assert.equal(staff.filter(a=>a.record.job.id.startsWith('hospital:')).length,32)
+  assert.equal(staff.filter(a=>a.record.job.id.startsWith('policeStation:')).length,18)
+  assert.equal(staff.length,50)
+  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,25)
+  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,25)
   assert.equal(actors.length,activeResidentLimit)
   assert.equal(activeResidentLimit,500)
   const sleepers=island.world.spawnNpcs.filter(n=>n.lying)

@@ -18,7 +18,7 @@ test('residence capacity is per home or individual apartment unit',()=>{
   assert.deepEqual(apartments.map(h=>h.unit),[101,102,201,202,301,302,401,402,501,502])
   assert.ok(apartments.every(h=>h.capacity===1))
   assert.equal(npcs.filter(n=>n.home).length,16)
-  assert.equal(jobs.find(j=>j.role==='Guard').capacity,4)
+  assert.equal(jobs.find(j=>j.role==='Guard').capacity,8)
   assert.equal(jobs.find(j=>j.role==='Teacher').capacity,2)
   assert.equal(jobs.find(j=>j.role==='Student').capacity,10)
 })
@@ -61,7 +61,7 @@ test('per-village quotas and regular jobs are reserved before assigning students
       tally[job.role] = (tally[job.role]??0)+1
     }
   }
-  assert.deepEqual(tally,{'Guard':8,'Counter worker':4,'Cook':4,'Teacher':4,'Student':4})
+  assert.deepEqual(tally,{'Guard':12,'Counter worker':4,'Cook':4,'Teacher':4})
   const serialized = island.json
   island.join()
   island.join()

@@ -73,7 +73,7 @@ The 26 × 18 m warehouse showroom in `client/assets/buildings/furniture-store.js
 
 ## Police Station
 
-The station in `client/assets/buildings/police-station.js` has an 18 × 11 m single-storey plan and an approximately 18.7 × 17.1 m site, with a charcoal shed roof, cream facade, navy POLICE lettering panel and recessed ribbon windows. Two 3 × 5.4 m parking bays have painted lines; village lots include a driveway to the sidewalk with roadside lamps kept out of the bays. Reception has a counter, waiting bench and terminal, with two desks and terminals in the staff room. The rear-right holding cell has a barred window, collidable fixed bars, a simple bench and an interactive barred hinged door. Its three jobs are one Receptionist and two Officer positions. `barParts` and `barredDoorParts` share geometry; the existing shared door-open state controls the leaf, not a separate locking or access-control system. The Police Station category defaults to zero in both Urban and Rural.
+The station in `client/assets/buildings/police-station.js` has an 18 × 11 m single-storey plan and an approximately 18.7 × 17.1 m site, with a charcoal shed roof, cream facade, navy POLICE lettering panel and recessed ribbon windows. Two 3 × 5.4 m parking bays have painted lines; village lots include a driveway to the sidewalk with roadside lamps kept out of the bays. Reception has a counter, waiting bench and terminal, with two desks and terminals in the staff room. The rear-right holding cell has a barred window, collidable fixed bars, a simple bench and an interactive barred hinged door. Its three physical job stations are one Receptionist and two Officer positions, shared across day and night teams (six employment slots total). `barParts` and `barredDoorParts` share geometry; the existing shared door-open state controls the leaf, not a separate locking or access-control system. The Police Station category defaults to zero in both Urban and Rural.
 
 ## House1 and House2
 
@@ -119,7 +119,7 @@ The 20 × 16 m apartment plan in `client/assets/buildings/apartments.js` repeats
 
 ## Prison and reusable modules
 
-The 32 × 24 m enclosure in `client/assets/buildings/prison.js` has a 5 m sliding gate and a 6 × 6 m checkpoint. The checkpoint forms the ground floor of the tower beside the gate. Its street door and yard-side opening lead into the same room. At the rear, the Apartments 1 stair system uses three pairs of shorter flights to reach a 10.5 m observation deck. The centre of the yard is clear.
+The 32 × 24 m enclosure in `client/assets/buildings/prison.js` has a 5 m sliding gate and a 6 × 6 m checkpoint. The checkpoint forms the ground floor of the tower beside the gate. Its street door and yard-side opening lead into the same room. At the rear, the Apartments 1 stair system uses three pairs of shorter flights to reach a 10.5 m observation deck. The centre of the yard is clear. Four existing guard stations are staffed by four guards per shift (eight total job slots over day and night).
 
 `prisonPlan` is a JSON-compatible list of named placements. `assembleModules` looks up each name in a supplied library and translates geometry, windows, wall bounds, door anchors, walking heights and camera constraints together. Add modules from other designs to the same library. For example, a bungalow and a separate checkpoint can share one assembly.
 

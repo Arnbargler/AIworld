@@ -26,6 +26,30 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Police and prison day/night staffing (v60)
+
+The user reported roughly 150 FPS at the worst outdoor viewpoint and up to
+700 FPS indoors on the v59 optimized client. These are observations on
+Thinker, not a controlled benchmark.
+
+Police stations now offer one Receptionist and two Officer positions per
+shift (six employment slots total); prisons offer four Guard positions per
+shift (eight employment slots total). Both use the existing generic shift
+definitions and bounded handover, with the same physical workstation
+indices for both teams. The hospital's two teams are unchanged. All
+workers still count toward the strict 500 active-resident limit; no
+population or role exemptions, new geometry, or rendering changes.
+Full staffing requires enough assigned, housed, reachable active workers.
+A shared station may be briefly vacant while the successor takes it.
+
+The production police/prison fixture walks both teams through a full
+world-day cycle, verifying 14 employees, seven physical posts, sleep,
+work, relief, and no simultaneous occupation of any shared post. The
+650-resident stress fixture reaches exactly 500 active, including 32
+hospital staff and 18 police staff at the three successfully placed
+stations. All 201 Node tests pass. Live validation on Colossus/Thinker
+is outstanding.
+
 ## Common 500-resident cap and reusable workplace shifts (v59)
 
 The user requested removal of the hospital cap exemption. The route planner

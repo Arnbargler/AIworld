@@ -27,16 +27,14 @@ test('shift definitions are independent of building type and separate employment
   assert.ok(recurringWindow(s.work,1445).active)
   assert.throws(()=>shiftedRole('Guard',[{...dayShift,stations:[0,0]}]),RangeError)
   assert.throws(()=>shiftedRole('Guard',[{...dayShift,stations:[0],end:[30,35]}]),RangeError)
-  assert.equal(workplaceRoles.policeStation.find(j=>j.role==='Officer').capacity,2)
-  assert.equal(workplaceRoles.prison.find(j=>j.role==='Guard').capacity,4)
+  assert.deepEqual(workplaceRoles.policeStation.find(j=>j.role==='Officer'),job)
+  assert.deepEqual(workplaceRoles.policeStation.find(j=>j.role==='Receptionist'),teams('Receptionist',[0]))
+  assert.deepEqual(workplaceRoles.prison.find(j=>j.role==='Guard'),teams('Guard',[0,1,2,3]))
 })
 
-test('real police and prison jobs can use shared stations on recurring shifts without additional furniture',()=>{
+test('default police and prison jobs staff all existing stations on recurring shifts without additional furniture',()=>{
   let now=0
-  const roles={...workplaceRoles,
-    policeStation:[teams('Receptionist',[0]),teams('Officer',[0,1])],
-    prison:[teams('Guard',[0,1,2,3])]}
-  const island=new Island(()=>now,roles)
+  const island=new Island(()=>now)
   island.build('Meadow',{spacing:4,lakes:0,largeVillages:1,smallHouses:17,
     policeStations:1,prisons:1,prisonsPerVillage:true,population:34})
   island.join()
