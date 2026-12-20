@@ -1,4 +1,5 @@
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
+import { runInspection } from './npc-inspection.js'
 import { runLeisure } from './npc-leisure.js'
 import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
@@ -47,6 +48,7 @@ function delayed(memory) {
 // Each action gets private per-step memory. Return running, done, or failed.
 // The controller executes at most one action per actor per simulation tick.
 export const npcActions = {
+  inspectSurroundings:{ready:(step,bindings)=>Number.isFinite(bindings.deadline),run:context=>runInspection(context,npcActions)},
   leisureVisit:{
     ready:(step,bindings)=>Number.isFinite(bindings.deadline)&&
       [bindings.visit?.route,bindings.visit?.homeRoute].every(route=>Array.isArray(route)&&route.length>=2&&route.every(point))&&

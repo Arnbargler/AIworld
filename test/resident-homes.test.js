@@ -180,6 +180,7 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   const workLight=[...island.lightingOccupancy.workplaces.values()][0]
   assert.ok(island.offLights.has(workLight.circuit))
   a.record.preferences.workShift=0 // obligation is independent of preferences
+  a.inspectionNext=Infinity // isolate the shift/occupancy behavior
   const step=()=>{now+=tick*1000;island.advance()}
   const setMinute=m=>{
     const target=cycleSeconds+(m-360)*daySeconds/840

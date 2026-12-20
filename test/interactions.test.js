@@ -88,14 +88,14 @@ test('all existing building models expose unique interaction IDs and collision-c
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})
     const objects=siteInteractions(b)
-    const furniture=objects.filter(o=>o.model!=='door' && o.model!=='lightSwitch')
+    const furniture=objects.filter(o=>o.model!=='door' && o.model!=='lightSwitch' && o.model!=='curtain')
     assert.equal(furniture.length,counts[type]??0,type)
     assert.equal(objects.some(o=>o.model==='door'),!lowRiseDesigns[type]?.plan.outdoor,type)
     assert.equal(new Set(objects.map(o=>o.id)).size,objects.length,type)
     for(const o of objects) {
       assert.ok(o.id.startsWith(type+'/0/'))
       for(const s of o.slots) {
-        assert.ok(s.approaches.length,o.id+'/'+s.id)
+        if(o.model!=='curtain') assert.ok(s.approaches.length,o.id+'/'+s.id)
         close(Math.hypot(...s.facing),1)
         for(const [x,y,z] of s.approaches) {
           const q=localPoint(b,x,z)
@@ -115,7 +115,7 @@ test('all existing building models expose unique interaction IDs and collision-c
   }
   const all=[...worldInteractions(world)]
   assert.equal(new Set(all.map(o=>o.id)).size,all.length)
-  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch').length,2*Object.values(counts).reduce((n,v)=>n+v,0))
+  assert.equal(all.filter(o=>o.model!=='door' && o.model!=='lightSwitch' && o.model!=='curtain').length,2*Object.values(counts).reduce((n,v)=>n+v,0))
 })
 
 test('ward furniture and apartment doors keep separate storey elevations',()=>{

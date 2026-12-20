@@ -2,7 +2,7 @@ import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { smallHouseTypes,smallHouseKey } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseTypes,mediumHouseKey } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
-import { npcPreferences } from './npc-personality.js'
+import { npcPreferences,npcRandom } from './npc-personality.js'
 import { residentWalkingSpeedPercent } from './npc-mobility.js'
 import { residentSchedule } from './npc-schedule.js'
 import { residentRoster } from './npc-roster.js'
@@ -45,7 +45,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const npcs = roster.map(({id,name,firstName,lastName,model,species='human',gender,appearance})=>
     ({id,name,model,species,gender,home:null,job:null,
       ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance},
-        walkingSpeedPercent:residentWalkingSpeedPercent(world.seed,id)}:{}),
+        walkingSpeedPercent:residentWalkingSpeedPercent(world.seed,id),curtainsClosed:npcRandom(world.seed,id,'curtain-preference')<.5}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
   // Allocate actual bed slots, one vacancy in each district per pass.

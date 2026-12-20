@@ -6,6 +6,7 @@ import { cameraMotion } from './camera.js'
 import { graphics, frameMeter } from './graphics.js'
 import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
+import { curtainClosed } from './assets/buildings/curtains.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -16,6 +17,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
+let curtainMasks=new Map()
 let dormantOccupied=new Set(),activeNpcStates=[],npcSummary=null
 let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
 let last = 0, received = 0, host = false, seed
@@ -53,6 +55,7 @@ function enter(world,initial) {
   dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
   offLights=new Set()
+  curtainMasks=new Map()
   occupiedSeats=new Set()
   worldTime = drawnTime = daySeconds
   lastClockTick = -1
@@ -91,6 +94,9 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
+  const curtainChanges=[]
+  for(const [key,mask] of snapshot.curtains??[]) if(curtainMasks.get(key)!==mask) {curtainMasks.set(key,mask);curtainChanges.push([key,mask])}
+  if(curtainChanges.length) view.syncCurtains(curtainChanges)
   occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...(snapshot.npcReservedOverrides??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
@@ -158,7 +164,7 @@ canvas.onclick = () => {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=slot.jobRole?'work':object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
+        const action=slot.jobRole?'work':object.model==='curtain'?(curtainClosed(currentWorld.seed,object,curtainMasks)?'open':'close'):object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -250,7 +256,7 @@ function frame() {
     else if(p.seated) actionText='Click or move · Stand up'
     else if(walkingView===0) {
       const hit=aimedInteraction(currentWorld,p,openDoors)
-      if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='lightSwitch' ?
+      if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='curtain'?(curtainClosed(currentWorld.seed,hit.object,curtainMasks)?'Click · Open curtain':'Click · Close curtain'):hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
         (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.pose==='lying'?(hit.object.model==='bed'||!hit.slot.actions.includes('sleep')?'Click · Lie down':'Click · Sleep'):'Click · Sit')
     }

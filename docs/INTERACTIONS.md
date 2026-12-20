@@ -258,3 +258,24 @@ residence IDs, multiple buildings, common-area lighting and the per-unit render 
 The browser asset smoke test covers the new module imports. When
 adding objects to a layout, test the actual placed building and inspect it in a browser;
 endpoint tests cannot validate a future animation or NPC route.
+
+## Residential curtains (v98)
+
+Residential plan window panes each have a stable `curtain-N` object and
+open/close/inspect slot. The built-in window glass is still the same
+instanced geometry: open glass retains 28% opacity and closed glass uses
+70% opacity. There are no additional curtain polygons, materials per home
+or draw calls. The shader uses a four-word exact 24-bit instance mask and
+a per-pane vertex selector (capacity 96 windows per design); spatial batches
+copy the same attribute. Private windows start with a deterministic seeded
+50/50 state, while lobby/stairwell/common windows start open. The fixed
+50/50 resident preference is independent of each pane's initial state.
+
+Aim at a reachable residential pane and click to toggle it. The player and
+NPC use the same validated standing approach and state executor. Some
+stairwell panes are hidden by the original stairs/landings, so a player
+cannot click through opaque architecture; their curtain ID and state still
+exist. Moving glazed patio **doors** are not wall windows and retain their
+original glazing. Changed state is server-authoritative; each peer gets
+only changed building masks and late joiners receive the current overrides.
+No default window records are sent repeatedly.

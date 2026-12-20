@@ -4,6 +4,7 @@ import { mediumHouseKeys } from './client/assets/buildings/medium-house-specs.js
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 import { nearbyDoor, localPoint, doorHit, doorElevation } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
+import { resetInspectionCooldown } from './npc-inspection.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
 import { OccupancyLighting } from './lighting-occupancy.js'
 import { npcRandom } from './npc-personality.js'
@@ -21,6 +22,7 @@ import { PathfindingQueue,queuedLeisurePlanner } from './pathfinding.js'
 import { advanceNeeds } from './npc-needs.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { daySeconds } from './client/day-cycle.js'
+import { curtainClosed,initialCurtainMask,setMaskClosed,curtainSiteId } from './client/assets/buildings/curtains.js'
 import { aimedInteraction,nearbyInteraction,clearApproach } from './client/assets/buildings/interaction-runtime.js'
 
 const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'])
@@ -32,6 +34,8 @@ export class Island {
   revision = 0
   openDoors = new Set()
   offLights = new Set()
+  curtainMasks = new Map()
+  curtainVersion = 0
   porchSwitchCounts = new Map()
   nextId = 1
   clockElapsed = 0
@@ -75,6 +79,7 @@ export class Island {
       const [start,following]=plan.route
       const yaw=Math.atan2(start.x-following.x,start.z-following.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
+      resetInspectionCooldown(actor,daySeconds)
       next.npcActors.set(record.id,actor)
       if(plan.activity==='workShift'&&record.job?.shift) {
         const key=record.job.id.slice(0,record.job.id.lastIndexOf(':'))
@@ -370,6 +375,8 @@ export class Island {
     }
   }
 
+  curtainClosed(object) {return curtainClosed(this.world.seed,object,this.curtainMasks)}
+
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
     const member=this.members.get(id)??this.npcActors.get(id)
@@ -390,6 +397,16 @@ export class Island {
       // Send an authoritative gesture with a short lifetime, not a client
       // animation command. Every observer sees the same left arm point.
       member.point={target:[...slot.anchor],ticks:84}
+      return true
+    }
+    if(object.model==='curtain'&&(action==='open'||action==='close')) {
+      const closed=action==='close'
+      if(this.curtainClosed(object)!==closed) {
+        const key=curtainSiteId(site),mask=[...(this.curtainMasks.get(key)??initialCurtainMask(this.world.seed,site))]
+        this.curtainMasks.set(key,setMaskClosed(mask,object.windowIndex,closed))
+        this.curtainVersion++
+        member.point={target:[...slot.anchor],ticks:84}
+      }
       return true
     }
     const lying=slot.pose==='lying' && (action==='lieDown'||action==='sleep')
@@ -474,6 +491,6 @@ export class Island {
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.townSquares?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

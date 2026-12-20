@@ -81,7 +81,7 @@ export function compilePlan(plan) {
       span(cursor,a)
       if (window) {
         const [x,z] = position(t)
-        panes.push(part('box',colors.glass??'glass',alongX?w:.02,top-bottom,alongX ? .02 : w,x,(top+bottom)/2,z))
+        panes.push({...part('box',colors.glass??'glass',alongX?w:.02,top-bottom,alongX ? .02 : w,x,(top+bottom)/2,z),windowHeight:(top+bottom)/2})
         span(a,b,bottom)
         panel(t,w+.24,bottom-.08,.11,thickness+.19,trim)
         if (sash.dividedUpper) {

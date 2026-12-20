@@ -26,6 +26,16 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Idle inspection and curtains (v98)
+
+Reusable idle inspection tours use the pathfinding worker, seeded 60–180 civil-minute
+cooldowns and existing activation metadata. All residential wall-window panes have
+curtain IDs; private states are seeded, common curtains start open. Individual
+curtain state uses compact synchronized 24-bit masks and the existing glass mesh
+(70% closed opacity). Housemates can disagree. See [behaviours](BEHAVIOURS.md#idle-inspection-v98)
+and [interactions](INTERACTIONS.md#residential-curtains-v98). Target GPU and live
+Colossus browser measurements remain outstanding.
+
 ## Workplace distribution (v97)
 
 After fitting a city's roads and lots to dry land, generation tries one

@@ -779,7 +779,7 @@ export function homeSeatRoutes(world,resident,start,objects=siteInteractions(res
 // Short, same-storey detours for interaction targets. Use the current door
 // poses, not the static demo route's assumed door configuration. This
 // intentionally does not plan across floors or through neighbouring buildings.
-export function localWalkRoute(world,p,end,openDoors) {
+export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
   const site=siteAt(world,p.x,p.z)
   if(!site||siteAt(world,end.x,end.z)!==site||Math.abs(end.y-p.y)>.2) return
   const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
@@ -790,7 +790,7 @@ export function localWalkRoute(world,p,end,openDoors) {
     const pos=worldPoint(site,x,floor,z)
     if(siteAt(world,pos.x,pos.z)!==site) return null
     const y=walkingHeight(site,x,z,floor)
-    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.07)?null:y
+    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.07)||(alsoClosed&&siteBlocked(site,x,z,y,undefined,radius+.07))?null:y
   }
   const margin=3
   const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,

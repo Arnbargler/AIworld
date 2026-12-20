@@ -1,4 +1,4 @@
-import { siteAt,localPoint,siteBlocked,siteInteractions } from '../../buildings.js'
+import { siteAt,localPoint,siteBlocked,siteInteractions,curtainSightBlocked } from '../../buildings.js'
 
 const cache=new WeakMap()
 function objects(site) {
@@ -27,10 +27,10 @@ function* usableTargets(world,p,openDoors) {
   const site=siteAt(world,p.x,p.z)
   if(!site) return
   for(const object of objects(site)) for(const slot of object.slots) {
-    if(object.model!=='lightSwitch' && !slot.actions.includes('sit') && slot.pose!=='lying' && !slot.jobRole) continue
+    if(object.model!=='lightSwitch' && object.model!=='curtain' && !slot.actions.includes('sit') && slot.pose!=='lying' && !slot.jobRole) continue
     if(slot.pose==='lying' && (!slot.exit || !clearApproach(site,slot.exit,openDoors))) continue
     const [x,,z]=slot.anchor
-    const range=object.model==='lightSwitch'?1.25:1.8
+    const range=object.model==='lightSwitch'?1.25:object.model==='curtain'?3:1.8
     if(Math.hypot(p.x-x,p.z-z)>range) continue
     const approaches=availableApproaches(site,p,slot,openDoors)
     if(approaches.length) yield {site,object,slot,approaches}
@@ -53,17 +53,17 @@ export function aimedInteraction(world,p,openDoors) {
     const {object,slot,site}=target
     const delta=slot.anchor.map((v,i)=>v-origin[i])
     const depth=delta.reduce((sum,v,i)=>sum+v*direction[i],0)
-    const radius=object.model==='lightSwitch'?.13:slot.pose==='lying'?.48:.35
-    if(depth<.05 || depth>2.6 || delta.reduce((sum,v,i)=>sum+(v-depth*direction[i])**2,0)>radius*radius) continue
+    const radius=object.model==='lightSwitch'?.13:object.model==='curtain'?.55:slot.pose==='lying'?.48:.35
+    if(depth<.05 || depth>(object.model==='curtain'?3.5:2.6) || delta.reduce((sum,v,i)=>sum+(v-depth*direction[i])**2,0)>radius*radius) continue
     // Reject intervening walls/obstacles. Do not intersect the target's own
     // solid furniture footprint at the very end of the ray.
     const horizontal=Math.hypot(delta[0],delta[2])
-    const margin=object.model==='lightSwitch'?.12:slot.pose==='lying'?
+    const margin=object.model==='lightSwitch'?.12:object.model==='curtain'?.28:slot.pose==='lying'?
       Math.max(.55,...target.approaches.map(([x,,z])=>
         ((x-slot.anchor[0])*(-delta[0])+(z-slot.anchor[2])*(-delta[2]))/Math.max(.001,horizontal)-.3)):.55
     const end=depth*Math.max(0,1-margin/Math.max(.001,horizontal))
-    let blocked=false
-    for(let t=.12;t<end;t+=.12) {
+    let blocked=object.model==='curtain'&&curtainSightBlocked(site,origin,slot.anchor,openDoors)
+    for(let t=.12;object.model!=='curtain'&&t<end;t+=.12) {
       const q=localPoint(site,origin[0]+direction[0]*t,origin[2]+direction[2]*t)
       if(siteBlocked(site,q.x,q.z,p.y-site.y,openDoors,0)) {blocked=true;break}
     }

@@ -209,6 +209,7 @@ export function landscape(world) {
   let offLights=new Set()
   return {
     syncNpc(state) {npcState=state},
+    syncCurtains(changes) {homes?.syncCurtains(changes)},
     syncLights(ids=[]) {
       if(ids.length===offLights.size && ids.every(id=>offLights.has(id))) return
       offLights=new Set(ids)

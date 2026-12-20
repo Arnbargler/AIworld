@@ -5,6 +5,7 @@ import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
+import { hasCurtains,initialCurtainMask,curtainSiteId,curtainWords } from './curtains.js'
 import { buildingMaterial } from './surface.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
@@ -26,9 +27,9 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
   const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation'].includes(type)
   const porch=!!porchCircuit(sites[0])
-  function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false) {
+  function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits)
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits,curtains)
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label
@@ -40,7 +41,18 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const shell = batch(name,parts,sites.length,!!sw||apartments,apartments,porch)
   const plan=lighting.plans?.[type]
   lighting.sources.push({source:shell,sites:sites.slice().sort((a,b)=>a.id-b.id),plan:plan?.partCount===parts.length?plan:interiorPlan(parts,type)})
-  const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments) : null
+  const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments,false,hasCurtains(type)) : null
+  if(glass&&hasCurtains(type)) {
+    const indices=new Float32Array(glass.geometry.attributes.position.count)
+    glass.geometry.userData.partRanges.forEach(([start,count],index)=>indices.fill(index,start,start+count))
+    glass.geometry.setAttribute('curtainIndex',new T.BufferAttribute(indices,1))
+    const mask=new T.InstancedBufferAttribute(new Float32Array(sites.length*curtainWords),curtainWords)
+    glass.geometry.setAttribute('curtainMask',mask)
+    for(const site of sites) {
+      mask.array.set(initialCurtainMask(lighting.seed,site,design.panes),site.id*curtainWords)
+      lighting.curtains.set(curtainSiteId(site),{mask,index:site.id})
+    }
+  }
   if (apartments) {
     // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
     // glazing in their existing single instanced batches.
@@ -154,7 +166,7 @@ function addResidentialBeds(root,world,lampLevel,sources) {
 
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
-  const lighting = {level:lampLevel,fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
+  const lighting = {level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
@@ -174,6 +186,18 @@ export function buildingScene(world,lampLevel) {
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
+    syncCurtains(changes) {
+      const changed=new Set()
+      for(const [id,words] of changes) {
+        const entry=lighting.curtains.get(id)
+        if(!entry) continue
+        const {mask,index}=entry
+        mask.array.set(words,index*curtainWords)
+        changed.add(mask)
+      }
+      for(const mask of changed) mask.needsUpdate=true
+      if(changed.size) spatial.sync()
+    },
     syncLights(off) {
       for (const {sites,power,perSite=1,unitMask,units,aptUnits,porch} of lighting.circuits) {
         let changed=false

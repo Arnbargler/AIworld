@@ -5,7 +5,7 @@ import { npcDeltaDecoder } from './npc-delta.js'
 export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true}) {
   let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
-  async function load(version,connection) {
+  async function load(version,connection,curtains) {
     requested = version
     try {
       const response = await fetch('/world')
@@ -14,7 +14,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       if (socket!==connection || requested!==version || world.revision!==version) return
       enter(world,latest.players.find(p=>p.id===id))
       revision = version
-      update(latest,id)
+      update({...latest,curtains},id)
     } catch (error) {
       console.error(error)
       connection.close()
@@ -23,6 +23,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
   function open() {
     const connection = new WebSocket('ws://'+location.host+'/play')
     const decoder=npcDeltaDecoder()
+    let curtainRevision,curtains=new Map()
     socket = connection
     connection.onmessage = event=>{
       // Snapshots contain ASCII numeric fields. Count WS payload, excluding framing.
@@ -41,6 +42,8 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
         connection.close()
         return
       }
+      if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map()}
+      for(const [key,mask] of latest.curtains??[]) curtains.set(key,mask)
       if (latest.id) {
         id = latest.id
         // Preferences are connection-local, not part of the generated world.
@@ -58,7 +61,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       }
       if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
-      else if (requested!==latest.revision) load(latest.revision,connection)
+      else if (requested!==latest.revision) load(latest.revision,connection,curtains)
     }
     connection.onclose = event=>{
       socket = id = revision = requested = null

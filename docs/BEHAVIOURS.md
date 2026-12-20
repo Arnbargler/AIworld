@@ -680,3 +680,32 @@ Keep retries clock-gated; a result of null is a completed unreachable route,
 not a pending job. Regeneration terminates the old worker, cancels its tickets
 and clears all worker caches. A worker failure is visible in F3 as offline
 until regeneration. No worker-owned reservations, teleports or live AI.
+
+## Idle inspection (v98)
+
+The ordinary free-time scheduler can select `inspectSurroundings` only when
+the resident is idle, standing at their home-route origin, not under a
+temporary override, and has sufficient time before another obligation.
+Each human has an independent seeded 60–180 **civil-minute** cooldown from
+generation and from the end of each inspection attempt; no per-tick random
+roll or changing personality is needed. Mandatory shifts and sleep and
+already-running leisure routines are never interrupted. The tour lasts at
+most about 120 running-world seconds (including travel and return), less if
+there are few accessible objects or a deadline is approaching.
+
+The reusable `inspectionTour` worker job accepts a resident, origin, speed,
+time budget and door states. It chooses up to 20 nearby physical objects
+within 12 m on the current storey, using their existing approach metadata
+and the resident's own annotated home exit for reachable adjacent rooms.
+Multi-slot objects are examined once. Other private apartment units are
+excluded. Ordinary local connectors avoid changed door poses; the same
+authoritative route executor handles walking and doors. The actor faces each
+object for three seconds and then returns to the exact routine origin. A
+full route queue or insufficient time safely postpones the tour.
+
+An object can supply a specific inspection effect without creating another
+schedule or pathfinder: curtains use the resident's seeded
+`record.curtainsClosed` preference and call the existing validated
+`performAction` with open/close. Other activation objects are observed
+without changing their states. Add future inspection effects here rather
+than duplicating the tour activity, and keep effects idempotent.

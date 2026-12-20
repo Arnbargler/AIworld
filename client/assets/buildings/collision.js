@@ -51,3 +51,34 @@ export function flightGeometry(design) {
     }
   }
 }
+
+// Pure metre-space segment/solid query for interaction line of sight. The
+// world and simulation do not need a Three.js scene or vector objects.
+export function sightBox(piece) {
+  const {position,scale,yaw=0,tilt=0}=piece
+  const box=bounds(piece),c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(tilt),v=Math.sin(tilt)
+  const local=([x,y,z])=>{
+    const a=x-position[0],b=y-position[1],d=z-position[2]
+    const q=a*c-d*s
+    return [q*u+b*v,b*u-q*v,a*s+d*c]
+  }
+  return (a,b)=>{
+    const lo=[box.x-box.hx,box.bottom,box.z-box.hz],hi=[box.x+box.hx,box.top,box.z+box.hz]
+    if(lo.some((n,i)=>Math.max(a[i],b[i])<n||Math.min(a[i],b[i])>hi[i])) return false
+    const p=local(a),q=local(b),delta=q.map((n,i)=>n-p[i])
+    const length=Math.hypot(...delta)
+    if(length<=.024) return false
+    let near=.012/length,far=1-near
+    for(let i=0;i<3;i++) {
+      const half=scale[i]/2
+      if(Math.abs(delta[i])<1e-6) {
+        if(Math.abs(p[i])>half) return false
+      } else {
+        const t1=(-half-p[i])/delta[i],t2=(half-p[i])/delta[i]
+        near=Math.max(near,Math.min(t1,t2));far=Math.min(far,Math.max(t1,t2))
+        if(near>=far) return false
+      }
+    }
+    return near<far
+  }
+}

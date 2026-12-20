@@ -4,15 +4,31 @@ import { npcDeltaEncoder, npcDeltaContext } from './npc-delta.js'
 import { tick } from './client/movement.js'
 import { serverTiming } from './server-timing.js'
 
+// Reliable ordered WebSocket: only send changed building masks; a new
+// revision or join starts with the complete set of overrides.
+export function curtainPacket(data,peer) {
+  const {curtainMasks,curtainVersion,...packet}=data
+  if(peer.curtainRevision!==data.revision) {
+    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.curtains=new Map()
+  }
+  if(curtainVersion!==undefined&&peer.curtainVersion!==curtainVersion) {
+    packet.curtains=(curtainMasks??[]).filter(([key,mask])=>peer.curtains.get(key)!==mask)
+    for(const [key,mask] of packet.curtains) peer.curtains.set(key,mask)
+    peer.curtainVersion=curtainVersion
+  }
+  return packet
+}
+
 export function connect(server,island) {
   const sockets = new WebSocketServer({server,path:'/play',maxPayload:2048,
     verifyClient:({origin,req})=>origin==='http://'+req.headers.host})
   const streams = new WeakMap()
   const send = (socket,snapshot,context,fields,id)=>{
     if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
-      const {stream,delta}=streams.get(socket)
+      const peer=streams.get(socket),{stream,delta}=peer
       const data=delta.snapshot(stream.snapshot(snapshot,context),fields)
-      socket.send(JSON.stringify(id===undefined?data:{id,...data}))
+      const packet=curtainPacket(data,peer)
+      socket.send(JSON.stringify(id===undefined?packet:{id,...packet}))
     }
   }
   sockets.on('connection',socket=>{

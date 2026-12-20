@@ -5,6 +5,7 @@ import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
+import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
 import { chooseLeisure,cancelLeisurePlanning } from './npc-leisure.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
@@ -50,7 +51,8 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
 // The same free-time provider is available to regular and explicit shifts.
 function freeTime(actor,seconds,deadline,catalogue,actions) {
   if(!overrideReady(actor)) return null
-  return chooseLeisure(actor,seconds,deadline,catalogue,actions,validAction)??
+  return chooseInspection(actor,seconds,deadline,catalogue,actions,validAction)??
+    chooseLeisure(actor,seconds,deadline,catalogue,actions,validAction)??
     chooseHomeRest(actor,seconds,deadline,catalogue,actions)
 }
 
@@ -153,6 +155,10 @@ function finish(island,actor,success) {
   if(success) actor.cycles++
   // Leave a short idle window without delaying a due shift/outing, so
   // temporary routine providers can select a resident at the route origin.
+  if(actor.activityId==='inspectSurroundings') {
+    resetInspectionCooldown(actor,island.worldTime())
+    actor.p.pitch=0
+  }
   if(actor.activityId==='stayHome') actor.homeRestNext=island.worldTime()+8
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks

@@ -4,12 +4,13 @@ import { mediumHouseTypes,mediumHouseKeys } from './assets/buildings/medium-hous
 import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
-import { aircraftHit, flightGeometry } from './assets/buildings/collision.js'
+import { aircraftHit, flightGeometry, sightBox } from './assets/buildings/collision.js'
 import { prison, prisonLift } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentUnitsFor, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
 import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked } from './assets/buildings/residential-beds.js'
+import { curtainInteractions } from './assets/buildings/curtains.js'
 import { attachJobStations } from './assets/buildings/job-stations.js'
 import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
 
@@ -205,6 +206,34 @@ export function landingHeight(world,x,z,terrain) {
   return pad===undefined ? terrain : Math.max(terrain,site.y+design.lift+pad)
 }
 
+// Curtain reach is evaluated at eye height, unlike walking collision.
+// Reuse the existing opaque architectural boxes so a bed below a window
+// cannot block a look at the glass, but an intervening wall or door can.
+const sightDesigns=new Map()
+export function curtainSightBlocked(site,origin,end,openDoors) {
+  const type=site.type??'bungalow'
+  if(!sightDesigns.has(type)) {
+    const model=lowRiseDesigns[type]?.model??(type==='apartments1'?apartmentModel():bungalow)
+    const lift=type==='apartments1'?slab:0
+    const boxes=model.parts.filter(p=>p.blocksLight).map(p=>sightBox({...p,
+      position:[p.position[0],p.position[1]+lift,p.position[2]]}))
+    const doors=model.doors.flatMap((door,i)=>{
+      if(door.slide||door.leaf&&door.leaf!=='door') return []
+      const turn=(door.turn??0)*Math.PI/2
+      const pose=yaw=>sightBox({position:[door.x+Math.cos(yaw)*door.width/2,
+        lift+doorElevation(door)+(door.height+.07)/2,door.z-Math.sin(yaw)*door.width/2],
+        scale:[door.width,door.height-.07,.09],yaw})
+      return [{i,closed:pose(turn),opened:pose(turn+Math.PI/2)}]
+    })
+    sightDesigns.set(type,{boxes,doors})
+  }
+  const {boxes,doors}=sightDesigns.get(type)
+  const vec=([x,y,z])=>{const q=localPoint(site,x,z);return [q.x,y-site.y,q.z]}
+  const a=vec(origin),b=vec(end)
+  return boxes.some(blocked=>blocked(a,b))||doors.some(({i,closed,opened})=>
+    (openDoors?.has(doorId(site,i))?opened:closed)(a,b))
+}
+
 export function blocksAircraft(world,x,y,z,openDoors) {
   return nearbySites(world,x,z)?.some(site=>hitsBuilding(site,x,y,z,openDoors)) ?? false
 }
@@ -236,6 +265,48 @@ function doorInteractions(site,doors,lift=0) {
     return {...placeInteractions([object],{x:d.x,y,z:d.z,turn:d.turn??0})[0],
       legacyDoorId:doorId(site,i)}
   })
+}
+
+// Residence geometry and bed footprints are identical across site copies.
+// Choose visible, collision-clear window approaches once per building type,
+// including the reachable part of a tall stairwell pane.
+const curtainDesigns=new Map()
+function siteCurtains(site) {
+  const type=site.type??'bungalow'
+  if(!curtainDesigns.has(type)) {
+    const local={type,id:0,x:0,y:0,z:0,turn:0},design=lowRiseDesigns[type]
+    const curtains=curtainInteractions(local)
+    for(const object of curtains) {
+      const slot=object.slots[0],original=slot.anchor
+      const candidates=[]
+      for(const [x,y,z] of slot.approaches) {
+        if(design&&(!inside(x,z,design.plan)||design.storeys?.contains?.(x,z,y)===false)) continue
+        if(type==='apartments1'&&(Math.abs(x)>=halfWidth||Math.abs(z)>=halfDepth)) continue
+        const floor=walkingHeight(local,x,z,y+.0625)
+        if(!siteBlocked(local,x,z,floor,undefined,.325)) candidates.push([x,floor,z])
+      }
+      let best=[],anchor=original
+      for(const dy of [0,object.windowHalfHeight*.83,-object.windowHalfHeight*.83]) {
+        const target=[original[0],original[1]+dy,original[2]],valid=[]
+        for(const p of candidates) {
+          const eye=[p[0],p[1]+1.7,p[2]]
+          if(Math.hypot(...eye.map((v,i)=>v-target[i]))>3.4||
+            curtainSightBlocked(local,eye,target,new Set())) continue
+          valid.push(p)
+          if(valid.length>=6) break
+        }
+        if(valid.length>best.length) {best=valid;anchor=target}
+        if(best.length>=6) break
+      }
+      slot.anchor=anchor
+      // A pane can sit above an inaccessible void; keep its state and
+      // interaction ID even if there is no legal standing approach.
+      slot.approaches=best.length?best:candidates.filter(p=>Math.abs(p[1]+1.7-anchor[1])<2).slice(0,6)
+    }
+    curtainDesigns.set(type,curtains)
+  }
+  return curtainDesigns.get(type).map(object=>({...object,
+    ...(object.residenceId?{residenceId:type+':'+site.id+':'+object.residenceId.split(':').at(-1)}:{})}))
 }
 
 export function siteInteractions(site) {
@@ -274,6 +345,7 @@ export function siteInteractions(site) {
     slot.approaches=slot.approaches.flatMap(clear)
     if(slot.exit) slot.exit=clear(slot.exit)[0]??null
   }
+  objects.push(...siteCurtains(site))
   return placeInteractions(objects,{x:site.x,y:site.y,z:site.z,
     turn:site.turn??0,yaw:site.yaw,prefix:siteId}).map(o=>({...o,siteId}))
 }

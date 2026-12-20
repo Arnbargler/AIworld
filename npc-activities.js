@@ -47,6 +47,7 @@ export const npcActivities = {
       {action:'homeLight',verb:'turnOn',label:'Turning lights on'}
     ]
   },
+  inspectSurroundings:{label:'Inspect surroundings',completionLabel:'At home',steps:[{action:'inspectSurroundings',label:'Looking around'}]},
   socialize:{label:'Socialize'},
   stayHome:{
     label:'Relax at home',completionLabel:'At home',
