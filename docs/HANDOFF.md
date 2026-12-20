@@ -26,6 +26,34 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## NPC body mesh batching (v55)
+
+Thinker's v54 worst-case screenshot showed about 45 render FPS, 2,836 draw
+calls, 1.76 million triangles, 2.39 ms GPU time and 0.278 ms server step time.
+To isolate draw-submission overhead, active humans now use one opaque
+vertex-coloured rigid-skinned body mesh each. The original indexed triangles,
+material colours, articulated poses, shadow, tag, world lighting and update
+frequency remain. The 13 existing pose pivots drive the skeleton; source
+parts are disposed once baked. Conservative hip-relative frustum bounds cover
+all rigid poses. Skeleton textures are disposed on toggle or regeneration.
+Standalone player/visitor rigs, dormant sleepers and animals are untouched.
+
+**F3 → NPC mesh batching** defaults on. Disable it to rebuild the active human
+rigs using the original unbatched rendering path while preserving live NPC
+states. Enable it again to restore the batches. Compare at the same viewpoint
+after shader compilation has settled. Other rendering settings, active cap,
+navigation, occlusion policy, network rates and server simulation are untouched.
+
+In a local 66-human fixture using seeded appearance variants, the NPC-only
+body mesh count fell from 2,956 to 66 (97.8% fewer). Counting the separate
+contact shadows and name tags when all are visible, the estimated NPC-only
+submissions fell from 3,088 to 198 (93.6% fewer); the mesh triangle total was
+unchanged at 104,912. These are scene graph counts, not WebGL frame timings.
+Tests compare every indexed triangle, colour and posed vertex across all
+20 models (including sleep, sit, walking, and pointing) and verify the
+toggle disposes replaced resources. All 187 Node tests pass. Live browser rendering, shader compilation
+and FPS on Thinker remain outstanding.
+
 ## Larger active population (v54)
 
 The ordinary resident cap rises from six to 50; both reachable hospital shift

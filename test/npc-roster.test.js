@@ -156,10 +156,16 @@ test('both baked preview and animated resident use the same per-instance colours
     }
     assert.ok(contains(record.appearance.hair))
     assert.ok(contains(record.appearance.top))
-    const running=roamingCharacter(record),animated=[]
-    running.root.traverse(o=>{if(o.isMesh) animated.push(o.material.color.getHex())})
-    assert.ok(animated.includes(record.appearance.hair))
-    assert.ok(animated.includes(record.appearance.top))
+    const running=roamingCharacter(record)
+    let batch
+    running.root.traverse(o=>{if(o.isSkinnedMesh) batch=o})
+    assert.ok(batch)
+    const animated=batch.geometry.attributes.color.array
+    const animatedColors=new Set()
+    for(let i=0;i<animated.length;i+=3)
+      animatedColors.add(new T.Color().fromArray(animated,i).getHex())
+    assert.ok(animatedColors.has(record.appearance.hair))
+    assert.ok(animatedColors.has(record.appearance.top))
   } finally {
     if(old===undefined) delete globalThis.document
     else globalThis.document=old

@@ -81,6 +81,10 @@ full-population activation remain future work.
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
 sleepers are baked by the client. Unhoused residents have no spawn pose.
+Active human body parts are batched into one vertex-coloured rigid-skinned mesh
+per resident, driven by the existing 13 joint pivots. The Perf checkbox can
+restore the original individual meshes for comparison without changing the
+simulation, visibility policy, triangle geometry or snapshot transport.
 
 ## AI inhabitants (later)
 

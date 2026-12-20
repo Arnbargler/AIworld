@@ -136,6 +136,7 @@ export function landscape(world) {
     if (obj.isSprite) obj.material.map?.dispose()
     else obj.geometry?.dispose()
     obj.material?.dispose()
+    obj.skeleton?.dispose()
     obj.dispose?.()
   }
   function posePlayer(model,pose,states,firstPerson,overhead) {
@@ -177,7 +178,7 @@ export function landscape(world) {
   for(const character of roaming.values()) scene.add(character.root)
   const navigation=npcNavigationDebug(world.npcDemo)
   scene.add(navigation.root)
-  let npcState
+  let npcState,npcBatching=true
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   scene.add(human.root)
@@ -261,6 +262,11 @@ export function landscape(world) {
       marker.visible = overhead
       npcs.labels.visible = !overhead
       dormant.update(p,overhead)
+      const batch=dev.npcBatching!==false
+      if(batch!==npcBatching) {
+        npcBatching=batch
+        for(const character of roaming.values()) character.setBatching(batch,root=>lightFixtures.apply(root))
+      }
       for(const [id,character] of roaming) character.update(npcPoses.find(n=>n.id===id),overhead,performance.now()/1000)
       navigation.update(dev.nav,overhead,npcPoses.find(n=>n.id===world.npcDemo?.id),npcState)
       showroomLabels.update(p,overhead)

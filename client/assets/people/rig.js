@@ -115,5 +115,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       elbow.rotation.x = pilot ? 1.15 : .95
     }
   }
-  return {root,pose,sit,shadow}
+  // Rig consumers may batch rigid geometry without replacing the joints.
+  const joints=[body,chest,head,...limbs.flatMap(({hip,knee,foot,shoulder,elbow})=>[hip,knee,foot,shoulder,elbow])]
+  return {root,pose,sit,shadow,joints}
 }

@@ -3,6 +3,7 @@ import { worldTag } from './world-tags.js'
 import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
+import { batchNpcBody } from './assets/people/batch.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
 
@@ -120,12 +121,30 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 
 // Animate only the bounded active residents. Dormant roster entries
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
-export function roamingCharacter(site) {
-  const root=new T.Group(),model=createNpcModel(site.model,site.appearance),label=nameTag(site)
+export function roamingCharacter(site,batched=true) {
+  const root=new T.Group(),label=nameTag(site)
+  let model
+  function create() {
+    model=createNpcModel(site.model,site.appearance)
+    if(batched) batchNpcBody(model)
+    root.add(model.root)
+  }
   root.name=site.name
-  root.add(model.root,label)
+  create()
+  root.add(label)
   root.visible=false
-  return {root,update(p,overhead,time) {
+  return {root,setBatching(enabled,apply=()=>{}) {
+    if(enabled===batched) return
+    model.root.removeFromParent()
+    model.root.traverse(o=>{
+      o.geometry?.dispose()
+      o.material?.dispose()
+      o.skeleton?.dispose()
+    })
+    batched=enabled
+    create()
+    apply(model.root)
+  },update(p,overhead,time) {
     root.visible=!!p&&!overhead
     if(!root.visible) return
     model.pose(p,false,()=>p.y,time)

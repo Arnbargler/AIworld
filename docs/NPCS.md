@@ -78,12 +78,30 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 `homeCharacters` lazily bakes nearby dormant sleeping rigs and name tags, up to
 48 within 32 m and roughly the same floor (5 m vertical range). It disposes
 meshes as the player moves away. `roamingCharacter` animates each active actor
-using the common humanoid rig and interpolated server snapshots. The initial
-routine provider activates at most one resident per residential building to
-limit shared door and lighting conflicts.
+using the common humanoid rig and interpolated server snapshots. The active
+group contains up to 50 ordinary residents plus reachable hospital shift staff.
+
+By default, [batchNpcBody](../client/assets/people/batch.js) converts each active
+human's opaque, flat-shaded body parts into one indexed vertex-coloured
+SkinnedMesh at construction. Each vertex has one rigid bone weight. The
+13 animated pivots from articulatedPerson retain all original transforms and
+drive that skeleton; fixed accessories are baked into their closest moving
+pivot. The existing lighting, shadow, name tag, timing and server data are
+unchanged. A conservative bounding sphere follows the hip pivot, covering
+standing, sitting, sleeping, and pointing poses without per-frame vertex
+recomputation. The original rig still serves players and authoring; static
+animals and dormant sleeper batches remain unchanged.
+
+New human parts should use the existing opaque flat-shaded piece helper,
+under one of the articulated pivots. If a future model needs transparent or
+textured materials or separately moving attachments, extend the batching
+contract/tests before using those materials or pivots. For A/B profiling, use
+**Perf (F3) → NPC mesh batching** (on by default). Changing it replaces only
+the render rigs, not the actors, labels, schedule or shared world; wait for
+shader compilation to settle before comparing frame times.
 
 - Run `npm test`; `test/resident-homes.test.js` checks the live capacity formula,
-  unique owned beds, mixed-gender double beds, static reservations and six complete
+  unique owned beds, mixed-gender double beds, static reservations and complete
   world-clock routine cycles with overnight sleep, switches, staggered wake-up
   times and valid wake-up points.
 - Generate **Meadow** on a **4 m** grid with several residential buildings and a pub.
