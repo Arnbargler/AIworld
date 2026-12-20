@@ -1,7 +1,9 @@
 import { furniture } from './furniture.js'
 import { placeInteractions } from './interaction-kit.js'
 import { flightGeometry } from './collision.js'
-import { apartmentUnits,apartmentResidenceId,slab,rise } from './apartments.js'
+import { apartmentUnits,apartmentUnitsFor,apartmentResidenceId,slab,rise } from './apartments.js'
+
+import { apartments2Units,apartments2Lift,apartments2Rise } from './apartments2.js'
 
 const singles=['domesticBed1','domesticBed2','domesticBed3','domesticBed4']
 const doubles=['domesticDoubleBed1','domesticDoubleBed2','domesticDoubleBed3']
@@ -21,6 +23,8 @@ const layouts={
   house4:small(-2.95,-.75,-2.35),
   mediumHouse1:medium(-2.76,2.76,-2.45,3.2625,1),
   bungalow:medium(-5,5,-3.7,.0625,0),
+  apartments2:apartments2Units.map(unit=>({id:'unit-'+unit.number+'-bed',unit:unit.number,
+    x:3.65,z:-4.85,y:apartments2Lift+unit.level*apartments2Rise,level:unit.level,models:doubles,width:1.65})),
   apartments1:apartmentUnits.map(unit=>({id:'unit-'+unit.number+'-bed',unit:unit.number,
     x:unit.side*8.85,z:-1.5,y:slab+unit.level*rise,level:unit.level,models:singles,width:1.05}))
 }
@@ -48,7 +52,7 @@ export function homeBedModule({model,finish}) {
 }
 export function homeBedInteractions(site) {
   return homeBeds(site).flatMap(p=>placeInteractions(homeBedModule(p).interactions,p)
-    .map(o=>({...o,id:p.id,...(p.unit?{unit:p.unit,residenceId:apartmentResidenceId(site,apartmentUnits.find(u=>u.number===p.unit).index)}:{})})))
+    .map(o=>({...o,id:p.id,...(p.unit?{unit:p.unit,residenceId:apartmentResidenceId(site,apartmentUnitsFor(site.type).find(u=>u.number===p.unit).index)}:{})})))
 }
 // All interchangeable models share the same walking footprint.
 export function homeBedBlocked(site,x,z,level,radius) {

@@ -23,7 +23,7 @@ const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,
     world.burgerWorlds,world.pubs,world.schools,world.hospitals,world.policeStations,
-    world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.bungalows]
+    world.furnitureStores,world.pocketParks,world.townSquares,world.prisons,world.apartments,world.apartments2,world.bungalows]
 }
 function nearbySites(world,x,z) {
   let index = indexes.get(world)
@@ -103,6 +103,7 @@ export function doorId(site,index) {
   if (site.type==='pub') return 'pub/'+site.id+':'+index
   if (site.type==='furnitureStore') return 'furniture/'+site.id+':'+index
   if (site.type==='policeStation') return 'police/'+site.id+':'+index
+  if (site.type==='apartments2') return 'a2/'+site.id+':'+index
   if (site.type==='hospital') return 'hospital/'+site.id+':'+index
   if (site.type==='school') return 's'+site.id+':'+index
   if (site.type==='burgerWorld') return 'bw'+site.id+':'+index
@@ -240,7 +241,7 @@ export function siteInteractions(site) {
   const doors=model?.doors??apartmentDoors
   const lift=type==='prison'?prisonLift:type==='apartments1'?slab:0
   const installed=placeInteractions(model?.interactions??(type==='apartments1'?apartmentInteractions:[]),{y:lift})
-    .map(o=>type==='apartments1' && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
+    .map(o=>(type==='apartments1'||type==='apartments2') && o.model==='lightSwitch'?{...o,circuit:apartmentCircuit(site,o.circuitUnit),
       residenceId:apartmentResidenceId(site,o.circuitUnit)}:o)
   const objects=[...attachJobStations(type,installed),...homeBedInteractions(site),
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),

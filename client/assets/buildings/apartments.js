@@ -3,6 +3,7 @@ import { part } from '../shapes.js'
 import { assembleModules, compilePlan, atHeight, doorParts, stairStack } from './kit.js'
 import { placeInteractions } from './interaction-kit.js'
 import { lightSwitch } from './light-switch.js'
+import { apartments2Units } from './apartments2.js'
 
 const colors = {siding:'red-brick',base:'brown-brick',plaster:'plaster',trim:0xf4e6cb,
   frame:'steel',wood:'cedar',floor:'oak'}
@@ -14,13 +15,16 @@ export const apartmentUnits=Object.freeze(Array.from({length:levels*2},(_,i)=>Ob
   index:i+1,level:Math.floor(i/2),side:i%2===0?-1:1,number:(Math.floor(i/2)+1)*100+i%2+1
 })))
 export function apartmentUnitIndex(level,x) {return level*2+(x<0?1:2)}
+export function apartmentUnitsFor(type) {
+  return type==='apartments2'?apartments2Units:type==='apartments1'?apartmentUnits:null
+}
 export function apartmentCircuit(site,index) {
-  const unit=apartmentUnits[index-1]
-  return unit?'apartments1/'+site.id+'/unit-'+unit.number:null
+  const unit=apartmentUnitsFor(site.type??'apartments1')?.[index-1]
+  return unit?(site.type??'apartments1')+'/'+site.id+'/unit-'+unit.number:null
 }
 export function apartmentResidenceId(site,index) {
-  const unit=apartmentUnits[index-1]
-  return unit?'apartments1:'+site.id+':'+unit.number:null
+  const unit=apartmentUnitsFor(site.type??'apartments1')?.[index-1]
+  return unit?(site.type??'apartments1')+':'+site.id+':'+unit.number:null
 }
 const run = 5, steps = 10
 export const stairs = stairStack({halfWidth:core,run,depth:halfDepth,rise,steps,

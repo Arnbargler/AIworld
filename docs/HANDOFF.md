@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their sixteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their seventeen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,16 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Apartments 2 — Art Deco (v74)
+
+Add the compact six-storey design chosen by the user: a common ground lobby
+and one double-bed apartment on each of five upper floors, with independent
+unit lights, shared stairs and reusable interaction points. Art Deco is a
+preferred architectural style for future building designs. Both apartment
+models contribute ten places to the existing Small Apartments slider; the
+requested counter reports the mixed apartment places separately. See
+[the building kit](BUILDINGS.md#apartments-2-art-deco) for the model contract.
 
 ## Building interior visibility and integrated graphics panel (v73)
 

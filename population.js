@@ -1,7 +1,7 @@
 import { npcPreferences } from './npc-personality.js'
 import { residentSchedule } from './npc-schedule.js'
 import { residentRoster } from './npc-roster.js'
-import { apartmentUnits } from './client/assets/buildings/apartments.js'
+import { apartmentUnitsFor } from './client/assets/buildings/apartments.js'
 import { siteInteractions } from './client/buildings.js'
 
 import { workplaceRoles } from './workplace-shifts.js'
@@ -10,7 +10,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const residences = [], jobs = [], sites = new Map()
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],['mediumHouse1',world.mediumHouses1,3],['bungalow',world.bungalows,3],
-    ['apartments1',world.apartments,1],['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],['furnitureStore',world.furnitureStores??[]],
+    ['apartments1',world.apartments,1],['apartments2',world.apartments2??[],2],['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],['furnitureStore',world.furnitureStores??[]],
     ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]]
   ]
   for (const [type,list,capacity] of groups) {
@@ -19,7 +19,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
       const village = site.village??null
       sites.set(building,site)
       if (capacity) {
-        const units = type==='apartments1' ? apartmentUnits.map(unit=>unit.number) : [null]
+        const units = apartmentUnitsFor(type)?.map(unit=>unit.number)??[null]
         const beds=siteInteractions(site).filter(o=>o.model.startsWith('domestic'))
         for (const unit of units) {
           const slots=beds.filter(o=>unit===null||o.unit===unit).flatMap(o=>o.slots

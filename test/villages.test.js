@@ -92,8 +92,8 @@ test('building categories share seeded designs and keep their Urban and Rural qu
   assert.equal(medium.filter(b=>b.village===undefined).length,12)
   for (const designs of [w.houses,w.houses2,w.houses3,w.houses4,w.mediumHouses1,w.bungalows])
     assert.ok(designs.some(b=>b.village===undefined))
-  assert.equal(w.apartments.length,2)
-  assert.ok(w.apartments.every(b=>b.village!==undefined))
+  assert.equal(w.apartments.length+w.apartments2.length,2)
+  assert.ok([...w.apartments,...w.apartments2].every(b=>b.village!==undefined))
   assert.equal(w.prisons.length,1)
   assert.equal(w.prisons[0].village,undefined)
   assert.deepEqual(settings(w.config),w.config)
@@ -452,7 +452,7 @@ test('city allocates 300 houses, apartments and mixed public services on a conne
   checkStreetEnds(city)
   const sites=[...buildingSites(w)]
   assert.equal(sites.length,327)
-  assert.equal(w.apartments.length,20)
+  assert.equal(w.apartments.length+w.apartments2.length,20)
   assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),800)
   assert.equal(w.population.npcs.filter(n=>n.home).length,800)
   assert.equal(w.hospitals.length,1)
@@ -528,7 +528,7 @@ test('city road and lot counts grow beyond huge village limits; explicit rural i
   assert.ok(village.paths.length<=10)
   assert.equal(houses.filter(h=>h.village!==undefined).length,100)
   assert.equal(houses.filter(h=>h.village===undefined).length,3)
-  for(const v of mixed.villages) assert.equal(mixed.apartments.filter(a=>a.village===v.id).length,1)
+  for(const v of mixed.villages) assert.equal([...mixed.apartments,...mixed.apartments2].filter(a=>a.village===v.id).length,1)
 })
 
 test('late join reuses the village plan and open doors',()=>{

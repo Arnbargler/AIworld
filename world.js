@@ -30,8 +30,8 @@ export function generate(seed,options,workplaceRoles) {
     for (const river of rivers) for (const sample of river.path)
       sample.level = Math.fround(sample.level*scale)
   }
-  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,bungalows,apartments,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
-  const buildings = [...bungalows,...apartments,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...townSquares]
+  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,bungalows,apartments,apartments2,prisons} = buildingLots(heights,levels,config,randomStream(seed+"-bungalows"))
+  const buildings = [...bungalows,...apartments,...apartments2,...prisons,...houses,...houses2,...houses3,...houses4,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...pocketParks,...townSquares]
   for (const site of buildings) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
     if (beds.length) site.beds=beds
@@ -108,7 +108,7 @@ export function generate(seed,options,workplaceRoles) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
+  const world = {version:63, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, hospitals, policeStations, furnitureStores, pocketParks, townSquares, bungalows, apartments, apartments2, prisons, dirtPaths, seed, config, biomes, levels, rivers, heights, water:0, spawn, props:scenery}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   assignAddresses(world)
   world.population = populationFor(world,undefined,workplaceRoles)

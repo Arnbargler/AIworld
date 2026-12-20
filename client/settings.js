@@ -13,13 +13,13 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2','houses','houses2','houses3','houses4','mediumHouses1','burgerWorlds','pubs','schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','townSquares']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
   smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4'],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows']},
-  smallApartments:{label:'Small Apartments',models:['apartments1']},
+  smallApartments:{label:'Small Apartments',models:['apartments1','apartments2'],max:50},
   restaurants:{label:'Restaurants',models:['burgerWorlds','pubs'],max:20},
   schools:{label:'School',models:['schools']},
   hospitals:{label:'Hospital',models:['hospitals']},
@@ -53,6 +53,7 @@ export const controls = {
   layoutRandomness: ['Layout randomness',0,100,50,1],
   prisons: ['Prisons',0,5,0,1],
   apartments1: ['Apartments 1',0,50,0,1],
+  apartments2: ['Apartments 2',0,50,0,1],
   bungalows: ['Medium House 2',0,100,1,1],
   houses: ['House1',0,1000,0,1],
   houses2: ['House2',0,1000,0,1],
@@ -143,7 +144,8 @@ export function requestedResidentialBeds(config) {
   const villages=villageSizes.reduce((sum,size)=>sum+Number(config[size.key]??0),0)
   const count=key=>(Number(config[key]??0)*(villages?(config[perVillageKey(key)]?villages:1):0))+
     Number(config[ruralKey(key)]??0)
-  const doubles=count('mediumHouses')
-  const singles=2*count('smallHouses')+10*count('smallApartments')+doubles
-  return {singles,doubles,spaces:singles+2*doubles}
+  const mixed=count('smallApartments')
+  const doubles=count('mediumHouses')+5*count('apartments2')
+  const singles=2*count('smallHouses')+count('mediumHouses')+10*count('apartments1')
+  return {singles,doubles,apartmentSpaces:10*mixed,spaces:singles+2*doubles+10*mixed}
 }

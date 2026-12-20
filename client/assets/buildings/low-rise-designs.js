@@ -14,8 +14,11 @@ import { mediumHouse1, mediumHouse1Plan, mediumHouse1Door, mediumHouse1Storeys }
 
 import { pocketPark,townSquare } from "./parks.js"
 
+import { apartments2,apartments2Plan,apartments2Door,apartments2Storeys } from "./apartments2.js"
+
 export const lowRiseDesigns = Object.freeze({
   pocketPark,townSquare,
+  apartments2:{model:apartments2,plan:apartments2Plan,door:apartments2Door,storeys:apartments2Storeys},
   house:{model:house,plan:housePlan,door:houseDoor},
   house2:{model:house2,plan:house2Plan,door:house2Door},
   house3:{model:house3,plan:house3Plan,door:house3Door},

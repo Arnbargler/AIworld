@@ -94,10 +94,11 @@ test('native frustum culling drops distant building batches and broad views reta
   const world=generate('Meadow',{spacing:4,lakes:0,smallVillages:0,mediumVillages:0,largeVillages:0,hugeVillages:0,
     cities:1,density:100,smallHouses:300,smallApartments:50,restaurants:4,hospitals:1,
     policeStations:1,prisons:1,schools:1,population:0,island:435,coast:0})
-  assert.equal(world.apartments.length,50)
+  assert.equal(world.apartments.length+world.apartments2.length,50)
   assert.equal(world.houses.length+world.houses2.length+world.houses3.length+world.houses4.length,300)
-  const scene=buildingScene(world,{value:0}),a=world.apartments[0]
-  const street=camera(a.x,a.y+2,a.z+1,a.x+100,a.y+2,a.z+1)
+  const scene=buildingScene(world,{value:0}),a=world.apartments2[0]
+  // Test the compact tower looking down the outer block edge of the mixed city.
+  const street=camera(a.x,a.y+2,a.z+1,a.x,a.y+2,a.z-99)
   const wide=new T.OrthographicCamera(-650,650,650,-650,1,1400)
   wide.position.set(0,900,0)
   wide.lookAt(0,0,0)

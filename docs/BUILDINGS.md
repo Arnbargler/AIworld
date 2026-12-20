@@ -129,6 +129,35 @@ The 20 × 16 m apartment plan in `client/assets/buildings/apartments.js` repeats
 
 `storeyPlan` uses the shared compiler without the bungalow roof or default slabs. `atHeight` places each module. The slabs leave a central opening for the switchback stairs. The stair module generates both visible treads and walking heights from a common rise, run and step count. The third-person camera switches to first person in the stairwell.
 
+## Apartments 2 (Art Deco)
+
+The user prefers Art Deco architectural styles for future designs.
+`apartments2.js` uses a 12 × 13 m rectangular shell, buff brick, dark green
+and cream stepped bands, inset vertical stairwell windows, wraparound bay
+glazing and a stepped roof crown. The `deco-bay` and `deco-lobby` window styles
+in the shared kit are reusable; the geometric sign alphabet also supports
+digits. The ground floor is a common lobby with two two-person benches,
+not a residence.
+
+Five floors above the lobby (3.5 m intervals) each have one private
+one-bedroom unit, numbered 201, 301, 401, 501 and 601. Every apartment uses
+one independently randomized double-bed module; the living room has a
+bench, chair and compact kitchen, with a separate tiled bathroom. All ten
+sleeping slots use the shared home assignment, male/female double-bed
+allocation rules and validated foot exits. The stairs, light-switch
+interaction, NPC movement, door collision, and placement use the shared
+building systems. Each unit entry faces the common side staircase;
+`homeExit` uses the same collision-checked door traversal for a Z-axis
+opening as for a front entrance and follows all actual stair treads.
+
+The Small Apartments category selects both designs deterministically; its
+50-building slider limit is unchanged. Both designs supply ten sleeping
+places, so the requested capacity is exact even though the single/double
+bed mixture is not known until generation. `apartmentUnitsFor(type)`
+selects the independent residence/circuit namespace and the corresponding
+per-building shader bit mask; common lobby/stair fixtures always retain
+power. No special NPC simulation, scheduling or streaming path is needed.
+
 ## Prison and reusable modules
 
 The 32 × 24 m enclosure in `client/assets/buildings/prison.js` has a 5 m sliding gate and a 6 × 6 m checkpoint. The checkpoint forms the ground floor of the tower beside the gate. Its street door and yard-side opening lead into the same room. At the rear, the Apartments 1 stair system uses three pairs of shorter flights to reach a 10.5 m observation deck. The centre of the yard is clear. Four guard stations are staffed by four guards per shift (eight total job slots over day and night). The checkpoint has a pedestal desk, computer terminal and office chair facing the street window. The chair is the seated Guard job station for both shifts, while the three yard guard positions remain standing. Both entrances and the stair approach remain clear.

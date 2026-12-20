@@ -18,8 +18,8 @@ test('Generate counts requested residential bed spaces, including per-village an
   const config={smallVillages:2,smallHouses:3,smallHousesPerVillage:true,smallHousesRural:2,
     mediumHouses:4,mediumHousesRural:1,smallApartments:1,smallApartmentsPerVillage:true,
     smallApartmentsRural:1,hospitals:5,furnitureStores:5}
-  assert.deepEqual(requestedResidentialBeds(config),{singles:51,doubles:5,spaces:61})
-  assert.deepEqual(requestedResidentialBeds({...config,smallVillages:0}),{singles:15,doubles:1,spaces:17})
+  assert.deepEqual(requestedResidentialBeds(config),{singles:21,doubles:5,apartmentSpaces:30,spaces:61})
+  assert.deepEqual(requestedResidentialBeds({...config,smallVillages:0}),{singles:5,doubles:1,apartmentSpaces:10,spaces:17})
 })
 
 test('homes assign actual single and double bed slots once, with mixed-gender sharing only',()=>{

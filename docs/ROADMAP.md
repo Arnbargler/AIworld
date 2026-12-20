@@ -69,6 +69,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
+- [x] Compact Art Deco apartment tower, five two-person homes above a shared lobby.
 - [ ] Profile other NPC distance detail (geometry and skinning) independently if needed.
 - [x] Reusable, staggered mid-shift lunch breaks with restaurant/pub visits, workplace coverage and basic hunger needs.
 - [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.

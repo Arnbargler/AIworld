@@ -5,6 +5,8 @@ export const windowStyles = Object.freeze({
   standard:{bottom:.86,top:2.62,transom:.42},
   'double-hung':{bottom:.74,top:2.72,dividedUpper:true},
   ribbon:{bottom:1.28,top:2.35,columns:3},
+  'deco-bay':{bottom:.9,top:2.92,columns:4},
+  'deco-lobby':{bottom:.28,top:2.65,columns:2},
   'security-slit':{bottom:2.12,top:2.72,columns:1,bars:true}
 })
 

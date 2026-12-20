@@ -5,6 +5,7 @@ import { localPoint,siteAt,siteBlocked,walkingHeight,doorId,siteInteractions } f
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
 import { bungalow,bungalowPlan } from './client/assets/buildings/bungalow.js'
+import { apartments2,apartments2Units,apartments2StairRoutes,apartments2Lift,apartments2Rise } from './client/assets/buildings/apartments2.js'
 import { hospitalStairRoutes } from './client/assets/buildings/hospital.js'
 import { prison,prisonLift } from './client/assets/buildings/prison.js'
 import { mediumHouse1StairRoute } from './client/assets/buildings/medium-house1.js'
@@ -159,6 +160,9 @@ function appendPath(route,site,points,y) {
   return true
 }
 function throughDoor(route,site,index,x,afterZ,y) {
+  return throughDoorAt(route,site,index,[x,afterZ],y)
+}
+function throughDoorAt(route,site,index,[x,afterZ],y) {
   const before=localPoint(site,route.at(-1).x,route.at(-1).z)
   const hinges=site.type==='apartments1'?apartmentDoors:lowRiseDesigns[site.type]?.model.doors??bungalow.doors
   const open=new Set(hinges.map((_,i)=>doorId(site,i)))
@@ -189,6 +193,26 @@ function apartmentExit(site,unit,start=[unit.side*6.85,1.8]) {
   if(!appendPath(route,site,indoor('apartments1',0,at,[entryX,entrance.z-.85]),y(0))) return
   if(!throughDoor(route,site,0,entryX,entrance.z+.85,y(0))) return
   route.push(worldPoint(site,entryX,0,entrance.z+1.2))
+  return route
+}
+function apartment2Exit(site,unit,start) {
+  const route=[],type='apartments2',y=level=>apartments2Lift+level*apartments2Rise
+  const index=apartments2.doors.findIndex(d=>d.level===unit.level)
+  const opening=apartments2.doors[index],center=opening.z+opening.width/2
+  const inside=[opening.x+.85,center],outside=[opening.x-.85,center]
+  if(!appendPath(route,site,indoor(type,unit.level,start,inside),y(unit.level)) ||
+    !throughDoorAt(route,site,index,outside,y(unit.level))) return
+  let at=outside
+  for(let floor=unit.level;floor>0;floor--) {
+    const flight=apartments2StairRoutes[floor-1],top=flight.at(-1)
+    if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]]),y(floor))) return
+    for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
+    at=[flight[0][0],flight[0][2]]
+  }
+  const entry=apartments2.doors[0],x=entry.x+entry.width/2,z=entry.z
+  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85]),y(0)) ||
+    !throughDoor(route,site,0,x,z+.85,y(0))) return
+  route.push(worldPoint(site,x,0,z+1.2))
   return route
 }
 function diningEntry(site) {
@@ -314,6 +338,7 @@ export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
 // moved to a different house just to create a demonstration route.
 export function homeExit({site,home,foot}) {
   const q=localPoint(site,foot.x,foot.z),start=[q.x,q.z]
+  if(site.type==='apartments2') return apartment2Exit(site,apartments2Units.find(u=>u.number===home.unit),start)
   if(site.type==='apartments1') return apartmentExit(site,apartmentUnits.find(u=>u.number===home.unit),start)
   const type=site.type??'bungalow',route=[],hinges=lowRiseDesigns[type]?.model.doors??bungalow.doors
   let at=start

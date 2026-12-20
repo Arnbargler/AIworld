@@ -12,7 +12,7 @@ import { prison, prisonLift, gateLeaf, checkpointDoor } from './prison.js'
 import * as T from 'three'
 import { model } from '../models.js'
 import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
-import { apartmentModel, slab, apartmentDoors, apartmentUnits, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
+import { apartmentModel, slab, apartmentDoors, apartmentUnitsFor, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
 import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey } from '../../buildings.js'
 import { occluder,doorOccluder } from '../../light-occlusion.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
@@ -21,7 +21,7 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), apartments=type==='apartments1', alwaysOn=['apartments1','hospital','policeStation'].includes(type)
+  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=['apartments1','apartments2','hospital','policeStation'].includes(type)
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false) {
     const geometry = model(label,0,parts)
     const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits)
@@ -40,10 +40,10 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   if (apartments) {
     // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
     // glazing in their existing single instanced batches.
-    const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(2**apartmentUnits.length-1),1)
+    const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(2**aptUnits.length-1),1)
     shell.geometry.setAttribute('circuitMask',power)
     glass.geometry.setAttribute('circuitMask',power)
-    lighting.circuits.push({sites,power,unitMask:true})
+    lighting.circuits.push({sites,power,unitMask:true,aptUnits})
   } else if (sw) {
     const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(1),1)
     shell.geometry.setAttribute('circuitPower',power)
@@ -122,7 +122,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
 // Generated furnishings are separate instanced batches, so bed choices
 // need not duplicate the shared building shells or change door indices.
 function addResidentialBeds(root,world,lampLevel,sources) {
-  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments]
+  const sites=[world.houses,world.houses2,world.houses3,world.houses4,world.mediumHouses1,world.bungalows,world.apartments,world.apartments2]
     .flatMap(list=>list??[])
   const batches=Map.groupBy(sites.flatMap(site=>homeBeds(site).map(bed=>({site,bed}))),
     ({bed})=>bed.model+'/'+bed.finish)
@@ -166,11 +166,11 @@ export function buildingScene(world,lampLevel) {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     syncLights(off) {
-      for (const {sites,power,perSite=1,unitMask,units} of lighting.circuits) {
+      for (const {sites,power,perSite=1,unitMask,units,aptUnits} of lighting.circuits) {
         let changed=false
         for (const site of sites) {
           for (let i=0;i<perSite;i++) {
-            const value=unitMask?apartmentUnits.reduce((mask,u)=>mask+(off.has(apartmentCircuit(site,u.index))?0:2**(u.index-1)),0)
+            const value=unitMask?aptUnits.reduce((mask,u)=>mask+(off.has(apartmentCircuit(site,u.index))?0:2**(u.index-1)),0)
               :off.has(units?apartmentCircuit(site,units[i]):buildingCircuit(site))?0:1
             const index=site.id*perSite+i
             if (power.getX(index)!==value) {power.setX(index,value);changed=true}

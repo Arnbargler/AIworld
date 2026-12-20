@@ -109,7 +109,7 @@ export function generationMenu(send) {
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
     const beds=requestedResidentialBeds(config),balance=beds.spaces-value('population')
     form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
-      beds.singles+' single, '+beds.doubles+' double) · '+(balance>=0?balance+' extra places':(-balance)+' short')+
+      beds.singles+' single, '+beds.doubles+' double'+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
       '. Actual capacity depends on lots that fit.'
     form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require settlements. Rural buildings use standalone lots.' :
       !urban ? 'Set an Urban building count to populate settlements.' :
@@ -211,7 +211,7 @@ export function generationMenu(send) {
         else if(wasPending&&!failed) notice.textContent=host?'Create the first island for everyone in this session.':'Waiting for the host to create an island…'
       }
     },
-    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],townSquares=[],prisons=[],bungalows,apartments,population,hospitalBedCapacity}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],townSquares=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
@@ -220,7 +220,7 @@ export function generationMenu(send) {
         villages.length+' villages'
       const reduced = villages.filter(v=>v.roadRatio<requested.roadRatio).length
       const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these settlements.' : ''
-      const lists = {bungalows,apartments1:apartments,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
+      const lists = {bungalows,apartments1:apartments,apartments2,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])

@@ -48,7 +48,7 @@ test('Apartments 1 uses shared lots, batches and distinct hinges on all five flo
 
 test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per building',()=>{
   assert.equal(categoryControls.smallApartments[2],50)
-  for(const key of ['smallApartments','smallApartmentsRural','apartments1','apartments1Rural']) {
+  for(const key of ['smallApartments','smallApartmentsRural','apartments1','apartments1Rural','apartments2','apartments2Rural']) {
     assert.equal(settings({[key]:'50'})[key],50)
     assert.throws(()=>settings({[key]:51}),RangeError)
   }
@@ -56,8 +56,8 @@ test('apartment counts accept 50 per Urban and Rural slider, with 10 beds per bu
     smallApartments:50,smallApartmentsRural:50,population:0}
   assert.equal(requestedResidentialBeds(config).spaces,1000)
   const w=generate('Meadow',config)
-  assert.equal(w.apartments.filter(a=>a.village!==undefined).length,50)
-  assert.equal(w.apartments.filter(a=>a.village===undefined).length,50)
+  assert.equal([...w.apartments,...w.apartments2].filter(a=>a.village!==undefined).length,50)
+  assert.equal([...w.apartments,...w.apartments2].filter(a=>a.village===undefined).length,50)
   assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),1000)
 })
 

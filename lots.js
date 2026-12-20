@@ -6,11 +6,11 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons} = result
+  const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons} = result
   const pads = []
   const clusterPads = [],parkPads=[]
   let nextCluster = 0
@@ -152,6 +152,7 @@ export function buildingLots(heights,levels,config,random) {
   const large = [
     {key:'bungalows',sites:bungalows},
     {key:'apartments1',sites:apartments,type:'apartments1'},
+    {key:'apartments2',sites:apartments2,type:'apartments2'},
     {key:'mediumHouses1',sites:mediumHouses1,type:'mediumHouse1'},
     {key:'burgerWorlds',sites:burgerWorlds,type:'burgerWorld'},
     {key:'pubs',sites:pubs,type:'pub'},
@@ -184,7 +185,7 @@ export function buildingLots(heights,levels,config,random) {
     let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
+    const reserved = [...bungalows,...apartments,...apartments2,...mediumHouses1,...burgerWorlds,...pubs,...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
