@@ -75,6 +75,15 @@ const entry = assembleModules(placements, components)
   master-switch following rule. Visible bulbs and projected light both read
   the independent circuit; the existing instanced shell remains one batch.
   Shared apartment entries and commercial fixtures retain their own lighting rules.
+- Ordinary workplaces opt into the shared master switch via
+  `ordinaryWorkplaceTypes` and the switch placement catalogue. Continuous
+  staffing is derived from covering shift windows; safety facilities retain
+  their independent always-powered rules. Keep the interior plan bounds
+  aligned with the actual occupied building, not the larger lot.
+- Avoid coplanar horizontal box faces on finished walking surfaces. Place
+  foundation tops below the visible floor and facade bands below adjacent
+  deck surfaces. Apartments 1 now uses these non-overlapping elevations;
+  no depth-buffer bias or extra rendering layer is required.
 - The optional v73 building interior visibility experiment uses `interior:true` on render primitives eligible for floor/quadrant grouping. The furniture factories, interior wall panels, ceiling fixtures and switches already provide it. Mark custom interior furnishings and floor finishes, but leave exterior architecture, stair treads, transparent panes, and moving doors in their normal batches. Membership is not a visibility assertion; only complete frustum exclusion or a proven real opaque blocker can omit a group. All interaction and collision metadata remains intact.
 - The factories list supported dimensions and finishes in their defaults. See `finishes.js` for named presets. Hex integers remain available for flat colours. Wall runs accept `finish` and `interior`. For exterior runs the inward face points toward the plan origin. Individual boxes can override one local face with `face: {normal:[0,-1,0],finish:'plaster'}`.
 - Brick joints, siding courses, boards and tiles use distance-filtered shader patterns in local metres. They add no geometry or per-finish draw calls.

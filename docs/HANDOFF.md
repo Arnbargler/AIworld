@@ -26,6 +26,25 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Occupancy-driven light switching and floor depth (v78)
+
+Colossus tracks actual private-home and assigned workplace presence at the
+interior boundary. The last resident outside turns off their home circuit;
+returning residents relight it. Sleeping/dormant housemates count as present.
+Ordinary workplaces start closed if staffed but empty, turn on for the first
+employee to arrive, and turn off after the last employee leaves, including
+offsite lunch. Schools count students as occupants too, and now have master
+switches alongside furniture stores, pubs and Burger World. Continuous shift
+facilities and shared apartment lights are unchanged. Manual player control is
+retained, and an occupied player room is not darkened by NPC departures.
+Automatic events use the same authoritative power executor and 80% residential
+porch follow policy, without a switch detour or new pathfinding.
+
+Apartments 1 had a foundation top exactly coplanar with the ground-floor
+slabs and facade trim coplanar with each upper floor/deck. Move the foundation
+top to the slab underside and lower trim tops by 3 cm. No new render pass or
+change to the authored walking elevations.
+
 ## Residential porch-light following (v77)
 
 The six private-house designs use independent porch circuits derived from

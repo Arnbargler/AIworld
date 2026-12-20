@@ -75,8 +75,7 @@ export const floors = Array.from({length:levels},(_,i)=>{
     ]),
     ...(i ? decks : [
       {name:'awning',z:8},
-      {name:'sidewalk',z:9.9,options:{width:5,depth:3.8}},
-      {name:'foundation',options:{width:20.4,depth:16.4}}
+      {name:'sidewalk',z:9.9,options:{width:5,depth:3.8}}
     ])
   ],components)
   // Assign the existing three private fixtures per unit, and leave the
@@ -129,6 +128,8 @@ export function apartmentModel() {
   function solid(color,...dimensions) { parts.push({...part('box',color,...dimensions),blocksLight:true}) }
   const {frame,trim,wood} = colors
   const top = levels*rise
+  // Top touches the underside of the ground slab, never its visible face.
+  solid('dark-concrete',20.4,.4,16.4,0,-.4,0)
   for (const [i,floor] of floors.entries()) {
     const y = i*rise
     const start=parts.length
@@ -152,8 +153,9 @@ export function apartmentModel() {
       // Projecting frames around the paired front bays.
       if (!i) box(trim,5.2,.24,.8,s*7.5,y+.12,8.26)
       box(frame,3.8,.13,.6,s*7.5,y+2.91,8.31)
-      box(trim,20.45,.18,.36,0,y+rise-.09,s*8)
-      box(trim,.36,.18,16,s*10,y+rise-.09,0)
+      // Keep facade trim just below the next storey's finished slab/deck.
+      box(trim,20.45,.18,.36,0,y+rise-.12,s*8)
+      box(trim,.36,.18,16,s*10,y+rise-.12,0)
     }
     solid(0xa6a49d,4,.2,8,0,y-.1,4)
   }

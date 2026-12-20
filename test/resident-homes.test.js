@@ -149,7 +149,11 @@ test('all housed residents follow world-clock outings, switches and overnight be
   for(let n=0;n<Math.ceil(350/tick)&&woke.size<actors.length;n++) update()
   assert.equal(woke.size,actors.length,actors.map(a=>a.state).join(', '))
   for(let n=0;n<Math.ceil(40/tick);n++) update()
-  for(const a of actors) assert.ok(!island.offLights.has(switches.get(a.id)))
+  for(const a of actors) {
+    // Some early workers may already have emptied their homes.
+    const home=island.lightingOccupancy.homes.get(a.record.home.id)
+    if(home.occupants.size) assert.ok(!island.offLights.has(switches.get(a.id)))
+  }
   // Exercise the remainder of day two. Jump only when everyone is waiting
   // or idle, in small real-second increments to retain schedule boundaries.
   // Movement and interaction ticks are never accelerated.
@@ -171,6 +175,9 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   assert.equal(a.opportunities[0].activity,'workShift')
   assert.equal(island.world.npcActive[0].role,'Counter worker')
   const shift=a.record.schedule.work
+  const homeLight=island.lightingOccupancy.homes.get(a.record.home.id)
+  const workLight=[...island.lightingOccupancy.workplaces.values()][0]
+  assert.ok(island.offLights.has(workLight.circuit))
   a.record.preferences.workShift=0 // obligation is independent of preferences
   const step=()=>{now+=tick*1000;island.advance()}
   const setMinute=m=>{
@@ -186,6 +193,9 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   assert.equal(a.state,'At assigned workplace')
   step() // enter the work pose and face the counter
   assert.equal(a.work.state,'At assigned workplace')
+  assert.ok(workLight.occupants.has(a.id))
+  assert.ok(!island.offLights.has(workLight.circuit))
+  assert.ok(!homeLight.occupants.has(a.id))
   const entered={...a.p},atWork=island.worldTime()
   island.leave(player)
   now+=3600000
@@ -203,5 +213,9 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   for(let n=0;n<240;n++) step()
   assert.equal(a.state,'At home')
   assert.equal(a.scheduledDays.workShift,2)
+  assert.ok(homeLight.occupants.has(a.id))
+  assert.ok(!island.offLights.has(homeLight.circuit))
+  assert.ok(!workLight.occupants.has(a.id))
+  if(!workLight.occupants.size) assert.ok(island.offLights.has(workLight.circuit))
   assert.ok(Math.hypot(a.p.x-a.opportunities[0].bindings.homePoint.x,a.p.z-a.opportunities[0].bindings.homePoint.z)<.03)
 })

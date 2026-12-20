@@ -29,8 +29,8 @@ const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
 }
 const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
 
-test('one reachable master switch for every house and restaurant, no switches for public safety buildings',()=>{
-  assert.equal(switchedBuildingTypes.length,8)
+test('one reachable master switch for every house and ordinary workplace, no switches for public safety buildings',()=>{
+  assert.equal(switchedBuildingTypes.length,10)
   for(const type of switchedBuildingTypes) {
     const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
     const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')
@@ -48,7 +48,7 @@ test('one reachable master switch for every house and restaurant, no switches fo
   }
   assert.equal(buildingSwitch('apartments1'),null)
   assert.equal(buildingCircuit(site('apartments1')),null)
-  for(const type of ['hospital','policeStation','prison','school','furnitureStore']) {
+  for(const type of ['hospital','policeStation','prison']) {
     assert.equal(buildingCircuit(site(type)),null)
     assert.equal(switchAt(site(type)),undefined)
   }
@@ -69,7 +69,7 @@ test('all installed seats can be aimed at from a clear approach',()=>{
 
 test('click commands synchronize isolated light circuits, reject wrong targets, and expire the pointing gesture',()=>{
   const island=new Island()
-  island.build('Meadow',{spacing:4,houses:2,pubs:1})
+  island.build('Meadow',{spacing:4,houses:2,pubs:1,population:0})
   const a=island.join(),b=island.join(),p=island.members.get(a).p
   const [house,other]=island.world.houses
   assert.ok(house && other)
@@ -93,7 +93,7 @@ test('click commands synchronize isolated light circuits, reject wrong targets, 
   assert.deepEqual(island.snapshot().offLights.filter(id=>id!==porchCircuit(house)),[])
   island.performAction(a,'turnOff',object.id,'toggle')
   assert.deepEqual(island.snapshot().offLights.filter(id=>id!==porchCircuit(house)),[object.circuit])
-  island.build('New',{spacing:4,houses:1})
+  island.build('New',{spacing:4,houses:1,population:0})
   assert.deepEqual(island.snapshot().offLights,[])
   assert.equal(island.porchSwitchCounts.size,0)
 })

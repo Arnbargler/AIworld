@@ -133,6 +133,13 @@ porch is in the opposite state. The shared server action handles this for NPCs
 and players; blocked or redundant home-light actions do not reroll. No
 separate NPC task or route is required.
 
+Physical home and workplace occupancy is independent of activity selection.
+`lighting-occupancy.js` tracks each resident's private home and assigned
+ordinary workplace, including lunch and temporary-override travel. No route
+detours, new behaviour steps or global per-tick building search are needed.
+Empty-home and first/last worker transitions use the same power executor as
+the manual switch. Sleep still uses the existing validated bed/switch routine.
+
 ## Add a new activity
 
 1. Add a new, stable key and label to `npcActivities` in **npc-activities.js**.

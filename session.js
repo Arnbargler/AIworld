@@ -1,6 +1,7 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
+import { OccupancyLighting } from './lighting-occupancy.js'
 import { npcRandom } from './npc-personality.js'
 import { buildingCircuit,porchCircuit,porchFollowChance } from './client/assets/buildings/light-switch.js'
 import { npcActions } from './npc-actions.js'
@@ -79,6 +80,7 @@ export class Island {
       if(plan.shift) beginOnDuty(next,actor,daySeconds)
     }
     next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
+    next.lightingOccupancy=new OccupancyLighting(next,residents)
     next.fleet=new Fleet(world,next.openDoors)
     for(const id of this.members.keys()) next.spawn(id)
     next.pathfinding=plans.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
@@ -268,8 +270,9 @@ export class Island {
   // Dormant sleepers do not participate; human players can still use switches.
   canSwitchOffHome(actor) {
     const home=actor.record.home?.id
+    const present=this.lightingOccupancy?.homes.get(home)?.occupants
     return !home||[...this.npcActors.values()].every(other=>
-      other===actor||other.record.home?.id!==home||
+      other===actor||other.record.home?.id!==home||present&&!present.has(other.id)||
       other.p.lying?.sleeping||
       (other.activityId==='sleepAtHome'&&other.activity&&other.stepIndex<=2))
   }
@@ -356,6 +359,27 @@ export class Island {
     }
   }
 
+  // Common power executor: validated switch clicks and NPC presence events
+  // both use the same authoritative master and probabilistic porch state.
+  setLightCircuit(site,circuit,off) {
+    if(!circuit) return
+    const changed=this.offLights.has(circuit)!==off
+    if(off) this.offLights.add(circuit)
+    else this.offLights.delete(circuit)
+    const porch=porchCircuit(site)
+    // A real master-circuit transition is the only trigger. Repeated
+    // commands do not reroll, and an already matching porch stays put.
+    if(changed && porch && circuit===buildingCircuit(site)) {
+      const count=(this.porchSwitchCounts.get(porch)??0)+1
+      this.porchSwitchCounts.set(porch,count)
+      if(this.offLights.has(porch)!==off &&
+        npcRandom(this.world.seed,porch,'porch-switch:'+count)<porchFollowChance) {
+        if(off) this.offLights.add(porch)
+        else this.offLights.delete(porch)
+      }
+    }
+  }
+
   // Players and the roaming NPC share seat reservation and action validation.
   performAction(id,action,targetId,slotId) {
     const member=this.members.get(id)??this.npcActors.get(id)
@@ -372,21 +396,7 @@ export class Island {
     const {object,slot,site,approaches}=target, p=member.p
     if(action==='work'&&slot.jobRole&&this.members.has(id)) return this.startManualWork(member,target)
     if(object.model==='lightSwitch' && (action==='turnOn'||action==='turnOff')) {
-      const off=action==='turnOff', changed=this.offLights.has(object.circuit)!==off
-      if(off) this.offLights.add(object.circuit)
-      else this.offLights.delete(object.circuit)
-      const porch=porchCircuit(site)
-      // A real master-circuit transition is the only trigger. Repeated
-      // commands do not reroll, and an already matching porch stays put.
-      if(changed && porch && object.circuit===buildingCircuit(site)) {
-        const count=(this.porchSwitchCounts.get(porch)??0)+1
-        this.porchSwitchCounts.set(porch,count)
-        if(this.offLights.has(porch)!==off &&
-          npcRandom(this.world.seed,porch,'porch-switch:'+count)<porchFollowChance) {
-          if(off) this.offLights.add(porch)
-          else this.offLights.delete(porch)
-        }
-      }
+      this.setLightCircuit(site,object.circuit,action==='turnOff')
       // Send an authoritative gesture with a short lifetime, not a client
       // animation command. Every observer sees the same left arm point.
       member.point={target:[...slot.anchor],ticks:84}
@@ -448,7 +458,10 @@ export class Island {
         this.needsMinute=minute
       }
       this.admissions.advance(this,minute)
-      for(const actor of this.npcActors.values()) advanceNpc(this,actor)
+      for(const actor of this.npcActors.values()) {
+        advanceNpc(this,actor)
+        this.lightingOccupancy?.update(this,actor)
+      }
     }
   }
 
