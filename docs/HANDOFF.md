@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected demand-sized block grids with a Rectangular ↔ Wonky perimeter/road-shape control, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for eleven categories, with seeded selection among their seventeen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- All settlements use one city layout. Generate requests 0–20 cities and a common size 1–10, from a 96 m single-street town to 90% of island diameter. Curved roads, cul-de-sacs, density and seeded building categories remain. Terrain may limit the number or extent of cities. The internal world.villages and perVillage keys remain for compatibility with existing navigation, jobs and multiplayer state; every generated settlement is a City. Rural clusters and shared dirt paths remain independent.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,10 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Unified settlement generation (v83)
+
+Removed the tier-specific village layout and separate demand-sized city planner. City count plus size now drive the same road graph, then the existing lot allocator reserves per-city buildings and fills available frontage. Size 5 is the two-city UI default; old presets without a city size are migrated to a common size. The generator tries full length with alternate proportions before reducing the size when terrain, water or reserved sites constrain placement. Older sections below document historical implementations, not current settings.
 
 ## Irregular city footprints and cul-de-sacs (v82)
 

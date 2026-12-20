@@ -35,7 +35,7 @@ test('shift definitions are independent of building type and separate employment
 test('default police and prison jobs staff all existing stations on recurring shifts without additional furniture',()=>{
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',{spacing:4,lakes:0,largeVillages:1,smallHouses:17,
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:3,smallHouses:17,
     policeStations:1,prisons:1,prisonsPerVillage:true,population:34})
   island.join()
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)

@@ -24,7 +24,7 @@ test('residence capacity is per home or individual apartment unit',()=>{
 })
 
 test('per-village quotas and regular jobs are reserved before assigning students',()=>{
-  const options = {spacing:4,bungalows:0,smallVillages:2,houses:6,schools:1,
+  const options = {spacing:4,bungalows:0,cities:2,citySize:3,houses:6,schools:1,
     prisons:1,burgerWorlds:2,housesPerVillage:true,schoolsPerVillage:'1',
     prisonsPerVillage:true,burgerWorldsPerVillage:true}
   assert.equal(settings(options).schoolsPerVillage,true)
@@ -70,7 +70,7 @@ test('per-village quotas and regular jobs are reserved before assigning students
 
   const wholeIsland = generate('Meadow',{...options,burgerWorldsPerVillage:false})
   assert.equal(wholeIsland.burgerWorlds.length,2)
-  const noVillages = generate('Meadow',{...options,smallVillages:0})
+  const noVillages = generate('Meadow',{...options,cities:0})
   assert.equal(noVillages.burgerWorlds.length,2)
 })
 
@@ -101,7 +101,7 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
 })
 
 test('shift roles compete with all employment roles before students',()=>{
-  const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,smallVillages:1,
+  const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,cities:1,citySize:2,
     smallHouses:6,schools:1,hospitals:1})
   const countRoles=({jobs,npcs})=>{
     const roles=new Map(jobs.map(j=>[j.id,j.role]))

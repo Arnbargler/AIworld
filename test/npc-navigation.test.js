@@ -9,7 +9,7 @@ import { tick } from '../client/movement.js'
 import { aimedInteraction } from '../client/assets/buildings/interaction-runtime.js'
 import { siteAt,siteBlocked,localPoint,siteInteractions } from '../client/buildings.js'
 
-const village={spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2}
+const village={spacing:4,lakes:0,cities:1,citySize:2,apartments1:1,pubs:1,bungalows:2}
 const rural={spacing:4,lakes:0,apartments1:1,pubs:1,bungalows:0}
 // Simulate real elapsed time alongside the authoritative fixed movement ticks.
 function clockIsland() {
@@ -28,7 +28,7 @@ test('every generated building has a unique repeatable address and unit addresse
   assert.equal(new Set(addresses(a)).size,addresses(a).length)
   const block=a.apartments[0],home=a.population.residences.find(h=>h.id==='apartments1:0:502')
   assert.equal(home.address,block.address+' · Unit 502')
-  assert.match(block.address,/Village \d+ · Apartments 1 #\d+/)
+  assert.match(block.address,/City \d+ · Apartments 1 #\d+/)
 })
 
 test('A* walks around a partition without cutting the corner and rejects an impossible route',()=>{

@@ -13,7 +13,7 @@ import { npcDeltaDecoder } from '../client/npc-delta.js'
 import { walkingSpeedFor } from '../npc-mobility.js'
 import { tick } from '../client/movement.js'
 
-const cfg={spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,schools:1,population:24,bungalows:0}
+const cfg={spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,hospitals:1,schools:1,population:24,bungalows:0}
 test('weighted durations span six hours to seven days, not running seconds',()=>{
   for(const [draw,min,max] of [[0,360,720],[.3499,360,720],[.35,720,1440],[.6499,720,1440],
     [.65,1440,4320],[.8999,1440,4320],[.9,4320,10080],[.99999,4320,10080]]) {

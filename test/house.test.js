@@ -116,7 +116,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
 })
 
 test('both compact houses join villages and paths line up with their entrances',()=>{
-  const world = generate('Meadow',{spacing:4,bungalows:0,smallVillages:1,houses:4,houses2:4})
+  const world = generate('Meadow',{spacing:4,bungalows:0,cities:1,citySize:2,houses:4,houses2:4})
   assert.equal(world.houses.length,4)
   assert.equal(world.houses2.length,4)
   for (const site of [...world.houses,...world.houses2]) {

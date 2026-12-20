@@ -13,7 +13,7 @@ export function* buildingSites(world) {
 }
 export function assignAddresses(world) {
   for(const {type,site} of buildingSites(world)) {
-    const district=site.village===undefined?'Rural':(world.villages?.[site.village]?.size==='city'?'City ':'Village ')+(site.village+1)
+    const district=site.village===undefined?'Rural':'City '+(site.village+1)
     site.address=district+' · '+designs[type]+' #'+(site.id+1)
   }
 }

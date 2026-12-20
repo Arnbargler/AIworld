@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateDefaults } from '../client/generation.js'
-import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,villageSizes } from '../client/settings.js'
+import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,citySpan } from '../client/settings.js'
 
 test('Generate startup and Defaults share the specified city preset, with 302 urban buildings and 1011 requested beds',()=>{
   const config=settings(generateDefaults)
-  assert.deepEqual(villageSizes.map(v=>config[v.key]),[0,0,0,0,2])
+  assert.deepEqual([config.cities,config.citySize],[2,5])
+  assert.equal(citySpan(1,435),96)
+  assert.equal(citySpan(10,435),783)
   assert.deepEqual(categoryKeys.map(key=>[key,config[key],config[ruralKey(key)],config[perVillageKey(key)]]),[
     ['smallHouses',219,20,false],['mediumHouses',3,8,false],['smallApartments',50,0,false],
     ['restaurants',8,0,true],['schools',3,0,true],['hospitals',2,0,true],

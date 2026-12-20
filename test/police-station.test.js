@@ -49,7 +49,7 @@ test('police station category, marked parking and leveled lots on all terrain gr
 })
 
 test('police jobs and driveways are placed per village with unobstructed bays',()=>{
-  const options={spacing:4,lakes:0,smallVillages:2,smallHouses:4,smallHousesPerVillage:true,
+  const options={spacing:4,lakes:0,cities:2,citySize:2,smallHouses:4,smallHousesPerVillage:true,
     policeStations:1,policeStationsPerVillage:true,policeStationsRural:1}
   const w=generate('Meadow',options)
   assert.equal(w.policeStations.length,3)

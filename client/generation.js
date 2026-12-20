@@ -1,11 +1,11 @@
 import { controls, buildingCategories, categoryControls, categoryKeys, usesBuildingCategories,
-  villageSizes, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
+  citySpan, gridSpacings, settings, ruralKey, perVillageKey, requestedResidentialBeds } from './settings.js'
 
 // UI preset only. Do not change the server's low-level fallback settings
 // for legacy configurations, explicit fixtures or older clients.
 export const generateDefaults = Object.freeze({
   population:1000, cars:58,
-  smallVillages:0, mediumVillages:0, largeVillages:0, hugeVillages:0, cities:2,
+  cities:2, citySize:5,
   roadRatio:100, density:65, layoutRandomness:50, cityShape:65, culDeSacs:3,
   hills:15, mountains:35, roughness:10, spacing:2,
   island:435, coast:100, lakes:0, lakeSize:1,
@@ -36,7 +36,7 @@ export function generationMenu(send) {
     'Coast & water':['island','coast','lakes','lakeSize'],
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
-    'Settlements · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness','cityShape','culDeSacs'],
+    'Settlements · 6 m roads':['cities','citySize','roadRatio','density','layoutRandomness','cityShape','culDeSacs'],
     'Shared island':['population','cars']
   }
   const panel = form.querySelector('#controls')
@@ -47,8 +47,9 @@ export function generationMenu(send) {
     if (label!==name) input.setAttribute('aria-label',name+' '+label)
     if(key==='cityShape') {
       input.setAttribute('aria-label','City shape: Rectangular to Wonky')
-      row.title='City footprint and road curvature. Villages are unchanged.'
+      row.title='City footprint and road curvature.'
     }
+    if(key==='citySize') row.title='1: a single small street. 10: up to 90% of the island diameter, terrain permitting.'
     if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{
@@ -98,8 +99,8 @@ export function generationMenu(send) {
     scope.className = 'per-village'
     const checkbox = document.createElement('input')
     Object.assign(checkbox,{type:'checkbox',name:perVillageKey(key),value:'1'})
-    checkbox.setAttribute('aria-label',name.textContent+' Urban per village or city')
-    scope.append(checkbox,'Per village/city')
+    checkbox.setAttribute('aria-label',name.textContent+' Urban per city')
+    scope.append(checkbox,'Per city')
     group.append(scope)
     slider(group,ruralKey(key),categoryControls[key],'Rural')
     buildingGrid.append(group)
@@ -107,8 +108,7 @@ export function generationMenu(send) {
   panel.append(buildings)
   function villageInfo() {
     const value = key=>Number(form.elements.namedItem(key).value)
-    const count = villageSizes.reduce((total,size)=>total+value(size.key),0)
-    const capacity = villageSizes.reduce((total,size)=>total+(value(size.key)?value(size.key)*size.capacity:0),0)
+    const count = value('cities')
     const urban = categoryKeys.reduce((sum,key)=>sum+
       value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
@@ -116,9 +116,10 @@ export function generationMenu(send) {
     form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
       beds.singles+' single, '+beds.doubles+' double'+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
       '. Actual capacity depends on lots that fit.'
-    form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require settlements. Rural buildings use standalone lots.' :
-      !urban ? 'Set an Urban building count to populate settlements.' :
-      urban+' Urban buildings requested · '+(Number.isFinite(capacity)?'Space for up to '+capacity+' before terrain limits.':'City capacity depends on available dry land.')
+    form.querySelector('#villageInfo').textContent = !count ? 'No cities requested. Rural buildings use standalone lots.' :
+      count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m across each · '+
+      urban+' Urban buildings requested. Actual size depends on dry land.'
+
   }
   form.addEventListener('input',villageInfo)
   function populate(config) {
@@ -219,12 +220,10 @@ export function generationMenu(send) {
     enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],townSquares=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
-      const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
-      const villageSummary = villages.some(v=>v.size) ?
-        counts.map((count,i)=>count?count+' '+(villageSizes[i].key==='cities'?(count===1?'city':'cities'):villageSizes[i].label.toLowerCase()+(count===1?' village':' villages')):'').filter(Boolean).join(', ') :
-        villages.length+' villages'
-      const reduced = villages.filter(v=>v.roadRatio<requested.roadRatio).length
-      const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these settlements.' : ''
+      const villageSummary=villages.length+' '+(villages.length===1?'city':'cities')
+      const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
+      const note=(villages.length<requested.cities?' Some requested cities could not fit.':'')+
+        (reduced?' Dry land limited the size of '+reduced+' cities.':'')
       const lists = {bungalows,apartments1:apartments,apartments2,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
@@ -242,7 +241,7 @@ export function generationMenu(send) {
           requested[ruralField] = canCombine ? models.reduce((sum,model)=>sum+requested[ruralKey(model)],0) : outside
           requested[perVillage] = canCombine && sharedScope
         }
-        missingUrban += Math.max(0,requested[key]*(requested[perVillage] ? Math.max(1,villages.length) : 1)-inside)
+        missingUrban += Math.max(0,requested[key]*(requested[perVillage] ? requested.cities : 1)-inside)
         missingRural += Math.max(0,requested[ruralField]-outside)
       }
       const summary = 'Current island · '+villageSummary+' · '+urban+' Urban · '+rural+' Rural.'

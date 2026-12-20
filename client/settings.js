@@ -1,13 +1,7 @@
 export const gridSpacings = [1,2,4]
 
-export const villageSizes = [
-  {key:'smallVillages',label:'Small',capacity:10,minStreets:1,maxStreets:1,minHomes:1},
-  {key:'mediumVillages',label:'Medium',capacity:20,minStreets:2,maxStreets:5,minHomes:2},
-  {key:'largeVillages',label:'Large',capacity:30,minStreets:6,maxStreets:10,minHomes:4},
-  {key:'hugeVillages',label:'Huge',capacity:60,minStreets:11,maxStreets:20,minHomes:1},
-  // Cities have no preset lot or road quota; only inventory and dry land limit them.
-  {key:'cities',label:'City',capacity:Infinity,minHomes:1}
-]
+// Requested longest city axis, before terrain or other cities limit it.
+export const citySpan=(size,radius)=>Math.round(96+(radius*1.8-96)*(size-1)/9)
 export const roadWidth = 6
 export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
@@ -43,11 +37,8 @@ export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey
 
 // Label, minimum, maximum, default and step. The server accepts only these values.
 export const controls = {
-  smallVillages: ['Small villages',0,20,0,1],
-  mediumVillages: ['Medium villages',0,20,0,1],
-  largeVillages: ['Large villages',0,20,0,1],
-  hugeVillages: ['Huge village',0,20,0,1],
   cities: ['Cities',0,20,0,1],
+  citySize: ['City size',1,10,5,1],
   roadRatio: ['Road to houses',100,500,100,5],
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],
@@ -94,12 +85,26 @@ export const categoryControls = Object.fromEntries(Object.entries(buildingCatego
 
 export function settings(values={}) {
   if (!values || typeof values!=='object' || Array.isArray(values)) throw new RangeError('Invalid settings')
-  // Old Generate presets requested one count and one size.
-  if (!villageSizes.some(size=>Object.hasOwn(values,size.key)) && Object.hasOwn(values,'villages')) {
-    const sizeIndex = values.villageSize??1
-    if ((typeof sizeIndex!=='number' && typeof sizeIndex!=='string') || !/^[012]$/.test(String(sizeIndex)))
-      throw new RangeError('Invalid villageSize')
-    values = {...values,[villageSizes[Number(sizeIndex)].key]:values.villages}
+  // One-way migration of old presets only; there is no legacy village
+  // layout or village-size option in the new settings or generator.
+  if(!Object.hasOwn(values,'citySize')) {
+    const oldKeys=['smallVillages','mediumVillages','largeVillages','hugeVillages']
+    let count=0,size=1
+    for(const [i,key] of oldKeys.entries())if(Object.hasOwn(values,key)) {
+      const raw=values[key],n=Number(raw)
+      if((typeof raw!=='number'&&!(typeof raw==='string'&&/^[0-9]+$/.test(raw)))||!Number.isInteger(n)||n<0||n>20)
+        throw new RangeError('Invalid '+key)
+      count+=n;if(n)size=Math.max(size,i+1)
+    }
+    if(!count&&Object.hasOwn(values,'villages')) {
+      const n=Number(values.villages),i=Number(values.villageSize??1)
+      if(!Number.isInteger(n)||n<0||n>20||!Number.isInteger(i)||i<0||i>2)throw new RangeError('Invalid legacy settlement')
+      count=n;size=i+1
+    }
+    const raw=values.cities??0,cities=Number(raw)
+    if(count&&((typeof raw!=='number'&&!(typeof raw==='string'&&/^[0-9]+$/.test(raw)))||
+      !Number.isInteger(cities)||cities<0||cities>20||cities+count>20))throw new RangeError('Invalid cities')
+    if(count)values={...values,cities:cities+count,citySize:cities?5:size}
   }
   const result = {}
   function slider(key,[,min,max,initial,step],fallback=initial) {
@@ -143,7 +148,7 @@ export function settings(values={}) {
 // Requested residential sleeping places, not a promise that terrain can
 // accommodate every selected lot. Hospital and showroom beds are not homes.
 export function requestedResidentialBeds(config) {
-  const villages=villageSizes.reduce((sum,size)=>sum+Number(config[size.key]??0),0)
+  const villages=Number(config.cities??0)
   const count=key=>(Number(config[key]??0)*(villages?(config[perVillageKey(key)]?villages:1):0))+
     Number(config[ruralKey(key)]??0)
   const mixed=count('smallApartments')

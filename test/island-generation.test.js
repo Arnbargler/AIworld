@@ -4,7 +4,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises'
 import { Island } from '../session.js'
 import { prepareIsland } from '../island-generation.js'
 
-const config={spacing:4,lakes:0,mediumVillages:1,smallHouses:12,smallParks:2,
+const config={spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,smallParks:2,
   mediumParks:1,hospitals:1,population:24}
 // Independent V8 threads/JIT may differ by a few ulps in trig/hypot.
 // Compare the structure and exact IDs; permit only negligible float error.

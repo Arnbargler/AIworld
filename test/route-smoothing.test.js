@@ -127,7 +127,7 @@ function exposure(path,surface) {
 }
 
 test('generated routes shrink while preserving surface preference, home stairs and doors, and exact outdoor endpoints',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,smallVillages:1,apartments1:1,pubs:1,bungalows:2})
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,apartments1:1,pubs:1,bungalows:2})
   const residents=residentHomes(world),plans=planResidentRoutines(world,residents),surface=worldSurface(world)
   let before=0,after=0,stairs=0
   for(const plan of plans) {
@@ -139,7 +139,7 @@ test('generated routes shrink while preserving surface preference, home stairs a
     const a=plan.route.findIndex(p=>p.outdoor)-1,b=plan.route.findLastIndex(p=>p.outdoor)
     assert.ok(a>=0&&b>a)
     const start=plan.route[a],end=plan.route[b]
-    const same=plan.activity==='goForWalk'||(plan.homeAddress.startsWith('Village')&&plan.homeAddress.split(' · ')[0]===plan.destinationAddress.split(' · ')[0])
+    const same=plan.activity==='goForWalk'||(plan.homeAddress.startsWith('City')&&plan.homeAddress.split(' · ')[0]===plan.destinationAddress.split(' · ')[0])
     const raw=outdoorRoute(world,start,end,same,{smooth:false}),smooth=outdoorRoute(world,start,end,same)
     assert.equal(raw[0].x,smooth[0].x);assert.equal(raw[0].z,smooth[0].z)
     assert.deepEqual(raw.at(-1),smooth.at(-1))

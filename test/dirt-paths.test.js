@@ -70,7 +70,7 @@ test('irregular rural clusters face a loop that reaches their doors',()=>{
 })
 
 test('the seeded island shares a dirt path network and keeps props and cars off it',()=>{
-  const options = {spacing:4,houses:40,houses2:20,smallVillages:1,cars:24,bungalows:0}
+  const options = {spacing:4,houses:40,houses2:20,cities:1,citySize:1,cars:24,bungalows:0}
   const w = generate('Meadow',options)
   assert.ok(w.dirtPaths.length)
   assert.deepEqual(w.dirtPaths,generate('Meadow',options).dirtPaths)

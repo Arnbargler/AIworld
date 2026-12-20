@@ -109,7 +109,7 @@ export function generate(seed,options,workplaceRoles) {
     }
   }
   for (const x of [-11,-4,4,11]) place('streetlight',x,41.5,-Math.PI/2)
-  const scenery = buildings.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
+  const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
     Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type==='townSquare'?20:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)

@@ -74,7 +74,7 @@ test('coverage and late-start rules do not replay a missed lunch or send the las
 test('real night hospital team walks to pub, sits, eats and returns with its station reserved; staggered fallback retains coverage',()=>{
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:12,restaurants:2,hospitals:1,population:24})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,restaurants:2,hospitals:1,population:24})
   const player=island.join()
   const shiftStaff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   const staff=shiftStaff.filter(a=>a.record.job.shift==='night')

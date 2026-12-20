@@ -163,7 +163,7 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
 test('hospital shift teams cover midnight, dawn and evening relief inside the common cap',()=>{
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:12,hospitals:1,population:24})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:12,hospitals:1,population:24})
   island.join()
   const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
   assert.equal(staff.length,8)
@@ -203,7 +203,7 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   let now=0
   const island=new Island(()=>now)
   t.after(()=>island.close())
-  island.build('Meadow',{spacing:4,lakes:0,largeVillages:4,smallHouses:50,
+  island.build('Meadow',{spacing:4,lakes:0,cities:4,citySize:3,smallHouses:50,
     smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:300,smallApartmentsRural:20,prisons:1,prisonsPerVillage:true,population:1000})
   const actors=[...island.npcActors.values()]
   const staff=actors.filter(a=>a.record.job?.shift)

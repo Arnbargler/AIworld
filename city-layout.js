@@ -97,12 +97,14 @@ function network(nx,nz,pitch,shape,seed,culDeSacs=0) {
     previous={start,end}
   }
   const edges=[]
-  for(const cell of cells) for(let d=0;d<4;d++) {
-    const a=cell[d],b=cell[(d+1)%4]
-    if(a.links.has(d)) {a.links.get(d).uses++;continue}
+  function link(a,b,d) {
+    if(a.links.has(d)) {a.links.get(d).uses++;return}
     const e={a,b,d,uses:1}
     a.links.set(d,e);b.links.set(opposite(d),e);edges.push(e)
   }
+  for(const cell of cells)for(let d=0;d<4;d++)link(cell[d],cell[(d+1)%4],d)
+  // The same graph supports the smallest city: a single open street.
+  if(!nz)for(let i=0;i<nx;i++)link(at(i,0),at(i+1,0),0)
   // Merge a few blocks at higher wonkiness. Only remove interior links
   // between junctions and retain connectivity (test by traversal).
   function connected() {
@@ -173,7 +175,7 @@ function network(nx,nz,pitch,shape,seed,culDeSacs=0) {
   for(const e of edges) if(!e.removed&&e.uses===2&&e.a.links.size>=3&&e.b.links.size>=3&&
     noise(seed,e.a.i,e.a.j,e.d+18)<shape*.16)unlink(e)
   function radius(node) {
-    if(node.links.size!==2||stubs.some(stub=>stub.node===node)) return 0
+    if(!shape||node.links.size!==2||stubs.some(stub=>stub.node===node)) return 0
     const [a,b]=node.links.keys()
     if(opposite(a)===b) return 0
     // Minimum inner sidewalk radius is positive. Leave at least half
@@ -312,9 +314,10 @@ function populate(roads,requests,designs,seed) {
     Math.abs(Math.sin(2*r.angle))>.12)
   const curvedSet=new Set(curved)
   const curveFirst=[...curved,...candidates.filter(c=>!curvedSet.has(c))]
-  const lots=[],nextCandidate=new Map(),placed=new Map()
+  const lots=[],nextCandidate=new Map(),placed=new Map(),exhausted=new Set()
   for(const request of requests) {
     const {name,gap}=request,d=designs[name]
+    if(exhausted.has(name))continue
     let chosen
     const prefer=d.halfWidth<=7.5&&(placed.get(name)??0)%4===0
     const choices=prefer?curveFirst:candidates,key=name+':'+prefer
@@ -340,37 +343,58 @@ function populate(roads,requests,designs,seed) {
       }
       if(chosen){nextCandidate.set(key,ci+1);break}
     }
-    if(!chosen)return null
-    lots.push(chosen.lot);placed.set(name,(placed.get(name)??0)+1);occupied.add(chosen.footprint)
+    if(!chosen){exhausted.add(name);continue}
+    lots.push({...chosen.lot,reserved:request.reserved});placed.set(name,(placed.get(name)??0)+1);occupied.add(chosen.footprint)
     for(const p of chosen.paths)occupied.add(p)
   }
   return lots
 }
 
-export function organicTemplate(names,config,designs,random,spacing,rows,cols,phase) {
+export function cityTemplate(names,config,designs,random,spacing,phase) {
   const shape=config.cityShape/100,seed=Math.floor(phase*1e8)
   const profiles=new Map()
-  const requests=names.map(name=>{
-    if(!profiles.has(name)) profiles.set(name,{name,setback:spacing.setback(designs[name],random),gap:spacing.lotGap(random)})
-    return profiles.get(name)
+  const requests=names.map(({name,reserved})=>{
+    if(!profiles.has(name))profiles.set(name,{name,setback:spacing.setback(designs[name],random),gap:spacing.lotGap(random)})
+    return {...profiles.get(name),reserved}
   })
-  // The largest and deepest sites claim frontage first; small houses can
-  // fill the remaining curved or straight roadside spaces.
-  requests.sort((a,b)=>(designs[b.name].halfWidth*(b.setback+designs[b.name].back))-
-    (designs[a.name].halfWidth*(a.setback+designs[a.name].back)))
-  const meanDepth=requests.reduce((sum,r)=>sum+r.setback+designs[r.name].back,0)/requests.length
-  const meanWidth=requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length
+  // Protect per-city reservations, then place the largest footprints
+  // before smaller homes fill the remaining road frontage.
+  requests.sort((a,b)=>Number(b.reserved)-Number(a.reserved)||
+    designs[b.name].halfWidth*(b.setback+designs[b.name].back)-
+    designs[a.name].halfWidth*(a.setback+designs[a.name].back))
+  const meanDepth=requests.length?requests.reduce((sum,r)=>sum+r.setback+designs[r.name].back,0)/requests.length:22
+  const meanWidth=requests.length?requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length:15
   const pitch=Math.max(36,meanDepth*1.65+5,meanWidth*2.55)
-  const extra=names.length>=35?1:0
-  // Allow a few more columns at higher shape values so a broad shoulder
-  // and narrow tails retain useful frontage instead of just losing lots.
-  const wide=names.length>=35?Math.round(shape*2):0
-  return {shape,seed,requests,pitch:pitch*(1-.035*shape),nx:cols+extra+wide,nz:Math.max(1,rows-1)+extra+(shape>=.8&&names.length>=35?1:0),
-    culDeSacs:config.culDeSacs??0}
+  return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs,
+    ratio:config.roadRatio}
 }
-export function organicCity(template,designs,ratio,scale=1) {
-  const {nx,nz,shape,seed,pitch,requests,culDeSacs}=template
-  const plan=network(nx,nz,pitch*ratio/100*scale,shape,seed,culDeSacs)
-  const lots=populate(plan.roads,requests,designs,seed)
-  return lots?{...plan,lots}:null
+
+// Size fixes the longest intended axis, not a building or street quota.
+// The aspect ratio controls how broad the connected block network is.
+// Roads are laid out even when the user requests no buildings.
+export function cityPlan(template,designs,span,aspect=1,small=false) {
+  const {shape,seed,requests,meanDepth,culDeSacs,ratio}=template
+  // Reserve space for outward-facing lots and roadside furnishings. A
+  // narrow/small town has fewer blocks, not compressed roads or buildings.
+  const reserve=small?12:Math.max(28,Math.min(56,meanDepth*2))
+  const run=Math.max(42,span-reserve)
+  const long=small?1:Math.max(1,Math.round(run/template.pitch))
+  const short=small?0:Math.max(1,Math.round(long*aspect))
+  let pitch=small?run*(.85+.15*Math.min(1,(ratio-100)/400)):run/long
+  // Roads and lots must stay inside the requested span. Shape variation
+  // and perimeter bulbs can increase it, so re-fit the road scale if needed.
+  for(let attempt=0;attempt<3;attempt++) {
+    const plan=network(small?1:short,small?0:long,pitch,shape,seed,small?0:culDeSacs)
+    const lots=populate(plan.roads,requests,designs,seed)
+    const corners=[...plan.roads.flatMap(r=>roadStrip(r,2*curb))]
+    for(const lot of lots) {
+      const d=designs[lot.name],shift=lot.side*(d.back-d.front)/2,c=Math.cos(lot.angle),s=Math.sin(lot.angle)
+      corners.push(...box(lot.x-s*shift,lot.z+c*shift,lot.angle,d.halfWidth,(d.front+d.back)/2))
+    }
+    const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
+    const actual=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))
+    if(actual<=span+.01)return {...plan,lots,span:actual}
+    pitch*=Math.max(.8,(span-4)/actual)
+  }
+  return null
 }

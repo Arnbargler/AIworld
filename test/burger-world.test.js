@@ -59,7 +59,7 @@ test('restaurant door syncs for guests and the kitchen is walkable around the co
 })
 
 test('village restaurant paths meet the entrance and the sign stays back from the curb',()=>{
-  const world = generate('Meadow',{spacing:4,bungalows:0,smallVillages:1,houses:6,burgerWorlds:2})
+  const world = generate('Meadow',{spacing:4,bungalows:0,cities:1,citySize:2,houses:6,burgerWorlds:2})
   assert.equal(world.burgerWorlds.length,2)
   for (const site of world.burgerWorlds) {
     const village = world.villages[site.village]

@@ -40,7 +40,7 @@ test('Medium house 1 is graded, lit and included in village and population count
   assert.equal(world.population.residences.find(r=>r.building==='mediumHouse1:0').capacity,3)
 
   const village = generate('Meadow',{
-    spacing:4,bungalows:0,smallVillages:2,houses:6,mediumHouses1:1,mediumHouses1PerVillage:true
+    spacing:4,bungalows:0,cities:2,citySize:2,houses:6,mediumHouses1:1,mediumHouses1PerVillage:true
   })
   assert.equal(village.villages.length,2)
   assert.deepEqual(village.mediumHouses1.map(s=>s.village),[0,1])

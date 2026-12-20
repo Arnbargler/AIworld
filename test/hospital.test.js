@@ -45,7 +45,7 @@ test('hospital has a separate configurable category, level lots, a lit high H an
       [['Doctor',2],['Nurse',4],['Receptionist',2]])
   }
 
-  const w=generate('Meadow',{spacing:4,lakes:0,smallVillages:1,smallHouses:6,hospitals:1,hospitalsPerVillage:true,hospitalsRural:1})
+  const w=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:6,hospitals:1,hospitalsPerVillage:true,hospitalsRural:1})
   assert.equal(w.hospitals.length,2)
   const urban=w.hospitals.find(s=>s.village!==undefined)
   assert.ok(urban)

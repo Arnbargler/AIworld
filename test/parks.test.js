@@ -14,7 +14,7 @@ import { advanceNeeds } from '../npc-needs.js'
 import { tick } from '../client/movement.js'
 
 test('both park categories generate urban and rural lots with real seats, level floors and no glazing or jobs',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,mediumVillages:1,smallParks:1,mediumParks:1,
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallParks:1,mediumParks:1,
     smallParksRural:1,mediumParksRural:1,population:0})
   const scene=buildingScene(world)
   for(const [key,type,label,n] of [['pocketParks','pocketPark','pocket-park',8],['townSquares','townSquare','town-square',16]]) {
@@ -51,7 +51,7 @@ test('both park categories generate urban and rural lots with real seats, level 
 test('resident chooses a park in free time, walks there, sits, reduces comfort need and returns to assigned home',async t=>{
   let now=secondsAtMinute(500)
   const island=new Island(()=>0)
-  island.build('Meadow',{spacing:4,lakes:0,mediumVillages:1,smallHouses:8,smallParks:2,mediumParks:1,population:16})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,smallParks:2,mediumParks:1,population:16})
   t.after(()=>island.close())
   island.worldTime=()=>now
   for(const a of island.npcActors.values()) a.parkOpportunity(a)
@@ -81,7 +81,7 @@ test('resident chooses a park in free time, walks there, sits, reduces comfort n
 })
 
 test('park meals use real work-to-park round trips and relax is idempotent, including standing visitors',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,mediumVillages:1,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
+  const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
   const meals=mealPlanner(world)
   const destination=[...world.pubs,...world.burgerWorlds].flatMap(work=>{
     const station=workplaceStation(work,work.type==='pub'?'Bartender':'Cook',0)
@@ -130,7 +130,7 @@ test('park fallback respects work, sleep, medical overrides, and the next obliga
 test('an ordinary worker takes a real park lunch and returns to its held work approach',async()=>{
   const {beginLunch,runLunch}=await import('../npc-lunch.js')
   const island=new Island(()=>0)
-  island.build('Meadow',{spacing:4,lakes:0,mediumVillages:1,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,smallParks:2,mediumParks:1,population:16})
   const worker=[...island.npcActors.values()].find(a=>a.opportunities[0].bindings.meals?.some(m=>m.kind==='park'))
   assert.ok(worker)
   const {station,meals}=worker.opportunities[0].bindings,park=meals.find(m=>m.kind==='park')

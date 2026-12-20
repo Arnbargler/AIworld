@@ -91,8 +91,8 @@ test('spatial variants reuse vertex buffers and materials; instance poses and ci
 })
 
 test('native frustum culling drops distant building batches and broad views retain the cheaper global draws',()=>{
-  const world=generate('Meadow',{spacing:4,lakes:0,smallVillages:0,mediumVillages:0,largeVillages:0,hugeVillages:0,
-    cities:1,density:100,smallHouses:300,smallApartments:50,restaurants:4,hospitals:1,
+  const world=generate('Meadow',{spacing:4,lakes:0,
+    cities:1,citySize:8,density:100,smallHouses:300,smallApartments:50,restaurants:4,hospitals:1,
     policeStations:1,prisons:1,schools:1,population:0,island:435,coast:0})
   assert.equal(world.apartments.length+world.apartments2.length,50)
   assert.equal(world.houses.length+world.houses2.length+world.houses3.length+world.houses4.length,300)

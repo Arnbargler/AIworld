@@ -62,7 +62,7 @@ test('the oversized store has level rural and urban pads, a separate category an
     assert.ok(blocksAircraft(w,site.x,site.y+3,site.z))
     assert.ok(!blocksAircraft(w,site.x,site.y+9,site.z))
   }
-  const options={spacing:4,lakes:0,smallVillages:2,smallHouses:4,smallHousesPerVillage:true,
+  const options={spacing:4,lakes:0,cities:2,citySize:2,smallHouses:4,smallHousesPerVillage:true,
     furnitureStores:1,furnitureStoresPerVillage:true,furnitureStoresRural:2,hospitalsRural:1}
   const w=generate('Meadow',options)
   assert.equal(w.furnitureStores.length,4)

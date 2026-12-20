@@ -74,7 +74,7 @@ test('all three designs have level pads, clear entrances and synchronized doors 
 })
 
 test('Urban entrances rotate with their lots; homes and bartender slots use stable population IDs',()=>{
-  const w = generate('Meadow',{spacing:4,lakes:0,bungalows:0,smallVillages:1,houses3:2,houses4:2,pubs:1})
+  const w = generate('Meadow',{spacing:4,lakes:0,bungalows:0,cities:1,citySize:2,houses3:2,houses4:2,pubs:1})
   const ids = new Set()
   for (const type of types) {
     const {key,entryX,front,doorZ=front} = lowRiseSites[type]

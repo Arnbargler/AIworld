@@ -1,7 +1,7 @@
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { placeVillages, villageApron } from './villages.js'
 import { gradeBuildingTerrain } from './grading.js'
-import { buildingCountKeys, categoryKeys, pickBuilding, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance, villageSizes } from './client/settings.js'
+import { buildingCountKeys, categoryKeys, pickBuilding, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
@@ -9,7 +9,7 @@ export function buildingLots(heights,levels,config,random) {
   const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],townSquares:[],bungalows:[],apartments:[],apartments2:[],prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
-  if (!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
+  if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
   const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,townSquares,prisons} = result
   const pads = []
   const clusterPads = [],parkPads=[]
@@ -106,7 +106,7 @@ export function buildingLots(heights,levels,config,random) {
     })
     return [...scattered,...grouped]
   }
-  const villagesEnabled = villageSizes.some(size=>config[size.key])
+  const villagesEnabled = config.cities>0
   const ruralPrisons = config.prisonsRural ?? (villagesEnabled && config[perVillageKey('prisons')] ? 0 : config.prisons)
   function placePrisons(preferred,count) {
     for (const lot of candidates(24,preferred,count))
