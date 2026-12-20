@@ -7,6 +7,7 @@ import { aimedInteraction } from '../client/assets/buildings/interaction-runtime
 import { npcActions,npcSpeed } from '../npc-actions.js'
 import { createNpcActor } from '../npc-controller.js'
 import { tick } from '../client/movement.js'
+import { npcInterest,npcSnapshotContext } from '../npc-interest.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 
 const config={spacing:4,lakes:0,bungalows:0,population:0,hospitals:1,policeStations:1,
@@ -135,6 +136,16 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
     island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
     assert.ok(!member.work)
   }
+  const guard=target(island.world.prisons[0],'Guard')
+  assert.equal(guard.object.model,'officeChair')
+  assert.ok(guard.object.id.includes('/guard-post/checkpoint/guard-chair/'))
+  assert.equal(guard.slot.pose,'seated')
+  Object.assign(member.p,at(guard.slot));click(a,guard)
+  for(let i=0;i<120;i++) island.advance()
+  assert.equal(member.work?.role,'Guard')
+  assert.equal(member.p.seated?.slot,guard.slot.id)
+  island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
+  assert.ok(!member.work&&!member.p.seated)
   const patient=target(hospital,'Patient')
   Object.assign(member.p,at(patient.slot));click(a,patient)
   for(let i=0;i<120;i++) island.advance()
@@ -182,33 +193,44 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
 })
 
 
-test('busy island reaches exactly 500 total including hospital and police shift teams',()=>{
+test('busy island reaches exactly 1000 total including hospital, police and prison shift teams',()=>{
   const island=new Island()
   island.build('Meadow',{spacing:4,lakes:0,largeVillages:4,smallHouses:50,
-    smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:180,smallApartmentsRural:16,population:650})
+    smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:300,smallApartmentsRural:20,prisons:1,prisonsPerVillage:true,population:1000})
   const actors=[...island.npcActors.values()]
   const staff=actors.filter(a=>a.record.job?.shift)
   assert.equal(island.world.hospitals.length,4)
-  assert.equal(island.world.policeStations.length,3)
+  assert.equal(island.world.policeStations.length,4)
+  assert.equal(island.world.prisons.length,4)
   assert.equal(staff.filter(a=>a.record.job.id.startsWith('hospital:')).length,32)
-  assert.equal(staff.filter(a=>a.record.job.id.startsWith('policeStation:')).length,18)
-  assert.equal(staff.length,50)
-  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,25)
-  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,25)
+  assert.equal(staff.filter(a=>a.record.job.id.startsWith('policeStation:')).length,24)
+  assert.equal(staff.filter(a=>a.record.job.id.startsWith('prison:')).length,32)
+  assert.equal(staff.length,88)
+  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,44)
+  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,44)
   assert.equal(actors.length,activeResidentLimit)
-  assert.equal(activeResidentLimit,500)
+  assert.equal(activeResidentLimit,1000)
   const sleepers=island.world.spawnNpcs.filter(n=>n.lying)
   const records=island.world.population.npcs.filter(n=>n.home)
+  assert.equal(records.length,1000)
+  assert.equal(sleepers.length,0)
   assert.equal(actors.length+sleepers.length,records.length)
   assert.equal(new Set([...actors.map(a=>a.id),...sleepers.map(n=>n.npcId)]).size,records.length)
   assert.equal(new Set(actors.map(a=>a.record.home.bed.target+'/'+a.record.home.bed.slot)).size,actors.length)
   const residences=new Map(island.world.population.residences.map(r=>[r.id,r]))
   const buildings=actors.map(a=>residences.get(a.record.home.id).building)
   assert.ok(new Set(buildings).size<actors.length,'multiple residents in the same buildings')
-  island.join()
+  const player=island.join()
   for(let i=0;i<120;i++) island.advance()
   const snapshot=JSON.parse(JSON.stringify(island.snapshot()))
-  assert.equal(snapshot.npcs.length,500)
-  assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,500)
+  assert.equal(snapshot.npcs.length,1000)
+  assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,1000)
+  const interest=npcInterest(player), context=npcSnapshotContext(snapshot,island.world)
+  const near=interest.snapshot(snapshot,context)
+  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44})
+  assert.ok(near.npcs.length<1000,'proximity streaming excludes distant active NPCs')
+  assert.equal(near.npcs.length,snapshot.npcs.filter(n=>Math.hypot(n.x-snapshot.players[0].x,n.z-snapshot.players[0].z)<=near.npcStream.radius).length)
+  interest.setEnabled(false)
+  assert.equal(interest.snapshot(snapshot,context).npcs.length,1000)
   assert.ok(actors.every(a=>[a.p.x,a.p.y,a.p.z].every(Number.isFinite)))
 })

@@ -9,7 +9,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
 - Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
-- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 500 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
+- Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
 
 ## Where to look
@@ -25,6 +25,38 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## 1,000 active residents and checkpoint workstation (v61)
+
+The user reported that v60 ran at about 50 FPS on a 2014 Core i3 NUC with
+8 GB RAM with the optimizations enabled, versus roughly 1 FPS without
+them. User observation, not a controlled benchmark.
+
+The common active-resident limit is now 1,000, the maximum Generate
+population. All jobs and shift teams are included, with the existing
+bed and route requirements. Mesh batching, visibility culling, proximity
+streaming, the 120 Hz simulation and 30 Hz snapshot timing are unchanged.
+The larger stress map requires enough actually placed, reachable beds.
+
+The reusable checkpoint room now includes the catalogue pedestal desk,
+computer terminal and office chair facing the front window. The installed
+chair is Guard station index 0, replacing its old standing window-counter
+work slot; two shift employees share it, and the three yard posts remain
+unchanged. No increase in guard job capacity. Existing access and stairs
+remain usable. Player and NPC work use the same seated reservation.
+
+The regression uses the Meadow seed, 4 m grid, no lakes, four large
+villages, 50 urban small houses, 20 urban apartments, eight restaurants,
+one hospital and prison per village, four police stations, 300 rural
+small houses, 20 rural apartments and population 1,000. Actual capacity
+is 1,100 beds. All 1,000 get homes and validated active routines, with
+88 shift workers (32 hospital, 24 police, 32 prison), 44 per team.
+The focused server-side test generated the island and advanced 120
+ticks; it is not a full-day 1,000-actor performance benchmark. The
+small two-team fixtures exercise complete schedules and handover. Browser
+appearance, LAN FPS and Colossus performance still require a live test.
+All 201 Node tests pass, including the 1,000-actor snapshot and the
+per-client proximity-filter/full-list toggle.
 
 ## Police and prison day/night staffing (v60)
 

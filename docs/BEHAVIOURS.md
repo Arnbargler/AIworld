@@ -52,7 +52,7 @@ allowed to finish. The game's day counter changes at dawn, so
 `scheduleClock` treats 00:00–05:59 as the end of the previous dawn-based day.
 This makes absolute minutes increase monotonically across both midnight and dawn.
 
-Only the active actors (up to 500 total reachable housed residents, including all shift workers) execute their timetables. The other residents have the same schedule data but are
+Only the active actors (up to 1,000 total reachable housed residents, including all shift workers) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
@@ -195,7 +195,7 @@ advances active actors only while a player is connected, with isolated
 per-actor action state. Regeneration replaces the map and clears reservations;
 joining a client does not restart an active NPC's routine.
 
-Up to 500 total selected residents have active actors. Every role and shift counts toward this same limit.
+Up to 1,000 total selected residents have active actors. Every role and shift counts toward this same limit.
 Other housed residents occupy their beds as dormant static sleepers (the client
 renders them nearby); residents without an assigned bed remain roster records.
 Expanding toward a fully active town requires additional opportunity providers,
@@ -257,8 +257,8 @@ when the shift expires.
 The player uses the same `doWork` action and reservation; omitting the deadline
 lets a player role-play until cancelling. A work state includes target, slot, role
 and current status. No special actor-specific AI or job animations are required.
-Keep actual medical treatment, payroll, general crowd navigation and general
-full-population activation out of this slice.
+Keep actual medical treatment, payroll, general crowd navigation and unhoused-resident
+routines out of this slice.
 
 
 ### Reusable workplace shifts and multi-stop rounds
@@ -277,10 +277,12 @@ shiftedRole('Officer', [
 ```
 
 This creates four employment slots for two physical desks, **not** four new
-residents or desks. Both teams count toward the same population and 500-active
+residents or desks. Both teams count toward the same population and 1,000-active
 limits. The police Receptionist uses station 0 in both shifts, and the four existing prison guard positions use
 `stations:[0,1,2,3]` for each team. These are the default 24-hour staffing
 definitions as of v60; all three roles use the same 120-minute relief grace.
+As of v61, prison station 0 is the office chair paired with the new checkpoint
+desk and terminal; the other three stations retain their standing yard poses.
 
 Each ordered shift has a unique `id`, inclusive integer range pairs
 `wake`, `depart`, `end`, `bed` in civil minutes, and `stations` (zero-based

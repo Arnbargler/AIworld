@@ -54,8 +54,7 @@ export function attachJobStations(type,objects) {
     for(let j=1;j<=5;j++) rest('student-'+s+'-'+j+'/chair/chair','Student',i*5+j-1)
   }
   if(type==='prison') {
-    standing('guard-post/checkpoint/window-counter/windowCounter','Guard',0,
-      [4.4,.97,12.24],[4.4,.1275,11.275])
+    rest('guard-post/checkpoint/guard-chair/officeChair','Guard',0)
     for(const [i,[x,z]] of [[-15.75,-11.75],[15.75,-11.75],[-15.75,11.75]].entries()) {
       // Existing yard floodlight pole serves as the guard's station marker.
       const approach=[Math.sign(x)*14.85,.065,Math.sign(z)*10.85]

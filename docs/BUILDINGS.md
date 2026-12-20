@@ -119,7 +119,7 @@ The 20 × 16 m apartment plan in `client/assets/buildings/apartments.js` repeats
 
 ## Prison and reusable modules
 
-The 32 × 24 m enclosure in `client/assets/buildings/prison.js` has a 5 m sliding gate and a 6 × 6 m checkpoint. The checkpoint forms the ground floor of the tower beside the gate. Its street door and yard-side opening lead into the same room. At the rear, the Apartments 1 stair system uses three pairs of shorter flights to reach a 10.5 m observation deck. The centre of the yard is clear. Four existing guard stations are staffed by four guards per shift (eight total job slots over day and night).
+The 32 × 24 m enclosure in `client/assets/buildings/prison.js` has a 5 m sliding gate and a 6 × 6 m checkpoint. The checkpoint forms the ground floor of the tower beside the gate. Its street door and yard-side opening lead into the same room. At the rear, the Apartments 1 stair system uses three pairs of shorter flights to reach a 10.5 m observation deck. The centre of the yard is clear. Four guard stations are staffed by four guards per shift (eight total job slots over day and night). The checkpoint has a pedestal desk, computer terminal and office chair facing the street window. The chair is the seated Guard job station for both shifts, while the three yard guard positions remain standing. Both entrances and the stair approach remain clear.
 
 `prisonPlan` is a JSON-compatible list of named placements. `assembleModules` looks up each name in a supplied library and translates geometry, windows, wall bounds, door anchors, walking heights and camera constraints together. Add modules from other designs to the same library. For example, a bungalow and a separate checkpoint can share one assembly.
 

@@ -467,7 +467,7 @@ export function workplaceStation(site,role,index) {
   }
   cache.set(key,null)
 }
-export const activeResidentLimit=500
+export const activeResidentLimit=1000
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],used=new Set(),homes=new Set()
   const add=(plan,resident)=>{if(plan&&plans.length<activeResidentLimit){

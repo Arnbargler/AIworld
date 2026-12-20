@@ -80,7 +80,7 @@ workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Unemployed leisure trips have their own
 daytime walk and evening pub windows.
 
-Up to 500 total residents with validated routes, regardless of occupation, execute
+Up to 1,000 total residents with validated routes, regardless of occupation, execute
 the timetable using
 the authoritative shared clock. They wait at home until an outing is due, walk
 to a reachable assigned workplace or leisure destination and return after the
@@ -102,7 +102,7 @@ existing physical job stations.
 Their scheduled departures and finishes overlap to allow a real commute and
 handover. Shift schedules and station assignments are defined in
 `workplace-shifts.js` for any workplace role; all employees count toward the
-same 500-person cap and employment roles compete equally for residents.
+same 1,000-person cap and employment roles compete equally for residents.
 At initial dusk generation an on-duty shift team starts at available designated
 work stations; subsequent commutes are walked. Round-the-clock staffing
 requires enough housed and active residents with valid routes. Other housed residents
@@ -123,7 +123,7 @@ preference, turning corridor and exact doorway/stair/interaction endpoints.
 Same-storey indoor connectors already shortcut clear straight segments. The route provider supports
 all residential designs, reachable pub seats and job stations, including hospital
 stairs and ward doors; general-purpose indoor
-navigation, crowd avoidance, full-population activation and dynamic replanning are
+navigation, crowd avoidance, unhoused-resident routines and dynamic replanning are
 future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
@@ -177,7 +177,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per village checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v50 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+Generator v61 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - Use the village count sliders to mix sizes. A small village has one open-ended street and up to 10 buildings. A medium village has 2–5 frontage streets and up to 20 buildings. A large village has 6–10 roads and up to 30 buildings. The **Huge village** slider requests villages with 11–20 roads and up to 60 buildings each. Medium, large and huge villages have connected roads with no dead ends. Junction angles range from 45° to 90° and vary within villages, including 82.5° junctions in huge villages. Roads are 6 m wide with a sidewalk along each edge.
 - **Building density** sets the average gap. **Layout randomness** varies the gaps along a street and the distance from it. **Road to houses** sets a target from 100% to 500% of the road length needed to serve the lots. Spare road length increases the gaps and extends the street in a small village or expands the loops in larger villages. Dry land can limit how much extra road fits.
@@ -203,11 +203,11 @@ Generator v50 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 
 ## NPC homes and jobs
 
-After generation the server builds a roster of 20 people and two animals. Each record includes a name, model, species and gender. The island data includes the residence and job lists plus the human NPCs’ assignments. House1, House2, House3, House4 and Medium House 1 hold two residents each. Medium House 2 holds four, and each apartment unit holds one.
+After generation the server builds a roster of the selected population (0–1,000 people, default 20) and two animals. Each record includes a name, model, species and gender. The island data includes the residence and job lists plus the human NPCs’ assignments. House1, House2, House3, House4 and Medium House 1 hold two residents each. Medium House 2 holds four, and each apartment unit holds one.
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts, and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
+Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six Patient slots, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student or Patient place in the same village. Both use the same job assignment records, but are filled only after regular jobs. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 

@@ -62,8 +62,9 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Per-player NPC proximity streaming with hysteresis, live A/B toggle, global debug counts and streamed rig lifecycle.
 - [x] Replace the hospital staffing exception with a strict 500-total active resident cap and reusable data-defined role shifts, shared stations and handover.
 - [x] Enable round-the-clock police and prison staffing using existing shared workstations and the general shift system.
+- [x] Raise the total active limit to 1,000 and add a shared seated checkpoint guard workstation.
 - [ ] Profile NPC distance detail, animation throttling and snapshot delta encoding separately.
-- [ ] Full-population activation, job-specific tasks, needs, homeless shelter and more executable activities.
+- [ ] Unhoused-resident routines, job-specific tasks, needs, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [ ] Validated actions, navigation and simple routines.
