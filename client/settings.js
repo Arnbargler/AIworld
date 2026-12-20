@@ -21,16 +21,21 @@ export const buildingCategories = {
   smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4',...smallHouseKeys],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows',...mediumHouseKeys],max:200},
   smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
-  restaurants:{label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:20},
-  schools:{label:'School',models:['schools']},
-  hospitals:{label:'Hospital',models:['hospitals']},
-  policeStations:{label:'Police Station',models:['policeStations']},
-  furnitureStores:{label:'Furniture Store',models:['furnitureStores']},
-  prisons:{label:'Prisons',models:['prisons']},
+  restaurants:{disperse:true,label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:20},
+  schools:{disperse:true,label:'School',models:['schools']},
+  hospitals:{disperse:true,label:'Hospital',models:['hospitals']},
+  policeStations:{disperse:true,label:'Police Station',models:['policeStations']},
+  furnitureStores:{disperse:true,label:'Furniture Store',models:['furnitureStores']},
+  prisons:{disperse:true,label:'Prisons',models:['prisons']},
   smallParks:{label:'Small Parks',models:['pocketParks']},
   mediumParks:{label:'Medium Parks',models:['townSquares']}
 }
 export const categoryKeys = Object.keys(buildingCategories)
+// Models in the same workplace category share a spacing preference,
+// including different restaurant variants and explicit model requests.
+export const workplaceCategory = new Map(Object.entries(buildingCategories)
+  .filter(([,category])=>category.disperse)
+  .flatMap(([key,category])=>category.models.map(model=>[model,key])))
 export const usesBuildingCategories = config=>categoryKeys.some(key=>!buildingCountKeys.includes(key) &&
   [key,ruralKey(key),perVillageKey(key)].some(field=>Object.hasOwn(config,field)))
 export function pickBuilding(category,random) {

@@ -26,6 +26,20 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Workplace distribution (v97)
+
+After fitting a city's roads and lots to dry land, generation tries one
+refined placement if same-category workplaces are crowded. It prefers roughly
+one and a half block pitches of separation (up to 100 m), including across
+different restaurant designs. Valid frontage, footprint, access, the existing
+dry-land reservation and per-city inventory still take precedence. If space
+is scarce, the farthest valid frontage is considered; the original plan wins
+if any placed model/reservation counts change or crowding does not improve.
+Single-street towns, housing and parks retain their normal placement rules,
+and rural placement is unchanged. New employment categories can opt in
+with `disperse: true` in the shared building catalogue. This requires a new
+Generate; existing islands are unchanged and no per-tick work is added.
+
 ## Building hovertext visibility (v96)
 
 Building labels default on (still toggleable in F3), with their own

@@ -1,6 +1,6 @@
 // Road-first city generation. A rounded district outline contains a connected
 // street graph; every verge is a potential building lot.
-import { roadWidth,sidewalkWidth } from './client/settings.js'
+import { roadWidth,sidewalkWidth,workplaceCategory } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 
 const curb=roadWidth/2+sidewalkWidth
@@ -284,7 +284,7 @@ function index() {
     })}}
 }
 
-function populate(roads,requests,designs,seed) {
+function populate(roads,requests,designs,seed,separation=0,accept=()=>true) {
   const full=index(),pavement=index(),occupied=index()
   for(const r of roads) {
     full.add(polygon(roadStrip(r,2*curb)))
@@ -310,18 +310,26 @@ function populate(roads,requests,designs,seed) {
   const curvedSet=new Set(curved)
   const curveFirst=[...curved,...candidates.filter(c=>!curvedSet.has(c))]
   const lots=[],nextCandidate=new Map(),placed=new Map(),exhausted=new Set()
+  const workplaces=new Map(),desiredSpacing2=separation**2
   for(const request of requests) {
     const {name,gap}=request,d=designs[name]
     if(exhausted.has(name))continue
-    let chosen
+    let chosen,bestSpacing=-1
+    const category=separation?workplaceCategory.get(name):undefined,peers=workplaces.get(category)??[]
+    // A soft, roughly block-sized separation. If the entire city is
+    // crowded, keep the farthest valid fallback rather than lose a job site.
     const prefer=d.halfWidth<=7.5&&(placed.get(name)??0)%4===0
     const choices=prefer?curveFirst:candidates,key=name+':'+prefer
-    for(let ci=nextCandidate.get(key)??0;ci<choices.length;ci++) {
+    for(let ci=category?0:nextCandidate.get(key)??0;ci<choices.length;ci++) {
       const candidate=choices[ci],{r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
       // Anchor the door, rather than the building centre, to the actual
       // road chord. This works even on short segments of a rounded bend.
       const t=along+side*(d.entryX??0)
       if(d.driveway&&Math.abs(t-side*d.driveway.x)>r.length/2-.1) continue
+      const x0=r.x+c*t-s*side*request.setback,z0=r.z+s*t+c*side*request.setback
+      let spacing=Infinity
+      for(const peer of peers) spacing=Math.min(spacing,(peer.x-x0)**2+(peer.z-z0)**2)
+      if(spacing<=bestSpacing)continue
       for(const extra of r.turnaround?[0,2,4,6,8]:[0,2,4]) {
         const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
         const shift=side*(d.back-d.front)/2
@@ -334,13 +342,21 @@ function populate(roads,requests,designs,seed) {
         const paths=[access(d.entryX??0,d.doorZ??d.front,1.55)]
         if(d.driveway)paths.push(access(d.driveway.x,d.front,d.driveway.width))
         if(paths.some(p=>pavement.blocked(p)||occupied.blocked(p)))continue
-        chosen={lot:{name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i},footprint,paths};break
+        const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i}
+        if(!accept(lot))continue
+        chosen={lot,footprint,paths}
+        bestSpacing=spacing
+        break
       }
-      if(chosen){nextCandidate.set(key,ci+1);break}
+      if(bestSpacing>=desiredSpacing2){nextCandidate.set(key,ci+1);break}
     }
     if(!chosen){exhausted.add(name);continue}
     lots.push({...chosen.lot,reserved:request.reserved});placed.set(name,(placed.get(name)??0)+1);occupied.add(chosen.footprint)
     for(const p of chosen.paths)occupied.add(p)
+    if(category) {
+      if(!workplaces.has(category))workplaces.set(category,peers)
+      peers.push(chosen.lot)
+    }
   }
   return lots
 }
@@ -361,6 +377,43 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
   const meanWidth=requests.length?requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length:15
   const pitch=Math.max(36,meanDepth*1.65+5,meanWidth*2.55)
   return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs}
+}
+
+// Refine the already fitted plan, not the city size or terrain search.
+// Protect the original model/reservation inventory even when spacing
+// would make the sequential allocator less efficient.
+export function spreadCityWorkplaces(plan,requests,designs,accept) {
+  if(plan.small)return plan
+  const spacing=Math.min(100,plan.pitch*1.5)
+  function crowding(lots) {
+    const peers=new Map()
+    let penalty=0
+    for(const lot of lots) {
+      const group=workplaceCategory.get(lot.name)
+      if(!group)continue
+      if(!peers.has(group))peers.set(group,[])
+      const sites=peers.get(group)
+      for(const p of sites)penalty+=Math.max(0,1-Math.hypot(p.x-lot.x,p.z-lot.z)/spacing)**2
+      sites.push(lot)
+    }
+    return penalty
+  }
+  const oldPenalty=crowding(plan.lots)
+  if(!oldPenalty)return plan
+  const counts=lots=>{
+    const result=new Map()
+    for(const lot of lots) {
+      const key=lot.name+':'+lot.reserved
+      result.set(key,(result.get(key)??0)+1)
+    }
+    return result
+  }
+  const original=counts(plan.lots)
+  const lots=populate(plan.roads,requests,designs,plan.seed,spacing,accept)
+  const refined=counts(lots)
+  if(lots.length!==plan.lots.length||original.size!==refined.size||
+    [...original].some(([key,n])=>refined.get(key)!==n)||crowding(lots)>=oldPenalty)return plan
+  return {...plan,lots}
 }
 
 // Size specifies the target diameter across the rounded street district,
@@ -388,7 +441,7 @@ export function cityPlan(template,designs,span,aspect=1,small=false) {
     const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
     const width=Math.max(...xs)-Math.min(...xs),depth=Math.max(...zs)-Math.min(...zs)
     const actual=Math.max(width,depth)
-    if(actual<=span+.01)return {...plan,lots,span:actual,width,depth}
+    if(actual<=span+.01)return {...plan,lots,span:actual,width,depth,seed,pitch,small}
     pitch*=Math.max(.8,(span-4)/actual)
   }
   return null

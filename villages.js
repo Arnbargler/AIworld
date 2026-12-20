@@ -1,5 +1,5 @@
 import { roadStrip } from './client/assets/road-surface.js'
-import { cityTemplate,cityPlan,roundPrunedCorners } from './city-layout.js'
+import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners } from './city-layout.js'
 import { pruneUnusedRoads } from './road-cleanup.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
@@ -319,8 +319,26 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       if(best){({plan,pad}=best);break}
     }
     if(!pad)continue
+    // Retain the exact fitted dry-land reservation, so a more dispersed
+    // workplace layout cannot compromise another city or the housing mix.
+    const {fitMask,orientation}=pad
+    const fits=lot=>{
+      const points=lotCorners(lot,lot.setback-curb).map(p=>orientation.local(p.x,p.z))
+      const {step,firstZ,rows}=fitMask,margin=12
+      const l=Math.floor((Math.min(...points.map(p=>p.x))-margin)/step)*step
+      const r=Math.ceil((Math.max(...points.map(p=>p.x))+margin)/step)*step
+      const a=Math.floor((Math.min(...points.map(p=>p.z))-margin-firstZ)/step)
+      const b=Math.ceil((Math.max(...points.map(p=>p.z))+margin-firstZ)/step)
+      if(a<0||b>=rows.length)return false
+      for(let j=a;j<=b;j++) {
+        const row=rows[j]
+        if(!row.some((left,i)=>i%2===0&&left<=l&&row[i+1]>=r))return false
+      }
+      return true
+    }
+    plan=spreadCityWorkplaces(plan,template.requests,designs,fits)
     const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex)),plan.lots,designs,template.shape)
-    const {x,y,z,hx,hz,orientation} = pad
+    const {x,y,z,hx,hz} = pad
     function point(u,v) {
       const p = orientation.local(u,v)
       return {x:x+p.x,z:z+p.z}
