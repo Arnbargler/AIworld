@@ -52,8 +52,10 @@ function choosePark(actor,seconds,deadline,catalogue,actions) {
   if(actor.scheduledDays.visitPark===day) return null
   actor.parkNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'park-check')*120)
   if(absolute<actor.parkNextCheck||secondsAtMinute(deadline)-seconds<70) return null
-  actor.parkNextCheck=absolute+30
   const trip=actor.parkOpportunity(actor,absolute)
+  // A pending worker ticket is polled at the next idle schedule check.
+  // Completed plans (including no route) keep the normal leisure interval.
+  actor.parkNextCheck=absolute+(trip===undefined?1:30)
   if(!trip) return null
   const walk=trip.length/1.8+15
   const dwell=45+Math.floor(npcRandom(actor.seed,actor.id,'park-duration:'+day)*31)

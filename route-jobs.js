@@ -1,0 +1,41 @@
+// Pure route computations for the worker. No actor, clock, reservation or
+// interaction state is mutated here. Register new serializable jobs here.
+import { buildingSites } from './addresses.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,parkPlanner } from './navigation.js'
+
+export function routeJobs(world,residents) {
+  const people=new Map(residents.map(r=>[r.record.id,r]))
+  const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
+  const parks=parkPlanner(world,residents)
+  const exits=new Map(),entries=new Map(),connections=new Map()
+  return {
+    parkTrip({residentId}) {
+      return parks?.({id:residentId,seed:world.seed})
+    },
+    // Generic home-to-furniture approach; used by admissions, but any
+    // future temporary routine can ask for the same kind of trip.
+    residentTrip({residentId,building,point}) {
+      const resident=people.get(residentId),site=sites.get(building)
+      if(!resident||!site) return
+      if(!exits.has(residentId)) exits.set(residentId,homeExit(resident)??null)
+      const entryKey=JSON.stringify([building,point.x,point.y,point.z])
+      if(!entries.has(entryKey)) entries.set(entryKey,buildingEntry(site,point)??null)
+      const exit=exits.get(residentId),entry=entries.get(entryKey)
+      if(!entry) return {route:null,reason:'entry'}
+      if(!exit) return
+      const start=exit.at(-1),end=entry[0]
+      const same=resident.site.village!==undefined&&resident.site.village===site.village
+      if(!same&&Math.hypot(resident.site.x-site.x,resident.site.z-site.z)>=160) return
+      const key=JSON.stringify([start.x,start.z,end.x,end.z,same])
+      if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
+      const outside=connections.get(key)
+      if(outside) return {route:[...exit,...outside.slice(1),...entry.slice(1)]}
+    },
+    outdoor({start,end,sameVillage}) {
+      return outdoorRoute(world,start,end,!!sameVillage)
+    },
+    local({start,end,openDoors=[]}) {
+      return localWalkRoute(world,start,end,new Set(openDoors))
+    }
+  }
+}

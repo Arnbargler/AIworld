@@ -74,6 +74,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Temporary routine overrides, rotating hospital admissions and temporary status on resident name tags.
 - [ ] General absence/relief staffing, prison sentences and other temporary routines.
 - [x] Park lunch and free-time destinations, comfort need and reusable Small/Medium park categories (v70).
+- [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
 - [ ] Additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.

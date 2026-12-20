@@ -1,5 +1,5 @@
 import { nearbyDoor, localPoint, doorHit, doorElevation, siteAt, siteBlocked, walkingHeight } from './client/buildings.js'
-import { planResidentRoutines,parkPlanner,workplaceStation,localWalkRoute } from './navigation.js'
+import { planResidentRoutines,workplaceStation,localWalkRoute } from './navigation.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
 import { npcActions } from './npc-actions.js'
 import { residentOpportunities } from './npc-activities.js'
@@ -9,6 +9,7 @@ import { generate } from './world.js'
 import { ground, edge } from './client/ground.js'
 import { player, step } from './client/movement.js'
 import { hospitalAdmissions } from './npc-admissions.js'
+import { PathfindingQueue,queuedParkPlanner } from './pathfinding.js'
 import { advanceNeeds } from './npc-needs.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { daySeconds } from './client/day-cycle.js'
@@ -40,14 +41,17 @@ export class Island {
   get host() { return this.members.keys().next().value }
 
   build(seed,config) {
+    this.pathfinding?.stop()
     const world = generate(seed,config,this.workplaceRoles)
     this.clockElapsed = 0
-    this.clockStarted = this.members.size ? this.now() : null
+    this.clockStarted = null
     this.openDoors.clear()
     this.offLights.clear()
     this.world = world
     const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
-    const parkOpportunity=parkPlanner(world,residents)
+    // Prepare the worker during generation, not on the first live request.
+    this.pathfinding=plans.length?new PathfindingQueue(world,residents):null
+    const parkOpportunity=this.pathfinding&&queuedParkPlanner(this.pathfinding,world)
     this.npcActors.clear()
     this.overrideReservations.clear()
     this.dormantBeds=new Set()
@@ -83,7 +87,10 @@ export class Island {
     const ids = [...this.members.keys()]
     this.members.clear()
     for (const id of ids) this.spawn(id)
+    this.clockStarted = this.members.size ? this.now() : null
   }
+
+  close() { this.pathfinding?.stop() }
 
   join() {
     const id = this.nextId++

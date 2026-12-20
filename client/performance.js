@@ -89,6 +89,12 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
         ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
         ['Players / vehicles',info.players.length+' / '+info.vehicles.length],
         ['Simulation step',(info.stepMs??0).toFixed(3)+' ms'],
+        ['Server step peak (10 s)',info.serverTiming?info.serverTiming.stepPeakMs.toFixed(2)+' ms':'—'],
+        ['Server update peak (10 s / map)',info.serverTiming?info.serverTiming.updatePeakMs.toFixed(2)+' / '+info.serverTiming.mapPeakMs.toFixed(2)+' ms':'—'],
+        ['Server update gap peak (10 s)',info.serverTiming?info.serverTiming.gapPeakMs.toFixed(2)+' ms':'—'],
+        ['Path worker',info.pathfinding?info.pathfinding.state+' · '+info.pathfinding.running+' running / '+info.pathfinding.queued+' queued':'—'],
+        ['Routes done / no path / errors',info.pathfinding?info.pathfinding.completed+' / '+info.pathfinding.noRoute+' / '+info.pathfinding.failed:'—'],
+        ['Route worker last / peak',info.pathfinding?info.pathfinding.lastMs.toFixed(1)+' / '+info.pathfinding.peakMs.toFixed(1)+' ms':'—'],
         ['WS ↓ / ↑ KiB/s',traffic.down.toFixed(1)+' / '+traffic.up.toFixed(1)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
       ].map(([label,value])=>'<div>'+label+'<span>'+value+'</span></div>').join('')

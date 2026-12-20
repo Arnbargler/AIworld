@@ -198,8 +198,10 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
 })
 
 
-test('busy island reaches exactly 1000 total including hospital, police and prison shift teams',()=>{
-  const island=new Island()
+test('busy island reaches exactly 1000 total including hospital, police and prison shift teams',async t=>{
+  let now=0
+  const island=new Island(()=>now)
+  t.after(()=>island.close())
   island.build('Meadow',{spacing:4,lakes:0,largeVillages:4,smallHouses:50,
     smallApartments:20,restaurants:8,hospitals:1,hospitalsPerVillage:true,policeStations:4,smallHousesRural:300,smallApartmentsRural:20,prisons:1,prisonsPerVillage:true,population:1000})
   const actors=[...island.npcActors.values()]
@@ -226,6 +228,16 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   const buildings=actors.map(a=>residences.get(a.record.home.id).building)
   assert.ok(new Set(buildings).size<actors.length,'multiple residents in the same buildings')
   const player=island.join()
+  // Each facility gets its scheduled first minute; consume route results
+  // only after the worker responds, not inside a synchronous fake-tick loop.
+  for(let second=0;second<4;second++) {
+    now=second*1000
+    island.advance()
+    for(let attempt=0;attempt<5;attempt++) {
+      await island.pathfinding.idle()
+      island.advance()
+    }
+  }
   for(let i=0;i<120;i++) island.advance()
   const snapshot=JSON.parse(JSON.stringify(island.snapshot()))
   assert.equal(snapshot.npcs.length,1000)

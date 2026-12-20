@@ -87,17 +87,28 @@ test('admission reserves a real ward bed, walks both ways, feeds hunger, release
   assert.equal(npcSnapshots(new Map([[actor.id,actor]]))[0].override,undefined)
 })
 
-test('periodic provider selects eligible residents, never creates new jobs or overbooks beds; network deltas remove reservations and status',()=>{
+test('periodic provider selects eligible residents, never creates new jobs or overbooks beds; network deltas remove reservations and status',async t=>{
   const island=new Island(()=>0)
   island.build('Meadow',cfg)
   const id=island.join(),minute=scheduleClock(island.worldTime()).absolute
   const provider=hospitalAdmissions(island.world,residentHomes(island.world))
+  t.after(()=>island.close())
   const size=island.npcActors.size
+  const resolve=async when=>{
+    // A finished route is applied only on a subsequent authoritative tick.
+    provider.advance(island,when)
+    for(let attempt=0;attempt<5;attempt++) {
+      await island.pathfinding.idle()
+      provider.advance(island,when)
+    }
+  }
   provider.advance(island,minute)
+  assert.equal(island.overrideReservations.size,0,'no bed reservation before route completion')
+  await resolve(minute)
   assert.equal(island.overrideReservations.size,1)
   provider.advance(island,minute)
   assert.equal(island.overrideReservations.size,1,'no per-tick admission')
-  for(let i=1;i<12;i++) provider.advance(island,minute+i*admissionInterval)
+  for(let i=1;i<12;i++) await resolve(minute+i*admissionInterval)
   assert.ok(island.overrideReservations.size>=2&&island.overrideReservations.size<=5)
   assert.equal(island.npcActors.size,size)
   const patients=[...island.npcActors.values()].filter(a=>a.override)

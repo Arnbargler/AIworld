@@ -48,11 +48,14 @@ test('both park categories generate urban and rural lots with real seats, level 
   assert.equal(world.population.jobs.length,0)
 })
 
-test('resident chooses a park in free time, walks there, sits, reduces comfort need and returns to assigned home',()=>{
+test('resident chooses a park in free time, walks there, sits, reduces comfort need and returns to assigned home',async t=>{
   let now=secondsAtMinute(500)
   const island=new Island(()=>0)
   island.build('Meadow',{spacing:4,lakes:0,mediumVillages:1,smallHouses:8,smallParks:2,mediumParks:1,population:16})
+  t.after(()=>island.close())
   island.worldTime=()=>now
+  for(const a of island.npcActors.values()) a.parkOpportunity(a)
+  await island.pathfinding.idle()
   const actor=[...island.npcActors.values()].find(a=>{
     a.needs.comfort=90;a.parkNextCheck=0
     return chooseScheduledActivity(a,now)?.option.activity==='visitPark'

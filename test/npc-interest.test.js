@@ -138,6 +138,8 @@ test('real WebSocket clients receive distinct streams and toggle independently',
   a.send(JSON.stringify({type:'npcStream',enabled:false,revision:1}))
   const full=await matching(a,s=>!s.npcStream.enabled)
   assert.deepEqual(ids(full),ids(state))
+  assert.ok(full.serverTiming,'peak metrics are present on live snapshots')
+  assert.ok(full.serverTiming.updatePeakMs>=0&&full.serverTiming.mapPeakMs>=full.serverTiming.updatePeakMs)
   const [message]=await once(b,'message')
   assert.deepEqual(ids(JSON.parse(message)),['far'])
   a.send(JSON.stringify({type:'npcStream',enabled:true,revision:1}))

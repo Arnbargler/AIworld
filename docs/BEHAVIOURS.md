@@ -469,7 +469,11 @@ target rounds 40–80% of capacity (2–5 for six beds). Occupied and reserved
 beds, including player use, count toward the target. The provider attempts at
 most one admission and four candidate commutes per check, defers if no valid
 candidate/bed exists, caches ward entry paths, and does not backfill missed
-intervals. Prefer residents of the same settlement, otherwise permit nearby
+intervals. Since v71 each candidate route is requested from the background
+worker. Until it completes the resident keeps their usual schedule and the
+bed stays available. The main simulation revalidates home eligibility,
+cooldown and bed availability before committing an override. A pending
+interval expires after 30 civil minutes. Prefer residents of the same settlement, otherwise permit nearby
 residents within 160 m; favour those with fewer previous admissions and use a
 seeded random order within that group. Only active, housed, reachable,
 idle-at-home residents are eligible. For now **any explicitly assigned shift
@@ -516,9 +520,12 @@ per design. Park paths are static geometry, not additional simulations.
 It finds nearby parks within 120 m of the residence, chooses a seeded
 preferred bench, and combines the existing home exit, sidewalk route and
 park entry. Outdoor connections are reused for the same entrance and
-destination and capped at four new searches per civil minute; failed
-connections are cached. The actor's leisure check is staggered across
-the first 120 eligible civil minutes, then retried at 30-minute intervals.
+destination; successful and failed connections are cached in the dedicated
+worker. The actor's leisure check is staggered across the first 120 eligible
+civil minutes. A pending ticket or full queue is retried at the next eligible
+civil minute; a resolved opportunity uses the normal 30-minute interval.
+The controller rechecks time, home position, work, sleep and overrides before
+starting the visit, even if its route was calculated much earlier.
 The activity uses the walking, sit (ten-second seat search), relax,
 standUp, walkTo and reverse-route actions. If no seat is free, standing
 relaxation is valid. It does not claim a permanent station.
@@ -535,3 +542,64 @@ rest and a conservative return-time budget. Work, sleep and temporary
 medical overrides retain precedence. No cancellation/replanning of a
 blocked in-progress outing is implemented yet (the existing route runner
 continues to retry). Unhoused and dormant residents are not simulated.
+
+
+## Background pathfinding (v71)
+
+Use the island's **one reusable route queue** for expensive runtime
+navigation. Do not call outdoor A* or build multi-floor trips synchronously
+from a behaviour, and do not use an async function or Promise as a substitute
+for a worker thread. The existing generation-time routine/meal planning and
+short local collision/interaction detours remain synchronous for now.
+
+`island.pathfinding.request(kind, data, {priority:false})` returns a ticket
+or `null` if the queue is full/unavailable. Payloads are small serializable
+values (immutable world geometry and resident home data are sent once
+during generation). Current jobs in [route-jobs.js](../route-jobs.js):
+
+| Kind | Data | Ready result |
+| --- | --- | --- |
+| `parkTrip` | `{residentId}` | Park trip/seat/length or null |
+| `residentTrip` | `{residentId,building,point}` | `{route}`, null, or `{route:null,reason:"entry"}` |
+| `outdoor` | `{start,end,sameVillage}` | Smoothed route or null |
+| `local` | `{start,end,openDoors:[...ids]}` | Local path or null |
+
+`building` is the instance key (e.g. `hospital:0`); points are world-space
+`{x,y,z}`. The main thread must capture the current door state for local
+searches and revalidate changes. Add a new pure data-in/data-out handler to
+`routeJobs` if a new destination needs a different connector. Keep geometry
+validation, path smoothing and static route caching inside those handlers.
+One search runs at a time; total accepted work is bounded at 64 pending/running
+tickets. Priority requests (such as admissions) precede queued optional trips.
+Do not expose this internal job interface directly to WebSocket clients or
+untrusted AI output.
+
+Example for a future scheduled behaviour at a validated home boundary:
+
+```js
+// memory belongs to one live opportunity, not an NPC catalogue definition.
+if (!memory.ticket) {
+  memory.ticket = island.pathfinding?.request('residentTrip', {
+    residentId: actor.id, building: destination.building, point: destination.approach
+  })
+  return // no ticket means defer/retry; never fall back to synchronous A*
+}
+if (memory.ticket.state === 'pending') return
+const ticket = memory.ticket
+memory.ticket = null
+if (ticket.state !== 'ready' || !ticket.result?.route) return
+// Recheck actor identity, home position, schedule/deadline, destination
+// and slot availability here. Only then start a validated activity.
+const trip = ticket.result.route
+```
+
+A ready ticket is a path proposal, not authority to move or reserve a slot.
+Never await inside `Island.advance` or mutate actor state from a worker
+message callback. Pending optional activities do not block mandatory routines.
+Use `island.pathfinding.cancel(ticket)` for obsolete requests (running work
+may finish but its result is ignored). Failed/cancelled jobs settle normally;
+unavailable workers defer optional trips rather than freezing simulation.
+Keep retries clock-gated; a result of null is a completed unreachable route,
+not a pending job. Regeneration terminates the old worker, cancels its tickets
+and clears all worker caches. A worker failure is visible in F3 as offline
+until regeneration. No worker-owned reservations, teleports or live AI.

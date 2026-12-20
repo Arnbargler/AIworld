@@ -27,6 +27,7 @@ Browser (Three.js, UI, input, local visual interpolation)
         | HTTP and later WebSocket
 Colossus: Node.js server
         | authoritative simulation and world data
+        +-- Dedicated pathfinding worker (one per active island)
         +-- SQLite (later: persistence)
         +-- Local llama.cpp API (later: character intelligence)
 ```
@@ -221,3 +222,28 @@ when their owner is outside the connection's NPC stream. The live compact
 override fields use the existing delta protocol; no per-frame label rebuild.
 Regeneration resets override state with the rest of the in-memory island.
 See [authoring temporary events](BEHAVIOURS.md#temporary-routine-overrides-and-hospital-admissions-v69).
+
+
+### Runtime pathfinding (v71)
+
+The expensive dynamic park and hospital commute searches run on a dedicated
+Node worker thread. Generation creates a worker per active island revision
+with a structured-cloned immutable world/resident snapshot. The worker
+reuses the existing navigation algorithms (including door/stair endpoints
+and sidewalk-preserving smoothing), geometry indices and lazy static route
+caches. The main simulation never waits for it: `PathfindingQueue` accepts
+small serializable request tickets, with one running search, a total cap of
+64 accepted jobs and priority for admissions. Only the main thread may
+reserve slots, select activities or move actors; completed routes are
+consumed at simulation boundaries after checking current state. Worker
+errors do not fall back to blocking A*. Old workers/tickets are cancelled
+on regeneration, and the world clock is started after generation completes.
+
+Generation-time commute/lunch preplanning and short interactive local
+detours are still synchronous. See [authoring route jobs](BEHAVIOURS.md#background-pathfinding-v71)
+for the reusable interface for future destinations and AI intentions.
+F3 reports recent (approximately 10 seconds) peak single simulation step,
+whole main-thread network update (including snapshot serialization/sends),
+inter-update start gap, map-lifetime peak update, and independent worker
+work/queue timings. Startup map generation time is excluded. The network
+update publishes completed previous-callback samples, not unfinished timing.

@@ -26,6 +26,21 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Background pathfinding and peak timing (v71)
+
+A dedicated Node worker runs expensive live park and hospital routes.
+The reusable `island.pathfinding` queue accepts up to 64 outstanding tickets,
+one search at a time, with admission priority. Static route caches live in
+the worker. Results never mutate authoritative state; the simulation
+rechecks actor/bed/schedule eligibility before starting a routine. Map
+regeneration cancels pending routes and terminates the previous worker.
+Generation-time planning and short interaction detours remain synchronous.
+See [background pathfinding](BEHAVIOURS.md#background-pathfinding-v71) for future
+providers. F3 now exposes 10-second step/update/gap peaks, the map-lifetime
+peak update, and worker running/queued, result counts and calculation times.
+The whole-update budget is approximately 33 ms. A high worker route time
+does not imply the server update itself was blocked.
+
 ## Public parks and comfort (v70)
 
 Small Parks (Pocket Park, 12 × 12 m, eight seats) and Medium Parks (Town
@@ -42,7 +57,7 @@ High comfort need outranks voluntary outings; work, sleep, and medical
 overrides retain priority. Park leisure checks are staggered, at most one
 visit per dawn-based day, and only start from home if the estimated round
 trip, seating and rest fit the next obligation. The server caches routes
-and budgets four new outdoor leisure connections per changed civil minute.
+and now queues new leisure connections on the dedicated v71 pathfinding worker.
 The existing proximity/visibility/batching/delta optimizations still apply.
 No dedicated park employees or extra population. Park lunch uses the
 existing shift coverage, route and hunger mechanics.

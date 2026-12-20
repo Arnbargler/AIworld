@@ -2,6 +2,7 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { npcInterest, npcSnapshotContext } from './npc-interest.js'
 import { npcDeltaEncoder, npcDeltaContext } from './npc-delta.js'
 import { tick } from './client/movement.js'
+import { serverTiming } from './server-timing.js'
 
 export function connect(server,island) {
   const sockets = new WebSocketServer({server,path:'/play',maxPayload:2048,
@@ -42,24 +43,42 @@ export function connect(server,island) {
     send(socket,snapshot,npcSnapshotContext(snapshot,island.world),npcDeltaContext(),id)
   })
 
-  let last = performance.now(), lag = 0
-  let stepMs = 0
+  let last = performance.now(), lag = 0, revision=island.revision
+  let stepMs = 0, wasRunning=false
+  const timing=serverTiming()
   const clock = setInterval(()=>{
     const now = performance.now()
-    lag += Math.min(.1,(now-last)/1000)
+    const changed=revision!==island.revision
+    const running=!!(island.world&&island.members.size)
+    if(changed) {
+      timing.reset();stepMs=0;lag=0
+      revision=island.revision
+    }
+    const gap=changed||!wasRunning?0:now-last
+    lag += Math.min(.1,gap/1000)
     last = now
-    let steps = 0
+    wasRunning=running
+    if(!running) lag=0
+    let steps = 0,peakStep=0,stepTotal=0
     while (lag>=tick) {
-      steps++
+      const start=performance.now()
       island.advance()
+      const elapsed=performance.now()-start
+      peakStep=Math.max(peakStep,elapsed)
+      stepTotal+=elapsed
+      steps++
       lag -= tick
     }
     if (!island.members.size) return
-    if (steps) stepMs = .9*stepMs+.1*(performance.now()-now)/steps
-    const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4))}
+    if (steps) stepMs = .9*stepMs+.1*stepTotal/steps
+    // Publish completed update measurements from the preceding callback;
+    // the next packet includes this callback's serialization/send cost.
+    const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4)),
+      serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats()})}
     const context = npcSnapshotContext(snapshot,island.world)
     const fields=npcDeltaContext()
     for (const socket of sockets.clients) if(streams.has(socket)) send(socket,snapshot,context,fields)
+    if(running) timing.record(now,{step:peakStep,update:performance.now()-now,gap})
   },1000/30)
   const heartbeat = setInterval(()=>{
     for (const socket of sockets.clients) {
@@ -70,6 +89,7 @@ export function connect(server,island) {
   sockets.on('close',()=>{
     clearInterval(clock)
     clearInterval(heartbeat)
+    island.close?.()
   })
   return sockets
 }

@@ -518,26 +518,23 @@ export function parkEntry(site,index=0) {
   return {route,seat:{target:seat.target,slot:seat.slot},seats:seats.map(({target,slot})=>({target,slot}))}
 }
 
-// Lazy park leisure connections: share the expensive outdoor leg between
-// residents at the same building, and put a small world-wide budget on new
-// searches each simulated minute. Failed searches are cached as well.
+// Worker-side park leisure connections: share expensive outdoor legs between
+// residents at the same building. Failed searches are cached as well.
 export function parkPlanner(world,residents) {
   const sites=parkTypes.flatMap(type=>(world[lowRiseSites[type].key]??[]))
   if(!sites.length) return undefined
   const people=new Map(residents.map(r=>[r.record.id,r])),connections=new Map(),exits=new Map(),plans=new Map()
-  let budgetMinute=-Infinity,budget=0
-  return (actor,minute)=>{
+  return actor=>{
     if(plans.has(actor.id)) return plans.get(actor.id)
     const resident=people.get(actor.id)
     if(!resident) return
-    if(minute!==budgetMinute) {budgetMinute=minute;budget=4}
     const home=resident.site
     const candidates=sites.filter(p=>Math.hypot(p.x-home.x,p.z-home.z)<=120)
       .sort((a,b)=>Math.hypot(a.x-home.x,a.z-home.z)-Math.hypot(b.x-home.x,b.z-home.z))
-    if(!candidates.length) {plans.set(actor.id,null);return}
+    if(!candidates.length) {plans.set(actor.id,null);return null}
     if(!exits.has(actor.id)) exits.set(actor.id,homeExit(resident))
     const exit=exits.get(actor.id)
-    if(!exit) {plans.set(actor.id,null);return}
+    if(!exit) {plans.set(actor.id,null);return null}
     for(const park of candidates) {
       const first=parkEntry(park)
       if(!first) continue
@@ -547,8 +544,6 @@ export function parkPlanner(world,residents) {
       // sharing an entrance reuse the very same connection.
       const start=exit.at(-1),key=JSON.stringify([start.x,start.z,park.type,park.id])
       if(!connections.has(key)) {
-        if(budget<=0) return
-        budget--
         connections.set(key,outdoorRoute(world,start,entry.route[0],home.village!==undefined&&home.village===park.village)??null)
       }
       const outside=connections.get(key)
@@ -557,7 +552,7 @@ export function parkPlanner(world,residents) {
       const result={route,seat:entry.seat,seats:entry.seats,address:park.address,length:lengthOf(route)}
       plans.set(actor.id,result);return result
     }
-    plans.set(actor.id,null)
+    plans.set(actor.id,null);return null
   }
 }
 

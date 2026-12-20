@@ -190,6 +190,17 @@ Press **F3** in play or release the mouse with Esc and click **Perf**. The compa
 
 The GPU row samples elapsed WebGL time for the scene and any shadow or FXAA passes while Perf is open. It shows average and 95th percentile milliseconds per sampled frame, with the sample count in parentheses. Results arrive asynchronously. Unavailable means the browser did not expose the WebGL 2 timer extension. Compare against 16.67 ms for 60 Hz or 8.33 ms for 120 Hz. GPU timing excludes display presentation and cannot establish visible FPS by itself.
 
+**Server timing (v71):** the original smoothed simulation-step average is
+supplemented by recent single-step, complete server update and update-gap
+peaks (approximately the last ten seconds), plus the highest server update
+since Generate. Complete updates include authoritative ticks and snapshot
+encoding/sends; the expected update interval is about 33 ms. Map generation
+itself is excluded. The independent **Path worker** rows show queue activity,
+completed/error counts and last/maximum route calculation time. Dynamic park
+leisure and hospital admission routes run on a dedicated Node worker; neither
+a long search nor a slow background job should stop the main simulation.
+See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
+
 1. Stand still or hover and wait for loading to settle. Click **Record baseline** and toggle one setting at a time. Compare average and p95 frame times alongside triangles and draw calls.
 2. **Extra trees (local test)** adds temporary pines in this tab only. Select Off to remove them. Closing the panel keeps the test running.
 3. **Uncapped render FPS** submits frames independently of display refresh while the tab is visible. Both counters then measure render submissions per second. The browser or GPU may still throttle rendering, and the screen can only show frames at its refresh rate. Turn this off after benchmarking to reduce GPU load.
