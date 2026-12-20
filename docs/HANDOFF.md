@@ -7,7 +7,7 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 ## What works
 
 - The host generates a seeded 1 km island. Late joiners load the same island and receive the current clock, open doors and vehicle state. The island lives in memory for the lifetime of the server.
-- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
+- Small villages have one open-ended street. Medium, large and huge villages use connected loops with mixed junction angles from 45° to 90°. Cities use connected orthogonal block grids sized to the requested inventory, without fixed road or lot count limits. Village grading follows roads and lots. Generate has separate Urban and Rural counts for nine categories, with seeded selection among their fourteen designs. Rural clusters can form rings and share dirt paths for nearby lots up to 50 m apart. Players can enter buildings and open doors. Flight collision follows assembled geometry, including the open prison yard.
 - The analog clock starts at dusk and runs a 50-minute day and 10-minute night. The visible sun and moon cross the sky in their respective phases, and one batch of clouds drifts above flight height. A map-wide light grid shades nearby surfaces around each fixture throughout the island. The Perf panel shows render submissions, geometry and GPU time when the browser exposes a timer query.
 - Generate Population controls 0–1,000 named humans with actual home bed-slot and job assignments. Every human receives a seeded daily timetable; up to 1,000 total reachable housed residents (all roles and shifts count) execute clock-based routines. Other housed humans are dormant sleepers, rendered nearby; unhoused residents remain recorded without a spawn. Dog1 and Cat1 still stand in the spawn clearing. The live Generate bed counter reports requested capacity and actual capacity after placement.
 - Female1's procedural mesh uses the supplied [character reference](references/female1.png) as a design guide. The game serves procedural meshes. The PNG is kept with the design references.
@@ -25,6 +25,46 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 | Rendering and clock | `client/render.js`, `client/assets/atmosphere.js`, `client/night-lighting.js`, `client/day-cycle.js`, `client/performance.js` |
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
+
+## Cities and tighter density (v62)
+
+The user found that one huge village could not hold the requested 300+
+houses (the pre-existing limit is 60 total lots), leaving only 182 active
+residents. Added the Cities slider (default 0), using the same Urban/Rural
+and Per village/city counts. Cities have no preset maximum road or lot
+count. The city planner packs similar-depth lots on shared frontage
+streets, balances the frontage widths in metres, joins a grid of cross
+streets, and tries multiple proportions and orientations on dry land.
+The fit can shrink the requested lots if terrain, spawn, coastline, water
+or other districts prevent a larger plan. Explicit missing Urban requests
+remain unplaced rather than automatically creating Rural buildings.
+
+The shared density curve through 65 is unchanged; higher settings now
+progressively suppress the extra gaps and setbacks due to layout
+randomness. At 100, a minimum 1 m lot gap and 1.2 m setback beyond the
+sidewalk remain, along with the existing building envelope, path, parking
+and road clearances. No separate city-only density slider or override.
+The original settlement size limits, seeded category selection and NPC
+optimization switches remain unchanged. City addresses use City N.
+
+On Meadow, with 4 m grid, no lakes, one city, density 100, 300 small
+houses, 20 apartments, one hospital, one police station, one prison and
+four restaurants, the generator placed every requested lot and supplied
+800 beds. A synthetic dry terrain test fits 1,000 houses with more than
+20 roads (not an actual island capacity promise).
+
+A separate server-side v62 stress test used Meadow, 4 m grid, no lakes,
+island radius 435 m, coast variation 0, density 100, one city, 400 small
+houses, 20 apartments, one hospital, one prison, one police station, four
+restaurants, one school, population 1,000. All 428 buildings fit; the
+city had 15 roads and a roughly 400 × 320 m bounding pad, 1,000 beds and
+exactly 1,000 active residents including all 22 shift workers (11 on
+duty). Generation and route planning took about 41.5 seconds on the
+development host; 120 simulation ticks and proximity projection passed
+with 58 NPCs streamed to the player at spawn. Not a full-day or live FPS
+benchmark. Visual validation and real performance remain to be tested
+on Colossus/Thinker. All 205 Node tests pass, including new high-density,
+city overlap, road connectivity, urban/rural quota and staffed city regressions.
 
 ## 1,000 active residents and checkpoint workstation (v61)
 

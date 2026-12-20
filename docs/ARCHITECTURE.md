@@ -41,7 +41,7 @@ Use plain modules with no dependency on Three.js in the world-generation and sim
 - The server publishes the world definition. Clients either receive canonical generated data or reconstruct from an identical versioned generator and verify consistency before entering. Start with server-generated terrain and prop data; avoid unnecessary duplicated simulation.
 - Keep terrain height queries consistent with the actual mesh triangles.
 - Keep data generation independent of rendering, networking, and player state.
-- Select settlement sites, plan roads, reserve lots and grade building pads before final detail scattering. The shared settings define building categories. The seeded server generator resolves each lot to a design and publishes the resulting model-specific lists.
+- Select settlement sites, plan roads, reserve lots and grade building pads before final detail scattering. The shared settings define building categories. The seeded server generator resolves each lot to a design and publishes the resulting model-specific lists. Cities use the same district IDs and frontage metadata as villages but size their block grid from requested inventory, subject to a dry terrain fit rather than preset road/lot limits.
 - Use stable IDs for locations, objects and characters. Never use transient array order or local mesh IDs as durable identity.
 - In a shared game, regeneration is a privileged server operation, not a client key that resets the world for everyone.
 

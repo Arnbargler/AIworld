@@ -3,7 +3,7 @@ import { controls, buildingCategories, categoryControls, categoryKeys, usesBuild
 
 const defaults = {
   population:20,
-  smallVillages:1, mediumVillages:1, largeVillages:1, hugeVillages:1,
+  smallVillages:1, mediumVillages:1, largeVillages:1, hugeVillages:1, cities:0,
   lakes:0,
   smallHouses:110, smallHousesRural:20,
   mediumHouses:27, mediumHousesRural:8,
@@ -30,7 +30,7 @@ export function generationMenu(send) {
     'Coast & water':['island','coast','lakes','lakeSize'],
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
-    'Villages · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness'],
+    'Settlements · 6 m roads':[...villageSizes.map(size=>size.key),'roadRatio','density','layoutRandomness'],
     'Shared island':['population','cars']
   }
   const panel = form.querySelector('#controls')
@@ -87,8 +87,8 @@ export function generationMenu(send) {
     scope.className = 'per-village'
     const checkbox = document.createElement('input')
     Object.assign(checkbox,{type:'checkbox',name:perVillageKey(key),value:'1'})
-    checkbox.setAttribute('aria-label',name.textContent+' Urban per village')
-    scope.append(checkbox,'Per village')
+    checkbox.setAttribute('aria-label',name.textContent+' Urban per village or city')
+    scope.append(checkbox,'Per village/city')
     group.append(scope)
     slider(group,ruralKey(key),categoryControls[key],'Rural')
     buildingGrid.append(group)
@@ -97,7 +97,7 @@ export function generationMenu(send) {
   function villageInfo() {
     const value = key=>Number(form.elements.namedItem(key).value)
     const count = villageSizes.reduce((total,size)=>total+value(size.key),0)
-    const capacity = villageSizes.reduce((total,size)=>total+value(size.key)*size.capacity,0)
+    const capacity = villageSizes.reduce((total,size)=>total+(value(size.key)?value(size.key)*size.capacity:0),0)
     const urban = categoryKeys.reduce((sum,key)=>sum+
       value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
@@ -105,9 +105,9 @@ export function generationMenu(send) {
     form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
       beds.singles+' single, '+beds.doubles+' double) · '+(balance>=0?balance+' extra places':(-balance)+' short')+
       '. Actual capacity depends on lots that fit.'
-    form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require villages. Rural buildings use standalone lots.' :
-      !urban ? 'Set an Urban building count to populate villages.' :
-      urban+' Urban buildings requested · Space for up to '+capacity+' before terrain limits.'
+    form.querySelector('#villageInfo').textContent = !capacity ? 'Urban buildings require settlements. Rural buildings use standalone lots.' :
+      !urban ? 'Set an Urban building count to populate settlements.' :
+      urban+' Urban buildings requested · '+(Number.isFinite(capacity)?'Space for up to '+capacity+' before terrain limits.':'City capacity depends on available dry land.')
   }
   form.addEventListener('input',villageInfo)
   function populate(config) {
@@ -162,10 +162,10 @@ export function generationMenu(send) {
       const categorical = usesBuildingCategories(requested)
       const counts = villageSizes.map(size=>villages.filter(v=>v.size===size.label.toLowerCase()).length)
       const villageSummary = villages.some(v=>v.size) ?
-        counts.map((count,i)=>count+' '+villageSizes[i].label.toLowerCase()).join(', ')+' villages' :
+        counts.map((count,i)=>count?count+' '+(villageSizes[i].key==='cities'?(count===1?'city':'cities'):villageSizes[i].label.toLowerCase()+(count===1?' village':' villages')):'').filter(Boolean).join(', ') :
         villages.length+' villages'
       const reduced = villages.filter(v=>v.roadRatio<requested.roadRatio).length
-      const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these villages.' : ''
+      const note = reduced ? ' Dry land limited extra roads in '+reduced+' of these settlements.' : ''
       const lists = {bungalows,apartments1:apartments,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {

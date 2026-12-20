@@ -41,6 +41,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Player house/restaurant master switches, independent apartment unit switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Furnished houses and apartment units, shared bed occupancy, player sleep/get-up, and clear foot exits.
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
+- [x] Demand-sized connected cities and denser upper-end spacing for all settlement types.
 - [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
 - [x] Two places per bench and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.

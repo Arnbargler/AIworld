@@ -11,6 +11,8 @@ import { villageRoads } from '../client/assets/roads.js'
 import { roadStrip } from '../client/assets/road-surface.js'
 import { buildingLots } from '../lots.js'
 import { villageApron } from '../villages.js'
+import { buildingSites } from '../addresses.js'
+import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 
 const config = {mediumVillages:5,houses:60,bungalows:15,apartments1:5,cars:36,island:435,coast:0,lakes:0}
 const frontOf = b=>b.type==='apartments1' ? 11.8 : b.type==='house' ? 4 : 8.4
@@ -27,7 +29,9 @@ test('village options respect inventory, size, density and random variation',()=
   assert.equal(settings({villages:3,villageSize:2}).largeVillages,3)
   assert.equal(settings({smallVillages:'2',mediumVillages:'3',largeVillages:'4'}).mediumVillages,3)
   assert.equal(settings({hugeVillages:'2'}).hugeVillages,2)
-  for (const c of [{smallVillages:21},{mediumVillages:-1},{largeVillages:21},{hugeVillages:21},{density:-1},{layoutRandomness:101},{roadRatio:95},{roadRatio:505}])
+  assert.equal(settings().cities,0)
+  assert.equal(settings({cities:'1'}).cities,1)
+  for (const c of [{smallVillages:21},{mediumVillages:-1},{largeVillages:21},{hugeVillages:21},{cities:21},{density:-1},{layoutRandomness:101},{roadRatio:95},{roadRatio:505}])
     assert.throws(()=>settings(c),RangeError)
   const build = options=>generate('Meadow',{spacing:4,smallVillages:1,houses:60,bungalows:0,...options})
   assert.equal(build({houses:0}).villages.length,0)
@@ -415,6 +419,116 @@ test('layout randomness creates a wider spread of gaps along a residential stree
   assert.ok(Math.max(...standard)-Math.min(...standard)>4)
   assert.ok(Math.max(...varied)-Math.min(...varied)>4)
   assert.ok(Math.min(...standard,...varied)>=11)
+})
+
+test('maximum density suppresses excess frontage gaps and setbacks even with full layout randomness',()=>{
+  const build=density=>generate('Meadow',{spacing:4,smallVillages:1,
+    houses:10,bungalows:0,density,layoutRandomness:100}).villages[0]
+  const metrics=v=>{
+    const road=v.roads[0], along=v.paths.map(p=>project(road,p.x,p.z))
+    const gaps=[-1,1].flatMap(side=>{
+      const xs=along.filter(p=>p.across*side>0).map(p=>p.along).sort((a,b)=>a-b)
+      return xs.slice(1).map((x,i)=>x-xs[i])
+    })
+    return {gap:gaps.reduce((a,b)=>a+b,0)/gaps.length,
+      setback:v.paths.reduce((a,p)=>a+p.length,0)/v.paths.length}
+  }
+  const normal=metrics(build(65)), high=metrics(build(85)), max=metrics(build(100))
+  assert.ok(normal.gap>high.gap&&high.gap>max.gap,JSON.stringify({normal,high,max}))
+  assert.ok(normal.setback>high.setback&&high.setback>max.setback)
+  assert.ok(max.gap>=11 && max.setback>=1.2)
+  assert.ok(max.gap<12.5,'randomness no longer adds several metres at maximum density')
+})
+
+test('city allocates 300 houses, apartments and mixed public services on a connected dry street grid',()=>{
+  const config={spacing:4,lakes:0,cities:1,density:100,smallHouses:300,smallApartments:20,
+    hospitals:1,restaurants:4,policeStations:1,prisons:1,population:800}
+  const w=generate('Meadow',config),[city]=w.villages
+  assert.equal(w.villages.length,1)
+  assert.equal(city.size,'city')
+  assert.equal(city.streetCount,city.roads.length)
+  assert.deepEqual(city.junctionAngles,[90])
+  assert.deepEqual(new Set(actualJunctionAngles(city)),new Set([90]))
+  checkStreetEnds(city)
+  const sites=[...buildingSites(w)]
+  assert.equal(sites.length,327)
+  assert.equal(w.apartments.length,20)
+  assert.equal(w.population.residences.reduce((sum,r)=>sum+r.capacity,0),800)
+  assert.equal(w.population.npcs.filter(n=>n.home).length,800)
+  assert.equal(w.hospitals.length,1)
+  assert.equal(w.prisons.length,1)
+  assert.equal(w.policeStations.length,1)
+  assert.equal(w.burgerWorlds.length+w.pubs.length,4)
+  for(const site of sites.map(s=>s.site)) {
+    assert.equal(site.village,city.id)
+    assert.match(site.address,/^City 1 · /)
+    assert.equal(siteAt(w,site.x,site.z),site)
+    assert.ok(near(ground(w.heights,site.x,site.z),city.y))
+  }
+  assert.ok(city.paths.every(path=>city.roads.some(road=>serves(road,path))))
+  for(const road of city.roads) for(const side of [-1,0,1]) for(let u=-road.length/2;u<=road.length/2;u+=4) {
+    const offset=side*(roadWidth/2+sidewalkWidth)
+    const x=road.x+Math.cos(road.angle)*u-Math.sin(road.angle)*offset
+    const z=road.z+Math.sin(road.angle)*u+Math.cos(road.angle)*offset
+    assert.equal(ground(w.levels,x,z),0)
+    assert.ok(near(ground(w.heights,x,z),city.y))
+  }
+  // A city uses a common orthogonal orientation. Compare the authored
+  // full lot extents (including porches/parking) in that local grid.
+  const bounds=sites.map(({type,site})=>{
+    const d=lowRiseSites[type]??(type==='apartments1'?{halfWidth:11,front:11.8,back:8.3}:
+      {halfWidth:17,front:14.25,back:13})
+    const corners=[[-d.halfWidth,-d.back],[-d.halfWidth,d.front],[d.halfWidth,d.front],[d.halfWidth,-d.back]]
+      .map(([x,z])=>project(city.roads[0],site.x+Math.cos(site.yaw)*x+Math.sin(site.yaw)*z,
+        site.z-Math.sin(site.yaw)*x+Math.cos(site.yaw)*z))
+    return [Math.min(...corners.map(p=>p.along)),Math.max(...corners.map(p=>p.along)),
+      Math.min(...corners.map(p=>p.across)),Math.max(...corners.map(p=>p.across))]
+  })
+  for(const [i,a] of bounds.entries()) for(const b of bounds.slice(i+1))
+    assert.ok(a[1]<b[0]||b[1]<a[0]||a[3]<b[2]||b[3]<a[2],'city building footprints do not overlap')
+  const mesh=villageRoads(w.villages)
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+  mesh.geometry.dispose();mesh.material.dispose()
+  assert.deepEqual(generate('Meadow',w.config).villages,w.villages)
+})
+
+test('a populated city routes residents to mechanically usable workplaces',()=>{
+  const island=new Island()
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,density:100,smallHouses:300,
+    smallApartments:20,hospitals:1,restaurants:4,policeStations:1,prisons:1,population:80})
+  assert.equal(island.world.villages[0].size,'city')
+  assert.equal(island.npcActors.size,80)
+  const staff=[...island.npcActors.values()].filter(a=>a.record.job?.shift)
+  assert.equal(staff.length,22)
+  assert.ok(staff.every(a=>a.opportunities[0].activity==='workShift'))
+  island.join()
+  for(let i=0;i<120;i++) island.advance()
+  assert.equal(island.snapshot().npcs.length,80)
+  assert.equal(staff.filter(a=>a.work).length,11)
+})
+
+test('city road and lot counts grow beyond huge village limits; explicit rural inventory stays separate',()=>{
+  const stride=251,heights=new Array(stride**2).fill(10),levels=heights.map(()=>0)
+  const make=n=>buildingLots(heights,levels,settings({spacing:4,cities:1,
+    smallHouses:n,smallHousesRural:0,density:100,layoutRandomness:0}),()=>.5)
+  const smaller=make(100),larger=make(1000)
+  const [city]=larger.villages
+  assert.equal(city.paths.length,1000)
+  assert.ok(city.roads.length>20)
+  assert.ok(city.roads.length>smaller.villages[0].roads.length)
+  checkStreetEnds(city)
+  // A mix of City and Village uses the same Per village and Urban quotas;
+  // the small settlement keeps its original maximum of ten lots.
+  const mixed=generate('Meadow',{spacing:4,lakes:0,island:435,coast:0,cities:1,smallVillages:1,
+    smallHouses:100,smallHousesRural:3,smallApartments:1,smallApartmentsPerVillage:true,density:100})
+  assert.equal(mixed.villages.length,2)
+  const town=mixed.villages.find(v=>v.size==='city'),village=mixed.villages.find(v=>v.size==='small')
+  const houses=[...mixed.houses,...mixed.houses2,...mixed.houses3,...mixed.houses4]
+  assert.ok(town.paths.length>60)
+  assert.ok(village.paths.length<=10)
+  assert.equal(houses.filter(h=>h.village!==undefined).length,100)
+  assert.equal(houses.filter(h=>h.village===undefined).length,3)
+  for(const v of mixed.villages) assert.equal(mixed.apartments.filter(a=>a.village===v.id).length,1)
 })
 
 test('late join reuses the village plan and open doors',()=>{

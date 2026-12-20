@@ -4,7 +4,9 @@ export const villageSizes = [
   {key:'smallVillages',label:'Small',capacity:10,minStreets:1,maxStreets:1,minHomes:1},
   {key:'mediumVillages',label:'Medium',capacity:20,minStreets:2,maxStreets:5,minHomes:2},
   {key:'largeVillages',label:'Large',capacity:30,minStreets:6,maxStreets:10,minHomes:4},
-  {key:'hugeVillages',label:'Huge',capacity:60,minStreets:11,maxStreets:20,minHomes:1}
+  {key:'hugeVillages',label:'Huge',capacity:60,minStreets:11,maxStreets:20,minHomes:1},
+  // Cities have no preset lot or road quota; only inventory and dry land limit them.
+  {key:'cities',label:'City',capacity:Infinity,minHomes:1}
 ]
 export const roadWidth = 6
 export const sidewalkWidth = 1.5
@@ -43,6 +45,7 @@ export const controls = {
   mediumVillages: ['Medium villages',0,20,0,1],
   largeVillages: ['Large villages',0,20,0,1],
   hugeVillages: ['Huge village',0,20,0,1],
+  cities: ['Cities',0,20,0,1],
   roadRatio: ['Road to houses',100,500,100,5],
   density: ['Building density',0,100,65,1],
   layoutRandomness: ['Layout randomness',0,100,50,1],

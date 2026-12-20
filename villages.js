@@ -20,11 +20,27 @@ function rotate(x,z,angle) {
   return {x:c*x-s*z,z:s*x+c*z}
 }
 
-function layout(names,config,random,angles,rowCount,connectorCount) {
+// Preserve the old spacing curve through the default density (65). Above
+// that, suppress the extra spacing imposed by randomness and deep setbacks.
+function frontageSpacing(config) {
   const variation = config.layoutRandomness/100
   const gap = (100-config.density)/10
-  const averageGap = 1+gap+variation*(16/3)
-  const gapVariation = Math.min(averageGap-1,8*variation*(2-variation))
+  const compact = Math.max(0,(config.density-65)/35)
+  const openness = 1-.9*compact
+  const averageGap = 1+gap+variation*(16/3)*openness
+  const gapVariation = Math.min(averageGap-1,8*variation*(2-variation)*openness)
+  function setback(design,random) {
+    const originalSetback = design.oldRadius+6+gap*.4
+    const excess = Math.max(1.2,(originalSetback-design.front-curb)/2)
+    return design.front+curb+1.2+(excess-1.2)*(1-compact)
+      +1.5*variation*random()*openness
+  }
+  return {variation,setback,spacing:random=>2+gap*.5+variation*random()*6*openness,
+    lotGap:random=>averageGap+(random()*2-1)*gapVariation}
+}
+
+function layout(names,config,random,angles,rowCount,connectorCount) {
+  const {variation,setback,spacing,lotGap} = frontageSpacing(config)
   const rows = Array.from({length:rowCount},()=>[])
   names.forEach((name,i)=>rows[i%rowCount].push(name))
   const mirror = rowCount>1 && random()<.5 ? -1 : 1
@@ -35,15 +51,13 @@ function layout(names,config,random,angles,rowCount,connectorCount) {
     const lots = row.map((name,i)=>{
       const design = designs[name]
       const lane = (i+offset)%ends.length, side = lane%2 ? 1 : -1
-      const originalSetback = design.oldRadius+6+gap*.4
-      const setback = design.front+curb+Math.max(1.2,(originalSetback-design.front-curb)/2)
-        +1.5*variation*random()
+      const distance = setback(design,random)
       const x = ends[lane]+design.halfWidth
-      ends[lane] += 2*design.halfWidth+averageGap+(random()*2-1)*gapVariation
-      return {name,x,z:side*setback,side,setback,angle,gaps:counts[lane]++,block:Math.floor(lane/2)}
+      ends[lane] += 2*design.halfWidth+lotGap(random)
+      return {name,x,z:side*distance,side,setback:distance,angle,gaps:counts[lane]++,block:Math.floor(lane/2)}
     })
     return {angle,lots,gaps:Math.max(0,...counts.map(count=>count-1)),
-      spacing:2+gap*.5+variation*random()*6,balance:.5+(random()-.5)*variation}
+      spacing:spacing(random),balance:.5+(random()-.5)*variation}
   })
   return {rows:frontages,connectorCount}
 }
@@ -149,12 +163,98 @@ function lotCorners(lot,front=designs[lot.name].front) {
   return rectangle(lot.x+shift.x,lot.z+shift.z,lot.angle,halfWidth,(front+back)/2)
 }
 
+// A city is a connected grid rather than a fixed number of angled village
+// streets. Derive the number of blocks from the requested lot inventory.
+// Each block frontage is populated on both sides of its street.
+function cityLayout(names,config,random,rowCount,columnCount) {
+  const {variation,setback,spacing,lotGap}=frontageSpacing(config)
+  const rows=Array.from({length:rowCount},()=>({
+    cells:Array.from({length:columnCount},()=>({lots:[],ends:[0,0]})),
+    spacing:spacing(random)
+  }))
+  // Concentrate similar-depth lots in the same streets, so a handful of
+  // hospitals or apartment towers do not widen every residential block.
+  // Allocate row widths by metres rather than number of buildings.
+  const ordered=names.map(name=>{
+    const design=designs[name]
+    return {name,design,length:2*design.halfWidth+lotGap(random),
+      setback:setback(design,random)}
+  }).sort((a,b)=>(b.setback+b.design.back)-(a.setback+a.design.back))
+  let remaining=ordered.reduce((sum,l)=>sum+l.length,0),at=0
+  for(const [i,row] of rows.entries()) {
+    const target=remaining/(rowCount-i)
+    let length=0
+    // Start the next row when adding another lot would put it farther from
+    // its fair share. A single large building always fits its own row.
+    const selected=[]
+    while(at<ordered.length) {
+      const lot=ordered[at]
+      if(i<rowCount-1&&selected.length&&(ordered.length-at<=rowCount-i-1||
+        Math.abs(length-target)<Math.abs(length+lot.length-target))) break
+      selected.push(lot);length+=lot.length;at++
+    }
+    remaining-=length
+    // Fill the shortest side of a block first. Balance large footprints
+    // against small ones so that columns share a compact road alignment.
+    const lanes=row.cells.flatMap(cell=>[0,1].map(lane=>({cell,lane,order:random()})))
+    for(const lot of selected.sort((a,b)=>b.length-a.length)) {
+      const {cell,lane}=lanes.reduce((best,a)=>{
+        const d=a.cell.ends[a.lane]-best.cell.ends[best.lane]
+        return d<0||d===0&&variation>0&&a.order<best.order?a:best
+      })
+      const {name,design,setback:distance}=lot,side=lane?1:-1
+      const x=cell.ends[lane]+design.halfWidth
+      cell.ends[lane]+=lot.length
+      cell.lots.push({name,x,z:side*distance,setback:distance,side,angle:0})
+    }
+  }
+  return {rows,columnCount}
+}
+
+function materializeCity({rows,columnCount},extra) {
+  // Measure the actual mixed-width lots rather than allocating a fixed-size
+  // plot to every house. Shared cross streets start at each column boundary.
+  const margin=curb+1.2
+  const widths=Array.from({length:columnCount},(_,col)=>2*margin+Math.max(1,...rows.map(row=>
+    Math.max(0,...row.cells[col].lots.map(lot=>lot.x+designs[lot.name].halfWidth))))+extra/(rows.length*columnCount))
+  const columns=[0]
+  for(const width of widths) columns.push(columns.at(-1)+width)
+  const width=columns.at(-1),roads=[],lots=[]
+  let z=0,previousBack=0
+  for(const [i,row] of rows.entries()) {
+    const local=row.cells.flatMap((cell,col)=>cell.lots.map(lot=>({...lot,x:lot.x+columns[col]+margin})))
+    const extent=side=>Math.max(curb,...local.filter(lot=>lot.side===side).map(lot=>lot.setback+designs[lot.name].back))
+    if(i) z+=previousBack+extent(-1)+row.spacing
+    previousBack=extent(1)
+    roads.push({x:width/2,z,length:width,angle:0})
+    lots.push(...local.map(lot=>({...lot,z:lot.z+z})))
+  }
+  const vertical=columns.map(x=>({x,z:z/2,length:z,angle:Math.PI/2}))
+  const left=vertical[0],right=vertical.at(-1)
+  joinCorner(roads[0],'start',left,'start')
+  joinCorner(roads[0],'end',right,'start')
+  joinCorner(roads.at(-1),'start',left,'end')
+  joinCorner(roads.at(-1),'end',right,'end')
+  const near=roadStrip(roads[0],2*curb),far=roadStrip(roads.at(-1),2*curb)
+  return {roads:[...roads,...vertical],lots,outline:[near[0],far[1],far[2],near[3]],
+    junctions:[90],streetCount:roads.length+vertical.length}
+}
+
+// Several aspect ratios let the same number of blocks follow available
+// land. These are demand-derived candidates, not a cap on city roads.
+function cityDimensions(count) {
+  const frontages=Math.max(2,Math.ceil(count/10))
+  const rows=Math.max(2,Math.round(Math.sqrt(frontages*2)))
+  return [...new Set([rows,Math.max(2,Math.round(rows*1.4)),Math.max(2,Math.round(rows/1.4))])]
+    .map(n=>[n,Math.max(1,Math.ceil(frontages/n))])
+}
+
 function roadLength(plan) {
   return plan.roads.reduce((total,road)=>total+road.length,0)
 }
 
-function expandRoads(plan,roadRatio) {
-  const base = materialize(plan,0)
+function expandRoads(plan,roadRatio,build=materialize) {
+  const base = build(plan,0)
   if (roadRatio===100) return base
   const target = roadLength(base)*roadRatio/100
   // Spreading the houses can lengthen the connectors as well as the
@@ -162,7 +262,7 @@ function expandRoads(plan,roadRatio) {
   let low = 0, high = target-roadLength(base), result = base
   for (let i=0;i<23;i++) {
     const extra = i ? (low+high)/2 : high
-    result = materialize(plan,extra)
+    result = build(plan,extra)
     const difference = roadLength(result)-target
     if (Math.abs(difference)<.001) break
     if (difference>0) high = extra
@@ -287,14 +387,14 @@ export function placeVillages(result,heights,levels,config,random,pads) {
   for (const {size,names,reserved} of active) {
     const {minHomes} = size
     const small = size.key==='smallVillages'
-    const huge = size.key==='hugeVillages'
+    const huge = size.key==='hugeVillages', city=size.key==='cities'
     // Use shallower changes in heading in long networks, where successive
     // angled blocks otherwise need much more land.
-    const eligible = huge ? [75,82.5,90]
+    const eligible = city ? [90] : huge ? [75,82.5,90]
       : size.key==='largeVillages' ? mix.filter(angle=>angle>=60) : mix
     const firstAngle = eligible.find(angle=>!used.has(angle))??eligible[0]
     const angle = random()*Math.PI*2
-    const requested = size.minStreets+Math.floor(random()*(size.maxStreets-size.minStreets+1))
+    const requested = city ? 0 : size.minStreets+Math.floor(random()*(size.maxStreets-size.minStreets+1))
     // Use the whole set of frontage angles before repeating any of them.
     const angles = small ? [] : [firstAngle]
     while (!small && angles.length<requested) {
@@ -312,6 +412,26 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     const reservedModels = resolveModels(reserved), models = resolveModels(names)
     let plan, pad, roadRatio
     for (let n=models.length+reservedModels.length;n>=minHomes && !pad;) {
+      if(city) {
+        const reservedCount=Math.min(reservedModels.length,n)
+        const selected=[...reservedModels.slice(0,reservedCount),...models.slice(models.length-(n-reservedCount))]
+        for(const [rows,columns] of cityDimensions(n)) {
+          const base=cityLayout(selected,config,random,rows,columns)
+          for(const fraction of [1,.75,.5,.25,0]) {
+            roadRatio=100+fraction*(config.roadRatio-100)
+            plan=expandRoads(base,roadRatio,materializeCity)
+            // Cardinal grids can pack against the island's dry corridors;
+            // alternate seeded orientations also try angled city sites.
+            plan.angles=[0,Math.PI/2,angle,angle+Math.PI/2]
+            pad=findPad(heights,levels,result,plan,random)
+            if(pad||roadRatio===100) break
+          }
+          if(pad) break
+        }
+        if(n===minHomes) break
+        n=Math.max(minHomes,Math.floor(n*.9))
+        continue
+      }
       const maxStreets = huge ? requested : Math.min(requested,Math.max(size.minStreets,n+2))
       for (let streets=maxStreets;streets>=size.minStreets && !pad;streets--) {
         const reservedCount = Math.min(reservedModels.length,n)
@@ -334,7 +454,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       n = Math.max(minHomes,n>10 ? Math.floor((n-1)/10)*10 : Math.floor(n/2))
     }
     if (!pad) continue
-    if (!small) {
+    if (!small&&!city) {
       if (eligible.every(angle=>used.has(angle))) for (const angle of eligible) used.delete(angle)
       used.add(firstAngle)
     }
