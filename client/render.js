@@ -391,7 +391,8 @@ export function landscape(world) {
       npcs.updateTags(tagFilter,overhead,npcCounts)
       dormant.updateTags(tagFilter,overhead,npcCounts)
       for(const [id,character] of roaming) {
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter)
+        const rider=states.find(v=>v.passenger===id)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined)
         npcCounts[state]++
         character.countTags(npcCounts)
         if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++

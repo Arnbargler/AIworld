@@ -872,3 +872,40 @@ profile describes preferences, not authorization to mutate world state;
 commands should still use the authoritative action/override system.
 No LLM calls or Big Boss controller are added here. Trait values are
 static initial world data, not part of the recurring NPC snapshot/delta.
+
+
+## Human-issued resident commands
+
+`npc-commands.js` is an authoritative priority layer checked before ordinary
+NPC activity selection. The browser's separate right-click command menu
+sends a bounded `npcCommand` message with an actor ID and action; the server
+checks live actor identity, proximity and sight, and reports acceptance or
+rejection to the issuer. The existing inspector remains read-only.
+The shared `issueNpcCommand(island, issuer, actor, kind)` entry point also
+accepts an authoritative NPC issuer for later Big Boss integration.
+
+- **Follow me** interrupts work, rest, sleep, lunch, chores, leisure and even
+  hospital overrides. It uses the existing safe furniture exit, releases
+  workplace and override claims, cancels pending leisure work and retains
+  the immutable resident and timetable. A new accepted order supersedes
+  the old one. The follow distance is seeded per order (1.5–3.5 m); bounded
+  catch-up speed avoids leaving an NPC perpetually behind a walking player.
+- **Stop following** cancels the follow path. A boarded follower exits only
+  after a safe landing and valid ground exit, then waits 30–90 running-world
+  seconds. It returns to the original home-route origin before reselecting
+  the current timetable. This is intentional: existing scheduled activities
+  start at home rather than at an arbitrary position. Do not force a
+  teleport or claim a commute completed. An interrupted shift can restart
+  if its current window is still active.
+- `commandTrip` in the route worker uses the same local movement grids,
+  outdoor routes and authored entry/exit routes. It is not a general
+  cross-floor apartment navigation system; blocked or no-route states retry
+  with backoff and remain visible. No paths are computed synchronously as
+  a fallback. A cancelled worker result cannot change a new command.
+- The gyro passenger slot accepts a real authoritative NPC ID as well as
+  a player ID. Never evict a passenger for another follower; never let a
+  follower become the pilot. Server snapshots carry the command phase and
+  vehicle ID, and the client uses the existing seated avatar rig attached
+  to the actual passenger seat.
+- No dormant actor activation, AI inference, relationship-based rejection,
+  arrest command, additional vehicles or general crowd avoidance yet.

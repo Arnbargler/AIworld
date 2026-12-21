@@ -8,7 +8,7 @@ import { scheduleClock } from './npc-schedule.js'
 export function overrideReady(actor) {
   const point=actor.opportunities.find(o=>o.bindings?.homePoint)?.bindings.homePoint
   const p=actor.p
-  return !!(point&&!actor.activity&&!actor.override&&p.grounded&&!p.seated&&!p.lying&&!p.vehicleId&&!actor.work&&
+  return !!(point&&!actor.command&&!actor.activity&&!actor.override&&p.grounded&&!p.seated&&!p.lying&&!p.vehicleId&&!actor.work&&
     Math.hypot(p.x-point.x,p.z-point.z)<1e-5&&Math.abs(p.y-point.y)<.2)
 }
 

@@ -42,6 +42,7 @@ function nearby(island,actor,seconds) {
 // Independence of the hourly draws is preserved even when two succeed.
 export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
   const p=actor.p
+  if(actor.command) {delete p.gesture;return}
   const idle=stationary&&p.grounded&&!p.vehicleId&&!p.lying&&!p.seated?.exercise&&!p.workPose&&!actor.work&&
     (!actor.activity||p.seated||['Relaxing at home','Outside','Relaxing in park'].includes(actor.state))
   if(p.gesture&&seconds>=actor.gestureUntil)delete p.gesture

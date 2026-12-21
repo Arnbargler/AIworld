@@ -1,0 +1,169 @@
+// Commands are an authoritative priority layer, not a second movement engine.
+// Human input and a future AI controller both use issueNpcCommand.
+import { npcActions,walkPoint } from './npc-actions.js'
+import { cancelLeisurePlanning } from './npc-leisure.js'
+import { completeRoutineOverride } from './npc-overrides.js'
+import { npcRandom } from './npc-personality.js'
+import { siteAt,curtainSightBlocked } from './client/buildings.js'
+import { walkingSpeedFor } from './npc-mobility.js'
+
+export const commandRange=5
+export const followDistanceRange=[1.5,3.5]
+export const commandWaitRange=[30,90] // running-world seconds
+const pose=p=>({x:p.x,y:p.y,z:p.z})
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
+const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+function clearSight(island,p,q) {
+  const a=siteAt(island.world,p.x,p.z),b=siteAt(island.world,q.x,q.z)
+  const from=[p.x,p.y+1.3,p.z],to=[q.x,q.y+1.3,q.z]
+  return ![...new Set([a,b])].some(site=>site&&curtainSightBlocked(site,from,to,island.openDoors))
+}
+function cancelRoute(island,c) {
+  if(c.job) island.pathfinding?.cancel(c.job)
+  c.job=null;c.route=null;c.memory={};c.goal=null
+}
+// Interrupt only after a real clear seat exit is available. Preserve identity,
+// needs and timetable; release every abandoned exclusive claim.
+function interrupt(island,actor) {
+  if(actor.seat&&!island.standUp(actor)) return false
+  if(actor.work&&!island.releaseWork(actor)) return false
+  if(actor.activityId==='workShift') delete actor.scheduledDays.workShift
+  if(actor.actionState?.fridge) island.setFridge(actor.actionState.fridge.target,false)
+  if(actor.override) completeRoutineOverride(island,actor)
+  else island.releaseOverrideSlots(actor)
+  cancelLeisurePlanning(actor)
+  actor.activity=null;actor.action=null;actor.activityId=null;actor.activityLabel=null
+  actor.actionState={};actor.next=null;actor.remaining=undefined;actor.scheduleNext=null
+  actor.cooldown=0;actor.lunch=null;actor.point=null
+  delete actor.p.workPose;delete actor.p.gesture
+  actor.p.pitch=0
+  return true
+}
+function stop(island,actor,c) {
+  cancelRoute(island,c)
+  c.phase='stopping';c.retryAt=0
+  actor.state='Stopping following'
+}
+export function issueNpcCommand(island,issuer,actor,kind) {
+  if(!issuer?.p||!actor?.p||actor.record.species!=='human')return 'Resident unavailable'
+  const p=actor.p,q=issuer.p
+  const sameRide=p.vehicleId&&p.vehicleId===q.vehicleId
+  if(!sameRide&&(distance(p,q)>commandRange||!clearSight(island,p,q)))return 'Resident is out of reach'
+  if(kind==='stopFollowing') {
+    if(!actor.command||actor.command.phase!=='following')return 'Resident is not following'
+    stop(island,actor,actor.command)
+    return null
+  }
+  if(kind!=='follow')return 'Unknown command'
+  if(actor===issuer)return 'Cannot follow yourself'
+  if(p.vehicleId&&!sameRide)return 'Resident is aboard another vehicle'
+  if(!interrupt(island,actor))return 'Resident cannot safely leave their seat'
+  if(actor.command)cancelRoute(island,actor.command)
+  const count=actor.commandCount=(actor.commandCount??0)+1
+  const draw=key=>npcRandom(actor.seed,actor.id,'command:'+count+':'+key)
+  actor.command={kind:'follow',leader:issuer.id,phase:'following',
+    distance:Math.round((followDistanceRange[0]+draw('distance')*(followDistanceRange[1]-followDistanceRange[0]))*10)/10,
+    wait:Math.round(commandWaitRange[0]+draw('wait')*(commandWaitRange[1]-commandWaitRange[0])),
+    retryAt:0,memory:{}}
+  actor.state='Following'
+  return null
+}
+function wait(island,actor,c,now) {
+  cancelRoute(island,c)
+  c.phase='waiting';c.until=now+c.wait
+  actor.state='Waiting after command';actor.next=null
+}
+// Worker results are polled at simulation boundaries. A replacement command
+// cancels its predecessor; stale paths never move the resident.
+function routeTo(island,actor,c,goal,now,label,scale=1) {
+  if(c.job&&c.job.state!=='pending') {
+    const result=c.job.state==='ready'?c.job.result:null
+    c.job=null
+    if(result?.length>1&&distance(result[0],actor.p)<.2) {
+      c.route=result;c.memory={};c.blockedAt=null
+    } else c.retryAt=now+2
+  }
+  if(c.route) {
+    const result=npcActions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,speedScale:scale},
+      bindings:{trip:c.route},memory:c.memory})
+    if(actor.state==='Route blocked'||actor.state==='Waiting for door') {
+      c.blockedAt??=now
+      if(now-c.blockedAt>3){cancelRoute(island,c);c.retryAt=now+2}
+    } else c.blockedAt=null
+    if(result==='done'){cancelRoute(island,c);return true}
+    if(result==='failed'||result==='closed'){cancelRoute(island,c);c.retryAt=now+2}
+    return false
+  }
+  if(!c.job&&now>=c.retryAt) {
+    c.goal=pose(goal)
+    c.job=island.pathfinding?.request('commandTrip',{residentId:actor.id,start:pose(actor.p),end:c.goal,
+      openDoors:[...island.openDoors]},{priority:true})
+    c.retryAt=now+2
+  }
+  actor.state=c.job?'Calculating route':'Waiting for route'
+  actor.next=null
+  return false
+}
+export function advanceNpcCommand(island,actor) {
+  const c=actor.command
+  if(!c)return false
+  const p=actor.p,now=island.worldTime(),leader=island.members.get(c.leader)??island.npcActors.get(c.leader)
+  if(c.phase==='following'&&!leader)stop(island,actor,c)
+  if(c.phase==='following') {
+    const q=leader.p,ride=island.fleet.vehicles.find(v=>v.id===q.vehicleId)
+    if(p.vehicleId) {
+      if(p.vehicleId===q.vehicleId){actor.state='Following · Passenger';return true}
+      if(!island.fleet.exit(actor.id,actor)){actor.state='Waiting to land';return true}
+      cancelRoute(island,c)
+    }
+    if(ride&&!ride.grounded){cancelRoute(island,c);actor.state='Waiting for aircraft to land';return true}
+    if(ride&&clearSight(island,p,q)&&island.fleet.boardPassenger(actor.id,actor,ride)) {
+      cancelRoute(island,c);actor.state='Following · Passenger';return true
+    }
+    if(ride?.passenger&&ride.passenger!==actor.id&&horizontal(p,q)<=5) {
+      cancelRoute(island,c);actor.state='Waiting for passenger seat';return true
+    }
+    const d=horizontal(p,q)
+    if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)) {
+      cancelRoute(island,c);actor.state='Following · Waiting nearby';actor.next=null;return true
+    }
+    // Walk normally near the leader, catch up at a jog if they get ahead.
+    const scale=Math.min(5.5/walkingSpeedFor(actor),1+Math.max(0,d-c.distance-.3)*.9)
+    if(c.goal&&distance(c.goal,q)>4&&now>=c.retryAt)cancelRoute(island,c)
+    if(c.route||c.job) {routeTo(island,actor,c,q,now,'Following',scale);return true}
+    if(q.grounded&&Math.abs(q.y-p.y)<.65&&clearSight(island,p,q)) {
+      // Target the edge of the personal following radius, not the leader's feet.
+      const gap=ride?2.5:c.distance
+      if(d>gap+.05) {
+        const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
+        const result=walkPoint(island,actor,target,scale)
+        if(result!=='blocked'){actor.state='Following';actor.next=target;return true}
+      }
+    }
+    if(q.grounded)routeTo(island,actor,c,q,now,'Following',scale)
+    else actor.state='Waiting for leader'
+    return true
+  }
+  if(c.phase==='stopping') {
+    if(p.vehicleId&&!island.fleet.exit(actor.id,actor)){actor.state='Waiting to land · Stop following';return true}
+    wait(island,actor,c,now)
+    return true
+  }
+  if(c.phase==='waiting') {
+    if(now<c.until)return true
+    c.phase='returning';c.retryAt=0
+  }
+  const home=actor.opportunities.find(o=>o.bindings?.homePoint)?.bindings.homePoint
+  if(!home||distance(p,home)<.15) {
+    cancelRoute(island,c);actor.command=null;actor.state='At home';actor.next=null
+    return true
+  }
+  if(routeTo(island,actor,c,home,now,'Returning to routine')) {
+    actor.command=null;actor.state='At home';actor.next=null
+  }
+  return true
+}
+export function commandSnapshot(actor) {
+  const {kind,leader,phase,distance}=actor.command
+  return {kind,leader,phase,distance}
+}

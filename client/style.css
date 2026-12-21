@@ -150,3 +150,11 @@ body.map #npc-navigation-status { bottom:60px }
 .inspect-bars > div > span:last-child { text-align:right }
 .inspect-bars meter { width:100%; height:12px; accent-color:#9cdda7 }
 #inspect-needs meter { accent-color:#e9bd69 }
+
+#npc-command-menu { position:fixed; z-index:6; min-width:190px; padding:10px; background:#11282cf5;
+  border:1px solid #476266; border-radius:10px; box-shadow:0 4px 20px #0007 }
+#npc-command-menu .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px }
+#npc-command-menu > button { display:block; width:100%; text-align:left; margin-top:4px }
+#npc-command-status { position:fixed; z-index:5; left:50%; top:62px; transform:translateX(-50%);
+  background:#11282cef; border:1px solid #476266; border-radius:8px; padding:8px 12px; pointer-events:none }
+#npc-command-status[data-error="true"] { color:#ffb4a4 }

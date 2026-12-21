@@ -152,7 +152,7 @@ hospital-specific activation or shift scheduling path remains. Hospitals, police
 stations and prisons use two overlapping shift teams by default; police and
 prison staff reuse the same physical workstations.
 The controller binds absolute world-minute deadlines; scheduling pauses with
-the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented; arbitrary destinations, continuous replanning and unhoused-resident routines remain future work.
+the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations, continuous replanning and unhoused-resident routines remain future work.
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
 sleepers are baked by the client. Unhoused residents have no spawn pose.
@@ -229,7 +229,7 @@ reports the latest wire record count and received payload rate.
 
 ## AI inhabitants (later)
 
-Start with one autonomous embodied resident (working name Big Boss), then expand only if requested. The intended character initially believes they are an ordinary inhabitant, follows a sleep schedule and may later discover the nature of the world. Scripted residents remain inexpensive; a future validated command interface can let Big Boss direct them. No current inference or command integration exists. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
+Start with one autonomous embodied resident (working name Big Boss), then expand only if requested. The intended character initially believes they are an ordinary inhabitant, follows a sleep schedule and may later discover the nature of the world. Scripted residents remain inexpensive; the validated server-side command interface in `npc-commands.js` now supports human-issued Follow me and Stop following; it accepts an authoritative issuer actor so Big Boss can reuse it when inference is added. No current model inference integration exists. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
 
 Godot is not part of this project. AI decisions will not control animation or each simulation tick. Failure or outage must not freeze the game. Text chat first, optional voice later using the existing Whisper.cpp/Piper approach. Do not add a separate AI framework or vector database until justified.
 

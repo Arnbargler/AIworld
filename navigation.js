@@ -869,6 +869,34 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
   return route.length?route:[end]
 }
 
+// A commanded resident can begin anywhere, rather than only at their bed.
+// Reuse the validated local, outdoor and authored entrance/stair routes.
+export function commandRoute(world,resident,start,end,openDoors=new Set()) {
+  const a=siteAt(world,start.x,start.z),b=siteAt(world,end.x,end.z)
+  if(a&&a===b) {
+    const local=localWalkRoute(world,start,end,openDoors)
+    if(local) return [start,...local]
+    if(a!==resident?.site&&['hospital','policeStation','prison'].includes(a.type)) {
+      const indoor=workplaceRoute(a,start,end)
+      if(indoor?.length>1&&Math.abs(indoor[0].y-start.y)<.2&&Math.abs(indoor.at(-1).y-end.y)<.2) return indoor
+    }
+  }
+  const outdoor=point=>Math.abs(point.y-ground(world.heights,point.x,point.z))<.3&&
+    outdoorQueries(world).check([point.x,point.z])!==null
+  function exit(site,point) {
+    if(outdoor(point)) return [point]
+    if(!site) return
+    if(site===resident?.site) return homeExit({...resident,foot:point})
+    const entry=buildingEntry(site,point)
+    if(entry) return reverseRoute(entry)
+  }
+  const from=exit(a,start),to=exit(b,end)
+  if(!from?.length||!to?.length||Math.abs(from[0].y-start.y)>.2||Math.abs(to[0].y-end.y)>.2)return
+  const middle=outdoorRoute(world,from.at(-1),to.at(-1),a?.village!==undefined&&a.village===b?.village)
+  if(!middle)return
+  return [...from,...middle.slice(1),...reverseRoute(to).slice(1)]
+}
+
 // Choose an unoccupied seat with a reachable standing approach. An explicit
 // preference order overrides nearest-first for NPC leisure seating.
 // Occupancy is checked again by the authoritative action on arrival.

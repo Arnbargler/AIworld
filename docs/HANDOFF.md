@@ -1,6 +1,6 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The reviewed implementation is GitHub main at `64e97546f5659f7938312b768b4a5b0fceda1801` (world schema 73, package 0.1.0). This documentation refresh does not change runtime behavior. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the initial NPC Follow me / Stop following milestone (world schema 73, package 0.1.0), based on GitHub main at `b13a6384214362c22f94142f5631a6b250e4aa5e`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
 ## Start here
 
@@ -27,7 +27,7 @@ Node 22 LTS is the documented deployment target; the latest full suite also pass
 
 The host opens Generate (initially no world), generates a new shared island, and starts in the gyrocopter above the map centre at 130 m. Later humans join on safe ground near the centre. Up to eight browser connections. Host transfer to longest-connected member if host leaves. Shared world stays in memory until server restart, with clock paused when empty. Server movement fixed step 120 Hz; snapshots about 30 Hz. The clock starts at 20:00, 50 real minutes of daylight and 10 of night per civil day.
 
-**Validation at this checkpoint:** 351/351 native Node tests passed, including deterministic generation, lake routes, background worker replacement, collision and entrances, building interactions, seating, shifts, clinical rounds, NPC lifecycle/traits, delta streams, client imports and optimization A/B logic. The latest pass took about 112 s in the audit environment. All 234 tracked JavaScript files also passed `node --check`. Relative documentation links and headings were checked against the checkout and GitHub tree (including the PNG reference present on GitHub). Real browser appearance, FPS, LAN multiplayer and deployment are separate manual checks; no new Colossus benchmark was run for this refresh.
+**Validation at this checkpoint:** 357/357 native Node tests passed on Node 24.24.0 (127 s), including the prior 351 regressions plus command interruption, follow distance, waiting/return route, real aircraft boarding/exiting, pilot disconnect and passenger rig lifecycle. All changed/new JavaScript files passed `node --check`. Real browser pointer-lock/menu behaviour, in-game appearance, performance, diverse indoor follow routes and Colossus deployment still require manual playtesting; no new live benchmark was run.
 
 ## Current world and content
 
@@ -61,6 +61,20 @@ Restaurants, schools, hospitals, police, furniture store and churches have Per c
 - Idle inspection uses safe local routes and cooldown of at least a civil hour. Curtains closed at 95% opacity, seeded home/unit/building colours, shared common areas open initially; privacy trait governs resident preference. Fridge 2–3 civil min, window look 4–6, sweep 8–12, straighten 3–5. Watch/phone/stretch idle gestures, friendliness-scaled waves with recipient 12-hour cooldown, staff cleaning, service, shelf and computer poses. Chores/restocking are largely cosmetic; no inventory, payments or object displacement. Last home occupant out/first in updates private lights; porch light follows actual master transitions with 80% chance.
 - Click a resident body/name tag within 35 m to inspect static traits and live needs/activity, X to close. Building labels default on: 220 m selection from building envelope, broad gaze, at most four visible, twelve cached textures. Assigned occupants, not actual visitors. N route debug, M map (cyan selected path, next waypoint).
 
+### Resident commands
+
+Right-click a visible active human within 5 m (including from a gyro) to
+follow or stop following; an aboard passenger can also be selected by
+right-clicking empty cockpit space. Left-click inspection remains unchanged.
+Orders supersede routine work/sleep/temporary overrides, release real
+reservations and cancel pending leisure routes. Follow maintains a seeded
+1.5–3.5 m gap; a landed gyro can carry one actual NPC passenger. A stop
+in flight waits for landing and a safe exit. After a seeded 30–90 running
+seconds, the NPC walks home before reassessing its current schedule
+(including a still-due interrupted shift). No teleport on route failure:
+retry and report blocked state. General arbitrary indoor and cross-floor
+apartment navigation is not guaranteed. Dormant residents remain read-only.
+
 ## Code map and extension contracts
 
 | Area | Where to look |
@@ -73,6 +87,7 @@ Restaurants, schools, hospitals, police, furniture store and churches have Per c
 | Behavior/execution | `npc-activities.js` (data), `npc-controller.js` (selector/sequencer), `npc-actions.js` (mechanics), `session.js` (validation and exclusive claims) |
 | Optional activity and needs | `npc-leisure.js`, `npc-lunch.js`, `npc-seats.js`, `npc-needs.js`, `npc-inspection.js`, `npc-home-tasks.js`, `npc-idle-gestures.js`, `lighting-occupancy.js` |
 | Temporary routines | `npc-overrides.js`, `npc-admissions.js` |
+| Follow commands | `npc-commands.js`, `client/npc-command-menu.js`, `vehicles.js`, commandTrip in `route-jobs.js` |
 | Route and island jobs | `navigation.js`, `route-smoothing.js`, `inspection-routes.js`, `route-jobs.js`, `pathfinding.js`, `pathfinding-worker.js`, `island-generation.js` |
 | Client pose/UI | `client/npcs.js`, `client/avatar.js`, `client/assets/people/rig.js`, `client/assets/people/batch.js`, `client/assets/animals/rig.js`, `client/npc-inspector.js`, `client/building-tags.js` |
 | Rendering/visibility | `client/render.js`, `client/assets/buildings/render.js`, `client/night-lighting.js`, `client/light-occlusion.js`, `client/npc-animation-lod.js`, `client/npc-name-tags.js`, `client/npc-visibility.js` |
@@ -94,6 +109,6 @@ Potential follow-ups only if requested: inspect pathological long cul-de-sac jou
 
 The intended first autonomous local-LLM character is one resident with normal needs/sleep/routines, initially believing they belong in the world. Later they may discover its simulated nature and be able to direct scripted residents. Keep everyone else on inexpensive deterministic logic; no LLM call per NPC or simulation tick. A hybrid design is preferred: the model chooses goals/intentions and observes compact world state, the existing game engine validates actions, reserves real resources, computes routes and animates joints.
 
-Use a configurable asynchronous local llama.cpp endpoint, bounded decision intervals/queue, timeout/fallback to scripted behavior and a detached read-only world/personality view. Do not grant arbitrary JavaScript, OS commands, database access or direct authoritative mutations from model output. Reuse activities, temporary overrides and route worker jobs through validated commands. Durable memories/identity, economy, chat and persistence can be added when explicitly requested. No chosen model, tool protocol, UI or inference integration is committed yet.
+Use a configurable asynchronous local llama.cpp endpoint, bounded decision intervals/queue, timeout/fallback to scripted behavior and a detached read-only world/personality view. Do not grant arbitrary JavaScript, OS commands, database access or direct authoritative mutations from model output. Reuse activities, temporary overrides and route worker jobs through validated commands. Durable memories/identity, economy, chat and persistence can be added when explicitly requested. No chosen model, LLM tool protocol or inference integration is committed yet. Reuse the existing `issueNpcCommand` entry point for the initial Follow/Stop commands rather than inventing a second interface.
 
 Keep this handoff concise and current: edit the corresponding sections rather than appending another obsolete checkpoint. Git history preserves earlier decisions and diffs.

@@ -175,6 +175,35 @@ Same-storey indoor connectors already shortcut clear straight segments. The rout
 all residential designs, supported dining venues, parks, gyms, churches and job stations, including hospital stairs and ward doors. Worker-planned leisure redirects, admissions and household tasks are implemented; general arbitrary-goal indoor navigation, continuous dynamic replanning, crowd avoidance and unhoused-resident routines remain future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
+### NPC commands
+
+Right-click a visible, active human resident within 5 m to open a small
+command menu (from the ground or the gyrocopter). Left-click still opens
+the read-only inspector. Choose **Follow me** or **Stop following**; the
+menu releases mouse capture while open. A passenger already aboard can
+also be selected by right-clicking empty space in the cockpit.
+
+A command can interrupt work, lunch, sleep, leisure or hospital admission.
+The resident releases its current seat, workstation and other reservations
+through the existing interaction rules; if no safe seat exit exists, the
+order is rejected. Follow uses a seeded, stable 1.5–3.5 m personal distance,
+normal walking speed nearby and faster catch-up if the leader gets ahead.
+It uses collision-checked movement and bounded background route requests;
+unreachable targets wait/retry rather than teleport. Arbitrary indoor
+routes, especially across unrelated apartments, are not guaranteed yet.
+
+If the leader is in a landed gyrocopter, a follower within boarding range
+can occupy its actual vacant passenger seat, fly along and remain aboard
+until landing. A second follower waits for a free seat. Stop following
+while airborne queues a safe disembarkation on landing. After stopping
+(on foot or after exiting), the resident waits a seeded 30–90 running-world
+seconds, walks home, then reassesses its current schedule. An interrupted
+work shift may be resumed if it is still due. The resident's identity, home,
+job and needs are unchanged. If the leader disconnects, the same stop and
+return sequence runs when the island is active again. Dormant residents
+are not commandable; additional commands and Big Boss inference are future
+work.
+
 ### Try a job as a player
 
 In first person, approach a vacant work station and aim at its furniture until

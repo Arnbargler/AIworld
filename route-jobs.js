@@ -2,7 +2,7 @@
 // interaction state is mutated here. Register new serializable jobs here.
 import { inspectionPlanner } from './inspection-routes.js'
 import { buildingSites } from './addresses.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
@@ -39,6 +39,9 @@ export function routeJobs(world,residents) {
       const key=JSON.stringify([building,start,end])
       if(!transfers.has(key)) transfers.set(key,workplaceRoute(site,start,end)??null)
       return transfers.get(key)
+    },
+    commandTrip({residentId,start,end,openDoors=[]}) {
+      return commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
     },
     outdoor({start,end,sameVillage}) {
       return outdoorRoute(world,start,end,!!sameVillage)

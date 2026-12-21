@@ -8,6 +8,7 @@ import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
 import { npcInspector } from './npc-inspector.js'
+import { npcCommandMenu } from './npc-command-menu.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -17,6 +18,8 @@ const clockHand = $('#clock-hand')
 clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const inspector=npcInspector($('#npc-inspector'))
+const commandMenu=npcCommandMenu($('#npc-command-menu'),message=>send(message),()=>canvas.requestPointerLock())
+let commandSequence,commandStatusTimer
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let curtainMasks=new Map(),openFridges=new Set()
@@ -54,6 +57,8 @@ function instructions() {
 function enter(world,initial) {
   const nextView = landscape(world)
   currentWorld=world
+  commandMenu.close(false)
+  commandSequence=undefined
   inspector.enter(world)
   dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
@@ -115,6 +120,14 @@ function update(snapshot,id) {
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
+  const result=snapshot.players.find(person=>person.id===id)?.commandResult
+  if(result&&result.seq!==commandSequence) {
+    commandSequence=result.seq
+    const status=$('#npc-command-status')
+    status.textContent=result.message;status.dataset.error=String(!result.ok);status.hidden=false
+    clearTimeout(commandStatusTimer)
+    commandStatusTimer=setTimeout(()=>status.hidden=true,3500)
+  }
   p.id = id
   const changed = vehicleId!==p.vehicleId
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
@@ -150,6 +163,8 @@ function update(snapshot,id) {
 function offline(full) {
   p = null
   inspector.close()
+  commandMenu.close(false)
+  commandSequence=undefined
   $('#action-hint').hidden = true
   $('#npc-navigation-status').hidden = true
   $('#flight').hidden = true
@@ -164,7 +179,7 @@ function offline(full) {
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
 canvas.onclick = event => {
-  if (p && !overhead && !menu.open) {
+  if (p && !overhead && !menu.open && !commandMenu.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
@@ -188,6 +203,21 @@ canvas.onclick = event => {
     canvas.requestPointerLock()
   }
 }
+canvas.oncontextmenu = event => {
+  event.preventDefault()
+  if(!p||overhead||menu.open)return
+  if(commandMenu.open){commandMenu.close();return}
+  const locked=!!document.pointerLockElement,rect=canvas.getBoundingClientRect()
+  const x=locked?innerWidth/2:event.clientX,y=locked?innerHeight/2:event.clientY
+  const picked=view.pickNpc(locked?0:2*(x-rect.left)/rect.width-1,locked?0:1-2*(y-rect.top)/rect.height)
+  let state=activeNpcStates.find(n=>n.id===picked?.id)
+  // In the cockpit the passenger may be outside the camera's field of view.
+  // Right-click empty space to open the aboard NPC's menu in that case.
+  if(!state&&p.vehicleId)state=activeNpcStates.find(n=>n.vehicleId===p.vehicleId)
+  if(!state||Math.hypot(state.x-p.x,state.y-p.y,state.z-p.z)>5)return
+  const record=currentWorld.population.npcs.find(n=>n.id===state.id)
+  if(record?.species==='human')commandMenu.show(record,state,x,y,locked,p.id)
+}
 document.onpointerlockchange = () => {
   reset()
   document.body.classList.toggle('locked',!!document.pointerLockElement)
@@ -201,6 +231,7 @@ document.onmousemove = event => {
   p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
 document.onkeydown = event => {
+  if(commandMenu.open){if(event.code==='Escape'){event.preventDefault();commandMenu.close()}return}
   if (!p || menu.open || event.repeat) return
   if (event.code==='KeyX') {inspector.close();return}
   if (event.code==='F3') {

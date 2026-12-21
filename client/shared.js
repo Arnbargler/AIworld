@@ -106,7 +106,7 @@ export function remotePlayers() {
       const result = []
       for (const [id,{camera,gait,current}] of tracks) {
         const point = camera.sample(current,alpha,dt,{interpolate:true,smoothing:30})
-        result.push({id,...gait(point,current.grounded,dt),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,state:current.state,activityLabel:current.activityLabel})
+        result.push({id,...gait(point,current.grounded,dt),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel})
       }
       return result
     }

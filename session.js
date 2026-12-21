@@ -1,3 +1,4 @@
+import { issueNpcCommand } from './npc-commands.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { resetHomeTask } from './npc-home-tasks.js'
 import { advanceIdleGestures } from './npc-idle-gestures.js'
@@ -180,6 +181,17 @@ export class Island {
 
   leave(id) {
     if (!this.members.delete(id) || this.members.size || this.clockStarted===null) return
+    // The final player can leave an NPC passenger behind. Recover the
+    // pilotless gyro before the island pauses, then let the command layer
+    // safely disembark it (or retain its seat until an exit becomes clear).
+    if(this.fleet?.vehicles.some(v=>this.npcActors.has(v.passenger))) {
+      this.fleet.advance(this.members,this.npcActors)
+      for(const v of this.fleet.vehicles) {
+        const actor=this.npcActors.get(v.passenger)
+        if(actor?.command)advanceNpc(this,actor)
+        if(actor?.command?.phase==='stopping')advanceNpc(this,actor)
+      }
+    }
     this.clockElapsed += this.now()-this.clockStarted
     this.clockStarted = null
   }
@@ -202,6 +214,11 @@ export class Island {
       if (id!==this.host || typeof msg.seed!=='string' || !msg.seed.trim() ||
         msg.seed.length>64 || !msg.config || typeof msg.config!=='object') return
       return this.requestGeneration(msg.seed.trim(),msg.config)
+    }
+    if(this.world&&msg.type==='npcCommand') {
+      const result=issueNpcCommand(this,member,this.npcActors.get(msg.target),msg.action)
+      member.commandResult={seq:(member.commandResult?.seq??0)+1,message:result??(msg.action==='follow'?'Follow order accepted':'Stop following order accepted'),ok:!result}
+      return !result
     }
     if (this.world && msg.type==='action') {
       if(member.manualWork) return msg.action==='stopWork'||msg.action==='standUp'||msg.action==='getUp'?this.stopManualWork(member):false
@@ -514,7 +531,7 @@ export class Island {
       }
       m.jump = false
     }
-    this.fleet.advance(this.members)
+    this.fleet.advance(this.members,this.npcActors)
     if(this.members.size) {
       const minute=scheduleClock(this.worldTime()).absolute
       if(minute>this.needsMinute) {
@@ -536,7 +553,7 @@ export class Island {
 
   snapshot() {
     const players = []
-    for (const [id,{p,point,work}] of this.members) {
+    for (const [id,{p,point,work,commandResult}] of this.members) {
       if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
       const nearby = !work && !p.vehicleId && !p.seated && !p.lying && this.fleet.nearby(p)
@@ -544,7 +561,7 @@ export class Island {
       // A seated player has no active door target, just like one far from a door.
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const door = site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
-      players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
+      players.push({id,...(commandResult?{commandResult}:{}),door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,

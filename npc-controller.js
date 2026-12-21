@@ -1,3 +1,4 @@
+import { advanceNpcCommand,commandSnapshot } from './npc-commands.js'
 import { gestures } from './npc-idle-gestures.js'
 import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot,overrideReady } from './npc-overrides.js'
 import { initialNeeds,needsSnapshot } from './npc-needs.js'
@@ -214,6 +215,7 @@ export function beginOnDuty(island,actor,seconds) {
 }
 
 export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {
+  if(advanceNpcCommand(island,actor)) return
   if(actor.point&&--actor.point.ticks<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown--;return}
   if(!actor.activity) {
@@ -250,6 +252,7 @@ export function npcSnapshots(actors) {
       ...(actor.lunch?{lunch:actor.lunch}:{}),
       ...(actor.activity?.activity.leisure?{leisureAddress:actor.actionState.trip?.address??actor.activity.bindings.visit.address}:{}),
       ...(actor.override?{override:overrideSnapshot(actor)}:{}),
+      ...(actor.command?{command:commandSnapshot(actor)}:{}),...(actor.p.vehicleId?{vehicleId:actor.p.vehicleId}:{}),
       ...(['waitUntil','doWork','relax','restAtSeat'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),
       ...(actor.point?{point:{target:actor.point.target,weight:Math.min(1,(84-actor.point.ticks)/12,actor.point.ticks/18)}}:{})}
   })

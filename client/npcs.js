@@ -133,7 +133,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label
-  let model,envelope,poseUpdated=false,pose
+  let model,envelope,poseUpdated=false,pose,riding=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   function create() {
     sampler.reset()
@@ -157,7 +157,7 @@ export function roamingCharacter(site,batched=true) {
   root.visible=false
   return {root,pickTarget() {
     if(!root.visible||!pose)return null
-    return {id:site.id,body:model.root.parent===root&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:envelope?npcBodyBounds(pose,envelope):null}
+    return {id:site.id,body:(model.root.parent===root||riding)&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:!riding&&envelope?npcBodyBounds(pose,envelope):null}
   },setBatching(enabled,apply=()=>{}) {
     if(enabled===batched) return
     disposeModel()
@@ -165,11 +165,25 @@ export function roamingCharacter(site,batched=true) {
     create()
     apply(model.root)
   },get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
-  update(p,overhead,time,visibility,animationEye,tagFilter) {
+  update(p,overhead,time,visibility,animationEye,tagFilter,seat) {
     poseUpdated=false
     pose=p
     root.visible=!!p&&!overhead
-    if(!root.visible) {model.root.removeFromParent();sampler.reset();tag.apply('hold',false);return 'absent'}
+    if(!root.visible) {model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);return 'absent'}
+    if(seat) {
+      riding=true
+      if(model.root.parent!==seat)seat.add(model.root)
+      model.root.visible=true
+      model.sit(p,false)
+      seat.updateWorldMatrix(true,false)
+      label.position.set(0,1.45,0).applyMatrix4(seat.matrixWorld)
+      tag.setStatus(p.override);tag.setActivity(p.state)
+      tag.apply(tagFilter?.(label.position)??'all',true)
+      poseUpdated=true
+      return 'visible'
+    }
+    if(riding) {riding=false;model.root.removeFromParent();sampler.reset()}
+
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+(p.seated.stance==='standing'?2.05:1.35):2.05),p.z)
     tag.setStatus(p.override)
     tag.setActivity(p.state??p.activityLabel)

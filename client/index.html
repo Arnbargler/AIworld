@@ -26,8 +26,14 @@
   <h3>Needs <small>Higher = greater need</small></h3>
   <div id="inspect-needs" class="inspect-bars"></div><small id="inspect-no-needs">No live needs available</small>
   <h3>Personality</h3><div id="inspect-traits" class="inspect-bars"></div>
-  <small>Click another resident to inspect · X to close</small>
+  <small>Right-click nearby resident for commands · X to close</small>
 </aside>
+<aside id="npc-command-menu" aria-label="Resident commands" hidden>
+  <div class="bar"><strong id="npc-command-name"></strong><button id="npc-command-close" aria-label="Close commands">×</button></div>
+  <button id="npc-command-follow" data-command="follow">Follow me</button>
+  <button id="npc-command-stop" data-command="stopFollowing">Stop following</button>
+</aside>
+<aside id="npc-command-status" role="status" hidden></aside>
 <aside id="perf" hidden>
   <div class="bar"><strong>Graphics &amp; Performance</strong><button id="closePerf" aria-label="Close graphics and performance">×</button></div>
   <div id="perf-columns">

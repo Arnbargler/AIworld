@@ -20,7 +20,7 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 
 // Every walk, including seat detours, uses the same terrain, wall and vehicle
 // collision rules. No action is allowed to teleport a standing actor.
-function walkPoint(island,actor,target,speedScale=1) {
+export function walkPoint(island,actor,target,speedScale=1) {
   const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}

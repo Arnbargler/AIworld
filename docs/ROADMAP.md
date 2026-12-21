@@ -104,7 +104,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Additional needs, unhoused-resident routines, job-specific tasks, homeless shelter and more executable activities.
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
-- [ ] Validated actions, navigation and simple routines.
+- [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
+- [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
 - [ ] Graceful inference timeouts/offline behavior.
 
 ## v0.6+ — Living world
