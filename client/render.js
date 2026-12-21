@@ -302,7 +302,7 @@ export function landscape(world) {
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
       const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
-      navigation.update(dev.nav,overhead,streamed)
+      navigation.update(dev.nav,overhead,streamed,p)
       if(profile)profile.npcSync=performance.now()-measuredAt
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0

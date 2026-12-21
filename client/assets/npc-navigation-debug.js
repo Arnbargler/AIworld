@@ -37,9 +37,12 @@ export function npcNavigationDebug() {
   const destination=marker('Destination',0xffba44),npc=marker('Selected NPC',0xff51d7),next=marker('Next waypoint',0xffffff)
   const mapTexture=locatorTexture()
   const mapGeometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,0],3))
-  const locator=new T.Points(mapGeometry,new T.PointsMaterial({map:mapTexture,size:42,sizeAttenuation:false,
+  const locator=new T.Points(mapGeometry,new T.PointsMaterial({map:mapTexture,size:60,sizeAttenuation:false,
     transparent:true,alphaTest:.1,depthTest:false,depthWrite:false,fog:false,toneMapped:false}))
-  locator.name='Selected NPC map locator';locator.renderOrder=920;locator.visible=false;root.add(locator)
+  locator.name='Selected NPC locator';locator.renderOrder=930;locator.visible=false;root.add(locator)
+  const beacon=new T.Line(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,32,0],3)),
+    new T.LineBasicMaterial({color:0xff51d7,depthTest:false,depthWrite:false,fog:false,transparent:true,opacity:.9,toneMapped:false}))
+  beacon.name='Selected NPC beacon';beacon.renderOrder=925;beacon.visible=false;root.add(beacon)
   const place=(marker,p,y)=>marker.position.set(p[0],p[1]+y,p[2])
   return {root,sync(selection) {
     selected=selection
@@ -61,23 +64,29 @@ export function npcNavigationDebug() {
     }
     line.visible=nodes.visible=next.visible=destination.visible=path.length>=2
     npc.visible=!!selection?.position&&!overheadMode
-    locator.visible=!!selection?.position&&overheadMode
-    if(selection?.position){place(npc,selection.position,1.2);locator.position.copy(npc.position)}
-  },update(enabled,overhead,poses) {
+    locator.visible=!!selection?.position
+    beacon.visible=false
+    if(selection?.position){place(npc,selection.position,1.2);locator.position.copy(npc.position);if(!overheadMode)locator.position.y+=1.6}
+  },update(enabled,overhead,poses,observer) {
     overheadMode=overhead
     root.visible=!!enabled&&!!selected
     if(!root.visible)return
     for(const [m,size] of [[destination,overhead?5:.45],[npc,.22],[next,overhead?2:.12]])m.scale.setScalar(size)
     npc.visible=!!selected.position&&!overhead
-    locator.visible=!!selected.position&&overhead
+    locator.visible=!!selected.position
+    beacon.visible=false
     if(!selected.position)return
     const live=poses?.get(selected.id)
     if(live)npc.position.set(live.x,live.y+1.2,live.z)
     else place(npc,selected.position,1.2)
-    if(overhead) {
-      locator.position.copy(npc.position)
-      // Large on-screen even at the full-island map scale; gently pulse.
-      locator.material.size=42+3*Math.sin(performance.now()/420)
-    }
+    // The target stays legible in both cameras. Close up, put it above
+    // the head rather than hiding the face; at a distance add a skyward
+    // beacon so a moving resident is easy to locate from the air.
+    const far=!!observer&&npc.position.distanceTo(observer)>25
+    locator.position.copy(npc.position)
+    if(!overhead)locator.position.y+=1.6
+    locator.material.size=(overhead||far?60:40)+4*Math.sin(performance.now()/420)
+    beacon.visible=!overhead&&far
+    if(beacon.visible)beacon.position.copy(locator.position)
   },dispose(){mapTexture.dispose()}}
 }

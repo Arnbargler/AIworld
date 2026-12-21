@@ -169,8 +169,9 @@ muted blue/pink rows and live activities. Select a name to draw that resident's
 remaining movement route (cyan), position (pink),
 next waypoint (white) and destination (amber), in the current 3D view even
 outside your stream radius. M remains the manual overhead-map toggle. The
-selected resident is a high-contrast, gently pulsing, fixed-screen-size pink
-target on the overhead map; the small pink marker is retained in 3D.
+selected resident has a high-contrast, gently pulsing fixed-screen-size pink
+target in both views. Distant 3D targets have a 32 m vertical locator beacon,
+with the smaller pink diamond retained at the resident for exact position.
 Stationary residents show only their position; unhoused inactive residents have
 no position or route. Pets appear after people. **N** reopens the roster, and
 **Perf (F3) → Show selected NPC route** toggles the overlay; **Clear route**
