@@ -101,7 +101,7 @@ export function runLunch(context,actions) {
     status('Finding lunch seat · '+d.address)
     // A seat may have been occupied during the commute. Reuse the existing
     // nearby-seat detour, but only allow seats registered by this venue.
-    if(now>=b.seatUntil) {phase('eat');return 'running'}
+    if(now>=b.deadline||now>=b.seatUntil&&!b.action.detour) {phase('eat');return 'running'}
     const result=invoke('sit',{seat:'seat',seats:'seats',range:d.kind==='park'?undefined:20},{seat:d.seat,seats:d.seats})
     if(result==='done'||result==='failed') phase('eat')
     return 'running'

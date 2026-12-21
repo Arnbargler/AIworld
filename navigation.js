@@ -477,6 +477,26 @@ export function buildingEntry(site,point) {
   if(path) return [outside,before,{...inside,door:doorId(site,0)},...path.slice(1)]
 }
 
+// Clinical stops share the existing static indoor planner; no pathfinding
+// is triggered by a patient arriving in (or leaving) a ward at runtime.
+function clinicalStop(site,objects,rule,cart,bedId,point) {
+  if(!rule||!bedId)return
+  const bed=objects.find(o=>o.id===site.type+'/'+site.id+'/'+bedId),slot=bed?.slots[0]
+  if(!slot)return
+  const stop={cart:cart.id,bed:bed.id,slot:slot.id,cartAnchor:cart.slots[0].anchor}
+  if(rule.examinePatients) {
+    // Prefer a bedside approach over the foot of the bed.
+    const [x,,z]=slot.anchor,[fx,,fz]=slot.facing
+    const approaches=[...slot.approaches].sort((a,b)=>
+      Math.abs((a[0]-x)*fx+(a[2]-z)*fz)-Math.abs((b[0]-x)*fx+(b[2]-z)*fz))
+    for(const p of approaches) {
+      const route=workplaceRoute(site,point,workPoint(site,p))
+      if(route?.length>1) return {...stop,patientAnchor:slot.anchor,patientRoute:route}
+    }
+  }
+  return stop
+}
+
 const workPlans=new WeakMap()
 export function workplaceStation(site,role,index) {
   if(!workPlans.has(site)) workPlans.set(site,new Map())
@@ -510,7 +530,10 @@ export function workplaceStation(site,role,index) {
           const dest=workPoint(site,p),route=workplaceRoute(site,at,dest)
           if(!route||route.length<2) continue
           const back=workplaceRoute(site,dest,point)
-          if(back?.length>1) {leg={route,anchor:contact.anchor,back,...(extra?{pose:extra.pose,label:extra.label}:{})};at=dest;break}
+          if(back?.length>1) {
+            const clinical=clinicalStop(site,objects,slot.clinical,target,slot.clinical?.roundBeds[stop],dest)
+            leg={route,anchor:contact.anchor,back,...(clinical?{clinical}:{}),...(extra?{pose:extra.pose,label:extra.label}:{})};at=dest;break
+          }
         }
         if(!leg) {if(extra)continue;break}
         rounds.push(leg)
@@ -518,7 +541,8 @@ export function workplaceStation(site,role,index) {
       if(rounds.filter(leg=>!leg.pose).length!==stops.length) continue
       rounds.push({route:rounds.at(-1).back,anchor:slot.anchor,base:true})
     }
-    const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,
+    const clinical=clinicalStop(site,objects,slot.clinical,object,slot.clinical?.bed,point)
+    const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,...(clinical?{clinical}:{}),
       anchor:slot.anchor,facing:slot.facing,entry,...(slot.workPose?{workPose:slot.workPose}:{}),...(slot.roundSpeed?{roundSpeed:slot.roundSpeed}:{}),...(rounds?{rounds,...(slot.roundLabels?{roundLabels:slot.roundLabels}:{})}:{})}
     cache.set(key,station);return station
   }
@@ -626,7 +650,7 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
     if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
     return connections.get(key)
   }
-  return ({residentId,activities,draw=0,from,exclude=[],maxDistance=Infinity,familiar={},familiarWeight=1})=>{
+  return ({residentId,activities,draw=0,from,fromEntrance=false,exclude=[],maxDistance=Infinity,familiar={},familiarWeight=1})=>{
     const resident=people.get(residentId),origin=from&&byVenue.get(from)
     if(!resident||(from&&!origin)) return null
     if(!exits.has(residentId)) exits.set(residentId,homeExit(resident)??null)
@@ -649,17 +673,21 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
            Math.hypot(home.x-end.x,home.z-end.z)>maxDistance) continue
         const outside=connect(exit.at(-1),resident.site,entry.route[0],venue.site)
         if(!outside) continue
+        const homeEntryIndex=exit.length+outside.length-2
         const homeRoute=[...exit,...outside.slice(1),...entry.route.slice(1)]
-        let route=homeRoute
+        let route=homeRoute,entryIndex=homeEntryIndex
         if(origin) {
           const leg=connect(originEntry.route[0],origin.site,entry.route[0],venue.site)
           if(!leg) continue
-          route=[...reverseRoute(originEntry.route),...leg.slice(1),...entry.route.slice(1)]
+          const departure=fromEntrance?[originEntry.route[0]]:reverseRoute(originEntry.route)
+          entryIndex=departure.length+leg.length-2
+          route=[...departure,...leg.slice(1),...entry.route.slice(1)]
         }
         const length=lengthOf(route),homeLength=lengthOf(homeRoute)
         if(length+homeLength>maxDistance) continue
         return {activity,kind:venue.provider.kind,venueId:destinationId(venue.site),address:venue.site.address,
-          route,homeRoute,length,homeLength,seat:entry.seat,seats:entry.seats}
+          route,homeRoute,length,homeLength,entryIndex,homeEntryIndex,
+          entryHomeLength:lengthOf(homeRoute.slice(0,homeEntryIndex+1)),seat:entry.seat,seats:entry.seats}
       }
     }
     return null
@@ -841,21 +869,28 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
   return route.length?route:[end]
 }
 
-// Choose the nearest unoccupied seat with a reachable standing approach.
+// Choose an unoccupied seat with a reachable standing approach. An explicit
+// preference order overrides nearest-first for NPC leisure seating.
 // Occupancy is checked again by the authoritative action on arrival.
 export const seatSearchRadius=8
-export function planNearbySeat(world,p,openDoors,occupied,range=seatSearchRadius,verb='sit') {
+export function planNearbySeat(world,p,openDoors,occupied,range=seatSearchRadius,verb='sit',order) {
   const site=siteAt(world,p.x,p.z)
   if(!site) return
   const candidates=[]
   for(const object of siteInteractions(site)) for(const slot of object.slots) {
     if(!slot.actions.includes(verb)) continue
     const d=Math.hypot(slot.anchor[0]-p.x,slot.anchor[2]-p.z)
-    if(d>range||!slot.approaches.some(a=>Math.abs(a[1]-p.y)<=.2)||occupied(object.id,slot.id)) continue
+    if(d>range||!slot.approaches.some(a=>Math.abs(a[1]-p.y)<=.2)) continue
     candidates.push({object,slot,d})
   }
-  candidates.sort((a,b)=>a.d-b.d)
+  if(order) {
+    const ranks=new Map(order.map((seat,i)=>[seat.target+'/'+seat.slot,i]))
+    candidates.sort((a,b)=>(ranks.get(a.object.id+'/'+a.slot.id)??Infinity)-(ranks.get(b.object.id+'/'+b.slot.id)??Infinity)||a.d-b.d)
+  } else candidates.sort((a,b)=>a.d-b.d)
   for(const {object,slot} of candidates) {
+    // Only inspect occupancy and pathfind as far down the preference list
+    // as required; the first usable seat ends the search.
+    if(occupied(object.id,slot.id)) continue
     let best,length=Infinity
     for(const [x,y,z] of slot.approaches) {
       if(!nearbyInteraction(world,{...p,x,y,z},object.id,slot.id,openDoors)) continue

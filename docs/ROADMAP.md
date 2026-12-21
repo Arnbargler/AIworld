@@ -56,6 +56,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Twelve seeded personality traits, shared trait-aware decisions and future AI-readable profile (v105).
 - [x] Click-to-inspect resident traits, live needs and activity (v106).
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
+- [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.

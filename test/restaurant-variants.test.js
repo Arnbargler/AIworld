@@ -9,12 +9,13 @@ import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { siteAt,siteInteractions,doorId } from '../client/buildings.js'
 import { ground } from '../client/ground.js'
 import { mealPlanner,workplaceStation,buildingEntry,mealDestinationProviders } from '../navigation.js'
-import { jobCapacity } from '../workplace-shifts.js'
+import { jobCapacity,workplaceRoles,diningHours } from '../workplace-shifts.js'
 import { requestedJobCapacity } from '../client/job-capacity.js'
 import { createNpcActor } from '../npc-controller.js'
 import { npcActions } from '../npc-actions.js'
 import { joinGround } from '../fixtures/players.js'
 import { walkingSpeedFor } from '../npc-mobility.js'
+import { residentSchedule } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
 
 const counts=Object.fromEntries(restaurantTypes.map(type=>[type,1]))
@@ -32,6 +33,15 @@ test('four restaurants are genuine urban and rural lots, normal businesses, rend
     assert.deepEqual(requestedJobCapacity(w.config),{jobs:18,students:0})
     const workers=w.population.npcs.filter(n=>n.job)
     assert.equal(workers.length,18)
+    for(const worker of workers) {
+      const job=w.population.jobs.find(j=>j.id===worker.job.id)
+      assert.deepEqual(job.hours,diningHours)
+      assert.equal(worker.job.shift,undefined,'no extra relief team or jobs')
+      assert.ok(worker.schedule.work.depart>=600&&worker.schedule.work.depart<=630)
+      assert.ok(worker.schedule.work.end>=1245&&worker.schedule.work.end<=1290)
+      assert.ok(worker.schedule.lunch.depart>worker.schedule.work.depart)
+      assert.ok(worker.schedule.lunch.end<worker.schedule.work.end)
+    }
     const scene=buildingScene(w),ids=new Set()
     for(const type of restaurantTypes) {
       const [site]=w[type],spec=restaurantSpecs[type],d=lowRiseSites[type]
@@ -94,4 +104,17 @@ test('family servers use separate reserved bases and walk all table circuits bef
       island.releaseWork(actor);island.npcActors.delete(actor.id)
     }
   }
+})
+
+test('hospitality hours are venue-based and do not change other janitors or existing staffing',()=>{
+  for(const type of ['burgerWorld',...restaurantTypes])
+    for(const job of workplaceRoles[type]) assert.deepEqual(job.hours,diningHours)
+  for(const type of ['school','hospital','pocketPark']) {
+    const job=workplaceRoles[type].find(j=>j.role==='Janitor')
+    assert.equal(job.hours,undefined)
+    const {work}=residentSchedule('Meadow','test',job.role,undefined,undefined,job.hours)
+    assert.ok(work.depart>=465&&work.depart<=540&&work.end>=945&&work.end<=1050)
+  }
+  assert.equal(jobCapacity(workplaceRoles.burgerWorld).jobs,3)
+  assert.equal(jobCapacity(workplaceRoles.convenienceStore).jobs,4)
 })

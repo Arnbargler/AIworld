@@ -62,7 +62,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
       const memory={},bindings={station,until:Infinity}
       const work=()=>npcActions.doWork.run({island,actor:a,step:{station:'station',until:'until'},bindings,memory})
       assert.equal(work(),'running')
-      assert.equal(a.work.state,station.roundLabels?.base??'At assigned workplace')
+      assert.equal(a.work.state,station.clinical?'Checking crash cart':station.roundLabels?.base??'At assigned workplace')
       if(station.pose==='seated') assert.equal(a.p.seated?.slot,station.slot)
       if(station.pose==='lying') assert.equal(a.p.lying?.slot,station.slot)
       bindings.until=0
@@ -72,13 +72,24 @@ test('every job capacity has a unique clickable station and a collision-tested o
         rounds++
         assert.ok(station.entry.some(p=>p.stair))
         const floors=new Set()
-        assert.equal(station.rounds.length,9)
+        const stops=[station.clinical,...station.rounds.flatMap(l=>l.clinical?[l.clinical]:[])]
+        assert.equal(new Set(stops.map(s=>s.bed)).size,6)
+        assert.ok(stops.every(s=>Boolean(s.patientRoute)===(station.role==='Doctor')))
+        if(station.clinical.patientRoute) {
+          walk(island,a,station.clinical.patientRoute,1)
+          walk(island,a,station.clinical.patientRoute,-1)
+        }
+        assert.equal(station.rounds.length,6)
         for(const leg of station.rounds) {
           walk(island,a,leg.route,1)
           floors.add(Math.round((a.p.y-site.y-.0625)/3.4))
+          if(leg.clinical?.patientRoute) {
+            walk(island,a,leg.clinical.patientRoute,1)
+            walk(island,a,leg.clinical.patientRoute,-1)
+          }
           if(leg.back) {walk(island,a,leg.back,1);walk(island,a,leg.back,-1)}
         }
-        assert.deepEqual([...floors].sort(),[0,1,2,3])
+        assert.deepEqual([...floors].sort(),[1,2,3])
       }
       walk(island,a,station.entry,-1)
       island.npcActors.delete(a.id)
@@ -115,11 +126,11 @@ test('players and NPCs share reservations, job poses and hospital rounds; cancel
     island.advance()
     const state=island.snapshot().players.find(p=>p.id===a).work
     assert.equal(state.role,'Doctor')
-    if(state.state==='Checking ward') {reachedWard=true;floors.add(Math.round((member.p.y-hospital.y-.0625)/3.4))}
-    if(reachedWard&&state.state==='At assigned workplace') {returned=true;break}
+    if(state.state==='Checking crash cart') {reachedWard=true;floors.add(Math.round((member.p.y-hospital.y-.0625)/3.4))}
+    if(reachedWard&&floors.size===3&&member.p.x===doctor.station.point.x&&member.p.z===doctor.station.point.z) {returned=true;break}
   }
   assert.ok(reachedWard&&returned,member.work.state)
-  assert.deepEqual([...floors].sort(),[0,1,2,3])
+  assert.deepEqual([...floors].sort(),[1,2,3])
   island.command(a,{type:'action',revision:island.revision,action:'stopWork'})
   assert.ok(!member.work)
   assert.ok(island.reserveWork(npc,doctor.station))
@@ -184,7 +195,7 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
   const step=()=>{
     now+=tick*1000;island.advance();coverage()
     for(const a of staff) {
-      if(a.action==='doWork'&&a.state==='Checking ward'&&visited.has(a.id))
+      if(a.action==='doWork'&&['Checking crash cart','Examining patient'].includes(a.state)&&visited.has(a.id))
         visited.get(a.id).add(Math.round((a.p.y-island.world.hospitals[0].y-.0625)/3.4))
       if(a.p.lying&&a.activityId==='sleepAtHome') slept.add(a.id)
     }
@@ -194,7 +205,7 @@ test('hospital shift teams cover midnight, dawn and evening relief inside the co
   while(now<cycleSeconds*1000) step()
   assert.ok(night.every(working),'night team returned')
   assert.ok(day.every(a=>!a.work),'day team handed over')
-  for(const [id,floors] of visited) assert.deepEqual([...floors].sort(),[0,1,2,3],id+' visited all floors')
+  for(const [id,floors] of visited) assert.deepEqual([...floors].sort(),[1,2,3],id+' visited all floors')
   assert.equal(slept.size,staff.length)
   assert.ok(staff.every(a=>a.record.schedule.work.depart<a.record.schedule.work.end))
 })
@@ -274,4 +285,59 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.ok(deltaBytes<fullBytes*.6,'delta mode substantially reduces actual snapshot payload')
   console.log(`1000 active and streamed, dusk: ${(fullBytes/1024).toFixed(1)} → ${(deltaBytes/1024).toFixed(1)} KiB/s (${(100*(1-deltaBytes/fullBytes)).toFixed(1)}% reduction)`)
   assert.ok(actors.every(a=>[a.p.x,a.p.y,a.p.z].every(Number.isFinite)))
+})
+
+test('doctor examines an occupied ward bed; nurses check carts regardless of occupancy',t=>{
+  const island=new Island();t.after(()=>island.close())
+  island.build('Meadow',config)
+  const site=island.world.hospitals[0],id=joinGround(island),patient=island.members.get(id)
+  let next=0
+  for(const role of ['Doctor','Nurse'])for(const occupancy of ['empty','reserved','occupied',...(role==='Doctor'?['departing']:[])]) {
+    const station=workplaceStation(site,role,0),stop=station.clinical
+    const bed=siteInteractions(site).find(o=>o.id===stop.bed),slot=bed.slots[0]
+    const actor=createNpcActor({id:'clinical-'+next++,preferences:{}},station.point,[],'Meadow')
+    island.npcActors.set(actor.id,actor)
+    assert.ok(island.reserveWork(actor,station))
+    if(occupancy==='occupied'||occupancy==='departing') {
+      Object.assign(patient.p,at(slot,slot.exit))
+      assert.ok(island.performAction(id,'lieDown',bed.id,slot.id))
+    } else if(occupancy==='reserved') {
+      island.overrideReservations.set(bed.id+'/'+slot.id,actor)
+    }
+    const memory={},bindings={station,until:Infinity},seen=new Set()
+    const work=()=>npcActions.doWork.run({island,actor,step:{station:'station',until:'until'},bindings,memory})
+    let examined=false
+    for(let i=0;i<120*20;i++) {
+      assert.equal(work(),'running')
+      seen.add(actor.state)
+      if(actor.state==='Examining patient') {
+        examined=true
+        assert.equal(actor.p.workPose,'examinePatient')
+        const point=stop.patientRoute.at(-1)
+        assert.ok(Math.hypot(actor.p.x-point.x,actor.p.z-point.z)<.001)
+        if(occupancy==='departing') {
+          assert.ok(island.standUp(patient))
+          continue
+        }
+        // End the shift at the bedside: the actor must first walk back.
+        bindings.until=0
+        break
+      }
+      if(actor.state==='Checking crash cart') {
+        assert.equal(actor.p.workPose,'computer')
+        break
+      }
+    }
+    assert.equal(examined,role==='Doctor'&&['occupied','departing'].includes(occupancy))
+    assert.equal(seen.has('Checking crash cart'),!examined||occupancy==='departing')
+    bindings.until=0
+    let released=false
+    for(let i=0;i<120*15;i++) if(work()==='done'){released=true;break}
+    assert.ok(released,'shift can end normally after the clinical stop')
+    assert.ok(Math.hypot(actor.p.x-station.point.x,actor.p.z-station.point.z)<.001)
+    assert.ok(!actor.work)
+    if(occupancy==='occupied')assert.ok(island.standUp(patient))
+    island.overrideReservations.delete(bed.id+'/'+slot.id)
+    island.npcActors.delete(actor.id)
+  }
 })

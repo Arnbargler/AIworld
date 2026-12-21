@@ -108,11 +108,11 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
       joinGround(island)
       assert.deepEqual(npcState(island),before)
       const player=[...island.members.keys()].at(-1),member=island.members.get(player)
-      const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
-      const slot=booth.slots.find(s=>s.id===plan.seat.slot)
+      const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===p.seated.target)
+      const slot=booth.slots.find(s=>s.id===p.seated.slot)
       const [x,y,z]=slot.approaches[0]
       Object.assign(member.p,{x,y,z,grounded:true})
-      assert.equal(island.performAction(player,'sit',plan.seat.target,plan.seat.slot),false,'NPC reserves the actual seat')
+      assert.equal(island.performAction(player,'sit',booth.id,slot.id),false,'NPC reserves the actual seat')
       lateJoined=true
     }
   }
@@ -208,20 +208,19 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
   }
   assert.fail('Timed out: '+demoActor(island).state)
 }
-for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied preferred pub slot selects the other position on its bench on '+name,()=>{
+for(const [name,config] of [['rotated village',village],['rural terrain',rural]]) test('occupied arrival-anchor pub slot selects another valid free seat on '+name,()=>{
   const island=clockIsland()
   island.build('Meadow',config)
   const {actor,plan}=pubFixture(island)
   joinGround(island)
   const booth=siteInteractions(island.world.pubs[0]).find(o=>o.id===plan.seat.target)
   const occupied=booth.slots.find(s=>s.id===plan.seat.slot)
-  const adjacent=booth.slots.find(s=>s.id!==occupied.id&&s.facing[0]*occupied.facing[0]+s.facing[2]*occupied.facing[2]>.99)
   const player=takeSeat(island,booth,occupied)
   advanceUntil(island,()=>!!actor.p.seated)
-  assert.equal(actor.p.seated.target,booth.id)
-  assert.equal(actor.p.seated.slot,adjacent.id)
+  assert.ok(plan.seats.some(s=>s.target===actor.p.seated.target&&s.slot===actor.p.seated.slot))
+  assert.notEqual(actor.p.seated.target+'/'+actor.p.seated.slot,booth.id+'/'+occupied.id)
   assert.equal(island.members.get(player).p.seated.slot,occupied.id)
-  assert.equal(npcState(island).seated.slot,adjacent.id)
+  assert.equal(npcState(island).seated.slot,actor.p.seated.slot)
   advanceUntil(island,()=>actor.cycles===1)
   assert.equal(island.members.get(player).p.seated.slot,occupied.id)
   assert.ok(!island.openDoors.has('a0:10'))
@@ -350,6 +349,47 @@ test('a closed pub turns a visitor back through the same route without teleporti
   advanceUntil(island,()=>actor.actionState.action?.retreat===true)
   advanceUntil(island,()=>actor.cycles===1,120*400)
   assert.ok(!actor.p.seated)
+  assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
+})
+
+test('closed venues redirect from their actual outdoor entrances, exclude rejected venues, and return home',t=>{
+  const island=clockIsland()
+  t.after(()=>island.close())
+  island.build('Meadow',{...village,citySize:4,burgerWorlds:1,fastFood3:1})
+  const {actor,plan}=pubFixture(island)
+  const planner=leisurePlanner(island.world,residentHomes(island.world))
+  const requests=[]
+  actor.leisureOpportunity=Object.assign((a,request)=>{
+    requests.push(request)
+    return planner({residentId:a.id,...request})
+  },{activities:['visitPub','visitRestaurant']})
+  actor.homeTaskNext=Infinity;actor.inspectionNext=Infinity
+  actor.record.preferences={visitPub:100,visitRestaurant:100}
+  actor.leisureRequest={activities:['visitPub','visitRestaurant'],draw:0,exclude:[]}
+  island.setWorkplaceClosed(island.world.pubs[0],true)
+  // Only the final restaurant is open. A second closed arrival must
+  // continue from that entrance, not reverse into a previous locked venue.
+  const firstRetry=planner({residentId:actor.id,activities:['visitRestaurant'],draw:0,
+    from:plan.venueId,fromEntrance:true,exclude:[plan.venueId]})
+  assert.ok(firstRetry)
+  // Force the closest restaurant to be chosen on the first redirect.
+  const original=actor.leisureOpportunity
+  actor.leisureOpportunity=Object.assign((a,r)=>original(a,r.from?{...r,draw:0}:r),{activities:original.activities})
+  const restaurants=[...island.world.burgerWorlds,...island.world.fastFood3]
+  for(const restaurant of restaurants) island.setWorkplaceClosed(restaurant,
+    restaurant.type+':'+restaurant.id===firstRetry.venueId)
+  island.lightingOccupancy=null
+  joinGround(island)
+  advanceUntil(island,()=>actor.p.seated,120*400)
+  assert.equal(requests.filter(r=>r.from).length,2)
+  const [,retry,second]=requests
+  assert.equal(retry.from,plan.venueId)
+  assert.equal(retry.fromEntrance,true)
+  assert.equal(second.from,firstRetry.venueId)
+  assert.equal(second.fromEntrance,true)
+  assert.deepEqual(second.exclude,[plan.venueId,firstRetry.venueId])
+  assert.ok(!second.exclude.includes(actor.actionState.trip.venueId))
+  advanceUntil(island,()=>actor.cycles===1,120*400)
   assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
 })
 

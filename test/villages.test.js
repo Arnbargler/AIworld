@@ -6,7 +6,7 @@ import { joinGround } from '../fixtures/players.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate,inSettlement } from '../world.js'
-import { generateDefaults } from '../client/generation.js'
+import { previousCityPreset } from '../fixtures/generation-presets.js'
 import { Island } from '../session.js'
 import { ground } from '../client/ground.js'
 import { settings, buildingCategories, roadWidth, sidewalkWidth } from '../client/settings.js'
@@ -530,7 +530,7 @@ test('cul-de-sac slider produces connected circular dead ends, clear rotated lot
 })
 
 test('max Wonky Meadow preset fills its actual housing capacity, with foliage in the unoccupied corners',()=>{
-  const w=generate('Meadow',{...generateDefaults,cityShape:100,culDeSacs:10})
+  const w=generate('Meadow',{...previousCityPreset,cityShape:100,culDeSacs:10})
   assert.equal(w.villages.length,2)
   assert.equal(w.villages.reduce((n,v)=>n+v.paths.filter(p=>p.surface!=='asphalt').length,0),302)
   // A mixed seeded apartment catalogue can supply more or fewer than
@@ -674,7 +674,7 @@ test('sparse regular and fully wonky cities keep looped street networks and comp
 })
 
 test('dense size-10 city prunes additional empty blocks without sacrificing its frontage inventory',()=>{
-  const w=generate('Meadow',{...generateDefaults,cities:1,citySize:10,density:100,spacing:4,population:0})
+  const w=generate('Meadow',{...previousCityPreset,cities:1,citySize:10,density:100,spacing:4,population:0})
   const [city]=w.villages
   assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,287)
   assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000,'extra cleanup must remove vacant local grids')
@@ -698,7 +698,7 @@ test('dense size-10 city preserves the original two-apartment road cleanup regre
     category.models=models.slice(0,2)
     medium.models=mediumModels.slice(0,2)
     restaurants.models=restaurantModels.filter(type=>type!=='convenienceStore')
-    const [city]=generate('Meadow',{...generateDefaults,cities:1,citySize:10,density:100,spacing:4,population:0}).villages
+    const [city]=generate('Meadow',{...previousCityPreset,cities:1,citySize:10,density:100,spacing:4,population:0}).villages
     assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,287)
     assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000)
     assert.ok(city.roadCleanup.crossroadsAfter<190)

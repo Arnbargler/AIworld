@@ -3,6 +3,7 @@
 // the same validated movement and furniture actions as any other routine.
 import { siteInteractions } from './client/buildings.js'
 import { npcRandom } from './npc-personality.js'
+import { seatOrder } from './npc-seats.js'
 import { overrideReady,requestRoutineOverride } from './npc-overrides.js'
 
 export const admissionInterval=30 // civil minutes
@@ -172,7 +173,8 @@ export function hospitalAdmissions(world,residents) {
       // Resolve one lobby seat and at most four potential commutes per interval,
       // asynchronously. Worker-side static entry/exit/connection caches
       // survive individual admissions; a failed route never teleports.
-      const seat=free.find(s=>!hospital.unreachable.has(s.target+'/'+s.slot))
+      const seat=seatOrder(free,world.seed,site.type+':'+site.id,'hospital-lobby:'+Math.floor(minute/admissionInterval))
+        .find(s=>!hospital.unreachable.has(s.target+'/'+s.slot))
       if(!seat||!eligible.length) return
       hospital.pending={seat,eligible:eligible.slice(0,4),job:null,expires:minute+admissionInterval}
       advancePending(island,hospital,minute)

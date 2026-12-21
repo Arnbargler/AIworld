@@ -12,7 +12,7 @@ const routeAllowance=15
 
 // Weighted activity order, without multiplying an activity's weight by
 // the number of buildings. The worker uses a separate draw for the venue.
-export function leisureRequest(actor,{from,exclude=[]}={}) {
+export function leisureRequest(actor,{from,fromEntrance=false,exclude=[]}={}) {
   const visit=actor.leisureChoices??0
   actor.leisureChoices=visit+1
   const options=(actor.leisureOpportunity?.activities??[]).map(activity=>({
@@ -27,7 +27,7 @@ export function leisureRequest(actor,{from,exclude=[]}={}) {
     if(i<0) i=options.length-1
     activities.push(options.splice(i,1)[0].activity)
   }
-  return {activities,familiar:actor.leisureFamiliar??{},familiarWeight:traitRange(actor.record,'adventurousness',4,.35),draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,exclude}
+  return {activities,familiar:actor.leisureFamiliar??{},familiarWeight:traitRange(actor.record,'adventurousness',4,.35),draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,fromEntrance,exclude}
 }
 
 function walkTime(actor,length) {return length/walkingSpeedFor(actor)+routeAllowance}
@@ -81,8 +81,8 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
 }
 
 // Run the same visit for any registered leisure destination. If an indoor venue is
-// full after a short wait, walk directly to another venue with a validated
-// return route. Never reserve seats before arrival or teleport to reroute.
+// full or closed, walk directly to another venue with a validated return
+// route. Never reserve seats before arrival or teleport to reroute.
 export function runLeisure(context,actions) {
   const {actor,island,bindings,memory}=context,p=actor.p,now=island.worldTime()
   if(!memory.phase) Object.assign(memory,{phase:'outbound',trip:bindings.visit,visited:[],action:{}})
@@ -90,13 +90,41 @@ export function runLeisure(context,actions) {
   const phase=next=>{memory.phase=next;memory.action={};actor.next=null}
   const invoke=(action,step={},bindings={})=>actions[action].run({...context,step,bindings,memory:memory.action})
   const returnAt=bindings.deadline-walkTime(actor,trip.homeLength)
+  const redirect=(origin,deadline)=>{
+    if(memory.visited.length>=maxRedirects||now+minDwell+seatWaitSeconds>=deadline||!actor.leisureOpportunity) return false
+    memory.visited.push(trip.venueId)
+    memory.request={...leisureRequest(actor,{...origin,exclude:[...memory.visited]}),
+      maxDistance:walkingBudget(actor,now,bindings.deadline)}
+    memory.retryUntil=Math.min(now+5,deadline)
+    memory.pollAt=0
+    phase('redirect')
+    return true
+  }
   if(memory.phase==='outbound'||memory.phase==='home') {
     const going=memory.phase==='outbound'
-    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,label:going?'Walking to '+trip.address:'Walking home'},
+    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,closedAt:trip.entryIndex,label:going?'Walking to '+trip.address:'Walking home'},
       {trip:going?trip.route:trip.homeRoute})
     if(result==='closed') {
-      if(memory.previousTrip) {memory.trip=memory.previousTrip;phase('home');return 'running'}
-      return 'done'
+      if(Number.isInteger(trip.entryIndex)&&memory.action.index===trip.entryIndex&&
+         Number.isInteger(trip.homeEntryIndex)) {
+        // Rolled back to this venue's outdoor entrance. A redirect starts
+        // here, not at the indoor seat that the locked door prevented reaching.
+        memory.trip={...trip,homeRoute:trip.homeRoute.slice(0,trip.homeEntryIndex+1),
+          homeLength:trip.entryHomeLength,atEntrance:true}
+        if(!redirect({from:trip.venueId,fromEntrance:true},
+          bindings.deadline-walkTime(actor,trip.entryHomeLength))) phase('home')
+        return 'running'
+      }
+      // Older/custom trips without exterior metadata retain the safe
+      // original rollback behavior, but may still choose a new destination.
+      if(memory.previousTrip) {
+        memory.trip=memory.previousTrip
+        if(!redirect({from:memory.trip.venueId,fromEntrance:memory.trip.atEntrance},
+          bindings.deadline-walkTime(actor,memory.trip.homeLength))) phase('home')
+        return 'running'
+      }
+      memory.atHome=true
+      return redirect({},bindings.deadline)?'running':'done'
     }
     if(result!=='done') return result
     if(!going) return 'done'
@@ -105,7 +133,7 @@ export function runLeisure(context,actions) {
     return 'running'
   }
   if(memory.phase==='seat') {
-    const result=now>=memory.seatUntil?'done':invoke('sit',{seat:'seat',seats:'seats',range:policy.seatRequired?20:undefined,verb:policy.verb},
+    const result=now>=returnAt||now>=memory.seatUntil&&!memory.action.detour?'done':invoke('sit',{seat:'seat',seats:'seats',range:policy.seatRequired?20:undefined,verb:policy.verb},
       {seat:trip.seat,seats:trip.seats})
     if(result==='running') return result
     // Outdoor visits can relax standing; indoor venues require an activation slot.
@@ -141,19 +169,14 @@ export function runLeisure(context,actions) {
   if(memory.phase==='align') {
     const result=invoke('walkTo',{point:'point',label:'Returning to route'},{point:trip.homeRoute.at(-1)})
     if(result!=='done') return result
-    if(memory.full&&memory.visited.length<maxRedirects&&now+minDwell+seatWaitSeconds<returnAt&&actor.leisureOpportunity) {
-      memory.visited.push(trip.venueId)
-      memory.request={...leisureRequest(actor,{from:trip.venueId,exclude:[...memory.visited]}),
-        maxDistance:walkingBudget(actor,now,bindings.deadline)}
-      memory.retryUntil=Math.min(now+5,returnAt)
-      phase('redirect')
-    } else phase('home')
+    if(!memory.full||!redirect({from:trip.venueId},returnAt)) phase('home')
     return 'running'
   }
   if(memory.phase==='redirect') {
     actor.state='Choosing another leisure destination'
     if(now>=memory.retryUntil||!memory.request.activities.length) {
       actor.leisureOpportunity.cancel?.(actor)
+      if(memory.atHome) return 'done'
       phase('home')
       return 'running'
     }
@@ -163,7 +186,8 @@ export function runLeisure(context,actions) {
     const next=actor.leisureOpportunity(actor,memory.request)
     if(next===undefined) return 'running'
     if(next&&fits(actor,next,now,bindings.deadline)) {
-      memory.previousTrip=memory.trip
+      memory.previousTrip=memory.atHome?undefined:memory.trip
+      memory.atHome=false
       memory.trip=next
       memory.full=false
       memory.pollAt=0
@@ -172,7 +196,8 @@ export function runLeisure(context,actions) {
       actor.activity.option={activity:next.activity}
       actor.activity.activity=npcActivities[next.activity]
       phase('outbound')
-    } else phase('home')
+    } else if(memory.atHome) return 'done'
+    else phase('home')
     return 'running'
   }
   return 'failed'

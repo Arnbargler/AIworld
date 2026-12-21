@@ -9,6 +9,7 @@ import { nearbyDoor } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
 import { walkingSpeedFor } from './npc-mobility.js'
+import { seatOrder,nextSeatSalt } from './npc-seats.js'
 export { npcSpeed } from './npc-mobility.js'
 export const retryTicks=Math.ceil(1/tick)
 const secondsToTicks=seconds=>Math.ceil(seconds/tick)
@@ -46,6 +47,53 @@ function delayed(memory) {
   memory.retry--
   return true
 }
+// A ward stop always begins and ends at the cart waypoint, so regular
+// rounds, lunch returns and shift departures keep their validated routes.
+function clinicalVisit(context,stop,face,status) {
+  const {island,actor,memory}=context
+  const inBed=m=>m&&m!==actor&&m.p?.lying?.target===stop.bed&&m.p.lying.slot===stop.slot
+  const patient=()=>island.actors().find(inBed)
+  const visit=memory.clinical??=(stop.patientRoute&&patient()?
+    {phase:'out',walk:{}}:{phase:'cart',pause:secondsToTicks(5)})
+  if(visit.phase==='out'||visit.phase==='back') {
+    delete actor.p.workPose
+    const outbound=visit.phase==='out',label=outbound?'Walking to patient':'Returning to crash cart'
+    status(label)
+    const result=npcActions.walkRoute.run({...context,step:{route:'clinical',direction:outbound?1:-1,label},
+      bindings:{clinical:stop.patientRoute},memory:visit.walk})
+    if(result!=='done')return result
+    actor.next=null
+    if(!outbound) {
+      face(stop.cartAnchor)
+      if(!visit.fallback) return 'done'
+      visit.phase='cart';visit.pause=secondsToTicks(5)
+    } else {
+      face(stop.patientAnchor)
+      // A reservation or a patient still walking to the bed is not an
+      // occupant. If they left during the short walk, check the cart instead.
+      visit.patientId=patient()?.id
+      visit.fallback=visit.patientId===undefined
+      visit.phase=visit.fallback?'back':'patient';visit.pause=secondsToTicks(5)
+      visit.walk={}
+    }
+    return 'running'
+  }
+  const examining=visit.phase==='patient'
+  if(examining&&!inBed(island.npcActors.get(visit.patientId)??island.members.get(visit.patientId))) {
+    visit.fallback=true;visit.phase='back';visit.walk={}
+    delete actor.p.workPose
+    status('Returning to crash cart')
+    return 'running'
+  }
+  face(examining?stop.patientAnchor:stop.cartAnchor)
+  actor.p.workPose=examining?'examinePatient':'computer'
+  status(examining?'Examining patient':'Checking crash cart')
+  actor.next=null
+  if(--visit.pause>0)return 'running'
+  if(examining) {visit.phase='back';visit.walk={};return 'running'}
+  return 'done'
+}
+
 // Each action gets private per-step memory. Return running, done, or failed.
 // The controller executes at most one action per actor per simulation tick.
 export const npcActions = {
@@ -70,6 +118,7 @@ export const npcActions = {
       }
       actor.index=memory.index
       actor.direction=direction
+      if(memory.retreat&&memory.index===memory.retreatTo) return 'closed'
       const next=memory.index+direction,target=route[next]
       if(!target)return memory.retreat?'closed':'done'
       actor.next=target
@@ -81,6 +130,10 @@ export const npcActions = {
         const rollbackPass=memory.retreat&&memory.crossedDoors?.has(door)
         if(near&&step.allowClosed&&!rollbackPass&&island.canOpenDoor&&!island.canOpenDoor(near,actor)) {
           memory.retreat=true
+          // Leisure trips can retreat to a validated exterior entrance
+          // instead of retracing the whole commute home.
+          memory.retreatTo=step.direction===1&&Number.isInteger(step.closedAt)&&
+            step.closedAt>=0&&step.closedAt<=memory.index?step.closedAt:step.direction===1?0:route.length-1
           actor.state='Business closed · Returning'
           return 'running'
         }
@@ -91,7 +144,7 @@ export const npcActions = {
       }
       const result=walkPoint(island,actor,target,step.speedScale??1)
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
-      actor.state=step.label??step.action
+      actor.state=memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'
       memory.index=actor.index=next
       if(step.allowClosed&&door!==undefined&&!memory.retreat)(memory.crossedDoors??=new Set()).add(door)
@@ -99,7 +152,7 @@ export const npcActions = {
         island.setDoor(memory.opened,false)
         memory.opened=null
       }
-      return next===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
+      return memory.retreat&&next===memory.retreatTo?'closed':next===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
     }
   },
   sit:{
@@ -116,13 +169,21 @@ export const npcActions = {
       const sit=seat=>island.performAction(actor.id,verb,seat.target,seat.slot)
       if(actor.p.seated||actor.p.lying) return 'failed'
       // Reconsider the alternative if someone arrived before us.
-      const seat=memory.detour?.seat
-      if(seat&&island.seatOccupied(seat.target,seat.slot)) memory.detour=null
+      const seat=memory.detour?.seat,now=island.worldTime()
+      if(seat&&now>=(memory.seatCheckAt??0)) {
+        memory.seatCheckAt=now+.5
+        if(island.seatOccupied(seat.target,seat.slot)) memory.detour=null
+      }
       if(!memory.detour) {
-        if(sit(preferred)) return 'done'
+        // The route endpoint is merely an arrival anchor, not everybody's
+        // first choice. Randomize the actual venue seats on arrival.
+        if(!allowed?.length&&sit(preferred)) return 'done'
+        if(allowed?.length&&!memory.seatOrder) memory.seatOrder=seatOrder(allowed,actor.seed,actor.id,nextSeatSalt(actor))
         memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
-          (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),step.range,verb)
+          (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),
+          step.range??(allowed?.length?Infinity:undefined),verb,memory.seatOrder)
         if(!memory.detour) return delay(actor,memory,'Waiting for '+station)
+        memory.seatCheckAt=now+.5
       }
       actor.state='Walking to another '+station
       const route=memory.detour
@@ -175,7 +236,7 @@ export const npcActions = {
         if(expired) return 'done'
         // Choose only among the provider's prevalidated private seats.
         // Do not perform a local path search or reserve a seat indefinitely.
-        memory.seat=bound(bindings,step.seats).find(s=>!island.seatOccupied(s.target,s.slot,actor))
+        memory.seat=seatOrder(bound(bindings,step.seats),actor.seed,actor.id,nextSeatSalt(actor)).find(s=>!island.seatOccupied(s.target,s.slot,actor))
         if(!memory.seat) return 'done'
         memory.phase='out';memory.walk={}
       }
@@ -389,11 +450,24 @@ export const npcActions = {
             return delay(actor,memory,'Waiting for work position')
         } else face(station.anchor)
         memory.phase='base'
+        memory.clinical=null;memory.clinicalDone=false
         memory.pause=secondsToTicks(5)
         memory.leg=0
       }
       if(station.workPose) actor.p.workPose=station.workPose
       else delete actor.p.workPose
+      // Only an in-progress bedside detour must finish its return before
+      // a shift/break can interrupt the round. Cart checks are interruptible.
+      const clinical=memory.phase==='base'?station.clinical:
+        memory.phase==='ward'?station.rounds[memory.leg].clinical:null
+      if(clinical&&!memory.clinicalDone) {
+        const leaving=expired||step.until&&lunchDue(actor,memory,until,minute)
+        if(!leaving||memory.clinical&&memory.clinical.phase!=='cart') {
+          const result=clinicalVisit(context,clinical,face,status)
+          if(result!=='done')return result
+          memory.clinicalDone=true;memory.pause=0
+        }
+      }
       if(memory.phase==='base') {
         status(station.roundLabels?.base??'At assigned workplace')
         actor.next=null
@@ -413,6 +487,7 @@ export const npcActions = {
         if(returning||leg.base) {
           memory.phase='base';memory.leg=0
         } else memory.phase='ward'
+        memory.clinical=null;memory.clinicalDone=false
         // Optional chore gestures dwell longer for tidy/curious workers.
         // A mandatory patrol retains its original stop duration.
         const trait=leg.pose==='wipe'||leg.pose==='straighten'?'cleanliness':

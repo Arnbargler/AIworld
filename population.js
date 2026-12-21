@@ -91,7 +91,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
       const workSite = sites.get(job.building)
       let closest, distance = Infinity
       for (const npc of residentsByVillage.get(job.village)??[]) {
-        if (npc.job) continue
+        if (npc.job||job.requiredGender&&npc.gender!==job.requiredGender) continue
         const homeSite = sites.get(homeById.get(npc.home.id).building)
         const d = (homeSite.x-workSite.x)**2+(homeSite.z-workSite.z)**2
         if (d<distance) {
@@ -103,13 +103,15 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
     }
   }
   const activity = job=>job.role==='Student'
-  // All employment roles compete equally; an extra shift is another job slot.
-  assign(jobs.filter(job=>!activity(job)))
+  // Fill constrained roles first so unrestricted roles cannot consume their
+  // eligible residents. An extra shift is still an ordinary job slot.
+  assign(jobs.filter(job=>!activity(job)&&job.requiredGender))
+  assign(jobs.filter(job=>!activity(job)&&!job.requiredGender))
   assign(jobs.filter(activity))
   const roles=new Map(jobs.map(job=>[job.id,job]))
   for(const npc of people) {
     const job=roles.get(npc.job?.id)
-    npc.schedule=residentSchedule(world.seed,npc.id,job?.role,job?.shifts?.find(s=>s.id===npc.job.shift),npc)
+    npc.schedule=residentSchedule(world.seed,npc.id,job?.role,job?.shifts?.find(s=>s.id===npc.job.shift),npc,job?.hours)
   }
   return {residences,jobs,npcs}
 }

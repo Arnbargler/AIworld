@@ -53,12 +53,16 @@ export function attachJobStations(type,objects) {
     const carts=Array.from({length:3},(_,i)=>[1,2].map(ward=>'floor-'+(i+1)+'/ward-'+ward+'-cart/medicalCart')).flat()
     // Rotate a common hospital-wide circuit from each staff member's own cart.
     // Both teams have distinct bases, so incoming staff can arrive before handover.
-    const circuit=['ground/exam-1/examBed','ground/exam-2/examBed','ground/exam-3/examBed',...carts]
+    const circuit=carts
+    // Each clinical stop is a paired ward bed/cart; exam rooms have no cart.
+    const roundBeds=Object.fromEntries(carts.map(cart=>[cart,cart.replace('-cart/medicalCart','-bed/bed')]))
     for(let level=1;level<=3;level++) for(let ward=1;ward<=2;ward++) {
       const prefix='floor-'+level+'/ward-',y=.0625+3.4*level,id=prefix+ward+'-cart/medicalCart'
       const offset=circuit.indexOf(id),round=[...circuit.slice(offset+1),...circuit.slice(0,offset)]
       standing(id,level===1?'Doctor':'Nurse',level===1?ward-1:(level-2)*2+ward-1,
         null,[ward===1?3.15:8.8,y,-4.92],round)
+      const slot=find(id).slots.at(-1)
+      slot.clinical={bed:roundBeds[id],roundBeds,examinePatients:level===1}
     }
   }
   if(type==='policeStation') {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate,inSettlement } from '../world.js'
-import { generateDefaults } from '../client/generation.js'
+import { previousCityPreset } from '../fixtures/generation-presets.js'
 import { siteAt } from '../client/buildings.js'
 import { ground } from '../client/ground.js'
 import { Island } from '../session.js'
@@ -9,7 +9,7 @@ import { jobCapacity } from '../workplace-shifts.js'
 import { requestedJobCapacity } from '../client/job-capacity.js'
 
 test('one broad Wonky city can occupy the old spawn reserve; actual jobs use the same slots as Generate',()=>{
-  const w=generate('Meadow',{...generateDefaults,cities:1,citySize:10,cityShape:100,culDeSacs:10})
+  const w=generate('Meadow',{...previousCityPreset,cities:1,citySize:10,cityShape:100,culDeSacs:10})
   const [city]=w.villages
   assert.equal(w.villages.length,1)
   assert.ok(city.span>=740)

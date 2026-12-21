@@ -107,7 +107,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | --- | --- | --- |
 | `walkRoute` | `route` binding, `direction:1` or `-1` | Walk a validated waypoint path forwards/backwards, using annotated door edges and collision |
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
-| `sit` | `seat` binding, optional `until` deadline | Try the preferred slot, then the closest reachable available seat within 8 m; use shared reservations; retry when full until the optional deadline |
+| `sit` | `seat` binding, optional `seats` list and `until` deadline | With a venue seat list, generate an independent seeded preference order and try reachable available places; without a list, try the specified slot then nearest within 8 m. Shared reservations and bounded retries apply. |
 | `claimWork` | `station`, `until` bindings | Reserve a dedicated job station before commuting; defer claim to arrival for shared shift stations |
 | `doWork` | `station`, optional `until` | Adopt the station pose or repeat its door-aware rounds, release at end |
 | `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
@@ -367,7 +367,10 @@ Hospital definitions retain separate day/night physical carts and counters
 (one doctor, two nurses and one receptionist per shift) and 120-minute
 handover grace. At world generation an on-duty shift worker initializes at
 an available station regardless of building type; all later commutes are
-walked. No special staffing priority or cap exemption applies.
+walked. The Doctor role has a reusable `requiredGender: "male"` constraint;
+Nurse has `requiredGender: "female"`. Fill gender-constrained jobs before
+unrestricted jobs from the same local roster, leaving impossible slots
+vacant. No cap exemption applies.
 
 The station provider can supply `rounds`, a sequence of legs, each with a
 collision-validated `route`, facing `anchor` and (between stops) a validated
@@ -375,6 +378,18 @@ collision-validated `route`, facing `anchor` and (between stops) a validated
 stop, pauses, and loops. At a shift deadline it completes the current leg then
 uses that stop's return route instead of finishing the entire circuit. Keep
 movement and door actions in the shared walker, never teleport between floors.
+
+Clinical rounds use the same station and leg structure with optional
+`clinical` metadata identifying the crash cart and its paired ward bed.
+Nurses always check the cart with the existing computer pose; doctors
+use a prevalidated bedside route when an actor is actually lying in that
+bed, not merely holding a reservation. They perform a short examination
+pose, then retrace the bedside route to the cart waypoint before continuing
+rounds or leaving for a shift/break. If a patient leaves before the doctor
+reaches the bed, the doctor returns to check the cart. No live path search,
+new NPCs, per-tick occupancy scan or new network field is needed.
+Ground-floor exam rooms remain available as examination furniture but do
+not participate in the six-cart clinical circuit.
 
 
 ## Lunch breaks and needs (v68)
@@ -402,8 +417,9 @@ once when the meal completes, proportionally if truncated.
 **Destinations:** `mealDestinationProviders` in navigation.js registers
 a world array key, meal kind, preference key and entry resolver
 `entry(site) -> {route,seat,seats?}`. The route starts outside the venue
-and ends at the validated seat approach; `seat` is the preferred
-`{target,slot}` binding and `seats` lists other allowable dining seats.
+and ends at the validated arrival approach; `seat` identifies that anchor's
+`{target,slot}` binding and `seats` lists the allowable venue seats.
+On arrival, a fresh seeded preference order chooses the actual seat.
 A destination with no seat can supply a validated standing approach. Burger
 World and Pub use existing dining-booth interactions. Public parks use their
 bench approaches and visitPark preference. The provider caches up to three
@@ -595,11 +611,16 @@ destinations to the current origin, excluding venues already rejected on
 this outing. If the drawn route is impossible or exceeds the round-trip
 walking budget, it tries the remaining candidates. Outdoor connections
 and failed paths are cached by entrance pair in the existing worker.
-No seat occupancy query occurs before departure. The server checks actual
-seat availability on arrival; other registered seats can be tried for up
-to ten running-world seconds. Indoor venues require a seat. If full,
-the resident requests a direct route from the rejected venue to another
-leisure destination, including a validated route from there back home.
+No seat occupancy or entrance lock query occurs before departure. The server
+checks actual seat availability on arrival. The shared `npc-seats.js` helper
+assigns each seating attempt a distinct, seeded slot order; it also randomizes
+private home seating and free hospital lobby reservations. Same-storey
+geometry, allowed slots and exclusive claims remain authoritative. Waiting
+for a seat is bounded to ten running-world seconds; a feasible detour already
+in progress may finish within the return deadline. Indoor venues require a
+seat. If full or closed, the resident requests a direct route from the rejected
+venue (its exterior entrance when closed) to another leisure destination,
+including a validated route from there back home.
 At most two redirects are allowed in a single outing. If a replacement
 cannot be planned within five running-world seconds or fits no remaining
 free-time budget, the resident walks home normally.
@@ -654,7 +675,7 @@ worker that generated the island). Current jobs in [route-jobs.js](../route-jobs
 
 | Kind | Data | Ready result |
 | --- | --- | --- |
-| `leisureTrip` | `{residentId,activities,draw,from?,exclude?,maxDistance?}` | Venue, outbound and home routes, lengths and seats or null |
+| `leisureTrip` | `{residentId,activities,draw,from?,fromEntrance?,exclude?,maxDistance?}` | Venue, outbound and home routes, exterior entrance indices, lengths and seats or null |
 | `residentTrip` | `{residentId,building,point}` | `{route}`, null, or `{route:null,reason:"entry"}` |
 | `buildingTransfer` | `{building,start,end}` | Indoor route between interaction approaches, including doors/stairs, or null |
 | `outdoor` | `{start,end,sameVillage}` | Smoothed route or null |
@@ -790,6 +811,12 @@ A rejected voluntary trip unwinds its already-traversed route; only that actor
 may retrace a door that closed after it crossed, without reopening the business.
 Entrance locks and OPEN/CLOSED signs derive from occupancy transitions
 rather than a second schedule (`lighting-occupancy.js`, `session.js`).
+For ordinary venue-specific working hours, add an optional `hours`
+definition (`depart` and `end` civil-minute ranges) to catalogue role
+entries in `client/workplace-shifts.js`. Restaurant roles share
+`diningHours` (10:00–10:30 depart, 20:45–21:30 end). This changes neither
+job capacity nor fixed stations; overnight/relief teams still use
+`shiftedRole`. The normal seeded work and lunch scheduling path is reused.
 
 ## Permanent personality traits (v105)
 

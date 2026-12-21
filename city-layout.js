@@ -341,7 +341,7 @@ function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
     const {r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
     const t=along+side*(d.entryX??0)
     if(drives.length&&drives.some(drive=>Math.abs(t-side*drive.x)>r.length/2-.1))return
-    for(const extra of r.turnaround?[0,2,4,6,8]:[0,2,4]) {
+    for(const extra of d.frontGap!==undefined?[0]:r.turnaround?[0,2,4,6,8]:[0,2,4]) {
       const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
       const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i,reserved}
       const cost=score(lot)

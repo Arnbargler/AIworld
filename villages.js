@@ -31,10 +31,13 @@ function frontageSpacing(config) {
   const averageGap = 1+gap+variation*(16/3)*openness
   const gapVariation = Math.min(averageGap-1,8*variation*(2-variation)*openness)
   function setback(design,random) {
+    const draw=random()
+    // A design may author a fixed frontage rather than a density-based apron.
+    if(design.frontGap!==undefined) return design.front+curb+design.frontGap
     const originalSetback = design.oldRadius+6+gap*.4
     const excess = Math.max(1.2,(originalSetback-design.front-curb)/2)
     return design.front+curb+1.2+(excess-1.2)*(1-compact)
-      +1.5*variation*random()*openness
+      +1.5*variation*draw*openness
   }
   return {variation,setback,spacing:random=>2+gap*.5+variation*random()*6*openness,
     lotGap:random=>averageGap+(random()*2-1)*gapVariation}

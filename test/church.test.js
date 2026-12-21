@@ -4,7 +4,7 @@ import { generate } from '../world.js'
 import { Island } from '../session.js'
 import { joinGround } from '../fixtures/players.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
-import { siteInteractions,doorId } from '../client/buildings.js'
+import { siteInteractions,doorId,localPoint } from '../client/buildings.js'
 import { categoryControls,settings } from '../client/settings.js'
 import { requestedJobCapacity } from '../client/job-capacity.js'
 import { buildingEntry,churchEntry,workplaceStation,leisurePlanner,mealDestinationProviders,leisureDestinationProviders,navigationStep } from '../navigation.js'
@@ -53,6 +53,21 @@ test('church category generates urban and rural chapels, ten accessible three-se
       const station=workplaceStation(site,role,i)
       assert.ok(station,role+'/'+i)
       if(role==='Custodian'){assert.equal(station.workPose,'sweep');assert.ok(station.rounds.length>3)}
+    }
+  }
+})
+
+test('urban church parking bays meet the sidewalk through a one-metre apron at both densities',()=>{
+  for(const density of [25,100]) {
+    const w=generate('Meadow',{...config,density,smallHouses:4})
+    assert.equal(w.churches.length,2)
+    for(const site of w.churches) {
+      const paths=w.villages[site.village].paths.filter(p=>p.surface==='asphalt').filter(p=>{
+        const q=localPoint(site,p.x,p.z)
+        return Math.abs(Math.abs(q.x)-7.65)<.001&&Math.abs(q.z-16.4)<.001
+      })
+      assert.equal(paths.length,2)
+      assert.ok(paths.every(p=>Math.abs(p.length-1)<1e-6&&p.width===12.5))
     }
   }
 })

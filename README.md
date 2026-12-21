@@ -86,7 +86,9 @@ occupation, current activity and status. Press X or click × to close.
 It follows the selected resident's existing snapshots; out-of-range data
 is explicitly marked as last observed, and dormant residents have no live needs.
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
-workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
+workers depart around 07:45–09:00 and finish around 15:45–17:30. Restaurant
+workers (including restaurant janitors) depart 10:00–10:30 and finish
+20:45–21:30, with the same number of employees. Bartenders
 have staggered afternoon/evening shifts. Any active housed resident can choose
 pubs, restaurants, parks, gyms and churches during free time, using their individual preferences.
 
@@ -97,15 +99,16 @@ to a reachable assigned workplace or leisure destination and return after the
 scheduled end. At bedtime they turn off their home lights via a reachable
 switch, sleep in their own bed through midnight, wake at their individual time
 and turn the lights back on. Late arrivals still finish at the scheduled time,
-and a full pub or restaurant is abandoned after up to ten seconds of seat
-search. A resident can try another nearby leisure destination directly if
-time permits. Each destination is drawn from the three nearest of the chosen
+and a full indoor venue is abandoned after up to ten seconds waiting for a
+seat. Visitors select a seeded random reachable seat on arrival, not the same
+first seat. A resident can try another nearby leisure destination directly
+if full or closed, and if time permits. Each destination is drawn from the three nearest of the chosen
 kind. A new world starts
 at 20:00, so ordinary workers wait until morning; evening activities already
 in progress time-wise may start immediately. No expired outings are replayed.
 Each assigned shift includes a seeded, staggered lunch near its midpoint.
-Workers leave their stations, walk to a nearby Burger World or pub, use a real
-dining seat when available, eat for 60–90 running-world seconds, and walk back
+Workers leave their stations, walk to a nearby restaurant, pub or park, use a
+real seat when available, eat for 60–90 running-world seconds, and walk back
 to resume the same job. Night-shift lunch timing crosses midnight correctly.
 Explicit shift teams allow only one off-site lunch at a time and require
 another available coworker until the estimated return. Lunch destinations are also drawn from the three nearest of each chosen kind.
@@ -120,7 +123,7 @@ listed first. The cyan route still represents the selected resident's main
 commute/outing; its next waypoint follows the current action.
 
 Hospital admissions use temporary routine overrides, not jobs. Existing active
-residents reserve a real lobby bench seat, walk there and sit for a seeded
+residents reserve a randomly selected available lobby bench seat, walk there and sit for a seeded
 1–12 civil hours. After that they stay seated until a ward bed is free and
 a worker validates the indoor transfer route. Beds are reserved only when
 the patient is ready to transfer; the lobby seat is released when they stand.
@@ -139,9 +142,11 @@ texture. See [temporary routine authoring](docs/BEHAVIOURS.md#temporary-routine-
 Workers reserve furniture interaction slots before commuting, or on arrival when successive shifts share a station. Receptionists,
 bartenders, counter workers, cooks, furniture salesmen, teachers and guards stand at their stations; officers
 and students sit at their desks. Patients are temporary residents of reserved hospital beds, not employees.
-Doctors and nurses make rounds of all six upper wards and the three ground-floor
-examination rooms, climbing stairs and opening doors as needed. Each hospital
-has a day and night team (one Doctor, two Nurses, one Receptionist each).
+Doctors and nurses make rounds of all six upper wards, climbing stairs and
+opening doors as needed. Nurses check each crash cart regardless of occupancy;
+doctors walk to an occupied bedside or check the cart when the bed is empty.
+Each hospital has a day and night team (one male Doctor, two female Nurses,
+one Receptionist each). These role requirements use the existing resident roster.
 Police stations (one Receptionist, two Officers per shift) and prisons
 (four Guards per shift) also have day and night teams that share the
 existing physical job stations.
@@ -246,7 +251,7 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Building density** reduces frontage gaps and setbacks; **Layout randomness** varies them by building design. Once buildings are fitted, the generator removes unserved road branches and redundant crossings in empty blocks. It preserves building frontages, local links between developed blocks, requested cul-de-sacs and connected routes between clusters. Accidental dead ends are joined to nearby dead ends where possible, otherwise to another surviving street, reusing the original safe road corridors. Former junctions that become two-way bends have matching pavement and sidewalk miters; original curves are retained. The planned district footprint and building positions are unchanged; vacant blocks become larger open spaces. Larger empty cities retain a loop; the smallest single-street town retains its two ends.
 - Each building category has an **Urban** and a **Rural** slider. Check **Per city** to apply the Urban count to every city or leave it unchecked to share across all requested cities. Rural counts apply across the entire island. If urban land runs out, explicit excess urban requests remain unfilled. Rural clusters can form looping dirt paths and join nearby lots up to 50 m apart where a dry route fits. City and rural grading blend into surrounding slopes.
 - **Facility distribution** discourages neighbouring copies of the same non-residential building design, including sharing a cul-de-sac. Different shops or restaurants can be neighbours. All buildings use the same frontage ordering; curved roads and cul-de-sacs have no special priority. When space is tight, preserve the requested fitted buildings and their usable entrances rather than discard a facility. Rural facilities also prefer separated locations.
-- **Defaults** requests two size-5 cities (about 401 m each) and zero lakes, 1,000 people and 58 parked cars. Small Houses starts at 219 Urban and 20 Rural, Medium Houses at 3 Urban and 8 Rural, and Small Apartments at 50 Urban and zero Rural (shared across both cities). Each city requests 8 restaurants, 3 schools, 2 hospitals, 1 police station and 1 furniture store; one prison is rural. The preset requests 302 urban buildings, 29 rural buildings and 1,011 residential sleeping places (478 places in mixed small houses, 33 places in mixed medium houses and 500 places in mixed apartments). Terrain defaults: hills 15%, highest peak 35 m, roughness 10%, 2 m grid, island radius 435 m, coast variation 100%; trees 60%, each tree subtype 100%, rocks 35% and ground cover 100%. Density 65%, randomness 50%, city shape 65%, and 3 cul-de-sacs per city. The first map uses these defaults. Reopening Generate shows the current settings and Defaults does not reset the seed.
+- **Defaults** requests one size-10 city (up to 783 m diameter), one lake, 1,000 people and 58 parked cars. Small Houses starts at 369 Urban and 20 Rural, Medium Houses at 32 Urban and 8 Rural, and Small Apartments at 15 Urban and zero Rural. The city requests 8 restaurants, 8 schools, 4 hospitals, 3 police stations, 1 furniture store, 21 churches and 14 recreation sites; 1 prison and 3 churches are rural. The preset requests 475 urban buildings, 32 rural buildings and 1,048 residential sleeping places (778 in mixed small houses, 120 in mixed medium houses and 150 in mixed apartments), with an estimated 245–311 jobs and 80 student places. Terrain defaults: hills 15%, highest peak 35 m, roughness 10%, 2 m grid, island radius 435 m, coast variation 100%; trees 60%, each tree subtype 100%, rocks 35% and ground cover 100%. Density 65%, randomness 71%, city shape 65%, and 7 cul-de-sacs. The first map uses these defaults. Reopening Generate shows the current settings and Defaults does not reset the seed.
 - **Prisons** adds 0–5 walled yards, default one Rural. Approach the front and press **F** at the sliding gate or the separate checkpoint door. The tower sits above the checkpoint beside the gate. Enter from the street or through the side opening facing the yard. Take the stairs at the back of the room and turn at each landing to reach the covered observation deck. Fly over the wall to land on the open west side of the yard, clear of the projecting lookout. The 5 m gate is too narrow for the main rotor. The yard has no cells or zombie population.
 - **Small Apartments** includes six procedural apartment designs with three to seven floors. All share the 50-building Urban/Rural limits; the seed chooses the design. The mixed category estimates ten sleeping places per building on average; after generation, capacity uses the actual individual beds and units. Each private unit has its own light switch.
 - **Small Houses** includes eight seeded compact designs (House1–House8). All have two sleeping places; House8 includes a second storey. House5–House8 have light furnishings and usable seating. Press **F** at the front door.
@@ -256,8 +261,8 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Police Station** places a single-storey cream and charcoal station with a shed roof, new recessed ribbon windows, a two-bay asphalt forecourt and one barred holding room. Press **F** at the entry, staff door and cell door. Its Urban and Rural sliders each accept 0–5.
 - **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception with five three-seat waiting benches (15 seats), two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
 - **School** places single-storey schools with two classrooms. Each has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
-- **Recreation** mixes Pocket Park (12 × 12 m, twelve seats) and Deco Fitness (16 × 12 m, twelve exercise stations). Urban/Rural counts each accept 0–50, with Per city placement; the seeded design mix alternates where lots fit. Parks are lunch and leisure destinations; gyms are idle leisure only. The Generate preset leaves Recreation at zero.
-- **Churches** places St. Michael’s stone church, with a bell tower, ten parking bays, thirty pew seats, two Priests, two Altar servers and a Custodian. Independent 0–50 Urban and Rural counts, optional Per city placement; defaults to zero. Church visits are idle leisure and improve comfort, weighted by the Religious trait.
+- **Recreation** mixes Pocket Park (12 × 12 m, twelve seats) and Deco Fitness (16 × 12 m, twelve exercise stations). Urban/Rural counts each accept 0–50, with Per city placement; the seeded design mix alternates where lots fit. Parks are lunch and leisure destinations; gyms are idle leisure only. The Generate preset requests 14 urban Recreation sites.
+- **Churches** places St. Michael’s stone church, with a bell tower, ten parking bays (one metre from the urban sidewalk), thirty pew seats, two Priests, two Altar servers and a Custodian. Independent 0–50 Urban and Rural counts, optional Per city placement; defaults to 21 Urban per city and 3 Rural. Church visits are idle leisure and improve comfort, weighted by the Religious trait.
 - **Shared island** sets the number of parked cars (0–100), Generate default 58. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
 - Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
 - Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Lakes occupy independently seeded inland locations, including land inside a city. The generator removes intersecting road links before placing lots, retains a connected dry road network and respects a protected bank. Lakes have level water and no outlets; zero lakes leaves only the ocean. The shader animates surface waves.
@@ -274,7 +279,7 @@ After generation the server builds a roster of the selected population (0–1,00
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six ward beds for temporary admissions, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Residents get nearby jobs in their village first. Residents without ordinary jobs can take a Student place in the same village after regular jobs are filled. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
+Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six ward beds for temporary admissions, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Gender-restricted hospital posts are filled first from eligible local residents, followed by unrestricted nearby jobs. Residents without ordinary jobs can take a Student place in the same village after regular jobs are filled. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 

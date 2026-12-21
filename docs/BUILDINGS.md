@@ -31,7 +31,9 @@ balanced model picker, accepting 0–50 urban/rural lots.
 
 A 15 × 18 m stone chapel with a burgundy roof, raised bell tower, cross,
 faceted arch surrounds and colored glazing. Two banks of five parking
-bays flank the entrance path. The sacristy and altar leave central and side
+bays flank the entrance path. The authored urban frontage gap is one metre
+from the outside edge of the bays to the sidewalk, independent of density.
+The sacristy and altar leave central and side
 aisles clear. Ten reusable oak pews provide three separate forward-facing
 seat approaches each. Two Priests, two Altar servers and one sweeping
 Custodian have separate job slots. Generate has its own Churches category,

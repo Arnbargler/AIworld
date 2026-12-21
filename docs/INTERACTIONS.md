@@ -172,12 +172,14 @@ approach and invoke this validation/execution path (currently actor lookup is th
 map plus the server-owned active NPC map). Do not accept arbitrary instructions or
 positions from an LLM. See [NPC actions and behaviours](BEHAVIOURS.md) for the shared runner and mechanic authoring contract.
 
-For nearby seat fallback, `planNearbySeat(world,p,openDoors,occupied,range)` in
+For nearby seat fallback, `planNearbySeat(world,p,openDoors,occupied,range,verb,order)` in
 `navigation.js` takes the actor's standing pose and an occupancy callback, with an
-8 m default search radius. Candidates use the same building and floor, are sorted
-by horizontal distance to the seat anchor, and must have a collision-clear route
-to an executable approach under the current door state. The return value includes
-the target/slot IDs, walking waypoints and starting route index. The shared `sit` action rechecks occupancy while approaching, retries at one-second intervals
+8 m default search radius. Candidates use the same building and floor; nearest
+distance is the default ordering, while a venue seat list supplies a seeded
+per-attempt preference order and a venue-wide (or bounded indoor) radius.
+Each candidate must have a collision-clear route to an executable approach
+under the current door state. The return value includes
+the target/slot IDs, walking waypoints and starting route index. The shared `sit` action rechecks occupancy twice per running-world second while approaching, retries at one-second intervals
 when no seat is free, executes `performAction` only on arrival. The pub activity composes a separate
 `walkTo` action to return from its standing exit to the main route. No reservations are made until someone sits;
 two actors arriving at the same slot cannot both claim it. This local planner

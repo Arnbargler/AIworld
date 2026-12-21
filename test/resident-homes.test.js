@@ -9,7 +9,7 @@ import { populationFor } from '../population.js'
 import { requestedResidentialBeds } from '../client/settings.js'
 import { siteInteractions } from '../client/buildings.js'
 import { tick } from '../client/movement.js'
-import { scheduleClock,residentSchedule } from '../npc-schedule.js'
+import { scheduleClock,residentSchedule,secondsAtMinute } from '../npc-schedule.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 
 const settings={spacing:4,lakes:0,bungalows:1,mediumHouses1:2,houses:1,houses2:1,
@@ -168,7 +168,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   assert.ok(actors.every(a=>a.p.lying),actors.map(a=>a.state).join(', '))
 })
 
-test('a morning worker leaves only when due, holds the shift until its scheduled end, and pauses with the island',()=>{
+test('a restaurant worker leaves only when due, holds the evening shift until its scheduled end, and pauses with the island',()=>{
   let now=0
   const island=new Island(()=>now)
   island.build('Meadow',{spacing:4,lakes:0,bungalows:1,burgerWorlds:1,population:2})
@@ -184,7 +184,7 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   a.homeTaskNext=Infinity
   const step=()=>{now+=tick*1000;island.advance()}
   const setMinute=m=>{
-    const target=cycleSeconds+(m-360)*daySeconds/840
+    const target=secondsAtMinute(1440+m)
     now+=(target-island.worldTime())*1000+.1
   }
   let player=joinGround(island)
@@ -206,7 +206,7 @@ test('a morning worker leaves only when due, holds the shift until its scheduled
   assert.equal(island.worldTime(),atWork)
   assert.deepEqual(a.p,entered)
   player=joinGround(island)
-  setMinute(shift.end-1)
+  setMinute(shift.end-2) // at night a civil minute lasts only one real second
   for(let n=0;n<120;n++) step()
   assert.equal(a.state,'At assigned workplace')
   assert.deepEqual(a.p,entered)

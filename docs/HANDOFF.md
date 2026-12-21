@@ -26,6 +26,52 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Compact church frontage and clinical rounds
+
+Urban churches have an authored one-metre driveway gap between the outer
+parking edges and sidewalk. Density-based setback and the extra-setback
+fallback are bypassed only for designs specifying `frontGap`. The whole
+church, its ten parking places and frontage paths move toward the road.
+
+Hospital rounds use the six cart/bed pairs in the upper wards. Doctors
+check occupancy on arrival and follow a validated short bedside detour
+when occupied; otherwise they check the cart. Nurses always check carts.
+The shared work state machine returns to the cart before a shift or lunch
+can interrupt a bedside detour. Roles may declare `requiredGender`; doctors
+are male, nurses female, without changing the population or roster. Eligible
+local residents fill constrained posts before unrestricted ones.
+
+## Generate preset refresh
+
+The requested screenshot preset uses one size-10 city, one lake, 475 urban
+and 32 rural lots, 1,048 estimated beds, 245–311 jobs and 80 student places.
+The startup and Defaults button share the preset; existing islands and
+legacy API fallback settings are unchanged. The prior preset is frozen in
+`fixtures/generation-presets.js` for the historical geometry/spawn tests.
+
+## Hospitality hours, closed-venue retries and seating (v108)
+
+World schema 73. The reusable ordinary employment `hours` data in the shared
+role catalogue keeps all five dining restaurant designs staffed from
+lunch through dinner without adding posts or explicit day/night teams.
+The same seeded timetable/lunch logic remains in use. Pubs and 24/7 shops
+retain their existing hours; workplace occupancy still owns doors/signs/lights.
+
+Leisure routing marks the exterior entrance waypoint and corresponding
+home-route index. On discovering a locked door, the NPC retraces only to
+that safe exterior point and requests a new worker route, excluding already
+rejected venues. Full and closed venues share the existing two-redirect,
+five-second planning and return-deadline limits. The nearest-three selection
+policy is unchanged. No new workers or recurring wire fields.
+
+The shared seat order helper makes public leisure, lunch, gym and private home
+seating preferences independently seeded per attempt; hospital admission
+selects from shuffled free lobby seats before the existing reservation and
+validated route. Assigned beds and job stations remain fixed. Occupancy and
+collision checks still run at the authoritative server; in-progress detours
+recheck a stolen seat at most twice per running-world second and always
+claim it atomically on arrival.
+
 ## St. Michael's Church (v107)
 
 World schema 72. Churches have a dedicated 0–50 Generate category, five ordinary jobs and

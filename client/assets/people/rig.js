@@ -100,6 +100,9 @@ export function articulatedPerson(root,body,chest,head,limbs) {
             head.rotation.set(.14+.23*phase,.28*Math.sin(time*1.6),0);break
           case 'stock':
             arm(left,1.08,-.12,.48);arm(right,1.15+.32*phase,.12,.65);head.rotation.x=.1;break
+          case 'examinePatient':
+            arm(right,.95+.12*phase,.08,.65);arm(left,.45,-.15,.45)
+            chest.rotation.x=.22;head.rotation.x=-.3;break
           case 'computer':
             arm(left,.8,-.12,.97+.1*phase);arm(right,.8,.12,.97-.1*phase);head.rotation.x=-.19;break
           case 'straighten':

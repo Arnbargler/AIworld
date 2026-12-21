@@ -101,7 +101,7 @@ test('school is lit and walkable from the lobby into either classroom',()=>{
   assert.ok(Math.abs(player.y-site.y-.0625)<1e-6)
 })
 
-test('shift roles compete with all employment roles before students',()=>{
+test('gender-restricted roles use eligible residents before unrestricted jobs and students',()=>{
   const w=generate('Meadow',{spacing:4,lakes:0,bungalows:0,cities:1,citySize:2,
     smallHouses:6,schools:1,hospitals:1})
   const countRoles=({jobs,npcs})=>{
@@ -111,6 +111,15 @@ test('shift roles compete with all employment roles before students',()=>{
   }
   const people=w.population.npcs.filter(n=>n.species==='human')
   const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2,Janitor:2}
-  assert.deepEqual(countRoles(populationFor(w,people.slice(0,6))),{Teacher:1,Doctor:1,Nurse:1,Receptionist:1,Janitor:2})
+  const women=populationFor(w,people.filter(n=>n.gender==='female').slice(0,6))
+  const men=populationFor(w,people.filter(n=>n.gender==='male').slice(0,6))
+  assert.equal(countRoles(women).Doctor,undefined)
+  assert.equal(countRoles(women).Nurse,4)
+  assert.equal(countRoles(men).Nurse,undefined)
+  assert.equal(countRoles(men).Doctor,2)
+  for(const n of w.population.npcs) {
+    if(n.job?.id.endsWith(':Doctor'))assert.equal(n.gender,'male')
+    if(n.job?.id.endsWith(':Nurse'))assert.equal(n.gender,'female')
+  }
   assert.deepEqual(countRoles(w.population),staff)
 })

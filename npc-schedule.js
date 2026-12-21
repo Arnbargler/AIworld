@@ -3,7 +3,7 @@
 import { npcRandom,traitValue,npcTraits } from './npc-personality.js'
 import { dayClock,daySeconds,cycleSeconds } from './client/day-cycle.js'
 
-export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(seed,id)}) {
+export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(seed,id)},hours) {
   const pick=(key,min,max)=>min+Math.floor(npcRandom(seed,id,'schedule:'+key)*(max-min+1))
   // Keep all departures inside the authored range, including shared shift
   // coverage. Half of the draw stays independently randomized.
@@ -12,9 +12,9 @@ export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(see
   const wake=pick('wake',360,440)
   const bed=pick('bed',1320,1410)
   const walk=pick('walk',630,840)
-  const work=role?role==='Bartender'?
-    {depart:depart(810,870),end:pick('workEnd',1245,1290)}:
-    {depart:depart(465,540),end:pick('workEnd',945,1050)}:null
+  const window=hours??(role==='Bartender'?{depart:[810,870],end:[1245,1290]}:
+    {depart:[465,540],end:[945,1050]})
+  const work=role?{depart:depart(...window.depart),end:pick('workEnd',...window.end)}:null
   const lunchFor=work=>{
     if(!work) return null
     const midpoint=Math.floor((work.depart+work.end)/2)
