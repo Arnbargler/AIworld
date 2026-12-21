@@ -111,6 +111,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
+- [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
 - [ ] Graceful inference timeouts/offline behavior.
 

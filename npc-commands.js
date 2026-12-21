@@ -1,3 +1,4 @@
+import { clearRouteTrace } from './npc-route-trace.js'
 // Commands are an authoritative priority layer, not a second movement engine.
 // Human input and a future AI controller both use issueNpcCommand.
 import { npcActions,walkPoint } from './npc-actions.js'
@@ -32,6 +33,7 @@ function interrupt(island,actor) {
   if(actor.override) completeRoutineOverride(island,actor)
   else island.releaseOverrideSlots(actor)
   cancelLeisurePlanning(actor)
+  clearRouteTrace(actor)
   actor.activity=null;actor.action=null;actor.activityId=null;actor.activityLabel=null
   actor.actionState={};actor.next=null;actor.remaining=undefined;actor.scheduleNext=null
   actor.cooldown=0;actor.lunch=null;actor.point=null
@@ -40,6 +42,7 @@ function interrupt(island,actor) {
   return true
 }
 function stop(island,actor,c) {
+  clearRouteTrace(actor)
   cancelRoute(island,c)
   c.phase='stopping';c.retryAt=0
   actor.state='Stopping following'
@@ -69,6 +72,7 @@ export function issueNpcCommand(island,issuer,actor,kind) {
   return null
 }
 function wait(island,actor,c,now) {
+  clearRouteTrace(actor)
   cancelRoute(island,c)
   c.phase='waiting';c.until=now+c.wait
   actor.state='Waiting after command';actor.next=null
@@ -100,6 +104,7 @@ function routeTo(island,actor,c,goal,now,label,scale=1) {
       openDoors:[...island.openDoors]},{priority:true})
     c.retryAt=now+2
   }
+  clearRouteTrace(actor)
   actor.state=c.job?'Calculating route':'Waiting for route'
   actor.next=null
   return false

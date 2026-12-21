@@ -95,8 +95,14 @@ The independent **NPC proximity streaming** Perf checkbox filters live actor
 snapshots per connected player on the server. The entry radius is 120 m on foot
 or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
 `streamedCharacters` creates and disposes client rigs with that membership.
-The full roster, global active and shift-worker counts, navigation debug actor and
-remote reserved job/temporary-routine slots remain available. Human name tags use the roster
+The full roster, global active and shift-worker counts, and remote reserved
+job/temporary-routine slots remain available. **N** displays every resident
+(including dormant/unhoused residents and pets) in a searchable surname-sorted
+grid, independent of actor streaming. Selecting a row opens the map with the
+actor’s actual remaining route. The revision-checked read-only /npc-monitor
+endpoint sends only activity strings (while open) and the selected route
+(while enabled). Movement actions trace their existing route references; no
+additional pathfinding or full-roster poses are requested. Human name tags use the roster
 job title, shift and workplace address plus live temporary status/destination
 and current action from the existing snapshot, with one lazy texture per visible label.
 Dormant resident tags show Sleeping. Active animal tags identify their current walk, nap or route wait. Actor routines, beds, job ownership,
@@ -163,7 +169,7 @@ and debug labels are not affected.
   world-clock routine cycles with overnight sleep, switches, staggered wake-up
   times and valid wake-up points.
 - Generate **Meadow** on a **4 m** grid with several residential buildings and a pub.
-  Inspect homes, verify **N** shows active residents and **M** shows the primary
-  route, then join from another tab and check the same names, poses and doors.
+  Inspect homes, verify **N** shows all residents and selecting a name shows
+  their current route on the map, then join from another tab and check the same names, poses and doors.
 - Profile baked and animated resident draw calls in the Perf panel before
   increasing the active cap. Check sleep poses in the live browser.

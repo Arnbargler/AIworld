@@ -1,3 +1,4 @@
+import { clearRouteTrace,traceRoute,tracePoint } from './npc-route-trace.js'
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
 import { runInspection } from './npc-inspection.js'
 import { runLeisure } from './npc-leisure.js'
@@ -24,6 +25,7 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 export function walkPoint(island,actor,target,speedScale=1,options) {
   const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
+  tracePoint(actor,target)
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
   const amount=walkingSpeedFor(actor)*speedScale*tick
   const move=(goal,scale=1)=>{
@@ -52,6 +54,7 @@ function doorNear(island,actor,id) {
   return near?.id===id?near:undefined
 }
 function delay(actor,memory,state) {
+  clearRouteTrace(actor)
   actor.state=state
   actor.next=null
   memory.detour=null
@@ -138,6 +141,7 @@ export const npcActions = {
       const next=memory.index+direction,target=route[next]
       if(!target)return memory.retreat?'closed':'done'
       actor.next=target
+      traceRoute(actor,route,next,direction,memory.retreat?memory.retreatTo:direction===1?route.length-1:0)
       // Door annotation belongs to the outbound edge's destination, even
       // when following the edge backwards.
       const door=direction===1?target.door:route[memory.index].door
@@ -205,6 +209,7 @@ export const npcActions = {
       actor.state='Walking to another '+station
       const route=memory.detour
       actor.next=route.route[route.index]
+      traceRoute(actor,route.route,route.index)
       const result=walkPoint(island,actor,actor.next)
       if(result==='blocked') return delay(actor,memory,'Waiting for '+station)
       if(result!=='reached'||++route.index<route.route.length) return 'running'
@@ -370,6 +375,7 @@ export const npcActions = {
       actor.state=step.label??step.action
       const route=memory.detour
       actor.next=route.route[route.index]
+      traceRoute(actor,route.route,route.index)
       const result=walkPoint(island,actor,actor.next)
       if(result==='blocked') return delay(actor,memory,'Waiting for route')
       return result==='reached'&&++route.index===route.route.length?'done':'running'

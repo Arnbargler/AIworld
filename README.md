@@ -117,10 +117,8 @@ Workers check seating on arrival and use a standing meal if seats remain full.
 Patients receive abstract meals while waiting and in bed. Hunger is a server-side need from 0 (satisfied)
 to 100 (hungry); it rises with world time, slower while sleeping, and meals
 reduce it. Idle hungry residents can eat an abstract meal at home. No food
-inventory, payment or food animation yet. In the **N** debug panel, **H** is
-hunger, lunching/away counts are global, and lunching streamed residents are
-listed first. The cyan route still represents the selected resident's main
-commute/outing; its next waypoint follows the current action.
+inventory, payment or food animation yet. Hunger and comfort are visible in
+the left-click resident inspector; the N roster shows current activities.
 
 Hospital admissions use temporary routine overrides, not jobs. Existing active
 residents reserve a randomly selected available lobby bench seat, walk there and sit for a seeded
@@ -132,8 +130,7 @@ resume their own schedule. Their home, job, appearance and preferences are
 retained. Admission opportunities target a modest 2–5 occupied/reserved lobby
 seats per hospital, even when all wards are full, with a 2–4 civil-day cooldown
 after discharge. Shift-team members are excluded until there is a general
-long-absence relief mechanism. The N panel shows global patient/in-bed counts
-and the selected patient's wait or discharge time.
+long-absence relief mechanism. The N roster also shows patient activities.
 Human NPC labels show name, smaller job title and workplace, plus any temporary
 status and destination (Patient now; future Prisoner, etc.). The existing
 name-tag culling still applies; status changes redraw only the same lazy
@@ -165,9 +162,15 @@ group, distinct residences (including individual apartment units) are preferred;
 housemates can also be active. Scheduled bedtime switches leave lights on if
 another active housemate is awake.
 
-Press **N**, or **Perf (F3) → Show NPC navigation**, for the first active route,
-home/destination addresses, current timetable, next scheduled action or deadline,
-waypoints and other streamed NPC states (global active and shift-worker counts remain available). **M** shows the route overhead, even if the debug resident is outside your stream radius. Addresses are repeatable instance labels,
+Press **N** for the complete, searchable resident roster, sorted by surname with
+muted blue/pink rows and live activities. Select a name to switch to the overhead
+map and display that resident's remaining movement route (cyan), position (pink),
+next waypoint (white) and destination (amber), even outside your stream radius.
+Stationary residents show only their position; unhoused inactive residents have
+no position or route. Pets appear after people. **N** reopens the roster, and
+**Perf (F3) → Show selected NPC route** toggles the overlay; **Clear route**
+removes the selection. Statuses refresh only while the roster is open, and the
+selected route refreshes only while enabled. Addresses are repeatable instance labels,
 e.g. `City 1 · Apartments 1 #1 · Unit 502`, not street names.
 
 The server owns movement and interactions, using 0.35 m local A* grids,

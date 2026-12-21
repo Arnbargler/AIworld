@@ -1,3 +1,4 @@
+import { clearRouteTrace,traceRoute } from './npc-route-trace.js'
 // Independent, ownerless animals. Use the live NPC pose/snapshot shape and
 // collision-checked walkPoint, without human schedule or reservation state.
 import { walkPoint } from './npc-actions.js'
@@ -46,6 +47,7 @@ function chooseDestination(island,actor) {
   return actor.excluded.has(parkId)?null:{parkId,spot:1-spot}
 }
 export function advancePet(island,actor,now=island.worldTime()) {
+  clearRouteTrace(actor)
   if(actor.action==='petNap') {
     actor.remaining=Math.max(0,Math.ceil(actor.until-now))
     if(now<actor.until)return
@@ -83,9 +85,10 @@ export function advancePet(island,actor,now=island.worldTime()) {
     }
   }
   if(actor.action==='petWalk') {
-    if(now<(actor.retryAt??0))return
     const target=actor.route[actor.index+1]
     if(!target)return
+    traceRoute(actor,actor.route,actor.index+1)
+    if(now<(actor.retryAt??0))return
     actor.next=target
     const result=walkPoint(island,actor,target)
     if(result==='blocked') {

@@ -1,52 +1,49 @@
 import * as T from 'three'
-import { worldTag } from '../world-tags.js'
 
-// Local-only overlay: one static line and point batch for the route, plus
-// home/pub markers and the moving NPC/next waypoint. Nothing is sent back.
-export function npcNavigationDebug(plan) {
+// Only the selected actor's current, authoritative remaining leg. It can
+// change to a detour, reverse/retreat, follow route or a park trip at runtime.
+export function npcNavigationDebug() {
   const root=new T.Group()
   root.name='NPC navigation debug'
   root.visible=false
-  if(!plan) return {root,update(){}}
-  const points=plan.route.map(p=>new T.Vector3(p.x,p.y+.12,p.z))
-  const geometry=new T.BufferGeometry().setFromPoints(points)
-  const line=new T.Line(geometry,new T.LineBasicMaterial({color:0x36f6ff,depthTest:false,depthWrite:false,transparent:true,opacity:.9,fog:false}))
+  let selected,geometry=new T.BufferGeometry()
+  const line=new T.Line(geometry,new T.LineBasicMaterial({color:0x36f6ff,depthTest:false,depthWrite:false,transparent:true,opacity:.95,fog:false}))
   const nodes=new T.Points(geometry,new T.PointsMaterial({color:0x36f6ff,size:4,sizeAttenuation:false,depthTest:false,depthWrite:false,fog:false}))
-  for(const obj of [line,nodes]) {obj.renderOrder=900;root.add(obj)}
-  function marker(color) {
+  line.name='Selected NPC route';nodes.name='Selected NPC waypoints'
+  for(const obj of [line,nodes]) {obj.renderOrder=900;obj.visible=false;root.add(obj)}
+  function marker(name,color) {
     const m=new T.Mesh(new T.OctahedronGeometry(1,0),new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,fog:false}))
-    m.renderOrder=910
-    root.add(m)
-    return m
+    m.name=name;m.renderOrder=910;m.visible=false;root.add(m);return m
   }
-  const home=marker(0x72ff85),pub=marker(0xffba44),npc=marker(0xff51d7),next=marker(0xffffff)
-  const homeTag=worldTag({name:'Home',lines:['HOME',plan.homeAddress.split(' · ').at(-1)],width:3.5})
-  const pubTag=worldTag({name:'Destination',lines:[plan.activity==='workShift'?'WORK':'WALK'],width:3.5})
-  for(const tag of [homeTag,pubTag]) {
-    tag.material.depthTest=false
-    tag.renderOrder=920
-    root.add(tag)
-  }
-  const homePos=plan.homeSite,pubPos=plan.destinationSite??plan.pubSite
-  return {root,update(enabled,overhead,pose,state) {
-    root.visible=enabled
-    if(!enabled) return
-    home.position.set(homePos.x,homePos.y+(plan.homeAddress.includes('Apartments 1')?19:5)+(overhead?1:0),homePos.z)
-    pub.position.set(pubPos.x,pubPos.y+5,pubPos.z)
-    homeTag.position.copy(home.position).add(new T.Vector3(0,1,0))
-    pubTag.position.copy(pub.position).add(new T.Vector3(0,1,0))
-    // The original route is not the temporary facility trip. Keep the
-    // live actor/next waypoint, but don't draw a misleading old commute.
-    line.visible=nodes.visible=pub.visible=!(state?.override||state?.leisureAddress)
-    for(const [m,size] of [[home,overhead?5:.45],[pub,overhead?5:.45],[npc,overhead?4:.22],[next,overhead?2:.12]]) m.scale.setScalar(size)
-    homeTag.visible=!overhead
-    pubTag.visible=!overhead&&!(state?.override||state?.leisureAddress)
-    npc.visible=next.visible=!!pose
-    if(!pose) return
-    npc.position.set(pose.x,pose.y+2.2,pose.z)
-    const i=Math.max(0,Math.min(plan.route.length-1,(state?.index??0)+(state?.direction??1)))
-    if(state?.next) next.position.set(state.next.x,state.next.y+.27,state.next.z)
-    else if(state?.override||state?.leisureAddress) next.visible=false
-    else next.position.copy(points[i]).add(new T.Vector3(0,.15,0))
+  const destination=marker('Destination',0xffba44),npc=marker('Selected NPC',0xff51d7),next=marker('Next waypoint',0xffffff)
+  const place=(marker,p,y)=>marker.position.set(p[0],p[1]+y,p[2])
+  return {root,sync(selection) {
+    selected=selection
+    const path=selection?.path??[]
+    const previous=geometry.getAttribute('position')
+    if(path.length>=2) {
+      if(!previous||previous.count!==path.length) {
+        geometry.dispose()
+        geometry=new T.BufferGeometry()
+        geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(path.length*3),3))
+        line.geometry=nodes.geometry=geometry
+      }
+      const points=geometry.getAttribute('position')
+      for(let i=0;i<path.length;i++)points.setXYZ(i,path[i][0],path[i][1]+.12,path[i][2])
+      points.needsUpdate=true
+      geometry.computeBoundingSphere()
+      place(next,path[1],.28)
+      place(destination,path.at(-1),.4)
+    }
+    line.visible=nodes.visible=next.visible=destination.visible=path.length>=2
+    npc.visible=!!selection?.position
+    if(npc.visible)place(npc,selection.position,1.2)
+  },update(enabled,overhead,poses) {
+    root.visible=!!enabled&&!!selected
+    if(!root.visible)return
+    for(const [m,size] of [[destination,overhead?5:.45],[npc,overhead?4:.22],[next,overhead?2:.12]])m.scale.setScalar(size)
+    const live=poses?.get(selected.id)
+    if(live&&npc.visible)npc.position.set(live.x,live.y+1.2,live.z)
+    else if(npc.visible)place(npc,selected.position,1.2)
   }}
 }

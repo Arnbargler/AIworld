@@ -8,6 +8,7 @@ import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
 import { npcInspector } from './npc-inspector.js'
+import { npcRosterPanel } from './npc-roster-panel.js'
 import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
@@ -29,8 +30,8 @@ function showCommandStatus(message,ok=false) {
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let curtainMasks=new Map(),openFridges=new Set()
-let dormantOccupied=new Set(),activeNpcStates=[],npcSummary=null
-let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
+let dormantOccupied=new Set(),activeNpcStates=[]
+let renderer, view, p, overhead = false, gait, others, npcTracks, send
 let last = 0, received = 0, host = false, seed
 let worldTime = daySeconds, drawnTime = daySeconds, clockReceive = 0, lastClockTick = -1
 let walkingView = 0, flightView = 1
@@ -39,6 +40,23 @@ const meter = frameMeter()
 const options = graphics(resize)
 const traffic = {down:0,up:0}
 let dev
+const roster=npcRosterPanel($('#npc-navigation-status'),{
+  onOpen(){inspector.close();commandMenu.close(false);document.exitPointerLock();reset()},
+  onSelect(){
+    if(!dev.options.nav)$('#nav').click()
+    setOverhead(true)
+  },
+  onClear(){if(dev.options.nav)$('#nav').click()},
+  onRoute:selection=>view?.syncRoute(selection),
+  routeEnabled:()=>dev?.options.nav===true
+})
+function setOverhead(value) {
+  overhead=value
+  document.body.classList.toggle('map',overhead)
+  if(overhead)document.exitPointerLock()
+  instructions()
+  reset()
+}
 function resize() {
   const ratio = devicePixelRatio*options.scale/100
   const limit = renderer.capabilities.maxTextureSize
@@ -58,7 +76,7 @@ function reset() {
 }
 function instructions() {
   if (!p) return
-  hint.textContent = overhead ? 'North up · M to return' : 'Click the landscape to explore · C to change view'
+  hint.textContent = overhead ? 'North up · M return · N residents' : 'Click the landscape to explore · N residents'
 }
 function enter(world,initial) {
   const nextView = landscape(world)
@@ -66,6 +84,8 @@ function enter(world,initial) {
   commandMenu.close(false)
   commandSequence=undefined
   inspector.enter(world)
+  roster.enter(world)
+  if(dev.options.nav)$('#nav').click()
   dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
   offLights=new Set()
@@ -80,8 +100,6 @@ function enter(world,initial) {
   gait = locomotion()
   others = remotePlayers()
   npcTracks = remotePlayers()
-  npcState = null
-  npcSummary = null
   activeNpcStates = []
   seed = world.seed
   menu.enter(world)
@@ -120,9 +138,6 @@ function update(snapshot,id) {
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
   inspector.update(activeNpcStates)
-  npcSummary=snapshot.npcSummary
-  npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcFocus?.id)??snapshot.npcDebug
-  view.syncNpc(npcState)
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
@@ -169,7 +184,7 @@ function offline(full) {
   commandMenu.close(false)
   commandSequence=undefined
   $('#action-hint').hidden = true
-  $('#npc-navigation-status').hidden = true
+  roster.offline()
   $('#flight').hidden = true
   document.body.classList.remove('flying')
   host = false
@@ -182,7 +197,7 @@ function offline(full) {
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
 function leftClick(event) {
-  if (p && !overhead && !menu.open && !commandMenu.open) {
+  if (p && !overhead && !menu.open && !commandMenu.open && !roster.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
@@ -207,7 +222,7 @@ function leftClick(event) {
   }
 }
 function rightClick(event) {
-  if(!p||overhead||menu.open)return
+  if(!p||overhead||menu.open||roster.open)return
   if(commandMenu.open){commandMenu.close();return}
   inspector.close()
   const locked=!!document.pointerLockElement,rect=canvas.getBoundingClientRect()
@@ -239,6 +254,13 @@ document.onmousemove = event => {
 document.onkeydown = event => {
   if(commandMenu.open){if(event.code==='Escape'){event.preventDefault();commandMenu.close()}return}
   if (!p || menu.open || event.repeat) return
+  if(roster.open) {
+    if(event.code==='Escape'||event.code==='KeyN'&&event.target!==$('#npc-roster-filter')){
+      event.preventDefault();roster.hide()
+    }
+    return
+  }
+  if (event.code==='KeyN') {event.preventDefault();roster.show();return}
   if (event.code==='KeyX') {inspector.close();return}
   if (event.code==='F3') {
     event.preventDefault()
@@ -256,13 +278,8 @@ document.onkeydown = event => {
     if (!options.graph) $('#graph').click()
   }
   if (event.code==='KeyG') $('#graph').click()
-  if (event.code==='KeyN') {$('#nav').click();return}
   if (event.code==='KeyM') {
-    overhead = !overhead
-    document.body.classList.toggle("map",overhead)
-    if (overhead) document.exitPointerLock()
-    instructions()
-    reset()
+    setOverhead(!overhead)
   }
   if (!p || !document.pointerLockElement || overhead) return
   if (event.code==='KeyF') {
@@ -329,48 +346,6 @@ function frame() {
     lastClockTick = clockTick
   }
   const playerView = avatar.vehicleId ? flightView : walkingView
-  const nav=$('#npc-navigation-status'),demo=currentWorld.npcFocus
-  nav.hidden=!dev.options.nav
-  if(dev.options.nav) {
-    const coords=p=>'X '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1)
-    const time=minutes=>{const civil=(minutes%1440+1440)%1440;return String(Math.floor(civil/60)).padStart(2,'0')+':'+String(civil%60).padStart(2,'0')}
-    const timing=n=>n?.override?.untilMinute!==undefined&&n.override.phase==='admitted'?
-      ' · discharge Day '+(Math.floor((n.override.untilMinute-360)/1440)+1)+' '+time(n.override.untilMinute):
-      n?.override?.untilMinute!==undefined&&n.override.phase==='waiting'?' · lobby wait until '+time(n.override.untilMinute):
-      n?.untilMinute!==undefined?' · until '+time(n.untilMinute):
-      n?.scheduleNext?' · '+n.scheduleNext.label+' '+time(n.scheduleNext.minute):''
-    const resident=currentWorld.population?.npcs.find(r=>r.id===demo?.id)
-    const timetable=resident?.schedule
-    const outing=timetable&&(demo.activity==='workShift'?timetable.work:timetable.walk)
-    const staffIds=new Set((currentWorld.npcActive??[]).filter(n=>n.shift).map(n=>n.id))
-    const staff=activeNpcStates.filter(n=>staffIds.has(n.id))
-    const others=activeNpcStates.filter(n=>n.id!==demo?.id).sort((a,b)=>Number(!!b.override)-Number(!!a.override)||Number(!!b.lunch)-Number(!!a.lunch))
-    const describe=n=>{
-      const person=currentWorld.population.npcs.find(r=>r.id===n.id)
-      const plan=currentWorld.npcActive?.find(r=>r.id===n.id)
-      const role=plan?.role?' · '+plan.role+(plan.shift?' ('+plan.shift+')':''):''
-      return (person?.name??n.id)+role+(n.override?' · '+n.override.status:'')+' · '+n.state+(n.leisureAddress?' · '+n.leisureAddress:'')+(n.needs?' · H '+n.needs.hunger+' C '+(n.needs.comfort??'—'):'')+timing(n)
-    }
-    const label=demo ? [
-      demo.name+' · '+(npcState?.state??'Loading')+(npcState?.remaining!==undefined?' · '+npcState.remaining+'s':'')+timing(npcState),
-      npcState?.activity?'Activity: '+(npcState.activityLabel??npcState.activity)+(npcState.action?' · '+npcState.action:''):'',
-      timetable?'Wake '+time(timetable.wake)+' · '+(outing?(demo.activity==='workShift'?'Work ':'Walk ')+time(outing.depart)+'–'+time(outing.end)+' · ':'')+'Bed '+time(timetable.bed):'',
-      Number.isFinite(resident?.walkingSpeedPercent)?'Walking speed: '+resident.walkingSpeedPercent.toFixed(1)+'%':'',
-      npcState?.needs?'Hunger '+npcState.needs.hunger+'/100 · Comfort need '+(npcState.needs.comfort??'—')+'/100'+(timetable?.lunch?' · Lunch '+time(timetable.lunch.depart):''):'',
-      'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
-      npcState?.override?'Temporary destination: '+npcState.override.destination:npcState?.leisureAddress?'Leisure destination: '+npcState.leisureAddress:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
-      npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
-      'Active NPCs: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
-      'Streamed residents: '+activeNpcStates.length,
-      'Hospital patients: '+(npcSummary?.patients??activeNpcStates.filter(n=>n.override?.kind==='hospital').length)+' ('+(npcSummary?.admitted??activeNpcStates.filter(n=>n.override?.kind==='hospital'&&n.override.phase==='admitted').length)+' in bed)',
-      'Lunch breaks: '+(npcSummary?.lunching??activeNpcStates.filter(n=>n.lunch).length)+' ('+(npcSummary?.awayAtLunch??activeNpcStates.filter(n=>n.lunch?.offsite).length)+' away)',
-      (npcSummary?.staff??staff.length)?'Shift workers: '+(npcSummary?.onDuty??staff.filter(n=>n.action==='doWork'&&n.work&&!n.work.away).length)+' on duty / '+(npcSummary?.staff??staff.length)+' active':'',
-      ...others.slice(0,13).map(describe),
-      others.length>13?'+ '+(others.length-13)+' other streamed residents':'',
-      (npcState?.override||npcState?.leisureAddress)?'Alternative routine · white next point · M map · N hide':'Cyan route · white next point · M map · N hide'
-    ].filter(Boolean).join('\n') : 'NPC navigation · No active resident route. Generate housing and residents.'
-    if(nav.textContent!==label) nav.textContent=label
-  }
   view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime,npcTracks.sample(alpha,dt))
   if (uncapped) renderer.getContext().flush()
   dev.frame(ms,renderer,view,traffic)
@@ -379,6 +354,8 @@ function frame() {
 try {
   renderer = createRenderer(canvas)
   dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}))
+  $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
+  setInterval(()=>roster.poll(),400)
   window.onresize = resize
   window.onresize()
   send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming,npcDelta:()=>dev.options.npcDelta})

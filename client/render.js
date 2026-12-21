@@ -194,10 +194,10 @@ export function landscape(world) {
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded
   scene.add(streamedActors.root)
-  const navigation=npcNavigationDebug(world.npcFocus)
+  const navigation=npcNavigationDebug()
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
-  let npcState,npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
+  let npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
   const buildingLabels=buildingTags(world)
@@ -217,7 +217,7 @@ export function landscape(world) {
       }
       return pickResident(activeCamera,x,y,targets(),visibility,id=>eligible(id)&&roster.get(id)?.species==='human')
     },
-    syncNpc(state) {npcState=state},
+    syncRoute(selection) {navigation.sync(selection)},
     syncLiving(fridges,signs) {homes?.syncLiving(fridges,signs);lightFixtures.syncFridges(fridges)},
     syncCurtains(changes) {homes?.syncCurtains(changes)},
     syncLights(ids=[]) {
@@ -300,7 +300,7 @@ export function landscape(world) {
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
       const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
-      navigation.update(dev.nav,overhead,streamed.get(world.npcFocus?.id)??npcState,npcState)
+      navigation.update(dev.nav,overhead,streamed)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)

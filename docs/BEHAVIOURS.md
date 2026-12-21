@@ -97,8 +97,8 @@ This makes absolute minutes increase monotonically across both midnight and dawn
 
 Only the active actors (up to 1,000 total reachable housed residents, including all shift workers) execute their timetables. The other residents have the same schedule data but are
 dormant for now. The island clock pauses when the last player leaves. Use
-**N** to see the selected resident's timetable and each actor's next due event
-or current wait deadline. Work routes are limited to the existing provider;
+**N** to see every resident's current activity and select their remaining
+movement route. Timetable and wait-deadline data remain server-side. Work routes are limited to the existing provider;
 ordinary hospitality hours, workplace opening/closing and reusable role-specific rounds are implemented; general crowd navigation is not. A missing work route may yield a walk instead. All active residents can
 choose registered leisure visits during gaps between obligations.
 

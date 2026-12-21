@@ -1,0 +1,45 @@
+import { gestures } from './npc-idle-gestures.js'
+
+const activity=actor=>actor.p.gesture?gestures[actor.p.gesture]?.label??actor.state:actor.state
+const inactive=record=>record.species==='human'?(record.home?'Sleeping at home':'Unhoused · inactive'):'Resting'
+const actorFor=(island,id)=>island.npcActors.get(id)??island.petActors.get(id)
+const coords=p=>[p.x,p.y,p.z].map(n=>Math.round(n*100)/100)
+const same=(a,b)=>a.every((n,i)=>n===b[i])
+
+// Read-only, demand-driven monitoring. Names/genders are in the immutable
+// world roster. One activity string per roster entry, and at most ONE live
+// route, not all actors' poses/paths or a change to proximity streaming.
+export function npcMonitor(island,{roster=false,selected}={}) {
+  const world=island.world
+  if(!world)return null
+  const records=world.population.npcs
+  const response={revision:island.revision}
+  if(roster)response.activities=records.map(record=>{
+    const actor=actorFor(island,record.id)
+    return actor?activity(actor):inactive(record)
+  })
+  if(selected) {
+    const record=records.find(n=>n.id===selected)
+    if(!record)return {...response,selected:null}
+    const actor=actorFor(island,selected)
+    const spawn=!actor&&world.spawnNpcs.find(n=>n.npcId===selected)
+    const p=actor?.p??spawn,position=p?coords(p):null
+    const path=[],trace=actor?.routeTrace
+    if(position&&actor&&!p.seated&&!p.lying&&!p.vehicleId) {
+      const append=q=>{if(q&&[q.x,q.y,q.z].every(Number.isFinite)) {
+        const v=coords(q)
+        if(!path.length||!same(v,path.at(-1)))path.push(v)
+      }}
+      if(trace?.route) {
+        append(p)
+        const {route,index,direction,limit}=trace
+        for(let i=index;i>=0&&i<route.length&&(direction===1?i<=limit:i>=limit);i+=direction)append(route[i])
+      } else if(trace?.target) {
+        append(p);append(trace.target)
+      }
+      if(path.length<2)path.length=0
+    }
+    response.selected={id:selected,activity:actor?activity(actor):inactive(record),position,path,active:!!actor}
+  }
+  return response
+}

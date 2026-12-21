@@ -1,3 +1,4 @@
+import { clearRouteTrace } from './npc-route-trace.js'
 import { advanceNpcCommand,commandSnapshot } from './npc-commands.js'
 import { gestures } from './npc-idle-gestures.js'
 import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot,overrideReady } from './npc-overrides.js'
@@ -215,6 +216,7 @@ export function beginOnDuty(island,actor,seconds) {
 }
 
 export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {
+  clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
   if(actor.point&&--actor.point.ticks<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown--;return}
@@ -232,6 +234,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   const {activity,bindings}=actor.activity,step=activity.steps[actor.stepIndex]
   const result=actions[step.action].run({island,actor,step,bindings,memory:actor.actionState})
   if(result==='running') return
+  clearRouteTrace(actor)
   if(result!=='done') {if(actor.work) island.releaseWork(actor);finish(island,actor,false);return}
   if(actor.activity.temporary&&step.releaseSlot) island.releaseOverrideSlot(actor,bindings[step.releaseSlot])
   if(actor.activity.temporary&&step.releaseReservations) island.releaseOverrideSlots(actor)
