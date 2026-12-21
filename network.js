@@ -7,14 +7,19 @@ import { serverTiming } from './server-timing.js'
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
 export function curtainPacket(data,peer) {
-  const {curtainMasks,curtainVersion,...packet}=data
+  const {curtainMasks,curtainVersion,fixtureVersion,openFridges,lockedEntrances,...packet}=data
   if(peer.curtainRevision!==data.revision) {
-    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.curtains=new Map()
+    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.fixtureVersion=-1;peer.curtains=new Map()
   }
   if(curtainVersion!==undefined&&peer.curtainVersion!==curtainVersion) {
     packet.curtains=(curtainMasks??[]).filter(([key,mask])=>peer.curtains.get(key)!==mask)
     for(const [key,mask] of packet.curtains) peer.curtains.set(key,mask)
     peer.curtainVersion=curtainVersion
+  }
+  if(fixtureVersion!==undefined&&peer.fixtureVersion!==fixtureVersion) {
+    packet.openFridges=openFridges??[]
+    packet.lockedEntrances=lockedEntrances??[]
+    peer.fixtureVersion=fixtureVersion
   }
   return packet
 }

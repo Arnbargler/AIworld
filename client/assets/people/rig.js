@@ -19,7 +19,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     root.position.set(p.x,p.y,p.z)
     root.rotation.y=p.seated.yaw
     head.visible=!firstPerson
-    head.rotation.set(p.pitch*.35,Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*.7,0)
+    head.rotation.set((p.pitch??0)*.35,Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*.7,0)
     shadow.visible=false
     body.rotation.set(0,0,0)
     body.position.y=p.seated.height+.06
@@ -30,7 +30,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       knee.rotation.x=-Math.PI/2
       foot.rotation.x=0
       shoulder.rotation.set(.34,0,0)
-      elbow.rotation.x=.95
+      elbow.rotation.set(.95,0,0)
     }
   }
 
@@ -66,9 +66,50 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     shoulder.quaternion.slerp(pointing,gesture.weight)
     elbow.rotation.x*=1-gesture.weight
   }
-  let sweep
+  let sweep,phone
+  function gesturePose(p,time) {
+    const left=limbs.find(l=>l.s<0),right=limbs.find(l=>l.s>0)
+    const arm=(limb,x,z,bend)=>{limb.shoulder.rotation.set(x,0,z);limb.elbow.rotation.set(bend,0,0)}
+    const phase=Math.sin(time*5)
+    switch(p.gesture) {
+      case 'wave':
+        arm(right,0,1.9+.22*phase,1.05+.33*phase)
+        break
+      case 'watch':
+        arm(left,.85,.34,1.6);head.rotation.x=-.46;head.rotation.y=.23
+        break
+      case 'phone':
+        arm(left,.62,.2,1.62);arm(right,.71,-.17,1.45+.1*phase)
+        head.rotation.x=-.54
+        if(!phone) {
+          phone=new T.Mesh(new T.BoxGeometry(.075,.13,.016),new T.MeshStandardMaterial({color:0x273a48}))
+          phone.name='Phone';phone.userData.poseAccessory=true
+          phone.position.set(0,-.23,-.045);left.elbow.add(phone)
+        }
+        phone.visible=true
+        break
+      case 'stretch':
+        arm(left,2.6,-.35,.2);arm(right,2.6,.35,.2)
+        chest.rotation.z=.12*Math.sin(time*2);head.rotation.x=.16
+        break
+      default:
+        switch(p.workPose) {
+          case 'wipe':
+            arm(right,1.1,.16+.26*phase,.35);chest.rotation.x=.23;head.rotation.x=-.28;break
+          case 'inspectShelf':
+            head.rotation.set(.14+.23*phase,.28*Math.sin(time*1.6),0);break
+          case 'stock':
+            arm(left,1.08,-.12,.48);arm(right,1.15+.32*phase,.12,.65);head.rotation.x=.1;break
+          case 'computer':
+            arm(left,.8,-.12,.97+.1*phase);arm(right,.8,.12,.97-.1*phase);head.rotation.x=-.19;break
+          case 'straighten':
+            arm(left,1.1,-.19,.5);arm(right,1.1,.19,.5+.18*phase);chest.rotation.x=.27;head.rotation.x=-.2;break
+        }
+    }
+  }
   function pose(p,firstPerson,terrain,time=0) {
     sweep?.hide()
+    if(phone)phone.visible=false
     if(p.lying) {lyingPose(p,firstPerson);return}
     if(p.seated?.exercise) {
       const station=p.seated,phase=time*4+(p.x+p.z)*.23
@@ -114,7 +155,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       }
       return
     }
-    if(p.seated) {seatedPose(p,firstPerson);return}
+    if(p.seated) {seatedPose(p,firstPerson);gesturePose(p,time);return}
     const {phase=0,forward=0,side=0,air=0,pitch=0} = p
     const speed = Math.hypot(forward,side)
     const run = T.MathUtils.clamp((speed-5)/5,0,1)
@@ -141,18 +182,20 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       foot.rotation.x = -hip.rotation.x+bend*.79
       shoulder.rotation.set(-stride*(forward<0?-1:1)*(.54+.31*run)-.13+air*(.32-s*.46),0,
         s*(.105+air*.68+Math.abs(side)*.02))
-      elbow.rotation.x = .21+.28*weight+.63*run+air*.42
+      elbow.rotation.set(.21+.28*weight+.63*run+air*.42,0,0)
     }
     if(p.workPose==='sweep') (sweep??=sweepingPose(root,body,chest,limbs)).pose(time)
+    else if(p.gesture||p.workPose) gesturePose(p,time)
     else pointLeft(p)
   }
   function sit(p,pilot,firstPerson=false) {
     sweep?.hide()
+    if(phone)phone.visible=false
     root.position.set(0,0,0)
     root.rotation.y = 0
     shadow.visible = false
     head.visible = !firstPerson
-    head.rotation.set(p.pitch*.35,0,0)
+    head.rotation.set((p.pitch??0)*.35,0,0)
     body.rotation.set(0,0,0)
     body.position.y = 0
     chest.position.y = 0

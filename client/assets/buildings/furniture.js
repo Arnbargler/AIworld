@@ -280,9 +280,12 @@ const cooktop = sized(.53,.035,.52,{finish:'steel'},(out,{finish})=>{
   out.box(finish,.53,.035,.52,0,.0175,0)
 },mounted)
 const refrigerator = sized(1.66,2.35,.98,{finish:'zinc',trim:'steel'},(out,{finish,trim})=>{
-  out.box(finish,1.66,2.35,.98,0,1.175,0)
-  out.box(trim,1.58,.035,.035,0,1.66,.504)
-  out.box(trim,.05,.62,.08,-.53,1.3,.526)
+  // Hollow cabinet. The movable leaf and its independently lit interior
+  // are rendered by the shared instanced fixture batch.
+  out.box(finish,1.66,2.35,.12,0,1.175,-.43)
+  for(const x of [-.77,.77]) out.box(finish,.12,2.35,.86,x,1.175,.06)
+  for(const y of [.075,2.275]) out.box(finish,1.42,.15,.86,0,y,.06)
+  for(const y of [.65,1.23,1.8]) out.box('ivory',1.4,.045,.76,0,y,.01)
   footprint(out,1.66,.98)
 })
 const chalkboard = sized(3.75,1.17,.285,{frame:'cedar',finish:0x32604e},(out,{frame,finish})=>{

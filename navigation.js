@@ -493,7 +493,8 @@ export function workplaceStation(site,role,index) {
       const stops=slot.roundPoints??(Array.isArray(slot.roundTo)?slot.roundTo:[slot.roundTo])
       rounds=[]
       let at=point
-      for(const stop of stops) {
+      for(const raw of [...stops,...(slot.roundExtras??[])]) {
+        const extra=raw?.id?raw:null,stop=extra?.id??raw
         const target=typeof stop==='string'?objects.find(o=>o.id===site.type+'/'+site.id+'/'+stop):null
         const contact=Array.isArray(stop)?{approaches:[stop],anchor:[stop[0],stop[1]+1.1,stop[2]-.4]}:target?.slots[0]
         // Prefer the more distant cart approach for visiting staff, leaving the
@@ -509,12 +510,12 @@ export function workplaceStation(site,role,index) {
           const dest=workPoint(site,p),route=workplaceRoute(site,at,dest)
           if(!route||route.length<2) continue
           const back=workplaceRoute(site,dest,point)
-          if(back?.length>1) {leg={route,anchor:contact.anchor,back};at=dest;break}
+          if(back?.length>1) {leg={route,anchor:contact.anchor,back,...(extra?{pose:extra.pose,label:extra.label}:{})};at=dest;break}
         }
-        if(!leg) break
+        if(!leg) {if(extra)continue;break}
         rounds.push(leg)
       }
-      if(rounds.length!==stops.length) continue
+      if(rounds.filter(leg=>!leg.pose).length!==stops.length) continue
       rounds.push({route:rounds.at(-1).back,anchor:slot.anchor,base:true})
     }
     const station={target:object.id,slot:slot.id,role,index,pose:slot.pose,point,

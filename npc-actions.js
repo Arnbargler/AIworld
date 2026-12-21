@@ -61,7 +61,7 @@ export const npcActions = {
       return Array.isArray(route)&&route.length>=2&&route.every(point)&&[1,-1].includes(step.direction)
     },
     run({island,actor,step,bindings,memory}) {
-      const route=bound(bindings,step.route),direction=step.direction,p=actor.p
+      const route=bound(bindings,step.route),direction=memory.retreat?-step.direction:step.direction,p=actor.p
       if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'failed'
       if(memory.index===undefined) {
         memory.index=direction===1?0:route.length-1
@@ -70,25 +70,35 @@ export const npcActions = {
       actor.index=memory.index
       actor.direction=direction
       const next=memory.index+direction,target=route[next]
+      if(!target)return memory.retreat?'closed':'done'
       actor.next=target
       // Door annotation belongs to the outbound edge's destination, even
       // when following the edge backwards.
       const door=direction===1?target.door:route[memory.index].door
-      if(door!==undefined&&!island.openDoors.has(door)) {
+      if(door!==undefined&&(!island.openDoors.has(door)||step.allowClosed&&island.lockedEntrances?.has(door))) {
         const near=doorNear(island,actor,door)
-        if(!near||!island.setDoor(near,true)) {actor.state='Waiting for door';return 'running'}
-        memory.opened=near
+        const rollbackPass=memory.retreat&&memory.crossedDoors?.has(door)
+        if(near&&step.allowClosed&&!rollbackPass&&island.canOpenDoor&&!island.canOpenDoor(near,actor)) {
+          memory.retreat=true
+          actor.state='Business closed · Returning'
+          return 'running'
+        }
+        if(!island.openDoors.has(door)) {
+          if(!near||!island.setDoor(near,true,actor,rollbackPass)) {actor.state='Waiting for door';return 'running'}
+          memory.opened=near
+        }
       }
       const result=walkPoint(island,actor,target,step.speedScale??1)
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=step.label??step.action
       if(result!=='reached') return 'running'
       memory.index=actor.index=next
+      if(step.allowClosed&&door!==undefined&&!memory.retreat)(memory.crossedDoors??=new Set()).add(door)
       if(door!==undefined&&memory.opened?.id===door) {
         island.setDoor(memory.opened,false)
         memory.opened=null
       }
-      return next===(direction===1?route.length-1:0)?'done':'running'
+      return next===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
     }
   },
   sit:{
@@ -382,6 +392,7 @@ export const npcActions = {
         memory.leg=0
       }
       if(station.workPose) actor.p.workPose=station.workPose
+      else delete actor.p.workPose
       if(memory.phase==='base') {
         status(station.roundLabels?.base??'At assigned workplace')
         actor.next=null
@@ -405,7 +416,9 @@ export const npcActions = {
         return 'running'
       }
       if(memory.phase==='ward') {
-        status(station.roundLabels?.stop??'Checking ward')
+        const leg=station.rounds[memory.leg]
+        if(leg.pose) actor.p.workPose=leg.pose
+        status(leg.label??station.roundLabels?.stop??'Checking ward')
         if(expired||step.until&&lunchDue(actor,memory,until,minute)) {memory.phase='return';memory.walk={}}
         else if(--memory.pause<=0) {memory.phase='round';memory.leg++;memory.walk={}}
       }
@@ -417,7 +430,7 @@ export const npcActions = {
     run({island,actor,step,bindings}) {
       const near=doorNear(island,actor,bound(bindings,step.door))
       if(!near||actor.p.seated||actor.p.lying||actor.p.vehicleId) return 'failed'
-      if(island.setDoor(near,step.open)) return 'done'
+      if(island.setDoor(near,step.open,actor)) return 'done'
       actor.state='Waiting for door'
       return 'running'
     }

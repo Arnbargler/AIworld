@@ -1,3 +1,4 @@
+import { gestures } from './npc-idle-gestures.js'
 import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot,overrideReady } from './npc-overrides.js'
 import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
@@ -5,6 +6,7 @@ import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
+import { chooseHomeTask,resetHomeTask } from './npc-home-tasks.js'
 import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
 import { chooseLeisure,cancelLeisurePlanning } from './npc-leisure.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
@@ -52,6 +54,7 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
 function freeTime(actor,seconds,deadline,catalogue,actions) {
   if(!overrideReady(actor)) return null
   return chooseInspection(actor,seconds,deadline,catalogue,actions,validAction)??
+    chooseHomeTask(actor,seconds,deadline,catalogue,actions,validAction)??
     chooseLeisure(actor,seconds,deadline,catalogue,actions,validAction)??
     chooseHomeRest(actor,seconds,deadline,catalogue,actions)
 }
@@ -159,6 +162,13 @@ function finish(island,actor,success) {
     resetInspectionCooldown(actor,island.worldTime())
     actor.p.pitch=0
   }
+  if(actor.activityId==='homeTask') {
+    const fridge=actor.actionState.fridge
+    if(fridge) {island.setFridge(fridge.target,false);island.releaseOverrideSlot(actor,fridge)}
+    resetHomeTask(actor,island.worldTime())
+    delete actor.p.workPose
+    actor.p.pitch=0
+  }
   if(actor.activityId==='stayHome') actor.homeRestNext=island.worldTime()+8
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
@@ -229,9 +239,9 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
 
 export function npcSnapshots(actors) {
   return [...actors.values()].map(actor=>{
-    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose}=actor.p
-    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
-      index:actor.index,direction:actor.direction,state:actor.state,cycles:actor.cycles,
+    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose,gesture}=actor.p
+    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(gesture?{gesture}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
+      index:actor.index,direction:actor.direction,state:gesture?gestures[gesture]?.label??actor.state:actor.state,cycles:actor.cycles,
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
       ...(actor.scheduleNext?{scheduleNext:actor.scheduleNext}:{}),

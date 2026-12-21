@@ -21,7 +21,7 @@ const nameOf=model=>model.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()
 export function inspectionPlanner(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
   const objectsBySite=new WeakMap(),exits=new Map()
-  return ({residentId,start,speed,seconds,openDoors=[]})=>{
+  return ({residentId,start,speed,seconds,openDoors=[],task,minutes})=>{
     const resident=people.get(residentId),site=siteAt(world,start.x,start.z)
     if(!resident||!site||site!==resident.site||!(speed>0)||seconds<20) return
     if(!objectsBySite.has(site)) objectsBySite.set(site,siteInteractions(site))
@@ -45,7 +45,21 @@ export function inspectionPlanner(world,residents) {
         if(exit[i].door) origins.push([start,...exit.slice(1,i+1)])
       }
     }
-    const candidates=objectsBySite.get(site).filter(o=>!o.residenceId||o.residenceId===resident.home.id)
+    const dwell=task?minutes*4:inspectionLookSeconds
+    if(task==='sweep') {
+      // A nearby collision-checked floor segment; no furniture required.
+      for(const [dx,dz] of [[1.4,0],[-1.4,0],[0,1.4],[0,-1.4],[0,0]]) {
+        const p={x:start.x+dx,y:start.y,z:start.z+dz}
+        if(siteAt(world,p.x,p.z)!==site) continue
+        const route=local(start,p)
+        if(!route) continue
+        const back=reverse(route),cost=2*length(route)/(speed*.4)+dwell+4
+        if(cost<=seconds) return {stops:[{route,back,seconds:cost,anchor:[p.x,p.y+1,p.z-1],label:'floor',task}]}
+      }
+      return
+    }
+    const candidates=objectsBySite.get(site).filter(o=>(!o.residenceId||o.residenceId===resident.home.id)&&
+      (!task||o.model===(task==='window'?'curtain':'refrigerator')))
       .map(object=>({object,slots:object.slots.flatMap(slot=>slot.approaches
         .map(point).filter(p=>Math.abs(p.y-start.y)<=.2&&distance(p,start)<=inspectionRadius)
         .map(p=>({slot,p}))).sort((a,b)=>distance(a.p,start)-distance(b.p,start))}))
@@ -74,11 +88,12 @@ export function inspectionPlanner(world,residents) {
       }
       if(!chosen) continue
       const walk=length(chosen.route)/speed,returnTime=length(chosen.back)/speed
-      const cost=walk+inspectionLookSeconds+returnTime+4
+      const cost=walk+dwell+returnTime+4
       if(elapsed+cost>seconds) continue
-      elapsed+=walk+inspectionLookSeconds
+      elapsed+=walk+dwell
       stops.push({route:chosen.route,back:chosen.back,seconds:cost,anchor:chosen.slot.anchor,
-        label:nameOf(object.model),target:object.id,slot:chosen.slot.id,curtain:object.model==='curtain'})
+        label:nameOf(object.model),target:object.id,slot:chosen.slot.id,curtain:object.model==='curtain',...(task?{task}:{})})
+      if(task)break
       current=chosen.route.at(-1);back=chosen.back
     }
     return stops.length?{stops}:null

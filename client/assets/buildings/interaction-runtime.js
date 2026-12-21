@@ -27,7 +27,7 @@ function* usableTargets(world,p,openDoors) {
   const site=siteAt(world,p.x,p.z)
   if(!site) return
   for(const object of objects(site)) for(const slot of object.slots) {
-    if(object.model!=='lightSwitch' && object.model!=='curtain' && !slot.actions.includes('sit') && !slot.actions.includes('exercise') && slot.pose!=='lying' && !slot.jobRole) continue
+    if(object.model!=='lightSwitch' && object.model!=='curtain' && object.model!=='refrigerator' && !slot.actions.includes('sit') && !slot.actions.includes('exercise') && slot.pose!=='lying' && !slot.jobRole) continue
     if(slot.pose==='lying' && (!slot.exit || !clearApproach(site,slot.exit,openDoors))) continue
     const [x,,z]=slot.anchor
     const range=object.model==='lightSwitch'?1.25:object.model==='curtain'?3:1.8

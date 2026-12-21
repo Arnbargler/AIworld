@@ -171,7 +171,7 @@ test('all private-house porch bulbs and their illumination switch independently 
     assert.ok(scene.fixtures.some(lamp=>lamp.site.type===type&&lamp.kind==='porch'))
   }
   scene.fixtures.forEach((lamp,i)=>{
-    if(types.includes(lamp.site.type))
+    if(types.includes(lamp.site.type)&&!lamp.fixtureSwitch)
       assert.equal(lamp.circuit,lamp.kind==='porch'?porchCircuit(lamp.site):buildingCircuit(lamp.site))
     else assert.ok(!lamp.circuit?.endsWith('/porch'))
     const rgb=data.slice(i*12+8,i*12+11)

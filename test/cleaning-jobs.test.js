@@ -55,7 +55,7 @@ test('staffed recreation and cleaning jobs use real collision-checked patrols an
         const distance=Math.hypot(actor.p.x-old.x,actor.p.z-old.z)
         assert.ok(distance<=walkingSpeedFor(actor)*(sweeping ? .4 : 1)*tick+.0001,label+' speed')
         if(distance>0) moved=true
-        if(sweeping) assert.equal(actor.p.workPose,'sweep')
+        if(sweeping) assert.ok(['sweep','wipe','straighten'].includes(actor.p.workPose))
         if(memory.phase==='ward') {
           round=true;floors.add(Math.round((actor.p.y-site.y-.0625)/3.4))
         }

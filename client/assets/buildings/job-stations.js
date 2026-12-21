@@ -35,13 +35,14 @@ export function attachJobStations(type,objects) {
     const dx=a[0]-approach[0],dz=a[2]-approach[2],len=Math.hypot(dx,dz)
     object.slots.push({id:'work-'+index,actions:['work'],pose:'standing',
       anchor:[...a],approaches:[[...approach]],facing:[dx/len,0,dz/len],
-      jobRole:role,jobIndex:index,...(roundTo?{roundTo,...(roundLabels?{roundLabels,roundApproachOffset}:{})}:{})})
+      jobRole:role,jobIndex:index,...(type==='policeStation'&&role==='Receptionist'?{workPose:'computer'}:{}),...(roundTo?{roundTo,...(roundLabels?{roundLabels,roundApproachOffset}:{})}:{})})
   }
   function rest(id,role,index) {
     const slot=find(id)?.slots[0]
     if(!slot) throw Error('Missing work seat '+type+'/'+id)
     slot.actions.push('work')
     slot.jobRole=role;slot.jobIndex=index
+    if(role==='Officer'||role==='Guard')slot.workPose='computer'
     if(slot.pose==='lying') slot.approaches=[slot.exit]
     if(role==='Student') slot.approaches=slot.approaches.map(([x,y,z])=>[x,y,z+.12])
   }
@@ -88,7 +89,7 @@ export function attachJobStations(type,objects) {
     objects.push(mobileWork('Stock clerk',0,[
       [0,0,2.8],[-2.5,0,.45],[-2.5,0,-1.35],[-5.4,0,-2.5],
       [.5,0,-2.5],[3.45,0,-2.5],[3.45,0,.45],[.5,0,.45]
-    ],{roundLabels:{base:'Stocking shelves',walk:'Checking shelves',stop:'Restocking shelves'}}))
+    ],{roundLabels:{base:'Stocking shelves',walk:'Checking shelves',stop:'Checking shelf aisle'},roundExtras:objects.filter(o=>o.model==='stockShelf'||o.model==='drinkCooler').slice(0,4).map((o,i)=>({id:o.id,pose:i%2?'stock':'inspectShelf',label:i%2?'Restocking shelves':'Inspecting shelves'}))}))
   }
   if(type==='furnitureStore')
     standing('display-receptionCounter/item/receptionCounter','Salesman',0,null,[-8.5,0,6.765])
@@ -109,7 +110,11 @@ export function attachJobStations(type,objects) {
     }
   }
   if(cleaningPatrols[type]) objects.push(mobileWork(type==='gym'?'Custodian':'Janitor',0,cleaningPatrols[type],{
-    workPose:'sweep',roundSpeed:.4,roundLabels:{base:'Sweeping floor',walk:'Sweeping',stop:'Sweeping floor'}
+    workPose:'sweep',roundSpeed:.4,roundLabels:{base:'Sweeping floor',walk:'Sweeping',stop:'Sweeping floor'},
+    roundExtras:[
+      ...objects.filter(o=>['roundTable','diningBooth'].includes(o.model)).slice(0,3).map(o=>({id:o.id,pose:'wipe',label:'Wiping table'})),
+      ...objects.filter(o=>['chair','diningChair','bench','waitingBench','backlessBench','officeChair'].includes(o.model)).slice(0,2).map(o=>({id:o.id,pose:'straighten',label:'Straightening furniture'}))
+    ]
   }))
   if(type==='gym') for(const [i,points] of [
     [[-6,0,-1],[-7,0,2],[-5,0,5]],

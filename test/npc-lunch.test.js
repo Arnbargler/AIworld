@@ -88,6 +88,9 @@ test('real night hospital team walks to pub, sits, eats and returns with its sta
   assert.equal(staff.length,4)
   const planned=staff.map(a=>a.opportunities[0].bindings.meals[0])
   assert.ok(planned.every(d=>d?.kind==='pub'&&d.route.some(p=>p.door)))
+  // This fixture deliberately provides an open night-time venue to test
+  // seat selection and shift coverage, independent of ordinary pub hours.
+  for(const pub of island.world.pubs)island.setWorkplaceClosed(pub,false)
   const first=Math.min(...staff.map(a=>a.record.schedule.lunch.depart))
   now=(secondsAtMinute(first)-daySeconds-1)*1000
   const away=new Set(),seated=new Set(),returned=new Set(),meals=new Set(),reductions=new Set()

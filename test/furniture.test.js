@@ -60,7 +60,7 @@ test('classroom chairs block walking in a rotated school and share the shell bat
   const site = {type:'school',id:0,x:20,y:1,z:10,turn:1}
   const world = {schools:[site,{...site,id:1,x:-20,turn:0}],bungalows:[],apartments:[],prisons:[]}
   const scene = buildingScene(world)
-  assert.deepEqual(scene.root.children.map(mesh=>mesh.name),['school','windows','front-door'])
+  assert.deepEqual(scene.root.children.map(mesh=>mesh.name),['school','windows','front-door','business OPEN','business CLOSED'])
   const shell = scene.root.getObjectByName('school')
   assert.ok(shell.isInstancedMesh)
   assert.equal(shell.count,2)

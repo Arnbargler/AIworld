@@ -5,7 +5,7 @@ import { npcDeltaDecoder } from './npc-delta.js'
 export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true}) {
   let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
-  async function load(version,connection,curtains) {
+  async function load(version,connection,curtains,fixtures) {
     requested = version
     try {
       const response = await fetch('/world')
@@ -14,7 +14,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       if (socket!==connection || requested!==version || world.revision!==version) return
       enter(world,latest.players.find(p=>p.id===id))
       revision = version
-      update({...latest,curtains},id)
+      update({...latest,curtains,...fixtures},id)
     } catch (error) {
       console.error(error)
       connection.close()
@@ -23,7 +23,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
   function open() {
     const connection = new WebSocket('ws://'+location.host+'/play')
     const decoder=npcDeltaDecoder()
-    let curtainRevision,curtains=new Map()
+    let curtainRevision,curtains=new Map(),fixtures={}
     socket = connection
     connection.onmessage = event=>{
       // Snapshots contain ASCII numeric fields. Count WS payload, excluding framing.
@@ -42,8 +42,9 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
         connection.close()
         return
       }
-      if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map()}
+      if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map();fixtures={}}
       for(const [key,mask] of latest.curtains??[]) curtains.set(key,mask)
+      if(latest.openFridges!==undefined)Object.assign(fixtures,{openFridges:latest.openFridges,lockedEntrances:latest.lockedEntrances})
       if (latest.id) {
         id = latest.id
         // Preferences are connection-local, not part of the generated world.
@@ -61,7 +62,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       }
       if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
-      else if (requested!==latest.revision) load(latest.revision,connection,curtains)
+      else if (requested!==latest.revision) load(latest.revision,connection,curtains,fixtures)
     }
     connection.onclose = event=>{
       socket = id = revision = requested = null
@@ -105,7 +106,7 @@ export function remotePlayers() {
       const result = []
       for (const [id,{camera,gait,current}] of tracks) {
         const point = camera.sample(current,alpha,dt,{interpolate:true,smoothing:30})
-        result.push({id,...gait(point,current.grounded,dt),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,override:current.override,state:current.state,activityLabel:current.activityLabel})
+        result.push({id,...gait(point,current.grounded,dt),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,state:current.state,activityLabel:current.activityLabel})
       }
       return result
     }

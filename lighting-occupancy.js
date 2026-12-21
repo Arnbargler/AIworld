@@ -94,6 +94,7 @@ export class OccupancyLighting {
     // spawned on duty) start closed; unstaffed properties remain manual.
     for(const region of [...this.homes.values(),...this.workplaces.values()])
       if(region&&!region.occupants.size) island.setLightCircuit(region.site,region.circuit,true)
+    for(const region of this.workplaces.values()) if(region&&!region.occupants.size) island.setWorkplaceClosed(region.site,true)
   }
 
   update(island,actor) {
@@ -109,12 +110,14 @@ export class OccupancyLighting {
       if(inside) {
         const wasEmpty=!region.occupants.size
         region.occupants.add(actor.id)
+        if(wasEmpty&&!tracked.isHome) island.setWorkplaceClosed(region.site,false)
         if(wasEmpty||tracked.isHome&&island.offLights.has(region.circuit))
           island.setLightCircuit(region.site,region.circuit,false)
       } else {
         region.occupants.delete(actor.id)
         // Don't leave an actual player in the dark. Their manual switch
         // control is independent of NPC-managed arrivals and departures.
+        if(!region.occupants.size&&!tracked.isHome) island.setWorkplaceClosed(region.site,true)
         if(!region.occupants.size&&![...island.members.values()].some(m=>region.contains(m.p)))
           island.setLightCircuit(region.site,region.circuit,true)
       }

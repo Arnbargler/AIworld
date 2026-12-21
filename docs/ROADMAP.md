@@ -42,6 +42,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Furnished houses and apartment units, shared bed occupancy, player sleep/get-up, and clear foot exits.
 - [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [x] Demand-sized connected cities and denser upper-end spacing for all settlement types.
+- [x] Reusable bounded household chores, idle gestures and friendliness-based waves, openable lit refrigerators, staff entrance/sign state and optional work-round chores.
 - [x] Per-design facility dispersion and neutral straight/curved/cul-de-sac frontage preference, preserving fitted inventory.
 - [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
 - [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.

@@ -85,5 +85,7 @@ export function furnitureInteraction(name,dimensions,options) {
   const initialState={}
   if(actions.includes('turnOn')) initialState.powered=false
   if(actions.includes('open')) initialState.open=false
-  return interactionObject(name,name,slots,initialState)
+  const object=interactionObject(name,name,slots,initialState)
+  if(name==='refrigerator') object.fridgeScale=[sx,sy,sz]
+  return object
 }

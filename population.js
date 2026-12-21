@@ -45,7 +45,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const npcs = roster.map(({id,name,firstName,lastName,model,species='human',gender,appearance})=>
     ({id,name,model,species,gender,home:null,job:null,
       ...(species==='human'?{preferences:npcPreferences(world.seed,id),appearance:{...appearance},
-        walkingSpeedPercent:residentWalkingSpeedPercent(world.seed,id),curtainsClosed:npcRandom(world.seed,id,'curtain-preference')<.5}:{}),
+        friendliness:Math.floor(npcRandom(world.seed,id,'friendliness')*101),walkingSpeedPercent:residentWalkingSpeedPercent(world.seed,id),curtainsClosed:npcRandom(world.seed,id,'curtain-preference')<.5}:{}),
       ...(firstName && lastName ? {firstName,lastName} : {})}))
   const people = npcs.filter(npc=>npc.species==='human')
   // Allocate actual bed slots, one vacancy in each district per pass.

@@ -315,6 +315,8 @@ test('a full pub redirects directly to a restaurant, eats and returns home befor
   actor.record.preferences={visitPub:100,visitRestaurant:100}
   actor.leisureRequest={activities:['visitPub','visitRestaurant'],draw:0,exclude:[]}
   actor.needs.hunger=90
+  // The full-venue fixture is testing seat redirection, not opening hours.
+  island.setWorkplaceClosed(island.world.burgerWorlds[0],false)
   joinGround(island)
   // Fill the original pub, but only AFTER choosing the trip. The workers
   // and players use real furniture claims, not an artificial fullness flag.
@@ -330,6 +332,24 @@ test('a full pub redirects directly to a restaurant, eats and returns home befor
   advanceUntil(island,()=>actor.p.seated?.target.startsWith('burgerWorld/'))
   advanceUntil(island,()=>actor.cycles===1,120*400)
   assert.ok(actor.needs.hunger<90)
+  assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
+})
+
+test('a closed pub turns a visitor back through the same route without teleporting',t=>{
+  const island=clockIsland()
+  t.after(()=>island.close())
+  island.build('Meadow',village)
+  const {actor,plan}=pubFixture(island)
+  actor.homeTaskNext=Infinity;actor.inspectionNext=Infinity
+  joinGround(island)
+  advanceUntil(island,()=>actor.actionState.phase==='outbound')
+  const pub=island.world.pubs[0]
+  island.setWorkplaceClosed(pub,true)
+  // Keep the fixture closed even if assigned staff would arrive.
+  island.lightingOccupancy=null
+  advanceUntil(island,()=>actor.actionState.action?.retreat===true)
+  advanceUntil(island,()=>actor.cycles===1,120*400)
+  assert.ok(!actor.p.seated)
   assert.ok(Math.hypot(actor.p.x-plan.route[0].x,actor.p.z-plan.route[0].z)<.03)
 })
 

@@ -88,7 +88,8 @@ export function runLunch(context,actions) {
   if(b.phase==='outbound'||b.phase==='return') {
     const outbound=b.phase==='outbound',label=outbound?'Walking to lunch · '+d.address:'Returning to work'
     status(label)
-    const result=invoke('walkRoute',{route:'trip',direction:outbound?1:-1,label},{trip:d.route})
+    const result=invoke('walkRoute',{route:'trip',direction:outbound?1:-1,allowClosed:outbound,label},{trip:d.route})
+    if(result==='closed') {b.destination=null;actor.lunch.destination='Workplace';actor.lunch.offsite=false;delete actor.work.away;phase('eat','eating');return 'running'}
     if(result!=='done') return result
     if(outbound) {
       b.seatUntil=Math.min(now+10,b.deadline)

@@ -84,8 +84,12 @@ export function runLeisure(context,actions) {
   const returnAt=bindings.deadline-walkTime(actor,trip.homeLength)
   if(memory.phase==='outbound'||memory.phase==='home') {
     const going=memory.phase==='outbound'
-    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,label:going?'Walking to '+trip.address:'Walking home'},
+    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,label:going?'Walking to '+trip.address:'Walking home'},
       {trip:going?trip.route:trip.homeRoute})
+    if(result==='closed') {
+      if(memory.previousTrip) {memory.trip=memory.previousTrip;phase('home');return 'running'}
+      return 'done'
+    }
     if(result!=='done') return result
     if(!going) return 'done'
     memory.seatUntil=Math.min(now+seatWaitSeconds,returnAt)
@@ -149,6 +153,7 @@ export function runLeisure(context,actions) {
     const next=actor.leisureOpportunity(actor,memory.request)
     if(next===undefined) return 'running'
     if(next&&fits(actor,next,now,bindings.deadline)) {
+      memory.previousTrip=memory.trip
       memory.trip=next
       memory.full=false
       memory.pollAt=0

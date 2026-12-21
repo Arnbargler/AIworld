@@ -164,7 +164,7 @@ const lightingShader = `
 `
 
 export function nightLighting(fixtures,level,boxes=[]) {
-  if (!fixtures.length) return {apply(){},syncLights(){},syncDoors(){},dispose(){}}
+  if (!fixtures.length) return {apply(){},syncLights(){},syncFridges(){},syncDoors(){},dispose(){}}
 
   const {origin,size,cells} = lightGrid(fixtures)
   const entries = cells.reduce((count,list)=>count+list.length,0)
@@ -187,14 +187,18 @@ export function nightLighting(fixtures,level,boxes=[]) {
     cellTable.data[2*cell+1] = list.length
     offset += list.length
   })
-  const color = new T.Color(), circuits=new Map()
-  for (const [i,{position,direction,range,power,color:hex,angle,circuit,alwaysOn}] of fixtures.entries()) {
+  const color = new T.Color(), circuits=new Map(), fridgeSwitches=new Map()
+  for (const [i,{position,direction,range,power,color:hex,angle,circuit,alwaysOn,fixtureSwitch}] of fixtures.entries()) {
     color.setHex(hex).multiplyScalar(power)
     fixtureTable.data.set([
       position.x,position.y,position.z,circuit||alwaysOn?-range:range,
       direction.x,direction.y,direction.z,Math.cos(angle*.45),
       color.r,color.g,color.b,Math.cos(angle)
     ],i*12)
+    if(fixtureSwitch) {
+      fridgeSwitches.set(fixtureSwitch,{offset:i*12+8,color:[color.r,color.g,color.b]})
+      fixtureTable.data.fill(0,i*12+8,i*12+11)
+    }
     if(circuit) {
       if(!circuits.has(circuit)) circuits.set(circuit,[])
       circuits.get(circuit).push({offset:i*12+8,color:[color.r,color.g,color.b]})
@@ -235,7 +239,7 @@ export function nightLighting(fixtures,level,boxes=[]) {
       `)
     }
   }
-  let previouslyOff=new Set(),previouslyOpen=new Set()
+  let previouslyOff=new Set(),previouslyOpen=new Set(),previouslyFridges=new Set()
   return {
     syncDoors(ids) {
       const open=new Set(ids)
@@ -248,6 +252,18 @@ export function nightLighting(fixtures,level,boxes=[]) {
       }
       if(changed) blockerTable.texture.needsUpdate=true
       previouslyOpen=open
+    },
+    syncFridges(ids) {
+      const next=new Set(ids)
+      let changed=false
+      for(const id of new Set([...previouslyFridges,...next])) {
+        const fixture=fridgeSwitches.get(id)
+        if(!fixture||previouslyFridges.has(id)===next.has(id))continue
+        fixtureTable.data.set(next.has(id)?fixture.color:[0,0,0],fixture.offset)
+        changed=true
+      }
+      if(changed)fixtureTable.texture.needsUpdate=true
+      previouslyFridges=next
     },
     syncLights(off) {
       let changed=false

@@ -93,20 +93,22 @@ test('stock clerk uses the reusable reserved rounds without teleporting',()=>{
   island.build('Meadow',{...options,population:0})
   joinGround(island)
   const station=workplaceStation(island.world[type][0],'Stock clerk',0)
-  assert.equal(station.rounds.length,8)
+  assert.equal(station.rounds.filter(leg=>!leg.pose).length,8)
+  assert.ok(station.rounds.some(leg=>leg.pose==='stock'))
+  assert.ok(station.rounds.some(leg=>leg.pose==='inspectShelf'))
   const actor=createNpcActor({id:'stock-clerk-test',preferences:{}},station.point,[],'Meadow')
   island.npcActors.set(actor.id,actor)
   assert.ok(island.reserveWork(actor,station))
   const memory={},bindings={station,until:Infinity},seen=new Set()
-  for(let i=0;i<120*180;i++){
+  for(let i=0;i<120*300;i++){
     const before={...actor.p}
     const result=npcActions.doWork.run({island,actor,bindings,memory,step:{station:'station',until:'until'}})
     assert.equal(result,'running')
     assert.ok(Math.hypot(actor.p.x-before.x,actor.p.z-before.z)<=walkingSpeedFor(actor)*tick+.001)
-    if(actor.state==='Restocking shelves'&&memory.phase==='ward')seen.add(memory.leg)
-    if(seen.size===7&&actor.state==='Stocking shelves')break
+    if(memory.phase==='ward')seen.add(memory.leg)
+    if(seen.size===station.rounds.length-1&&actor.state==='Stocking shelves')break
   }
-  assert.equal(seen.size,7)
+  assert.equal(seen.size,station.rounds.length-1)
   assert.equal(actor.state,'Stocking shelves')
   assert.ok(Math.hypot(actor.p.x-station.point.x,actor.p.z-station.point.z)<.05)
   island.releaseWork(actor)

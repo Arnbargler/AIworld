@@ -754,3 +754,39 @@ simulated dirt inventory, new per-tick search or additional NPC population.
 Gym trainers use ordinary-speed rounds with no claimed customer workout
 slots. All cleaning roles use ordinary schedules, shared lunch policy
 and the resident cap; hospital medical teams retain both existing shifts.
+
+
+## Shared small actions (v104)
+
+Household activities use the same bounded inspection route request; see
+`npc-home-tasks.js`, `inspection-routes.js` and `npc-inspection.js`.
+The duration is a randomized civil-minute count. To add a task, describe
+its duration and target model, add its action at arrival/cleanup, and
+reuse the worker's walk/return routes and next-obligation budget.
+The short fridge interaction reserves the real slot until the door closes,
+reduces hunger, and does not create food stock. Windows open for a look;
+a resident preferring closed curtains closes them again afterwards.
+Sweeping uses the shared broom rig. A missing fixture or infeasible route
+skips the task rather than teleporting. Home tasks are currently chosen
+from a resident's own residence while free, not while on a shift.
+
+`npc-idle-gestures.js` owns small cosmetic overlays. Every idle civil hour
+has a 15% watch, 10% phone and (standing only) 5% stretch roll. A phone
+pose lasts six elapsed world seconds versus two for a watch. Encounters
+use a lazily indexed local actor grid, with staggered two-second probes
+and a 5 m line-of-sight radius. Friendliness 0–100 scales an encounter
+wave roll from 0 to 20%; all senders share the receiver's 12-hour timer.
+The rig, pose LOD and delta encoder share the gesture state. No movement
+routing or new NPC instances are required.
+
+For a workplace, add optional `roundExtras` entries
+`{id,pose,label}` to an existing mobile station in
+`client/assets/buildings/job-stations.js`. The route planner only adds
+reachable fixture approaches, and the work executor performs the pose
+during its ordinary five-second stop. New pose names belong to the shared
+rig; the station's `workPose` remains the default between stops. Cosmetic
+restocking and straightening do not mutate stock or move solid furniture.
+A rejected voluntary trip unwinds its already-traversed route; only that actor
+may retrace a door that closed after it crossed, without reopening the business.
+Entrance locks and OPEN/CLOSED signs derive from occupancy transitions
+rather than a second schedule (`lighting-occupancy.js`, `session.js`).

@@ -5,6 +5,9 @@ import { npcRandom } from './npc-personality.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { overrideReady } from './npc-overrides.js'
 import { walkingSpeedFor } from './npc-mobility.js'
+import { homeTasks } from './npc-home-tasks.js'
+import { satisfyNeed } from './npc-needs.js'
+import { siteAt,siteInteractions } from './client/buildings.js'
 import { tick } from './client/movement.js'
 
 export const inspectionRadius=12, inspectionSeconds=120, inspectionLookSeconds=3
@@ -29,7 +32,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
   if(!memory.phase) {
     memory.handle=island.pathfinding?.request('inspectionTour',{
       residentId:actor.id,start:{x:actor.p.x,y:actor.p.y,z:actor.p.z},
-      speed:walkingSpeedFor(actor),seconds:bindings.deadline-now,
+      speed:walkingSpeedFor(actor),seconds:bindings.deadline-now,task:bindings.task,minutes:bindings.minutes,
       openDoors:[...island.openDoors]
     })
     if(!memory.handle) return 'done'
@@ -45,7 +48,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
   }
   const stop=memory.stops[memory.index]
   const walk=route=>route.length<2?'done':actions.walkRoute.run({island,actor,
-    step:{route:'route',direction:1,label:memory.phase==='return'?'Finishing inspection':'Inspecting surroundings'},
+    step:{route:'route',direction:1,speedScale:bindings.task==='sweep'&&memory.phase!=='return'?.4:1,label:memory.phase==='return'?'Finishing inspection':bindings.task==='sweep'?'Sweeping floor':'Inspecting surroundings'},
     bindings:{route},memory:memory.walk})
   if(memory.phase==='walk') {
     // If worker latency consumed the time budget, don't start another leg.
@@ -53,6 +56,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
       if(memory.index===0) return 'done'
       memory.phase='return';memory.returnRoute=memory.stops[memory.index-1].back;memory.walk={}
     } else {
+      if(stop.task==='sweep')actor.p.workPose='sweep'
       const result=walk(stop.route)
       if(result!=='done') return result
       memory.phase='look';memory.lookTicks=Math.ceil(inspectionLookSeconds/tick)
@@ -62,11 +66,40 @@ export function runInspection({island,actor,bindings,memory},actions) {
       actor.state='Inspecting '+stop.label
       actor.next=null
       // Idempotent action: a matching state needs no change or gesture.
-      if(stop.curtain) island.performAction(actor.id,actor.record.curtainsClosed?'close':'open',stop.target,stop.slot)
+      if(stop.task) {
+        actor.state=homeTasks[stop.task].label
+        memory.untilMinute=scheduleClock(now).absolute+bindings.minutes
+        if(stop.task==='refrigerator') {
+          if(island.reserveOverrideSlots(actor,[stop])) {
+            if(island.performAction(actor.id,'open',stop.target,stop.slot)) memory.fridge=stop
+            else island.releaseOverrideSlot(actor,stop)
+          }
+          if(!memory.fridge)memory.untilMinute=scheduleClock(now).absolute
+        }
+        if(stop.task==='window') {
+          const site=siteAt(island.world,actor.p.x,actor.p.z)
+          const object=site&&siteInteractions(site).find(o=>o.id===stop.target)
+          if(object&&island.curtainClosed(object)&&island.performAction(actor.id,'open',stop.target,stop.slot))
+            memory.window=stop
+        }
+      } else if(stop.curtain) island.performAction(actor.id,actor.record.curtainsClosed?'close':'open',stop.target,stop.slot)
     }
   }
   if(memory.phase==='look') {
-    if(--memory.lookTicks>0) return 'running'
+    if(stop.task) {
+      if(scheduleClock(now).absolute<memory.untilMinute&&now<bindings.deadline-4) return 'running'
+      if(memory.fridge) {
+        island.setFridge(stop.target,false)
+        island.releaseOverrideSlot(actor,stop)
+        satisfyNeed(actor,'hunger',25)
+        memory.fridge=null
+      }
+      if(memory.window) {
+        if(actor.record.curtainsClosed)island.performAction(actor.id,'close',stop.target,stop.slot)
+        memory.window=null
+      }
+      delete actor.p.workPose
+    } else if(--memory.lookTicks>0) return 'running'
     actor.p.pitch=0
     if(memory.index+1===memory.stops.length) {
       memory.phase='return';memory.returnRoute=stop.back;memory.walk={}

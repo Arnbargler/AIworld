@@ -57,7 +57,9 @@ test('the oversized store has level rural and urban pads, a separate category an
       assert.equal(siteAt(w,...point),site)
     }
     const scene=buildingScene(w)
-    assert.equal(scene.root.children.length,3)
+    assert.equal(scene.root.children.length,7)
+    assert.ok(scene.root.getObjectByName('refrigerator doors').count>=1)
+    assert.equal(scene.root.getObjectByName('business CLOSED').count,1)
     assert.equal(scene.root.getObjectByName('furniture-store').count,1)
     assert.ok(scene.fixtures.some(f=>f.site===site && f.kind==='room'))
     assert.ok(blocksAircraft(w,site.x,site.y+3,site.z))

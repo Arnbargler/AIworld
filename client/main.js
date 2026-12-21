@@ -17,7 +17,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
-let curtainMasks=new Map()
+let curtainMasks=new Map(),openFridges=new Set()
 let dormantOccupied=new Set(),activeNpcStates=[],npcSummary=null
 let renderer, view, p, overhead = false, gait, others, npcTracks, npcState, send
 let last = 0, received = 0, host = false, seed
@@ -56,6 +56,7 @@ function enter(world,initial) {
   openDoors=new Set()
   offLights=new Set()
   curtainMasks=new Map()
+  openFridges=new Set()
   occupiedSeats=new Set()
   worldTime = drawnTime = daySeconds
   lastClockTick = -1
@@ -94,6 +95,10 @@ function update(snapshot,id) {
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
   view.syncLights(snapshot.offLights)
+  if(snapshot.openFridges!==undefined) {
+    openFridges=new Set(snapshot.openFridges)
+    view.syncLiving(snapshot.openFridges,snapshot.lockedEntrances)
+  }
   const curtainChanges=[]
   for(const [key,mask] of snapshot.curtains??[]) if(curtainMasks.get(key)!==mask) {curtainMasks.set(key,mask);curtainChanges.push([key,mask])}
   if(curtainChanges.length) view.syncCurtains(curtainChanges)
@@ -164,7 +169,7 @@ canvas.onclick = () => {
         transmit()
         const {object,slot}=hit
         if(occupiedSeats.has(object.id+'/'+slot.id)) return
-        const action=slot.jobRole?'work':object.model==='curtain'?(curtainClosed(currentWorld.seed,object,curtainMasks)?'open':'close'):object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.exercise?'exercise':slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
+        const action=slot.jobRole?'work':object.model==='refrigerator'?(openFridges.has(object.id)?'close':'open'):object.model==='curtain'?(curtainClosed(currentWorld.seed,object,curtainMasks)?'open':'close'):object.model==='lightSwitch'?(offLights.has(object.circuit)?'turnOn':'turnOff'):slot.exercise?'exercise':slot.pose==='lying'?(object.model==='bed'?'lieDown':slot.actions.includes('sleep')?'sleep':'lieDown'):'sit'
         send({type:'action',target:object.id,slot:slot.id,action})
       }
       return
@@ -257,7 +262,7 @@ function frame() {
     else if(p.seated) actionText=p.seated.exercise?'Working out · Click or move to stop':'Click or move · Stand up'
     else if(walkingView===0) {
       const hit=aimedInteraction(currentWorld,p,openDoors)
-      if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='curtain'?(curtainClosed(currentWorld.seed,hit.object,curtainMasks)?'Click · Open curtain':'Click · Close curtain'):hit.object.model==='lightSwitch' ?
+      if(hit) actionText=hit.slot.jobRole?(occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?hit.slot.jobRole+' · Occupied':'Click · Work as '+hit.slot.jobRole):hit.object.model==='refrigerator'?(openFridges.has(hit.object.id)?'Click · Close refrigerator':'Click · Open refrigerator'):hit.object.model==='curtain'?(curtainClosed(currentWorld.seed,hit.object,curtainMasks)?'Click · Open curtain':'Click · Close curtain'):hit.object.model==='lightSwitch' ?
         (offLights.has(hit.object.circuit)?'Click · Turn lights on':'Click · Turn lights off') :
         (occupiedSeats.has(hit.object.id+'/'+hit.slot.id)?(hit.slot.exercise?'Station occupied':hit.slot.pose==='lying'?'Bed occupied':'Seat occupied'):hit.slot.exercise?'Click · Work out':hit.slot.pose==='lying'?(hit.object.model==='bed'||!hit.slot.actions.includes('sleep')?'Click · Lie down':'Click · Sleep'):'Click · Sit')
     }

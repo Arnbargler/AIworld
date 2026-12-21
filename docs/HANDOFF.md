@@ -26,6 +26,38 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Shared everyday actions (v104)
+
+- World schema 69. Human records get a deterministic friendliness score 0–100.
+  Residents can wave during close encounters (5 m, same floor, sight check),
+  with probability 0–20% according to friendliness and one shared recipient
+  cooldown of 12 civil hours. Encounter checks are staggered, not per-render.
+- While standing or seated idle, each person has staggered hourly draws for
+  watch (15%, 2 s) and phone (10%, 6 s); standing also allows stretch (5%,
+  4 s). These are cosmetic overlays on the existing shared rig and NPC
+  delta stream; they never reserve a seat or interrupt a schedule.
+- Idle home tasks reuse the inspection worker and return to the schedule
+  origin: refrigerator 2–3 civil minutes, window 4–6, sweeping 8–12. A task
+  has a 1–3 hour seeded cooldown, must fit the time until the next obligation,
+  and cannot invent or access another unit's furniture. The refrigerator
+  uses the usual validated activation contact, a temporary reservation,
+  shared moving leaf and independently switched short-range lamp. It
+  reduces hunger by 25, without inventory or economy.
+- Existing non-continuous workplaces managed by occupancy lighting turn
+  OPEN/CLOSED signs and lock/unlock their front entrance with first/last
+  physical employee presence. Employees may enter to reopen; customers can
+  leave, and voluntary trips to newly closed businesses reverse safely.
+  24-hour facilities stay open. Unstaffed buildings remain manual; gyms
+  stay available to leisure visitors.
+- Workplace round metadata adds optional collision-checked stops for wiping
+  dining tables, inspecting/restocking shop shelves and straightening seats.
+  Existing cleaning patrols and reserved stations remain; police officers,
+  receptionists and the staffed guard-house desk use computer poses.
+  These chores are cosmetic, not stock, furniture physics, or transactions.
+- Open fridge and entrance lock state travel only when changed, with
+  revision/late-join keyframes. Fridge lights use the existing world lamp
+  grid. No new dependencies.
+
 ## Exact-design facility distribution (v103)
 
 All frontage now follows one seeded ordering, whether straight, curved or a

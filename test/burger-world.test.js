@@ -28,7 +28,9 @@ test('Burger World grades its sign and shell onto the same dry lot',()=>{
   assert.ok(!blocksAircraft(world,x,first.y+9,z))
   const scene = buildingScene(world)
   assert.equal(scene.root.getObjectByName('burger-world').count,3)
-  assert.equal(scene.root.children.length,3)
+  assert.equal(scene.root.children.length,7)
+  assert.equal(scene.root.getObjectByName('refrigerator doors').count,3)
+  assert.equal(scene.root.getObjectByName('business OPEN').count,3)
 })
 
 test('restaurant door syncs for guests and the kitchen is walkable around the counter',()=>{

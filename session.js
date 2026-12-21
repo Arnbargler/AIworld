@@ -1,8 +1,11 @@
+import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
+import { resetHomeTask } from './npc-home-tasks.js'
+import { advanceIdleGestures } from './npc-idle-gestures.js'
 import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { smallHouseKeys } from './client/assets/buildings/small-house-specs.js'
 import { mediumHouseKeys } from './client/assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
-import { nearbyDoor, localPoint, doorHit, doorElevation } from './client/buildings.js'
+import { nearbyDoor, localPoint, doorHit, doorElevation, doorId } from './client/buildings.js'
 import { workplaceStation,localWalkRoute } from './navigation.js'
 import { resetInspectionCooldown } from './npc-inspection.js'
 import { createNpcActor,advanceNpc,npcSnapshots,beginOnDuty } from './npc-controller.js'
@@ -33,6 +36,10 @@ export class Island {
   overrideReservations = new Map()
   revision = 0
   openDoors = new Set()
+  openFridges = new Set()
+  lockedEntrances = new Set()
+  pendingEntrances = new Map()
+  fixtureVersion = 0
   offLights = new Set()
   curtainMasks = new Map()
   curtainVersion = 0
@@ -80,6 +87,7 @@ export class Island {
       const yaw=Math.atan2(start.x-following.x,start.z-following.z)
       const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
       resetInspectionCooldown(actor,daySeconds)
+      resetHomeTask(actor,daySeconds)
       next.npcActors.set(record.id,actor)
       if(plan.activity==='workShift'&&record.job?.shift) {
         const key=record.job.id.slice(0,record.job.id.lastIndexOf(':'))
@@ -208,7 +216,7 @@ export class Island {
       if(member.p.seated || member.p.lying) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
       if (!target) return this.fleet.interact(id,member)
-      return this.setDoor(target,!this.openDoors.has(target.id))
+      return this.setDoor(target,!this.openDoors.has(target.id),member)
     }
     if (!this.world || msg.type!=='input' || !Number.isFinite(msg.yaw) || !Number.isFinite(msg.pitch)
       || !Array.isArray(msg.keys) || msg.keys.length>codes.size || !msg.keys.every(k=>codes.has(k))) return
@@ -226,17 +234,56 @@ export class Island {
 
   actors() { return [...this.members.values(),...this.npcActors.values()] }
 
-  setDoor(target,opening) {
+  // Closing a business does not lock people inside; employees can always
+  // enter their own workplace to reopen it. Other callers cannot enter.
+  canOpenDoor(target,actor) {
+    if(!this.lockedEntrances.has(target.id)) return true
+    if(!actor?.p) return false
+    const site=target.site,local=localPoint(site,actor.p.x,actor.p.z)
+    return local.z<target.door.z||!!actor.record?.job?.id?.startsWith(site.type+':'+site.id+':')
+  }
+
+  setWorkplaceClosed(site,closed) {
+    const id=doorId(site,0)
+    if(closed===this.lockedEntrances.has(id)) return
+    this.fixtureVersion++
+    if(closed) {
+      this.lockedEntrances.add(id)
+      const door=lowRiseDesigns[site.type]?.model.doors[0]
+      if(door&&this.openDoors.has(id)) {
+        const target={id,site,door}
+        if(!this.setDoor(target,false)) this.pendingEntrances.set(id,target)
+      }
+    } else {
+      this.lockedEntrances.delete(id)
+      this.pendingEntrances.delete(id)
+    }
+  }
+
+  setDoor(target,opening,actor,rollbackPass=false) {
     const {site,door}=target
+    if(opening&&!rollbackPass&&!this.canOpenDoor(target,actor)) return false
     if(this.openDoors.has(target.id)===opening) return true
     for(const {p} of this.actors()) {
       if(!p||p.vehicleId||Math.abs(p.y-site.y-doorElevation(door))>1.3) continue
       const point=localPoint(site,p.x,p.z)
       if(doorHit(point.x,point.z,opening,.3,door)) return false
     }
-    if(opening) this.openDoors.add(target.id)
-    else this.openDoors.delete(target.id)
+    if(opening) {
+      this.openDoors.add(target.id)
+      if(this.lockedEntrances.has(target.id)) this.pendingEntrances.set(target.id,target)
+    } else {
+      this.openDoors.delete(target.id)
+      this.pendingEntrances.delete(target.id)
+    }
     return true
+  }
+
+  setFridge(id,open) {
+    if(this.openFridges.has(id)===open) return
+    if(open)this.openFridges.add(id)
+    else this.openFridges.delete(id)
+    this.fixtureVersion++
   }
 
   reserveOverrideSlots(actor,slots) {
@@ -400,6 +447,12 @@ export class Island {
       member.point={target:[...slot.anchor],ticks:84}
       return true
     }
+    if(object.model==='refrigerator'&&(action==='open'||action==='close')) {
+      if(this.seatOccupied(object.id,slot.id,member)) return false
+      this.setFridge(object.id,action==='open')
+      member.point={target:[...slot.anchor],ticks:84}
+      return true
+    }
     if(object.model==='curtain'&&(action==='open'||action==='close')) {
       const closed=action==='close'
       if(this.curtainClosed(object)!==closed) {
@@ -467,11 +520,15 @@ export class Island {
       if(minute>this.needsMinute) {
         const elapsed=minute-this.needsMinute
         for(const actor of this.npcActors.values()) advanceNeeds(actor,elapsed)
+        for(const target of this.pendingEntrances.values()) this.setDoor(target,false)
         this.needsMinute=minute
       }
       this.admissions.advance(this,minute)
+      const seconds=this.worldTime()
       for(const actor of this.npcActors.values()) {
+        const {x,y,z}=actor.p
         advanceNpc(this,actor)
+        advanceIdleGestures(this,actor,minute,seconds,x===actor.p.x&&y===actor.p.y&&z===actor.p.z)
         this.lightingOccupancy?.update(this,actor)
       }
     }
@@ -486,7 +543,7 @@ export class Island {
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
       // A seated player has no active door target, just like one far from a door.
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
-      const door = site && (this.openDoors.has(site.id) ? 'Close' : 'Open')
+      const door = site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
       players.push({id,door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
@@ -496,6 +553,6 @@ export class Island {
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

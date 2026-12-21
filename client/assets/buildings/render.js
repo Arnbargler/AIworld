@@ -1,3 +1,4 @@
+import { addLivingFixtures,syncLivingFixtures } from './living-fixtures.js'
 import { smallHouseKeys } from './small-house-specs.js'
 import { mediumHouseKeys } from './medium-house-specs.js'
 import { apartmentVariantTypes } from './apartment-specs.js'
@@ -113,6 +114,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
       fixtures.at(-1).pane = pane
     }
   }
+  addLivingFixtures(root,sites,design,lift,lighting.living,lighting.fixtures)
   const bulbs = emitters(design.parts)
   for (const site of sites) {
     const {id,x,y,z,turn,yaw=turn*Math.PI/2} = site
@@ -169,7 +171,9 @@ function addResidentialBeds(root,world,lampLevel,sources) {
 
 export function buildingScene(world,lampLevel) {
   const root = new T.Group(), open = new Set(), updates = []
-  const lighting = {level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
+  const living={fridges:new Map(),signs:new Map()}
+  let fridgeOpen=new Set(),closedSigns=new Set()
+  const lighting = {living,level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
@@ -189,6 +193,11 @@ export function buildingScene(world,lampLevel) {
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
+    syncLiving(fridges=[],signs=[]) {
+      fridgeOpen=syncLivingFixtures(living,fridgeOpen,fridges,'fridges')
+      closedSigns=syncLivingFixtures(living,closedSigns,signs,'signs')
+      spatial.sync()
+    },
     syncCurtains(changes) {
       const changed=new Set()
       for(const [id,words] of changes) {
