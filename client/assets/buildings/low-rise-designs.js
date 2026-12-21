@@ -12,6 +12,8 @@ import { house4, house4Plan, house4Door } from './house4.js'
 import { pub, pubPlan, pubDoor } from './pub.js'
 import { burgerWorld, burgerWorldPlan, burgerWorldDoor } from './burger-world.js'
 
+import { highSchool,highSchoolPlan,highSchoolDoor } from './high-school.js'
+import { homelessShelter,homelessShelterPlan,homelessShelterDoor } from './homeless-shelter.js'
 import { school, schoolPlan, schoolDoor } from './school.js'
 import { furnitureStore,furnitureStorePlan,furnitureStoreDoor } from './furniture-store.js'
 import { policeStation,policeStationPlan,policeStationDoor } from './police-station.js'
@@ -42,6 +44,8 @@ export const lowRiseDesigns = Object.freeze({
   pub:{model:pub,plan:pubPlan,door:pubDoor},
   mediumHouse1:{model:mediumHouse1,plan:mediumHouse1Plan,door:mediumHouse1Door,storeys:mediumHouse1Storeys},
   burgerWorld:{model:burgerWorld,plan:burgerWorldPlan,door:burgerWorldDoor},
+  highSchool:{model:highSchool,plan:highSchoolPlan,door:highSchoolDoor},
+  homelessShelter:{model:homelessShelter,plan:homelessShelterPlan,door:homelessShelterDoor},
   school:{model:school,plan:schoolPlan,door:schoolDoor},
   furnitureStore:{model:furnitureStore,plan:furnitureStorePlan,door:furnitureStoreDoor},
   policeStation:{model:policeStation,plan:policeStationPlan,door:policeStationDoor},

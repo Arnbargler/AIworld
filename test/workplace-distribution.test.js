@@ -33,10 +33,12 @@ test('small towns relax the spacing preference and retain workplaces that fit',(
     cityShape:0,density:100,layoutRandomness:0,population:0,coast:0,lakes:0}
   const world=generate('Meadow',options)
   assert.equal(world.villages[0].roads.length,1)
-  assert.equal(world.schools.length,6)
-  assert.ok(separation(world.schools)<45,'the spacing target is not a hard constraint')
-  assert.ok(world.schools.every(s=>s.village===0))
-  assert.deepEqual(generate('Meadow',options).schools,world.schools)
+  assert.equal(world.schools.length+world.highSchools.length,6)
+  assert.ok(separation([...world.schools,...world.highSchools])<45,'the spacing target is not a hard constraint')
+  assert.ok([...world.schools,...world.highSchools].every(s=>s.village===0))
+  const repeated=generate('Meadow',options)
+  assert.deepEqual(repeated.schools,world.schools)
+  assert.deepEqual(repeated.highSchools,world.highSchools)
 })
 
 test('a shared cul-de-sac is cleared of duplicate schools; unlike restaurants are not moved',()=>{
@@ -67,9 +69,9 @@ test('a shared cul-de-sac is cleared of duplicate schools; unlike restaurants ar
 test('standalone rural schools also use separate neighbourhoods when space permits',()=>{
   const w=generate('Meadow',{spacing:4,cities:0,coast:0,lakes:0,population:0,
     smallHouses:0,schools:0,schoolsRural:12})
-  assert.equal(w.schools.length,12)
-  assert.ok(w.schools.every(s=>s.village===undefined))
-  assert.ok(separation(w.schools)>=45)
+  assert.equal(w.schools.length+w.highSchools.length,12)
+  assert.ok([...w.schools,...w.highSchools].every(s=>s.village===undefined))
+  assert.ok(separation([...w.schools,...w.highSchools])>=45)
 })
 
 test('filled frontage can exchange a house and school without sacrificing either',()=>{

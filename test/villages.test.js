@@ -145,7 +145,7 @@ test('building categories share seeded designs and keep their Urban and Rural qu
     assert.equal(small.filter(b=>b.village===id).length,3)
     assert.equal(medium.filter(b=>b.village===id).length,2)
     assert.equal([...w.burgerWorlds,...w.pubs,...restaurantTypes.flatMap(type=>w[type])].filter(b=>b.village===id).length,1)
-    assert.equal(w.schools.filter(b=>b.village===id).length,1)
+    assert.equal([...w.schools,...w.highSchools].filter(b=>b.village===id).length,1)
   }
   assert.equal(small.filter(b=>b.village===undefined).length,15)
   assert.equal(medium.filter(b=>b.village===undefined).length,12)

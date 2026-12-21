@@ -32,7 +32,7 @@ const at=(object,slot=object.slots[0],point=slot.approaches[0])=>{
 const switchAt=b=>siteInteractions(b).find(o=>o.model==='lightSwitch')
 
 test('one reachable master switch for every house and ordinary workplace, no switches for public safety buildings',()=>{
-  assert.equal(switchedBuildingTypes.length,26)
+  assert.equal(switchedBuildingTypes.length,27)
   for(const type of switchedBuildingTypes) {
     const b=site(type,4,100,200,.37),world={[key(type)]:[b]}
     const switches=siteInteractions(b).filter(o=>o.model==='lightSwitch')

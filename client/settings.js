@@ -14,7 +14,7 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1','officeBuildings2','officeBuildings3']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','highSchools','homelessShelters','hospitals','policeStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1','officeBuildings2','officeBuildings3']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
@@ -22,7 +22,8 @@ export const buildingCategories = {
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows',...mediumHouseKeys],max:200},
   smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
   restaurants:{disperse:true,label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:50},
-  schools:{disperse:true,label:'School',models:['schools']},
+  schools:{disperse:true,mixEvenly:true,label:'Schools',models:['schools','highSchools'],max:20},
+  homelessShelters:{disperse:true,label:'Homeless Shelters',models:['homelessShelters'],max:20},
   hospitals:{disperse:true,label:'Hospital',models:['hospitals']},
   policeStations:{disperse:true,label:'Police Station',models:['policeStations']},
   furnitureStores:{disperse:true,label:'Furniture Store',models:['furnitureStores']},
@@ -82,6 +83,8 @@ export const controls = {
   pubs: ['Pub',0,20,0,1],
   ...Object.fromEntries(restaurantTypes.map(type=>[type,[restaurantSpecs[type].name,0,20,0,1]])),
   schools: ['School',0,20,0,1],
+  highSchools: ['High School',0,20,0,1],
+  homelessShelters: ['Homeless Shelter',0,20,0,1],
   hospitals: ['Hospital',0,5,0,1],
   policeStations: ['Police Station',0,5,0,1],
   furnitureStores: ['Furniture Store',0,5,0,1],

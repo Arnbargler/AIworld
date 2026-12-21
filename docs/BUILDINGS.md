@@ -313,6 +313,29 @@ The shell, fixtures and sign share one opaque instance batch. Windows and workin
 
 The single-storey school uses a shared shell, awning, ceiling lights and geometric sign lettering. A front lobby opens into two classrooms, each with five student desks and a teacher desk. The desks have walking collision. The front door uses shared session state. Two Teachers, one Janitor and ten Student places use the shared workplace system.
 
+### High School
+
+The Schools generator category now alternates the original school with a seeded
+starting choice of the 18 × 13 m red-brick High School. Paired tall sash windows,
+cream lintels and cornice, and a flat roof distinguish the new design. It reuses
+the two furnished classrooms, ten student places and two actual teacher stations,
+and adds a lobby reception counter with one receptionist station instead of the
+original school's janitor. School and High School each offer three paid jobs.
+There are no beds or showers in High School.
+
+## Homeless Shelter (Art Deco)
+
+The 20 × 17 m single-storey shelter uses stepped cream stone bands, vertical
+pilasters, green entrance doors and a common lounge. The two dormitories each
+contain twelve independently claimable single beds, with a central washroom
+and modeled toilets, sinks and shower bays. The sanitary fixtures are decorative,
+not new NPC actions. All 24 bed exits use existing walking collision and sleep
+interactions. The shelter is open/lit at all hours. It has its own category with
+Urban/Rural/Per city controls (default zero), no assigned homes or jobs, and
+its temporary bed capacity is shown separately from residential sleeping places.
+Unhoused people are physical active residents only when at least one shelter fits.
+See [NPCs](NPCS.md) for the reservation and routine behavior.
+
 ## Apartments 1
 
 The 20 × 16 m apartment plan in `client/assets/buildings/apartments.js` repeats five storeys at 3.5 m intervals. Each lobby serves two mirrored units. Kitchen and bathroom floors use separate finishes. IDs 0–10 identify the entrance and ten unit doors. IDs 11–18 identify sliding doors to the upper balconies. Frames and glass share transforms in two extra instance batches across all copies. Interior passages stay open.

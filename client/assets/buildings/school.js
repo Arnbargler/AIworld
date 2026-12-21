@@ -19,8 +19,8 @@ export const schoolPlan = {
   ]
 }
 
-const studentDesk = assembleModules([{name:'desk',id:'desk'},{name:'chair',id:'chair',z:.57}],furniture)
-const classrooms = [-1,1].flatMap(s=>[
+export const studentDesk = assembleModules([{name:'desk',id:'desk'},{name:'chair',id:'chair',z:.57}],furniture)
+export const classrooms = [-1,1].flatMap(s=>[
   {name:'desk',id:'teacher-'+s,x:s*2.3,z:-4.66,options:{width:1.75,depth:.71}},
   ...[[3.55,-2.7],[6.4,-2.7],[3.55,-.93],[6.4,-.93],[6.4,.84]]
     .map(([x,z],i)=>({name:'studentDesk',id:'student-'+s+'-'+(i+1),x:s*x,z})),

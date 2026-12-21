@@ -314,7 +314,7 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
     const preferredCenter=groups.length>1?{x:ux*config.island*.5,z:uz*config.island*.5,ux,uz}:{x:0,z:0,ux:0,uz:0}
     const pick=buildingPicker(random)
     const resolve=(name,reserved)=>{
-      const model=categorical?pick(name):name
+      const model=categorical&&name!=='schools'?pick(name):name
       return {name:model==='apartments1'?'apartments':model,reserved}
     }
     const requests=[...reserved.map(({name})=>resolve(name,true)),...names.map(name=>resolve(name,false))]

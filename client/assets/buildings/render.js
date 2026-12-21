@@ -27,7 +27,7 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','gym','church'].includes(type)
+  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','gym','church','homelessShelter'].includes(type)
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)

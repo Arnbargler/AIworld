@@ -1,6 +1,6 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
 ## Start here
 
@@ -35,6 +35,19 @@ closed, all closed-door elevator transfers, shared human/NPC riders and
 reversible multi-floor NPC queue trips. Live Colossus/browser appearance,
 peak-hour crowd behavior and actual FPS have not been tested. A synthetic 16-entrant queue completed in 118.65 simulated seconds with at most six NPCs aboard; all 84 new employment assignments had valid routines in the Meadow 130-person fixture. Set Office
 Buildings to three per city to request both new models plus the original.
+
+**School and shelter milestone (400/400 tests passed, 161 s):** High School joins the Schools inventory in a
+seeded balanced mix, with two teachers, one receptionist and ten student places.
+The optional 24-bed Art Deco shelter activates otherwise unhoused residents,
+with temporary exclusive sleep claims and worker-planned parks/wandering.
+Residents with a bed assignment retain normal routines; no shelter keeps legacy
+inactive-unhoused behavior. Shelter beds are excluded from housing counts; the
+Generate summary shows their separate capacity. The shelter fixtures are
+visual only apart from beds/seating. Unhoused workers can fill nearby vacancy
+slots and reserve shared posts once vacant. No change to default building counts.
+All 24 beds and all 13 High School job/student destinations pass path tests;
+the actual worker walks an unhoused resident from outside into a reserved bed. A separate smoke simulation completed shelter sleep, wake/bed release, walking to a park, relaxing, and walking around town; an unhoused receptionist reached the correct High School counter and computer work pose.
+Actual browser appearance, busy shelter traffic, and Colossus FPS need playtest.
 
 ## Performance investigation (before simulation LOD)
 
@@ -73,7 +86,7 @@ The desktop Generate dialog uses a three-column responsive layout for terrain, s
 | City | 1, diameter 10, density 65%, randomness 71%, Wonky 65%, cul-de-sacs 7 |
 | Population | 1,000 humans, 58 parked cars |
 | Housing (urban/rural) | small 369/20, medium 32/8, apartments 15/0 |
-| Facilities (urban/rural) | restaurants 8/0, schools 8/0, hospitals 4/0, police 3/0, furniture store 1/0, churches 21/3, office buildings 2/0, prison 0/1, recreation 14/0 |
+| Facilities (urban/rural) | restaurants 8/0, schools 8/0 (mixed School/High School), homeless shelters 0/0, hospitals 4/0, police 3/0, furniture store 1/0, churches 21/3, office buildings 2/0, prison 0/1, recreation 14/0 |
 
 Restaurants, schools, hospitals, police, furniture store, churches and office buildings have Per city enabled; housing, prison and recreation do not. Requested totals: 477 urban + 32 rural buildings, 1,048 estimated bed places, 321–395 jobs and 80 student places. Actual fitted counts and appointments can be smaller. `fixtures/generation-presets.js` freezes older regression fixtures separately.
 
@@ -81,7 +94,7 @@ Office Building 1 adds a 14.4 × 12 m seven-storey tower, eight marked side park
 
 ## Living residents
 
-- 0–1,000 humans plus Dog1/Cat1, generated names, stable individual IDs, 22 reusable humanoid templates (11 per gender), seeded shuffled template cycles and colour variants. Assigned real beds and job slots; mixed-sex sharing only in double beds. No patient job. Up to 1,000 **total** reachable housed active human residents including all shifts; others are dormant sleepers or unhoused roster entries. Job assignments prioritize constrained Doctor (male) and Nurse (female) slots before other jobs, then Student places. No employment/inactive cap exception.
+- 0–1,000 humans plus Dog1/Cat1, generated names, stable individual IDs, 22 reusable humanoid templates (11 per gender), seeded shuffled template cycles and colour variants. Assigned real beds and job slots; mixed-sex sharing only in double beds. No patient job. Up to 1,000 **total** active human residents including all shifts; unreachable housed residents may remain dormant sleepers. When a shelter fits, unhoused residents become active, otherwise remain inactive roster entries. Shelter beds never count as permanent housing. Job assignments prioritize constrained Doctor (male) and Nurse (female) slots before other jobs, then Student places. No employment/inactive cap exception.
 - Dog1/Cat1: same stable animal records, separate `Island.petActors`, `world.petActive` IDs and shared NPC snapshot/streaming/delta pipeline. Spawn napping on different park lawns where possible, then walk between nearby reachable Pocket Parks. Seeded dog naps 25–60 running seconds and cat naps 40–90 (initial 5–20); independent speeds near 1.55/1.05 m/s. Single-park strolls and unreachable-park retries; without parks the original static dry-ground spawns remain. Shared route worker and collision-checked walking, no human needs/jobs/beds/commands; no ownership/pairing yet. New code in `npc-pets.js` and `pet-routes.js`.
 - Permanent seeded speed 85.0–105.0% of 1.8 m/s in 0.1-point increments; repeated percentages possible. Soft local pedestrian avoidance uses a 2 m spatial hash refreshed at 10 Hz and a collision-checked lateral offset up to 0.65 m. Prefer a 1 m gap, slow below 0.5 m; exact waypoint/door/stair and work takeover arrivals preserved. No route replanning or solid NPC collisions. The nearby query is reusable for future passing NPC conversations when combined friendliness exceeds 100; those conversations are not yet implemented. Thirteen personality traits in `record.traits`: cleanliness, sociability, friendliness, curiosity, athleticism, industriousness, punctuality, privacy, restlessness, techAffinity, adventurousness, frugality, religious. Independent per-activity interests. `personalityProfile(record)` returns a detached normalized profile suitable for a future AI controller.
 - Server owns schedules, hunger/comfort (0 satisfied → 100 deprived), home/work occupancy and temporary statuses. Scheduled sleep, work, staggered mid-shift lunch (on-site fallback if coverage/route insufficient), walks, free-time visits and household tasks. Staff roles/shift ranges in shared `client/workplace-shifts.js`. Ordinary dining staff span lunch/dinner; hospital, prison, police and 24/7 have day/night teams. Closing/light control is occupancy-driven for ordinary dining venues, pub, school and furniture store. At shared shift posts, the incoming resident waits facing the incumbent from a seeded nearby standing position, then reserves and walks into the post after it is physically clear. At prison doors, only NPCs employed at that specific prison can open the gate or doors; off-duty guards and human players retain access. Open doors can still be traversed.
@@ -120,7 +133,7 @@ apartment navigation is not guaranteed. Dormant residents remain read-only.
 | Resident identity and assignment | `npc-roster.js`, `npc-names.js`, `population.js`, `resident-homes.js`, `addresses.js`, `npc-personality.js`, `npc-mobility.js`, `npc-schedule.js`, `client/workplace-shifts.js` |
 | Behavior/execution | `npc-activities.js` (data), `npc-controller.js` (selector/sequencer), `npc-actions.js` (mechanics), `session.js` (validation and exclusive claims) |
 | Optional activity and needs | `npc-leisure.js`, `npc-lunch.js`, `npc-seats.js`, `npc-needs.js`, `npc-inspection.js`, `npc-home-tasks.js`, `npc-idle-gestures.js`, `lighting-occupancy.js` |
-| Temporary routines | `npc-overrides.js`, `npc-admissions.js` |
+| Temporary routines | `npc-overrides.js`, `npc-admissions.js`, `npc-unhoused.js` (temporary shelter sleep, outdoor walks, park visits and vacant jobs) |
 | Detailed F3 profiling | `server-profile.js`, `network.js`, `session.js`, `npc-actions.js`, `pathfinding.js`, `client/performance.js`, `client/main.js`, `client/render.js`, `client/shared.js` |
 | Follow commands | `npc-commands.js`, `client/npc-command-menu.js`, `vehicles.js`, commandTrip in `route-jobs.js`, movement-matched short detours in `navigation.js` |
 | Pet routines and park routes | `npc-pets.js`, `pet-routes.js`, `client/assets/animals/rig.js` |
@@ -140,7 +153,7 @@ F3 **Graphics & Performance** defaults to a three-column diagnostic dashboard wi
 
 Compare same scene, sim time and camera before changing defaults. Uncapped FPS is render submissions, not visible refresh. Server step/update/gap peaks are separate from GPU/CPU render metrics, and route-worker peaks are off-main-thread. Target network interval ~33 ms; no-path counts can rise without an exception. Geometry/texture estimates do not measure full GPU memory. User observed large reductions in network traffic from deltas and improvement from animation LOD/worker navigation; no universal FPS guarantee.
 
-Potential follow-ups only if requested: inspect pathological long cul-de-sac journeys and remaining empty road loops using deterministic seeds; diagnose no-path reasons, avoid broad graph rewrites without a regression fixture; visual checks for staircase/window/floor/interaction geometry in newly authored models (prior z-fighting fixes used non-overlapping geometry/depth treatment). Full crowd simulation, social conversations between passing NPCs, unhoused residents, shopping/inventory/economy, relief staffing, prison sentences, chat, persistence and robust arbitrary-goal pathfinding are not implemented.
+Potential follow-ups only if requested: inspect pathological long cul-de-sac journeys and remaining empty road loops using deterministic seeds; diagnose no-path reasons, avoid broad graph rewrites without a regression fixture; visual checks for staircase/window/floor/interaction geometry in newly authored models (prior z-fighting fixes used non-overlapping geometry/depth treatment). Full crowd simulation, social conversations between passing NPCs, long-term housing transitions, shopping/inventory/economy, relief staffing, prison sentences, chat, persistence and robust arbitrary-goal pathfinding are not implemented.
 
 ## Big Boss — future, not implemented
 

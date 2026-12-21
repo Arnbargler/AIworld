@@ -16,7 +16,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   const groups = [
     ['house',world.houses,2],['house2',world.houses2,2],['house3',world.houses3??[],2],['house4',world.houses4??[],2],...smallHouseTypes.map(type=>[type,world[smallHouseKey(type)]??[],2]),['mediumHouse1',world.mediumHouses1,3],...mediumHouseTypes.map(type=>[type,world[mediumHouseKey(type)]??[],3]),['bungalow',world.bungalows,3],
     ['apartments1',world.apartments,1],['apartments2',world.apartments2??[],2],...apartmentVariantTypes.map(type=>[type,world[type]??[],true]),['burgerWorld',world.burgerWorlds],['pub',world.pubs??[]],...restaurantTypes.map(type=>[type,world[type]??[]]),['furnitureStore',world.furnitureStores??[]],
-    ['prison',world.prisons],['school',world.schools],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]],['officeBuilding1',world.officeBuildings1??[]],['officeBuilding2',world.officeBuildings2??[]],['officeBuilding3',world.officeBuildings3??[]],['church',world.churches??[]],['gym',world.gyms??[]],['pocketPark',world.pocketParks??[]]
+    ['prison',world.prisons],['school',world.schools],['highSchool',world.highSchools??[]],['homelessShelter',world.homelessShelters??[]],['hospital',world.hospitals??[]],['policeStation',world.policeStations??[]],['officeBuilding1',world.officeBuildings1??[]],['officeBuilding2',world.officeBuildings2??[]],['officeBuilding3',world.officeBuildings3??[]],['church',world.churches??[]],['gym',world.gyms??[]],['pocketPark',world.pocketParks??[]]
   ]
   for (const [type,list,capacity] of groups) {
     for (const site of list) {
@@ -107,6 +107,21 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
   // eligible residents. An extra shift is still an ordinary job slot.
   assign(jobs.filter(job=>!activity(job)&&job.requiredGender))
   assign(jobs.filter(job=>!activity(job)&&!job.requiredGender))
+  const shelters=world.homelessShelters??[]
+  if(shelters.length) {
+    const vacantPeople=people.filter(n=>!n.home)
+    const occupied=new Set(people.filter(n=>n.job).map(n=>n.job.id+'/'+n.job.slot))
+    const roles=jobs.filter(j=>!activity(j)).sort((a,b)=>Number(!!b.requiredGender)-Number(!!a.requiredGender))
+    for(const job of roles) {
+      const workSite=sites.get(job.building)
+      if(!shelters.some(s=>s.village===workSite.village&&s.village!==undefined||Math.hypot(s.x-workSite.x,s.z-workSite.z)<160))continue
+      for(let slot=0;slot<job.capacity;slot++) {
+        if(occupied.has(job.id+'/'+slot))continue
+        const npc=vacantPeople.find(n=>!n.job&&(!job.requiredGender||job.requiredGender===n.gender))
+        if(npc)npc.job={id:job.id,slot,...job.positions?.[slot]}
+      }
+    }
+  }
   assign(jobs.filter(activity))
   const roles=new Map(jobs.map(job=>[job.id,job]))
   for(const npc of people) {

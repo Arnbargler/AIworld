@@ -173,3 +173,22 @@ and debug labels are not affected.
   their current route in 3D without forcing the map, then join from another tab and check the same names, poses and doors.
 - Profile baked and animated resident draw calls in the Perf panel before
   increasing the active cap. Check sleep poses in the live browser.
+
+### Unhoused residents and shelter routines
+
+When a shelter is placed, residents without permanent beds spawn safely on
+dry ground around available shelters rather than remaining inactive in the
+roster. The household allocator never assigns shelter beds as homes. Housed
+workers have first claim on jobs; nearby unfilled jobs may be assigned to
+unhoused residents without creating a fake residence. The standalone
+`npc-unhoused.js` routine uses the same seeded selection, bounded background
+route queue, collision-tested walking, sleep poses and exclusive slot
+reservations as other residents. Sleep is driven by staggered flexible rest
+windows rather than home bedtime; after waking, residents release their bed
+and wander or visit parks. Full or inaccessible shelters cause outdoor
+fallback and delayed retries; a Follow command cancels the trip and frees
+the claim before resuming from the current location. Failed routes never
+teleport the resident. Unhoused workers use their assigned station and shift
+window where reachable; shared shift posts are reserved only when vacant.
+No shelter placed retains the legacy inactive-unhoused behavior. Shelter
+food service, shower use and long-term housing transitions are not implemented.

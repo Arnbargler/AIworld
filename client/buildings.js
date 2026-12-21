@@ -27,7 +27,7 @@ const cell = value=>Math.floor(value/16)
 const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,...smallHouseKeys.map(key=>world[key]),world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
-    world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.hospitals,world.policeStations,
+    world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.highSchools,world.homelessShelters,world.hospitals,world.policeStations,
     world.furnitureStores,world.pocketParks,world.gyms,world.churches,world.officeBuildings1,world.officeBuildings2,world.officeBuildings3,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
@@ -51,7 +51,7 @@ function nearbySites(world,x,z) {
 }
 
 function siteRadius(site) {
-  return site.type?.startsWith("officeBuilding")?22:site.type==="church"?23:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='furnitureStore') ? 16 : 12
+  return site.type?.startsWith("officeBuilding")?22:site.type==="church"?23:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='homelessShelter'||site.type==='furnitureStore') ? 16 : 12
 }
 
 export function siteAt(world,x,z,margin=0) {
@@ -111,6 +111,7 @@ export function doorId(site,index) {
   if (site.type==='apartments2') return 'a2/'+site.id+':'+index
   if(apartmentVariantTypes.includes(site.type)) return 'a'+site.type.slice(10)+'/'+site.id+':'+index
   if (site.type==='hospital') return 'hospital/'+site.id+':'+index
+  if (site.type==='highSchool'||site.type==='homelessShelter') return site.type+'/'+site.id+':'+index
   if (site.type==='school') return 's'+site.id+':'+index
   if (restaurantTypes.includes(site.type)) return site.type+'/'+site.id+':'+index
   if (site.type==='burgerWorld') return 'bw'+site.id+':'+index

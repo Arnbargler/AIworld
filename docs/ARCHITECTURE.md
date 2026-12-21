@@ -172,10 +172,10 @@ hospital-specific activation or shift scheduling path remains. Hospitals, police
 stations and prisons use two overlapping shift teams by default; police and
 prison staff reuse the same physical workstations.
 The controller binds absolute world-minute deadlines; scheduling pauses with
-the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations, continuous replanning and unhoused-resident routines remain future work.
+the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations and continuous replanning remain future work. Unhoused residents use bounded worker trips to shelter beds, parks and jobs, with no permanent residence assignment.
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
-sleepers are baked by the client. Unhoused residents have no spawn pose.
+sleepers are baked by the client. Unhoused residents have no spawn pose unless an actual homeless shelter is placed; then their outdoor spawn and temporary sleep/park routines use the normal authoritative actor and worker systems.
 The two existing animals are separate from the human actor map and cap.
 When a reachable park exists, `petParkPlans` selects species-separated lawn
 starts, publishes `world.petActive` and removes the fallback static spawns.

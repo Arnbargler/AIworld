@@ -67,8 +67,9 @@ export class OccupancyLighting {
       if(!map.has(key)) map.set(key,create())
       return map.get(key)
     }
-    for(const {record,home,site} of residents) {
-      const homeRegion=regions(this.homes,home.id,()=>lightRegion(site,home.unit))
+    const unhoused=[...npcActors.values()].filter(a=>a.unhoused).map(a=>({record:a.record}))
+    for(const {record,home,site} of [...residents,...unhoused]) {
+      const homeRegion=home&&regions(this.homes,home.id,()=>lightRegion(site,home.unit))
       const actor=npcActors.get(record.id)
       if(!actor) {
         // Inactive housed residents remain asleep in their assigned beds.
@@ -86,7 +87,7 @@ export class OccupancyLighting {
       const job=jobs.get(record.job?.id),work=job&&sites.get(job.building)
       if(work&&ordinaryWorkplaceTypes.includes(work.type)&&
         !continuousWorkplace(workplaceJobs.get(job.building))&&
-        actor.opportunities.some(o=>o.activity==='workShift'))
+        (actor.unhoused?.station||actor.opportunities.some(o=>o.activity==='workShift')))
         attach(regions(this.workplaces,job.building,()=>lightRegion(work)))
       const {x,y,z}=actor.p
       this.tracked.set(actor.id,{x,y,z,tracked})

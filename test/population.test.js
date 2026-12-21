@@ -110,7 +110,7 @@ test('gender-restricted roles use eligible residents before unrestricted jobs an
       .map(([role,people])=>[role,people.length]))
   }
   const people=w.population.npcs.filter(n=>n.species==='human')
-  const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2,Janitor:2}
+  const staff={Teacher:2,Doctor:2,Nurse:4,Receptionist:2+w.highSchools.length,Janitor:1+w.schools.length}
   const women=populationFor(w,people.filter(n=>n.gender==='female').slice(0,6))
   const men=populationFor(w,people.filter(n=>n.gender==='male').slice(0,6))
   assert.equal(countRoles(women).Doctor,undefined)

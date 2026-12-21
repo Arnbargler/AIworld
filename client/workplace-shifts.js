@@ -67,6 +67,7 @@ export const workplaceRoles = {
   pocketPark:[janitor],
   church:[{role:'Priest',capacity:2},{role:'Altar server',capacity:2},{role:'Custodian',capacity:1}],
   prison:[sharedDayNight('Guard',[0,1,2,3])],
+  highSchool:[{role:'Teacher',capacity:2},{role:'Receptionist',capacity:1},{role:'Student',capacity:10}],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10},janitor],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
   officeBuilding2:[{role:'Office worker',capacity:enclosedOfficeJobs},{role:'Receptionist',capacity:1},{role:'Security guard',capacity:1}],

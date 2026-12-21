@@ -1,3 +1,4 @@
+import { interruptUnhoused } from './npc-unhoused.js'
 import { clearRouteTrace } from './npc-route-trace.js'
 // Commands are an authoritative priority layer, not a second movement engine.
 // Human input and a future AI controller both use issueNpcCommand.
@@ -49,6 +50,7 @@ function cancelRoute(island,c) {
 function interrupt(island,actor) {
   if(actor.seat&&!island.standUp(actor)) return false
   if(actor.work&&!island.releaseWork(actor)) return false
+  interruptUnhoused(island,actor)
   if(actor.activityId==='workShift') delete actor.scheduledDays.workShift
   if(actor.actionState?.fridge) island.setFridge(actor.actionState.fridge.target,false)
   if(actor.override) completeRoutineOverride(island,actor)
@@ -185,11 +187,11 @@ export function advanceNpcCommand(island,actor) {
   }
   const home=actor.opportunities.find(o=>o.bindings?.homePoint)?.bindings.homePoint
   if(!home||distance(p,home)<.15) {
-    cancelRoute(island,c);actor.command=null;actor.state='At home';actor.next=null
+    cancelRoute(island,c);actor.command=null;actor.state=actor.unhoused?'Unhoused · Outside':'At home';actor.next=null
     return true
   }
   if(routeTo(island,actor,c,home,now,'Returning to routine')) {
-    actor.command=null;actor.state='At home';actor.next=null
+    actor.command=null;actor.state=actor.unhoused?'Unhoused · Outside':'At home';actor.next=null
   }
   return true
 }

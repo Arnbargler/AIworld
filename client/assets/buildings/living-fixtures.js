@@ -6,7 +6,7 @@ import { signText } from './restaurant-kit.js'
 import { restaurantTypes } from './restaurant-specs.js'
 import { doorId } from '../../buildings.js'
 
-export const signedWorkplaces=new Set(['pub','burgerWorld',...restaurantTypes,'furnitureStore','gym','school'])
+export const signedWorkplaces=new Set(['pub','burgerWorld',...restaurantTypes,'furnitureStore','gym','school','highSchool'])
 
 function batch(root,name,parts,count,material) {
   const mesh=new T.InstancedMesh(model(name,0,parts),material??new T.MeshStandardMaterial({vertexColors:true,flatShading:true}),count)

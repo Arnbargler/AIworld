@@ -113,7 +113,11 @@ export function attachJobStations(type,objects) {
   }
   if(type==='furnitureStore')
     standing('display-receptionCounter/item/receptionCounter','Salesman',0,null,[-8.5,0,6.765])
-  if(type==='school') for(const [i,s] of [-1,1].entries()) {
+  if(type==='highSchool') {
+    standing('reception/receptionCounter','Receptionist',0,null,[4.3,0,3.35])
+    find('reception/receptionCounter').slots.at(-1).workPose='computer'
+  }
+  if(type==='school'||type==='highSchool') for(const [i,s] of [-1,1].entries()) {
     standing(i?'board-right/chalkboard':'board-left/chalkboard','Teacher',i,null,[s*4.65,0,-5.2])
     for(let j=1;j<=5;j++) rest('student-'+s+'-'+j+'/chair/chair','Student',i*5+j-1)
   }

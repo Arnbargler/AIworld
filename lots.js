@@ -10,11 +10,11 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random,lakes=[]) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],gyms:[],churches:[],officeBuildings1:[],officeBuildings2:[],officeBuildings3:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],highSchools:[],homelessShelters:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],gyms:[],churches:[],officeBuildings1:[],officeBuildings2:[],officeBuildings3:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons} = result
+  const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons} = result
   const pads = [],cityPads=[]
   const clusterPads = [],recreationPads=[]
   let nextCluster = 0
@@ -142,7 +142,7 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
   // the available lots. Keep pad selection based on the building's size.
   const pick=buildingPicker(random)
   const ruralModels = categorical ? categoryKeys.flatMap(category=>
-    Array.from({length:config[ruralKey(category)]},()=>({key:pick(category),order:random()}))
+    Array.from({length:config[ruralKey(category)]},()=>({key:category==='schools'?'schools':pick(category),order:random()}))
   ).sort((a,b)=>a.order-b.order).map(({key})=>key) : null
   const plannedCounts = ruralModels && Map.groupBy(ruralModels,key=>key)
   const targets = Object.fromEntries(buildingCountKeys.map(key=>{
@@ -185,6 +185,8 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
     {key:'pubs',sites:pubs,type:'pub'},
     ...restaurantTypes.map(type=>({key:type,sites:result[type],type})),
     {key:'schools',sites:schools,type:'school'},
+    {key:'highSchools',sites:highSchools,type:'highSchool'},
+    {key:'homelessShelters',sites:homelessShelters,type:'homelessShelter'},
     {key:'hospitals',sites:hospitals,type:'hospital'},
     {key:'policeStations',sites:policeStations,type:'policeStation'}
   ].map(design=>({...design,count:target(design.key)})).filter(({sites,count})=>sites.length<count)
@@ -243,7 +245,7 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
     let placed = 0
     // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
     // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>result[type]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>result[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>result[type]),...schools,...hospitals,...policeStations,...furnitureStores,...prisons]
+    const reserved = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>result[type]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>result[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>result[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...furnitureStores,...prisons]
       .filter(site=>site.village===undefined)
     const choices = []
     function consider(x,z,type) {
@@ -317,5 +319,15 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
     }
   }
   gradeBuildingTerrain(heights,levels,pads)
+  // Both school designs share the same fitted site envelope. Choose the
+  // architecture after grading so this addition cannot perturb the seeded
+  // terrain, school dispersion, road layout or other building choices.
+  if(categorical&&schools.length) {
+    const first=Math.floor(random()*2),placed=schools.splice(0)
+    for(const [i,site] of placed.entries()) {
+      const high=(i+first)%2===1,list=high?highSchools:schools
+      list.push({...site,id:list.length,type:high?'highSchool':'school'})
+    }
+  }
   return result
 }

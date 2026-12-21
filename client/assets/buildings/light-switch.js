@@ -14,9 +14,9 @@ const placements=Object.freeze({
   ...Object.fromEntries(smallHouseTypes.map(type=>[type,[1.18,smallHouseSpecs[type].Z]])),
   ...Object.fromEntries(mediumHouseTypes.map(type=>[type,[1.18,mediumHouseSpecs[type].Z]])),
   ...Object.fromEntries(restaurantTypes.map(type=>[type,[1.35,restaurantSpecs[type].Z]])),
-  pub:[1.05,4],burgerWorld:[1.35,6],school:[1.45,6.5],furnitureStore:[1.65,9],officeBuilding1:[officeCenter-1.125,officeDepth/2],officeBuilding2:[officeCenter-1.25,officeDepth/2],officeBuilding3:[officeCenter-1.25,officeDepth/2]
+  pub:[1.05,4],burgerWorld:[1.35,6],school:[1.45,6.5],highSchool:[1.45,6.5],furnitureStore:[1.65,9],officeBuilding1:[officeCenter-1.125,officeDepth/2],officeBuilding2:[officeCenter-1.25,officeDepth/2],officeBuilding3:[officeCenter-1.25,officeDepth/2]
 })
-export const ordinaryWorkplaceTypes=Object.freeze(['pub','burgerWorld',...diningRestaurantTypes,'school','furnitureStore','officeBuilding1','officeBuilding2','officeBuilding3'])
+export const ordinaryWorkplaceTypes=Object.freeze(['pub','burgerWorld',...diningRestaurantTypes,'school','highSchool','furnitureStore','officeBuilding1','officeBuilding2','officeBuilding3'])
 export const switchedBuildingTypes=Object.freeze(Object.keys(placements))
 export function buildingCircuit(site) {
   const type=site.type??'bungalow'

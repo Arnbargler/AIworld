@@ -1,3 +1,4 @@
+import { advanceUnhoused } from './npc-unhoused.js'
 import { clearRouteTrace } from './npc-route-trace.js'
 import { advanceNpcCommand,commandSnapshot } from './npc-commands.js'
 import { gestures } from './npc-idle-gestures.js'
@@ -219,6 +220,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.elevatorTrip&&!['waiting','complete'].includes(actor.elevatorTrip.phase))return
   clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
+  if(actor.unhoused) {advanceUnhoused(island,actor,actions);return}
   if(actor.point&&--actor.point.ticks<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown--;return}
   if(!actor.activity) {

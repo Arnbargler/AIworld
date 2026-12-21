@@ -1,3 +1,4 @@
+import { initializeUnhoused,unhousedDestinations } from './npc-unhoused.js'
 import { Elevators } from './elevators.js'
 import { createPetActor,advancePet } from './npc-pets.js'
 import { issueNpcCommand } from './npc-commands.js'
@@ -85,6 +86,7 @@ export class Island {
     next.nextId=this.nextId
     next.dormantBeds=new Set()
     next.admissions=hospitalAdmissions(world,residents)
+    next.unhousedDestinations=unhousedDestinations(world)
     next.workplaceTeams=new Map()
     next.needsMinute=scheduleClock(daySeconds).absolute
     const records=new Map(world.population.npcs.map(n=>[n.id,n]))
@@ -92,7 +94,8 @@ export class Island {
       const record=records.get(plan.id)
       const [start,following]=plan.route
       const yaw=Math.atan2(start.x-following.x,start.z-following.z)
-      const actor=createNpcActor(record,{...start,yaw},residentOpportunities(plan),world.seed)
+      const actor=createNpcActor(record,{...start,yaw},plan.unhoused?[]:residentOpportunities(plan),world.seed)
+      if(plan.unhoused)initializeUnhoused(actor,plan,daySeconds)
       resetInspectionCooldown(actor,daySeconds)
       resetHomeTask(actor,daySeconds)
       next.npcActors.set(record.id,actor)
@@ -614,7 +617,7 @@ export class Island {
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
-      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

@@ -5,13 +5,15 @@ import { residentHomes } from './resident-homes.js'
 import { planResidentRoutines } from './navigation.js'
 import { prepareInteriorPlans } from './client/assets/buildings/interior-plan.js'
 import { hospitalAdmissions } from './npc-admissions.js'
+import { unhousedPlans,shelterBeds } from './npc-unhoused.js'
 import { petParkPlans } from './pet-routes.js'
 
 export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{}) {
   progress('terrain')
   const world=generate(seed,config,workplaceRoles)
   progress('routes')
-  const residents=residentHomes(world),plans=planResidentRoutines(world,residents)
+  const residents=residentHomes(world),plans=[...planResidentRoutines(world,residents),...unhousedPlans(world)]
+  world.shelterBedCapacity=shelterBeds(world).length
   world.hospitalBedCapacity=hospitalAdmissions(world,residents).capacity
   world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
     destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
