@@ -81,6 +81,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] NPC field-level snapshot deltas layered over proximity streaming, independent live A/B toggle and byte-count regression.
 - [x] Adaptive spatial building batches with shared geometry/materials and independent live performance toggle.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
+- [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; F3 hide-models and interpolation A/B controls, no server tick changes.
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
 - [x] Compact Art Deco apartment tower, five two-person homes above a shared lobby.

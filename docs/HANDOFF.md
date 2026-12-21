@@ -78,7 +78,31 @@ dispatch-to-reply wall time. Actual server ticks, routine rates, NPC population,
 generation and graphics defaults are deliberately unchanged. Capture one busy
 street and one quiet view at the same population and settings; compare client
 CPU/GPU and server update duty/tick rate before introducing simulation LOD.
-No conclusion about the user's actual bottleneck until a Colossus/LAN playtest.
+The user's first matched-population playtest had 831 active residents in
+both screenshots: busy/quiet 52/303 FPS, 570/151 streamed, 185/12 visible,
+651/241 calls, 3.52/2.36 million triangles, WebGL CPU submission 10.44/2.15
+ms, GPU 6.61/1.67 ms, NPC track/inspector snapshot update 3.46/.50 ms,
+server complete update 26.07/20.97 ms, worker busy 5.2/89.8%. The
+different viewpoints cannot isolate buildings versus residents, but
+pathfinding is not the primary direct client FPS bottleneck. The next
+client-only pass replaces quadratic snapshot track membership with an ID
+Set; samples safely offscreen tracks at staggered 10 Hz (visible, nearby,
+selected and passengers full rate); adds an independent F3 interpolation
+toggle and fresh/reused counter; and adds **Hide NPC models** in the F3
+header. Hiding keeps the simulator, networks, visual pose preparation,
+roster and selected route running, while suppressing body/shadow/label
+rendering and NPC picking. Re-test at fixed busy/quiet viewpoints with
+the same graphics settings, models visible and hidden. No server tick,
+pathfinding, steering, population, generation or protocol changes; do
+not change simulation cadence until the next performance screenshots.
+**Validation:** 405/405 full-suite tests passed (Node 24.24.0, 120 s).
+The focused regressions cover linear membership, 10 Hz stagger/reuse,
+near/frustum/selected/rider guards, camera-turn resumption, teleport and
+stream re-entry, passenger hiding and F3 local-only toggle wiring.
+A synthetic 570-track / 185-visible comparison at 60 Hz averaged 249 fresh
+samples with offscreen LOD versus 570 without. It is not a live FPS
+benchmark. Chromium's executable is unavailable; the in-game A/B,
+visual transitions and actual Colossus performance need user testing.
 
 ## Current world and content
 

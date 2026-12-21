@@ -34,7 +34,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
     frameRows=bucket(frameKeys);messageRows=bucket(['decode','apply']);npcMessageRows=bucket(['occupancy','tracks'])
@@ -72,7 +72,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('input',resetSamples)
   byId('graphics').querySelector('button').addEventListener('click',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling','buildingTags'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling','buildingTags'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
@@ -125,7 +125,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       byId('rate').textContent=number(1000/avg)+(options.uncapped?' render FPS':' FPS')+' · '+fmt(avg,1)+' / '+fmt(p95,1)+' ms p95'
       byId('gpuRate').textContent=options.gpu?.read()??'—'
       byId('serverRate').textContent=p?fmt(p.updateAvgMs,1)+' / 33.3 ms · '+fmt(p.stepsPerSecond,0)+' ticks/s':'Sampling…'
-      byId('populationRate').textContent=number(info.npcSummary?.total??info.npcs?.length??0)+' active · '+number(info.npcs?.length??0)+' streamed · '+nc.visible+' visible'
+      byId('populationRate').textContent=number(info.npcSummary?.total??info.npcs?.length??0)+' active · '+number(info.npcs?.length??0)+' streamed · '+nc.visible+' visible'+(options.hideNpcModels?' · hidden':'')
 
       const step=(name,key)=>[name,pair(p?.samples?p.step[key]:null)]
       const update=(name,key)=>[name,pair(p?.updates?p.update[key]:null)]
@@ -183,7 +183,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
         ['Interiors hidden / off / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
         ['Interior triangles skipped',number(stats.interiors?.triangles??0)],
-        ['NPC visible / off / occluded',nc.visible+' / '+nc.offscreen+' / '+nc.occluded],
+        ['NPC visible / off / occluded',nc.visible+' / '+nc.offscreen+' / '+nc.occluded+(options.hideNpcModels?' · '+(nc.hidden??0)+' hidden':'')],
+        ['NPC interpolation samples / reused',(nc.interpolated??0)+' / '+(nc.interpolationReused??0)],
         ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],

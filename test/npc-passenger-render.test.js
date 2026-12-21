@@ -16,6 +16,11 @@ test('NPC rig attaches to gyro seat in both mesh modes and detaches on exit, ove
       assert.equal(seat.children.length,1)
       const rig=seat.children[0]
       assert.equal(actor.pickTarget().body,rig)
+      actor.hidePassengerModel(true)
+      assert.equal(rig.visible,false,'render-only hide also covers the separate seat parent')
+      assert.equal(rig.parent,seat)
+      actor.hidePassengerModel(false)
+      assert.equal(rig.visible,true)
       assert.deepEqual(rig.position.toArray(),[0,0,0])
       const label=actor.root.children.find(c=>c.isSprite)
       assert.deepEqual(label.position.toArray(),[5,8.45,9])

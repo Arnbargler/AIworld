@@ -207,10 +207,10 @@ export function landscape(world) {
   scene.add(marker)
   lightFixtures.apply(scene)
 
-  let offLights=new Set()
+  let offLights=new Set(),hideNpcModels=false
   return {
     pickNpc(x,y,eligible=()=>true) {
-      if(!activeCamera)return null
+      if(!activeCamera||hideNpcModels)return null
       function* targets() {
         yield* npcs.pickTargets();yield* dormant.pickTargets()
         for(const character of roaming.values()) {const target=character.pickTarget();if(target)yield target}
@@ -274,7 +274,7 @@ export function landscape(world) {
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
       return {meshes,instances,bytes,shadow,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
     },
-    draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,npcPoses=[]) {
+    draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
       if (homes?.setSpatial(dev.buildingSpatial===true)) sun.shadow.needsUpdate = true
       if (dev.chunks && !tiles) {
@@ -297,13 +297,13 @@ export function landscape(world) {
       marker.visible = overhead
       npcs.labels.visible = !overhead
       const profile=dev.frameProfile
-      let measuredAt=profile?performance.now():0
+      let measuredAt
       const npcDetail=dev.npcDetail!==false
-      dormant.update(p,overhead,npcDetail)
-      const batch=dev.npcBatching!==false
-      const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
-      navigation.update(dev.nav,overhead,streamed,p)
-      if(profile)profile.npcSync=performance.now()-measuredAt
+      const hide=dev.hideNpcModels===true
+      if(hide!==hideNpcModels) {
+        hideNpcModels=hide
+        sun.shadow.needsUpdate=true
+      }
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
@@ -380,16 +380,29 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      // Set the real eye/chase/cockpit camera before interpolation so
+      // conservative offscreen sampling responds immediately to turning.
+      const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
       if(profile)measuredAt=performance.now()
+      culling?.begin(camera)
+      const fullRate=dev.npcInterpolationLod!==false&&culling?
+        culling.interpolationFilter(dev.nav?navigation.selectedId:undefined):undefined
+      const interpolation={}
+      const npcPoses=sampleNpcs(fullRate,interpolation)
+      if(profile){profile.interpolate=performance.now()-measuredAt;measuredAt=performance.now()}
+      dormant.update(p,overhead,npcDetail)
+      const batch=dev.npcBatching!==false
+      const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
+      navigation.update(dev.nav,overhead,streamed,p)
+      if(profile){profile.npcSync=performance.now()-measuredAt;measuredAt=performance.now()}
       homes?.selectSpatial(camera)
       // Keep complete architecture in any refreshed directional shadow map.
       homes?.selectInterior(camera,dev.buildingInterior===true&&!overhead,sun.castShadow&&sun.shadow.needsUpdate)
       if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
-      const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
-      culling?.begin(camera)
-      npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
+      npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0,
+        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
@@ -402,6 +415,17 @@ export function landscape(world) {
         npcCounts[state]++
         character.countTags(npcCounts)
         if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++
+        character.hidePassengerModel(hide)
+      }
+      // Diagnostic only: keep normal interpolation, rig/label updates and
+      // stream membership. Suppress rendering/picking, not simulation.
+      npcs.root.visible=!hide
+      dormant.root.visible=!overhead&&!hide
+      streamedActors.root.visible=!hide
+      if(hide) {
+        npcCounts.hidden=npcCounts.visible
+        npcCounts.visible=0
+        npcCounts.tagsVisible=0
       }
       if(profile){profile.npcPose=performance.now()-measuredAt;measuredAt=performance.now()}
       const timing = dev.gpu?.begin(performance.now())

@@ -164,7 +164,7 @@ export function npcBodyBounds(p,envelope,box=new T.Box3(),transform=new T.Matrix
 export function npcVisibility(boxes=[]) {
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3()
   const right=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3()
-  const bodyBox=new T.Box3(),tagBox=new T.Box3(),transform=new T.Matrix4()
+  const bodyBox=new T.Box3(),tagBox=new T.Box3(),interpolationBox=new T.Box3(),transform=new T.Matrix4()
   let occlusion,revision=0
   const previousView=new T.Matrix4(),cache=new WeakMap()
   const classify=(box,previous)=>{
@@ -192,6 +192,18 @@ export function npcVisibility(boxes=[]) {
       eye.setFromMatrixPosition(camera.matrixWorld)
       right.setFromMatrixColumn(camera.matrixWorld,0)
       up.setFromMatrixColumn(camera.matrixWorld,1)
+    },
+    interpolationFilter(selectedId) {
+      // Bound both snapshot endpoints AND the held render pose. Five metres
+      // covers all current body/posture/tag extents with a generous edge margin.
+      // Near residents, passengers and the selected route always stay smooth.
+      return (p,previous,held)=>{
+        if(p.vehicleId!=null||p.id===selectedId)return true
+        interpolationBox.min.set(Math.min(p.x,previous.x,held.x),Math.min(p.y,previous.y,held.y),Math.min(p.z,previous.z,held.z))
+        interpolationBox.max.set(Math.max(p.x,previous.x,held.x),Math.max(p.y,previous.y,held.y),Math.max(p.z,previous.z,held.z))
+        interpolationBox.expandByScalar(5)
+        return interpolationBox.distanceToPoint(eye)<15||frustum.intersectsBox(interpolationBox)
+      }
     },
     classify(p,envelope,label,wantsTag=true) {
       const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height,exercise=p.seated?.exercise

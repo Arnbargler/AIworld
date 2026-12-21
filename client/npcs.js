@@ -178,6 +178,9 @@ export function roamingCharacter(site,batched=true,detail=true) {
   },setBatching(enabled,apply) {configure(enabled,detail,apply)},
   setDetail(enabled,apply) {configure(batched,enabled,apply)},
   configure,get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  // Passenger rigs are parented to the vehicle rather than streamedActors.root.
+  // Their visibility must follow the diagnostic switch independently.
+  hidePassengerModel(hidden) {if(riding)model.root.visible=!hidden},
   update(p,overhead,time,visibility,animationEye,tagFilter,seat) {
     poseUpdated=false
     pose=p

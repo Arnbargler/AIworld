@@ -49,6 +49,7 @@
   <div class="bar perf-head">
     <strong>Performance · F3</strong>
     <div class="perf-actions">
+      <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
       <button id="baseline" type="button">Record baseline</button>
       <button id="perfTab" type="button" aria-expanded="false">Graphics settings</button>
       <button id="closePerf" aria-label="Close graphics and performance">×</button>
@@ -96,6 +97,7 @@
     <label>NPC mesh batching <input id="npcBatching" type="checkbox" checked></label>
     <label>NPC detailed avatars <input id="npcDetail" type="checkbox" checked></label>
     <label>NPC visibility culling <input id="npcCulling" type="checkbox" checked></label>
+    <label title="10 Hz visual interpolation only for clearly offscreen NPCs">NPC offscreen interpolation LOD <input id="npcInterpolationLod" type="checkbox" checked></label>
     <label>NPC proximity streaming <input id="npcStreaming" type="checkbox" checked></label>
     <label>NPC network deltas <input id="npcDelta" type="checkbox" checked></label>
     <label>Spatial building batching <input id="buildingSpatial" type="checkbox"></label>

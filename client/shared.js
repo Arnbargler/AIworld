@@ -92,31 +92,56 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
 
 export function remotePlayers() {
   const tracks = new Map()
+  let clock=0,sequence=0
   return {
     update(players,self) {
+      // Complete snapshot membership in O(n), rather than a list scan per track.
+      const ids=new Set(players.map(p=>p.id))
       for (const id of tracks.keys()) {
-        if (!players.some(p=>p.id===id)) tracks.delete(id)
+        if (id===self||!ids.has(id)) tracks.delete(id)
       }
       for (const p of players) {
         if (p.id===self) continue
         if (!tracks.has(p.id)) {
           const camera = cameraMotion()
           camera.reset(p)
-          tracks.set(p.id,{camera,gait:locomotion(),current:p})
+          tracks.set(p.id,{camera,gait:locomotion(),current:p,previous:p,elapsed:0,offset:(sequence++%10)/10})
         }
         const track = tracks.get(p.id)
-        if(Math.abs(p.y-track.current.y)>2.5)track.camera.reset(p)
-        else track.camera.remember(track.current)
+        if(Math.abs(p.y-track.current.y)>2.5) {
+          track.camera.reset(p)
+          track.previous=p
+          track.pose=null
+        } else {
+          track.camera.remember(track.current)
+          track.previous=track.current
+        }
+        if(p.vehicleId!==track.current.vehicleId)track.pose=null
         const delta = p.yaw-track.current.yaw
         track.current = {...p,yaw:track.current.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))}
       }
     },
-    sample(alpha,dt) {
+    sample(alpha,dt,fullRate,counts) {
+      clock+=dt
       const result = []
-      for (const [id,{camera,gait,current}] of tracks) {
-        const point = camera.sample(current,alpha,dt,{interpolate:true,smoothing:30})
-        result.push({id,...gait(point,current.grounded,dt),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel})
+      let sampled=0
+      for (const [id,track] of tracks) {
+        const {camera,gait,current}=track
+        track.elapsed+=dt
+        // Offscreen actors reuse a visual pose between staggered 10 Hz
+        // samples; snapshots and membership still update at their normal rate.
+        // Test the current camera every frame so a turn never waits for a bucket.
+        const bucket=Math.floor(clock*10+track.offset)
+        if(!fullRate||!track.pose||fullRate(current,track.previous,track.pose)||bucket!==track.bucket) {
+          const point=camera.sample(current,alpha,track.elapsed,{interpolate:true,smoothing:30})
+          track.pose={id,...gait(point,current.grounded,track.elapsed),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+          track.elapsed=0
+          track.bucket=bucket
+          sampled++
+        }
+        result.push(track.pose)
       }
+      if(counts) {counts.sampled=sampled;counts.reused=result.length-sampled}
       return result
     }
   }

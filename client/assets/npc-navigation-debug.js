@@ -44,7 +44,7 @@ export function npcNavigationDebug() {
     new T.LineBasicMaterial({color:0xff51d7,depthTest:false,depthWrite:false,fog:false,transparent:true,opacity:.9,toneMapped:false}))
   beacon.name='Selected NPC beacon';beacon.renderOrder=925;beacon.visible=false;root.add(beacon)
   const place=(marker,p,y)=>marker.position.set(p[0],p[1]+y,p[2])
-  return {root,sync(selection) {
+  return {root,get selectedId(){return selected?.id},sync(selection) {
     selected=selection
     const path=selection?.path??[]
     const previous=geometry.getAttribute('position')

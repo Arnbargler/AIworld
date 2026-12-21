@@ -341,6 +341,23 @@ subsets. GPU time uses the existing asynchronous WebGL timer. Actual
 browser and server rates are unchanged; use F3 data before considering
 simulation LOD.
 
+The first busy/quiet playtest (831 active residents in each) showed 52 vs
+303 FPS, 570 vs 151 streamed tracks and 185 vs 12 visible actors. Browser
+CPU-side render submission rose from 2.15 to 10.44 ms/frame while GPU time
+rose from 1.67 to 6.61 ms; path-worker busy time was not correlated with
+the low FPS. The two viewpoints also contain different architecture, so
+this is not an isolated NPC-render benchmark. Client track membership now
+uses an O(n) ID-set pass per snapshot. After the actual render camera is
+positioned, a conservative padded frustum test against both snapshot endpoints
+and the held pose permits staggered 10 Hz offscreen interpolation while
+keeping full-rate sampling for near/visible residents, riders and the
+selected route. Arrival/turn/transfer refreshes are immediate. F3 exposes
+an independent interpolation A/B toggle and frame sampling/reuse counts.
+The F3 hide-models test suppresses the NPC render subtrees (including riders
+parented to aircraft seats) and picking while preserving track, pose and
+tag preparation, simulation, networking and roster/route data. This is
+not simulation LOD, and does not require changes to the world schema.
+
 ### Resident inspection and water obstacles
 
 The inspector is client-only: the same roster used to construct avatars

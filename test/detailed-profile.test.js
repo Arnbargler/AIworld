@@ -120,8 +120,8 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
   const doc={getElementById:element,addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
   globalThis.document=doc
   try {
-    const toggles=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,()=>{},()=>{},enabled=>toggles.push(enabled))
+    const toggles=[],network=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled))
     panel.enter({config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     panel.toggle()
@@ -129,6 +129,15 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.equal(element('perf-metrics').hidden,false)
     assert.equal(element('perf-controls').hidden,true)
     assert.deepEqual(toggles,[true])
+    assert.equal(panel.options.hideNpcModels,false)
+    assert.equal(panel.options.npcInterpolationLod,true)
+    element('hideNpcModels').onchange({target:{checked:true}})
+    assert.equal(panel.options.hideNpcModels,true)
+    element('hideNpcModels').onchange({target:{checked:false}})
+    element('npcInterpolationLod').onchange({target:{checked:false}})
+    assert.equal(panel.options.npcInterpolationLod,false)
+    element('npcInterpolationLod').onchange({target:{checked:true}})
+    assert.deepEqual(network,[],'both controls are entirely local')
     element('perfTab').click()
     assert.equal(element('perf-controls').hidden,false)
     assert.equal(element('perf-metrics').hidden,true)
@@ -145,6 +154,7 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
     assert.match(element('workerStats').innerHTML,/Busy during window/)
     assert.match(element('clientStats').innerHTML,/NPC track\/inspector update/)
+    assert.match(element('clientStats').innerHTML,/NPC interpolation samples \/ reused/)
     assert.match(element('clientStats').innerHTML,/6\.00 \/ 6\.00/)
     panel.toggle()
     assert.equal(panel.profiling(),false)
