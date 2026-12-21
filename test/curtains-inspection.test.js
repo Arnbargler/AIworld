@@ -148,7 +148,7 @@ test('inspection uses the real worker, respects deadlines, changes curtains for 
   assert.equal(a.record.home.id,b.record.home.id)
   const start=secondsAtMinute(1250)
   for(const actor of [a,b]) {
-    assert.equal(typeof actor.record.curtainsClosed,'boolean')
+    assert.ok(Number.isInteger(actor.record.traits.privacy))
     assert.ok(actor.inspectionNext>=1260&&actor.inspectionNext<=1380)
     actor.record.schedule={wake:360,bed:1410,walk:{depart:650,end:700}}
     actor.record.preferences.stayHome=0
@@ -170,7 +170,7 @@ test('inspection uses the real worker, respects deadlines, changes curtains for 
     return result
   }
   const run=async(actor,preference)=>{
-    actor.record.curtainsClosed=preference
+    actor.record.traits.privacy=preference?100:0
     actor.inspectionNext=scheduleClock(now).absolute
     assert.equal(chooseScheduledActivity(actor,now)?.option.activity,'inspectSurroundings')
     advanceNpc(island,actor)

@@ -26,6 +26,19 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Permanent NPC personality (v105)
+
+World schema 70. Each human receives 12 deterministic named 0–100 scores
+in the authoritative resident record; no new NPCs, workers, renderer
+state or recurring network fields. Optional activity probabilities,
+household tasks, inspection, leisure familiarity/dwell, idle gestures
+and work-departure timing now use those traits. Straightening furniture
+at home reuses the existing worker and pose. Required duties, sleep,
+admissions and shift coverage stay authoritative. Frugality is a
+destination preference, not money. The AI-facing `personalityProfile(record)`
+helper and extension contract are in [BEHAVIOURS](BEHAVIOURS.md#permanent-personality-traits-v105).
+New profiles are generated on a new island. No AI controller is introduced.
+
 ## Shared everyday actions (v104)
 
 - World schema 69. Human records get a deterministic friendliness score 0–100.

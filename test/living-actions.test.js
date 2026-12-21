@@ -12,7 +12,7 @@ import { advanceIdleGestures,gestures,waveCooldownMinutes } from '../npc-idle-ge
 import { createNpcModel } from '../client/npcs.js'
 import { avatarModels } from '../npc-roster.js'
 import { batchNpcBody } from '../client/assets/people/batch.js'
-import { homeTasks } from '../npc-home-tasks.js'
+import { homeTasks,homeTaskKind } from '../npc-home-tasks.js'
 import { advanceNpc,chooseScheduledActivity } from '../npc-controller.js'
 import { secondsAtMinute,scheduleClock } from '../npc-schedule.js'
 import { overrideReady } from '../npc-overrides.js'
@@ -120,7 +120,7 @@ test('every shared rig poses and clears phone, watch, stretch, wave and work ges
   }
 })
 
-test('household refrigerator, window and sweep are finite worker-routed tasks',async t=>{
+test('all four household tasks are finite worker-routed tasks',async t=>{
   assert.ok(homeTasks.refrigerator.max<homeTasks.window.min&&homeTasks.window.max<homeTasks.sweep.min)
   const island=new Island(()=>0)
   t.after(()=>island.close())
@@ -131,11 +131,10 @@ test('household refrigerator, window and sweep are finite worker-routed tasks',a
   actor.record.schedule={wake:360,bed:1410,walk:{depart:650,end:700}}
   actor.record.preferences.stayHome=0
   actor.inspectionNext=99999
-  for(const task of ['refrigerator','window','sweep']) {
+  for(const task of ['refrigerator','window','sweep','straighten']) {
     actor.homeTaskNext=scheduleClock(now).absolute
     actor.needs.hunger=40
-    const wanted=Object.keys(homeTasks).indexOf(task)
-    while(Math.floor(npcRandom(actor.seed,actor.id,'home-task:'+actor.homeTaskCount)*3)!==wanted)actor.homeTaskCount++
+    while(homeTaskKind(actor)!==task)actor.homeTaskCount++
     const chosen=chooseScheduledActivity(actor,now)
     assert.equal(chosen?.option.activity,'homeTask');assert.equal(chosen.bindings.task,task)
     actor.cooldown=0
@@ -147,6 +146,7 @@ test('household refrigerator, window and sweep are finite worker-routed tasks',a
       if(task==='refrigerator'&&island.openFridges.size)observed=true
       if(task==='window'&&actor.state==='Looking out window')observed=true
       if(task==='sweep'&&actor.p.workPose==='sweep')observed=true
+      if(task==='straighten'&&actor.p.workPose==='straighten')observed=true
     }
     assert.ok(observed,task+' never executed')
     assert.equal(actor.activity,null,task)

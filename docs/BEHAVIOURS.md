@@ -771,7 +771,7 @@ skips the task rather than teleporting. Home tasks are currently chosen
 from a resident's own residence while free, not while on a shift.
 
 `npc-idle-gestures.js` owns small cosmetic overlays. Every idle civil hour
-has a 15% watch, 10% phone and (standing only) 5% stretch roll. A phone
+has base 15% watch, 10% phone and (standing only) 5% stretch rolls. A phone
 pose lasts six elapsed world seconds versus two for a watch. Encounters
 use a lazily indexed local actor grid, with staggered two-second probes
 and a 5 m line-of-sight radius. Friendliness 0–100 scales an encounter
@@ -783,10 +783,67 @@ For a workplace, add optional `roundExtras` entries
 `{id,pose,label}` to an existing mobile station in
 `client/assets/buildings/job-stations.js`. The route planner only adds
 reachable fixture approaches, and the work executor performs the pose
-during its ordinary five-second stop. New pose names belong to the shared
+during its ordinary stop (five seconds at neutral personality). New pose names belong to the shared
 rig; the station's `workPose` remains the default between stops. Cosmetic
 restocking and straightening do not mutate stock or move solid furniture.
 A rejected voluntary trip unwinds its already-traversed route; only that actor
 may retrace a door that closed after it crossed, without reopening the business.
 Entrance locks and OPEN/CLOSED signs derive from occupancy transitions
 rather than a second schedule (`lighting-occupancy.js`, `session.js`).
+
+## Permanent personality traits (v105)
+
+Every generated human, including residents without a home or an active
+actor, has a `record.traits` object with 12 named integer scores (0–100).
+`npcTraits(seed,id)` salts each trait independently; growing the roster or
+adding later traits does not change an existing score. The old standalone
+friendliness and curtainsClosed fields are replaced by the canonical
+friendliness and privacy scores; old records still work through the accessor.
+Names, appearance, preferences, home and job allocation retain their separate
+seeded streams. Privacy 50 or above prefers closed curtains; initial window
+state and colour remain independently seeded by the building.
+
+| Trait | Existing control (0 → 100) |
+| --- | --- |
+| cleanliness | Cleaning occupies 5% → 45% of non-hungry household task choices, split evenly between sweeping and straightening; 2 → 8 s cosmetic wiping/straightening stops at work. |
+| sociability | Pub/restaurant weight 0.4 → 1.6, park 0.6 → 1.4, home rest 1.5 → 0.5; first leisure check window 180 → 60 civil minutes and shorter gaps between completed visits. |
+| friendliness | Wave probability 0 → 20% per eligible encounter; recipient cooldown still 12 civil hours. |
+| curiosity | Inspection cooldown draws from 60–180 → 60–100 civil minutes; shelf inspection dwell 2 → 8 s. |
+| athleticism | Gym weight 0.1 → 1.9, walking activity weight 0.5 → 1.5. |
+| industriousness | Home task cooldown 60–180 → 60–100 civil minutes; home relaxation weight 1.4 → 0.6; shelf-restocking dwell 2 → 8 s. |
+| punctuality | Work departure blends the original seeded draw and 1 − punctuality/100 equally inside the authored window; hourly watch probability 7.5% → 22.5%. |
+| privacy | Open vs closed curtain preference; inspection applies it, and window-looking restores it. |
+| restlessness | Home rest durations scale 1.33 → 0.67 (20–90 civil minutes, before deadline); leisure dwell scales 1.25 → 0.75; stretch chance 2.5% → 7.5%. |
+| techAffinity | Hourly idle phone probability 2.5% → 17.5%; required computer duties are unchanged. |
+| adventurousness | Last successfully visited venue of each kind receives relative weight 4 → 0.35, within the original three nearest candidates; all three remain possible. |
+| frugality | Pub/restaurant weight 1.6 → 0.4, park/home weight 0.5 → 1.5. Economic cost/payment is not simulated yet. |
+
+Straightening furniture at home is a 3–5 civil-minute cosmetic task using
+the same safe approach/return route worker and existing straighten pose;
+no furniture is moved. Hunger still favours the refrigerator (60% of
+household choices when hunger is at least 55); cleaning applies only to the
+remaining opportunities. Inspection and household cooldowns never go below
+one civil hour. Existing work roles, return deadlines, lunch coverage,
+sleep and temporary routine overrides are not optional weighted choices.
+
+### Extending behaviours and future Big Boss access
+
+Use `traitValue(record,name)` for a 0–100 score and
+`traitRange(record,name,low,high)` to interpolate a probability, interval
+or scalar. Missing traits default to 50. For weighted optional activities,
+declare `traitWeights: { curiosity: [0.5, 1.5] }` (for example) on the
+activity definition in `npc-activities.js`. `activityWeight` multiplies
+the resident's existing preference by the provided trait factors; a zero
+preference remains zero. Use the same helper in new selectors. Mandatory
+activities should not use it. This is sampled only when making decisions,
+not continuously on a new timer or at render rate.
+
+The future server-side AI controller can read a resident by stable ID
+from `world.population.npcs` (including dormant and unhoused residents),
+or `island.npcActors.get(id).record` for active residents. Pass
+`personalityProfile(record)` from `npc-personality.js` for a detached,
+normalized JSON-safe object suitable for a prompt or tool response. The
+profile describes preferences, not authorization to mutate world state;
+commands should still use the authoritative action/override system.
+No LLM calls or Big Boss controller are added here. Trait values are
+static initial world data, not part of the recurring NPC snapshot/delta.

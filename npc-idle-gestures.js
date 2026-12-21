@@ -1,4 +1,4 @@
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,traitValue,traitRange } from './npc-personality.js'
 import { siteAt,curtainSightBlocked } from './client/buildings.js'
 
 export const gestures=Object.freeze({
@@ -50,7 +50,7 @@ export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
   if(!idle&&actor.gestureQueue?.length)actor.gestureQueue.length=0
   // Encounter checks are staggered and bounded, including while walking.
   // A failed friendliness roll is not repeated until the encounter changes.
-  if(canWave&&!p.gesture&&(actor.record.friendliness??50)>0) {
+  if(canWave&&!p.gesture&&traitValue(actor.record,'friendliness')>0) {
     actor.nextWaveCheck??=seconds+2*npcRandom(actor.seed,actor.id,'wave-offset')
     if(seconds>=actor.nextWaveCheck) {
       actor.nextWaveCheck=seconds+2
@@ -59,7 +59,7 @@ export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
         actor.waveNearbyId=other?.id
         if(other&&(other.waveReceivedUntil??0)<=minute&&
           npcRandom(actor.seed,actor.id,'wave-encounter:'+(actor.waveEncounterCount=(actor.waveEncounterCount??0)+1))<
-            gestures.wave.chance*(actor.record.friendliness??50)/100) {
+            gestures.wave.chance*traitValue(actor.record,'friendliness')/100) {
           other.waveReceivedUntil=minute+waveCooldownMinutes
           if(stationary&&!p.seated)p.yaw=Math.atan2(p.x-other.p.x,p.z-other.p.z)
           p.gesture='wave';actor.gestureUntil=seconds+gestures.wave.seconds
@@ -75,7 +75,9 @@ export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
     actor.gestureQueue=[]
     for(const [name,def] of Object.entries(gestures)) {
       if(name==='wave'||def.standing&&p.seated)continue
-      const chance=def.chance
+      const chance=def.chance*(name==='phone'?traitRange(actor.record,'techAffinity',.25,1.75):
+        name==='watch'?traitRange(actor.record,'punctuality',.5,1.5):
+        name==='stretch'?traitRange(actor.record,'restlessness',.5,1.5):1)
       if(npcRandom(actor.seed,actor.id,'idle:'+name+':'+hour)<chance)actor.gestureQueue.push(name)
     }
   }

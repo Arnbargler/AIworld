@@ -61,6 +61,7 @@ test('a full living room does not strand its resident or supersede the next obli
   t.after(()=>island.close())
   const actor=[...island.npcActors.values()][0]
   actor.record.schedule={wake:360,bed:1320,walk:{depart:650,end:700}}
+  actor.homeTaskNext=actor.inspectionNext=Infinity
   const seats=actor.opportunities.find(o=>o.activity==='stayHome').bindings.homeSeats
   const occupant={id:'test-reservations'}
   assert.ok(island.reserveOverrideSlots(occupant,seats))

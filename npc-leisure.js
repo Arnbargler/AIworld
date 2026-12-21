@@ -1,6 +1,6 @@
 // Shared free-time visits. Preferences select the activity, the route worker
 // selects a real nearby venue, and authoritative actions handle occupancy.
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,traitRange,activityWeight } from './npc-personality.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 import { npcActivities } from './npc-activities.js'
@@ -16,7 +16,7 @@ export function leisureRequest(actor,{from,exclude=[]}={}) {
   const visit=actor.leisureChoices??0
   actor.leisureChoices=visit+1
   const options=(actor.leisureOpportunity?.activities??[]).map(activity=>({
-    activity,weight:(actor.record.preferences?.[activity]??0)*
+    activity,weight:activityWeight(actor.record,activity)*
       (activity==='visitPark'&&actor.needs?.comfort>=65?2:1)
   })).filter(o=>o.weight>0)
   const activities=[]
@@ -27,7 +27,7 @@ export function leisureRequest(actor,{from,exclude=[]}={}) {
     if(i<0) i=options.length-1
     activities.push(options.splice(i,1)[0].activity)
   }
-  return {activities,draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,exclude}
+  return {activities,familiar:actor.leisureFamiliar??{},familiarWeight:traitRange(actor.record,'adventurousness',4,.35),draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,exclude}
 }
 
 function walkTime(actor,length) {return length/walkingSpeedFor(actor)+routeAllowance}
@@ -44,13 +44,21 @@ export function cancelLeisurePlanning(actor) {
   actor.leisurePlanning=false
 }
 
+// More sociable people go out more often; introverts get longer home gaps.
+// Bounds remain generous enough to prevent a busy-loop of route requests.
+export function leisureRestMinutes(actor) {
+  const draw=npcRandom(actor.seed,actor.id,'leisure-rest:'+actor.leisureChoices)
+  const base=30+Math.floor(draw*61)
+  return Math.max(30,Math.round(base*traitRange(actor.record,'sociability',1.6,.7)))
+}
+
 // No fixed pub/park timetable. Check gaps in either kind of work schedule,
 // stagger first requests, and leave time for the next mandatory activity.
 export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validAction) {
   if(!actor.leisureOpportunity) return null
   const {absolute}=scheduleClock(seconds)
   const end=secondsAtMinute(deadline)
-  actor.leisureNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'leisure-check')*120)
+  actor.leisureNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'leisure-check')*traitRange(actor.record,'sociability',180,60))
   if(end-seconds<minDwell+2*routeAllowance+seatWaitSeconds) {
     cancelLeisurePlanning(actor)
     return null
@@ -106,8 +114,10 @@ export function runLeisure(context,actions) {
       phase('align')
       return 'running'
     }
+    // Only remember venues actually visited, not rejected/full destinations.
+    ;(actor.leisureFamiliar??={})[trip.activity]=trip.venueId
     const dwell=minDwell+Math.floor(npcRandom(actor.seed,actor.id,'leisure-duration:'+actor.leisureChoices)*31)
-    memory.dwell=Math.max(0,Math.min(dwell,returnAt-now))
+    memory.dwell=Math.max(0,Math.min(Math.round(dwell*traitRange(actor.record,'restlessness',1.25,.75)),returnAt-now))
     memory.until=Math.min(now+memory.dwell,returnAt)
     phase('stay')
     return 'running'

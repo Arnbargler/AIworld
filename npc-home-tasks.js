@@ -1,4 +1,4 @@
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,traitRange } from './npc-personality.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { overrideReady } from './npc-overrides.js'
 
@@ -6,18 +6,29 @@ import { overrideReady } from './npc-overrides.js'
 export const homeTasks=Object.freeze({
   refrigerator:{min:2,max:3,label:'Using refrigerator'},
   window:{min:4,max:6,label:'Looking out window'},
-  sweep:{min:8,max:12,label:'Sweeping floor'}
+  sweep:{min:8,max:12,label:'Sweeping floor'},
+  straighten:{min:3,max:5,label:'Straightening furniture'}
 })
 export function resetHomeTask(actor,seconds) {
   const count=actor.homeTaskCount??0
   actor.homeTaskCount=count+1
-  actor.homeTaskNext=scheduleClock(seconds).absolute+60+Math.floor(npcRandom(actor.seed,actor.id,'home-task-cooldown:'+count)*121)
+  actor.homeTaskNext=scheduleClock(seconds).absolute+60+Math.floor(npcRandom(actor.seed,actor.id,'home-task-cooldown:'+count)*traitRange(actor.record,'industriousness',121,41))
+}
+// Hungry residents favour the refrigerator first. Otherwise cleanliness is
+// a 5–45% cleaning choice, divided between the existing two chore poses.
+export function homeTaskKind(actor,count=actor.homeTaskCount) {
+  const draw=npcRandom(actor.seed,actor.id,'home-task:'+count)
+  const hungry=actor.needs?.hunger>=55
+  if(hungry&&draw<.6) return 'refrigerator'
+  const choice=hungry?(draw-.6)/.4:draw
+  const clean=traitRange(actor.record,'cleanliness',.05,.45)
+  if(choice<clean) return choice<clean/2?'sweep':'straighten'
+  return hungry?'window':choice<clean+(1-clean)/2?'refrigerator':'window'
 }
 export function chooseHomeTask(actor,seconds,deadline,catalogue,actions,validAction) {
   const minute=scheduleClock(seconds).absolute
   if(actor.record.species!=='human'||!overrideReady(actor)||actor.homeTaskNext===undefined||minute<actor.homeTaskNext) return null
-  const count=actor.homeTaskCount,draw=npcRandom(actor.seed,actor.id,'home-task:'+count)
-  const task=actor.needs?.hunger>=55?draw<.6?'refrigerator':draw<.8?'window':'sweep':Object.keys(homeTasks)[Math.floor(draw*3)]
+  const count=actor.homeTaskCount,task=homeTaskKind(actor,count)
   const {min,max}=homeTasks[task],minutes=min+Math.floor(npcRandom(actor.seed,actor.id,'home-task-duration:'+count)*(max-min+1))
   const end=Math.min(seconds+120,secondsAtMinute(deadline)-5)
   if(end-seconds<minutes*4+15) return null

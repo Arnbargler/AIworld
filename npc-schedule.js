@@ -1,16 +1,20 @@
 // Fixed, seeded personal timetables. Times are civil minutes after midnight.
 // They are independent of avatar colour, route generation and preferences.
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,traitValue,npcTraits } from './npc-personality.js'
 import { dayClock,daySeconds,cycleSeconds } from './client/day-cycle.js'
 
-export function residentSchedule(seed,id,role,shift) {
+export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(seed,id)}) {
   const pick=(key,min,max)=>min+Math.floor(npcRandom(seed,id,'schedule:'+key)*(max-min+1))
+  // Keep all departures inside the authored range, including shared shift
+  // coverage. Half of the draw stays independently randomized.
+  const depart=(min,max)=>min+Math.round((max-min)*(.5*npcRandom(seed,id,'schedule:workDepart')+
+    .5*(1-traitValue(record,'punctuality')/100)))
   const wake=pick('wake',360,440)
   const bed=pick('bed',1320,1410)
   const walk=pick('walk',630,840)
   const work=role?role==='Bartender'?
-    {depart:pick('workDepart',810,870),end:pick('workEnd',1245,1290)}:
-    {depart:pick('workDepart',465,540),end:pick('workEnd',945,1050)}:null
+    {depart:depart(810,870),end:pick('workEnd',1245,1290)}:
+    {depart:depart(465,540),end:pick('workEnd',945,1050)}:null
   const lunchFor=work=>{
     if(!work) return null
     const midpoint=Math.floor((work.depart+work.end)/2)
@@ -22,7 +26,7 @@ export function residentSchedule(seed,id,role,shift) {
   }
   // Explicit shifts use generic civil-minute ranges, including overnight.
   if(shift) {
-    const work={depart:pick('workDepart',...shift.depart),end:pick('workEnd',...shift.end)}
+    const work={depart:depart(...shift.depart),end:pick('workEnd',...shift.end)}
     return {shift:shift.id,wake:pick('wake',...shift.wake),bed:pick('bed',...shift.bed),work,lunch:lunchFor(work),
       walk:{depart:walk,end:walk+pick('walkDuration',45,90)}}
   }

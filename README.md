@@ -74,7 +74,11 @@ showroom beds are excluded. Residents own a specific residential furniture
 object and slot, with mixed male/female sharing only in double beds. Residents
 without a home remain in the roster; there is no homeless shelter yet.
 
-Every human receives an individual seeded timetable, independent of appearance.
+Every human receives twelve stable seeded personality traits (0–100) and an
+individual timetable, independent of appearance. Traits change optional activity
+choices, cleaning and inspection frequency, leisure preferences, gesture rates,
+curtain preference and departure timing without replacing mandatory routines.
+See [personality traits](docs/BEHAVIOURS.md#permanent-personality-traits-v105).
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
 workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Any active housed resident can choose

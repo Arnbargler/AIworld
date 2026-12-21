@@ -1,7 +1,7 @@
 // Generic idle inspection: one bounded worker request, then ordinary movement
 // and shared interaction actions. The resident's stable preference is only
 // consulted at the moment they reach a curtain.
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,traitRange,prefersClosedCurtains } from './npc-personality.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { overrideReady } from './npc-overrides.js'
 import { walkingSpeedFor } from './npc-mobility.js'
@@ -14,7 +14,7 @@ export const inspectionRadius=12, inspectionSeconds=120, inspectionLookSeconds=3
 export function resetInspectionCooldown(actor,seconds) {
   const count=actor.inspectionCount??0
   actor.inspectionCount=count+1
-  actor.inspectionNext=scheduleClock(seconds).absolute+60+Math.floor(npcRandom(actor.seed,actor.id,'inspection:'+count)*121)
+  actor.inspectionNext=scheduleClock(seconds).absolute+60+Math.floor(npcRandom(actor.seed,actor.id,'inspection:'+count)*traitRange(actor.record,'curiosity',121,41))
 }
 
 export function chooseInspection(actor,seconds,deadline,catalogue,actions,validAction) {
@@ -76,13 +76,14 @@ export function runInspection({island,actor,bindings,memory},actions) {
           }
           if(!memory.fridge)memory.untilMinute=scheduleClock(now).absolute
         }
+        if(stop.task==='straighten')actor.p.workPose='straighten'
         if(stop.task==='window') {
           const site=siteAt(island.world,actor.p.x,actor.p.z)
           const object=site&&siteInteractions(site).find(o=>o.id===stop.target)
           if(object&&island.curtainClosed(object)&&island.performAction(actor.id,'open',stop.target,stop.slot))
             memory.window=stop
         }
-      } else if(stop.curtain) island.performAction(actor.id,actor.record.curtainsClosed?'close':'open',stop.target,stop.slot)
+      } else if(stop.curtain) island.performAction(actor.id,prefersClosedCurtains(actor.record)?'close':'open',stop.target,stop.slot)
     }
   }
   if(memory.phase==='look') {
@@ -95,7 +96,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
         memory.fridge=null
       }
       if(memory.window) {
-        if(actor.record.curtainsClosed)island.performAction(actor.id,'close',stop.target,stop.slot)
+        if(prefersClosedCurtains(actor.record))island.performAction(actor.id,'close',stop.target,stop.slot)
         memory.window=null
       }
       delete actor.p.workPose

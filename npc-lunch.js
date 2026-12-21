@@ -3,7 +3,7 @@
 // its station reservation and resumes at the same approach.
 import { lunchWindow,secondsAtMinute } from './npc-schedule.js'
 import { satisfyNeed } from './npc-needs.js'
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,activityWeight } from './npc-personality.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 
 export function lunchDue(actor,memory,until,minute) {
@@ -20,7 +20,7 @@ function chooseMeal(actor,options,until) {
   // One preference weight per activity; a separate uniform draw chooses
   // among the up-to-three nearby venues supplied by the route planner.
   const groups=[...Map.groupBy(options,o=>o.kind).values()]
-  const weights=groups.map(g=>actor.record.preferences?.[g[0].preference]??50)
+  const weights=groups.map(g=>activityWeight(actor.record,g[0].preference,undefined,50))
   const total=weights.reduce((a,b)=>a+b,0)
   if(total<=0) return
   let draw=npcRandom(actor.seed,actor.id,'lunch:'+until)*total

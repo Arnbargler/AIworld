@@ -137,7 +137,10 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 See [NPC actions and behaviours](BEHAVIOURS.md). The server's active actor map
 runs validated actions through the common session/interaction executor. Data-only
 activities combine actions, and seeded resident preferences weight eligible
-activity opportunities. Per-step timers, paths and progress stay on individual
+activity opportunities. Twelve stable personality scores additionally modulate optional
+choices, cooldowns and gestures; punctuality varies departure within the authored
+work window. A detached personality profile is available to a future AI controller
+without adding per-tick network fields. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
 interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 1,000 total reachable housed residents, including every shift worker,
 with individual deterministic world-clock work/leisure/sleep schedules.

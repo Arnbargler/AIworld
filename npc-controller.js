@@ -4,11 +4,11 @@ import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,activityWeight,traitRange } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
 import { chooseHomeTask,resetHomeTask } from './npc-home-tasks.js'
 import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
-import { chooseLeisure,cancelLeisurePlanning } from './npc-leisure.js'
+import { chooseLeisure,cancelLeisurePlanning,leisureRestMinutes } from './npc-leisure.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
@@ -30,7 +30,7 @@ export function chooseActivity(actor,catalogue=npcActivities,actions=npcActions,
   for(const option of options) {
     if(!Object.hasOwn(catalogue,option.activity)) continue
     const activity=catalogue[option.activity],bindings=option.bindings??{}
-    const weight=actor.record.preferences?.[option.activity]??0
+    const weight=activityWeight(actor.record,option.activity,catalogue)
     if(activity.temporary||!Array.isArray(activity.steps)||!activity.steps.length||
       !Number.isFinite(weight)||weight<=0||!activity.steps.every(step=>validAction(step,bindings,actions))) continue
     if(!eligible.has(option.activity)) eligible.set(option.activity,{weight,options:[]})
@@ -65,12 +65,12 @@ function freeTime(actor,seconds,deadline,catalogue,actions) {
 function chooseHomeRest(actor,seconds,deadline,catalogue,actions) {
   if(!overrideReady(actor)||actor.leisurePlanning||seconds<(actor.homeRestNext??0)) return null
   const option=actor.opportunities.find(o=>o.activity==='stayHome'),activity=catalogue.stayHome
-  const seats=option?.bindings.homeSeats,weight=actor.record.preferences?.stayHome??0
+  const seats=option?.bindings.homeSeats,weight=activityWeight(actor.record,'stayHome',catalogue)
   if(!seats?.length||weight<=0) return null
   const now=scheduleClock(seconds).absolute
   const travel=Math.max(...seats.map(s=>s.length))/walkingSpeedFor(actor)+3
   // Leave time to walk back to the home-route origin before the next event.
-  const untilMinute=Math.min(now+30+Math.floor(weight*.6),
+  const untilMinute=Math.min(now+Math.round(Math.max(20,Math.min(90,(30+Math.min(100,weight)*.6)*traitRange(actor.record,'restlessness',1.33,.67)))),
     scheduleClock(Math.max(seconds,secondsAtMinute(deadline)-travel)).absolute)
   if(secondsAtMinute(untilMinute)-seconds<2*travel+10) return null
   const bindings={...option.bindings,untilMinute}
@@ -173,7 +173,7 @@ function finish(island,actor,success) {
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
   if(definition.leisure) {
-    actor.leisureNextCheck=scheduleClock(island.worldTime()).absolute+30+Math.floor(npcRandom(actor.seed,actor.id,'leisure-rest:'+actor.leisureChoices)*61)
+    actor.leisureNextCheck=scheduleClock(island.worldTime()).absolute+leisureRestMinutes(actor)
   }
   if(actor.activity.temporary) {
     completeRoutineOverride(island,actor)

@@ -1,6 +1,7 @@
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
 import { runInspection } from './npc-inspection.js'
 import { runLeisure } from './npc-leisure.js'
+import { traitRange } from './npc-personality.js'
 import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { scheduleClock } from './npc-schedule.js'
@@ -412,7 +413,11 @@ export const npcActions = {
         if(returning||leg.base) {
           memory.phase='base';memory.leg=0
         } else memory.phase='ward'
-        memory.pause=secondsToTicks(5)
+        // Optional chore gestures dwell longer for tidy/curious workers.
+        // A mandatory patrol retains its original stop duration.
+        const trait=leg.pose==='wipe'||leg.pose==='straighten'?'cleanliness':
+          leg.pose==='inspectShelf'?'curiosity':leg.pose==='stock'?'industriousness':null
+        memory.pause=secondsToTicks(!returning&&!leg.base&&trait?traitRange(actor.record,trait,2,8):5)
         return 'running'
       }
       if(memory.phase==='ward') {

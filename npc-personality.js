@@ -15,3 +15,41 @@ export function npcPreferences(seed,id,catalogue=npcActivities) {
     activity,1+Math.floor(npcRandom(seed,id,'preference:'+activity)*100)
   ]))
 }
+
+// Stable public names are part of the resident record schema. Adding a trait
+// never changes another trait, a preference, a name or the terrain seed.
+export const personalityTraits=Object.freeze([
+  'cleanliness','sociability','friendliness','curiosity','athleticism',
+  'industriousness','punctuality','privacy','restlessness','techAffinity',
+  'adventurousness','frugality'
+])
+export function npcTraits(seed,id) {
+  return Object.fromEntries(personalityTraits.map(name=>[name,Math.floor(npcRandom(seed,id,
+    name==='friendliness'?'friendliness':'trait:'+name)*101)]))
+}
+
+// Records from older saves, synthetic tests and player-controlled actors
+// have neutral traits. Read old fields only when the new record lacks them.
+export function traitValue(record,name) {
+  const value=record?.traits?.[name]??(name==='friendliness'?record?.friendliness:
+    name==='privacy'&&typeof record?.curtainsClosed==='boolean'?(record.curtainsClosed?100:0):undefined)
+  return Number.isFinite(value)?Math.max(0,Math.min(100,value)):50
+}
+export function traitRange(record,name,low,high) {
+  return low+(high-low)*traitValue(record,name)/100
+}
+// A detached, JSON-safe profile for a future AI controller (including older
+// records). Live actors and their authoritative record are not exposed.
+export function personalityProfile(record) {
+  return Object.fromEntries(personalityTraits.map(name=>[name,traitValue(record,name)]))
+}
+export function prefersClosedCurtains(record) { return traitValue(record,'privacy')>=50 }
+// Optional activity definitions can declare any number of [low,high] trait
+// multipliers. Required routines never consult this function.
+export function activityWeight(record,id,catalogue=npcActivities,fallback=0) {
+  let weight=record?.preferences?.[id]??fallback
+  if(!Number.isFinite(weight)||weight<=0) return 0
+  for(const [name,[low,high]] of Object.entries(catalogue[id]?.traitWeights??{}))
+    weight*=traitRange(record,name,low,high)
+  return weight
+}

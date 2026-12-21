@@ -584,6 +584,15 @@ export const leisureDestinationProviders=[
   ...mealDestinationProviders,{key:'gyms',kind:'gym',preference:'visitGym',entry:gymEntry}
 ]
 export const destinationId=site=>site.type+':'+site.id
+// Positive familiarity weights keep every one of the three candidates
+// eligible, even for the most habitual or adventurous resident.
+export function familiarDestinationIndex(ids,draw,familiar,weight=1) {
+  if(!ids.length) return -1
+  const weights=ids.map(id=>id===familiar?weight:1)
+  let sample=draw*weights.reduce((a,b)=>a+b,0)
+  const index=weights.findIndex(w=>(sample-=w)<0)
+  return index<0?ids.length-1:index
+}
 export function nearestDestinations(venues,origin) {
   return [...venues].sort((a,b)=>
     Math.hypot(a.site.x-origin.x,a.site.z-origin.z)-Math.hypot(b.site.x-origin.x,b.site.z-origin.z)).slice(0,3)
@@ -614,7 +623,7 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
     if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
     return connections.get(key)
   }
-  return ({residentId,activities,draw=0,from,exclude=[],maxDistance=Infinity})=>{
+  return ({residentId,activities,draw=0,from,exclude=[],maxDistance=Infinity,familiar={},familiarWeight=1})=>{
     const resident=people.get(residentId),origin=from&&byVenue.get(from)
     if(!resident||(from&&!origin)) return null
     if(!exits.has(residentId)) exits.set(residentId,homeExit(resident)??null)
@@ -625,9 +634,9 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
       const candidates=nearestDestinations(venues.filter(v=>v.provider.preference===activity&&
         destinationId(v.site)!==from&&!exclude.includes(destinationId(v.site))),source)
       if(!candidates.length) continue
-      // Uniform seeded draw within the three closest. If geometry rejects
+      // Seeded weighted draw within the three closest. If geometry rejects
       // one candidate, try the other two without expanding the search.
-      const first=Math.min(candidates.length-1,Math.floor(draw*candidates.length))
+      const first=familiarDestinationIndex(candidates.map(v=>destinationId(v.site)),draw,familiar[activity],familiarWeight)
       for(let i=0;i<candidates.length;i++) {
         const venue=candidates[(first+i)%candidates.length],entry=entryFor(venue)
         if(!entry?.route?.length) continue
