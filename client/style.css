@@ -58,33 +58,68 @@ input[type=range] { accent-color:#c4f5ac; padding:0 }
 .together:not(.locked) footer { display:none }
 
 dialog { color:white; background:#11282c; border:1px solid #426267; border-radius:18px;
-  width:min(760px,90vw); max-height:90vh; padding:0; box-shadow:0 20px 70px #05141688 }
+  width:min(1280px,calc(100vw - 44px)); max-height:94vh; padding:0; overflow:auto;
+  box-shadow:0 20px 70px #05141688; scrollbar-color:#56787b #11282c }
 dialog::backdrop { background:#071e2480; backdrop-filter:blur(5px) }
-dialog form { padding:24px }
+dialog form { padding:0 22px }
 dialog h1 { margin:0; font-size:24px }
-#notice { color:#bcd4d5; margin:6px 0 18px }
+#notice { color:#bcd4d5; margin:5px 0 12px; font-size:12px; line-height:1.35 }
 dialog fieldset { border:0; margin:0; padding:0; min-width:0 }
 dialog fieldset:disabled { opacity:.55 }
+.generation-top { position:sticky; top:0; z-index:2; background:#11282c;
+  padding:16px 0 12px; border-bottom:1px solid #345158; margin-bottom:14px }
+#generation-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px;
+  font-variant-numeric:tabular-nums }
+#generation-stats>div { min-width:0; background:#1b383d; border:1px solid #34565b; border-radius:8px;
+  padding:9px 10px; display:flex; flex-direction:column; gap:3px }
+#generation-stats span { font-size:12px; color:#bcd4d5; line-height:1.2 }
+#generation-stats output { display:block; color:#c4f5ac; font-size:clamp(18px,2.1vw,29px);
+  font-weight:750; line-height:1.18; text-align:left; overflow-wrap:anywhere }
+#housingBalance[data-balance="short"] { color:#f0a099 }
+#housingBalance[data-balance="even"] { color:#e0d9b1 }
+.generation-details { display:flex; flex-wrap:wrap; gap:3px 14px; margin-top:7px;
+  color:#bcd4d5; line-height:1.35; font-variant-numeric:tabular-nums }
+.generation-details small { font-size:11.5px }
 .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
 dialog button, #seed { padding:8px 12px }
 dialog button[type=button] { background:#28474c; color:white }
 dialog button[type=button]:hover { background:#396168 }
 #defaults { margin-right:auto }
-#controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
-  gap:18px 30px; margin:20px 0; font-variant-numeric:tabular-nums }
+.generation-footer { position:sticky; bottom:0; z-index:1; background:#11282c;
+  padding:12px 0; border-top:1px solid #345158 }
+#controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:18px 26px; margin:18px 0; font-variant-numeric:tabular-nums }
+#controls>div { min-width:0 }
 #controls strong { display:block; font-size:16px; border-bottom:1px solid #345158; padding-bottom:6px }
-#controls label { display:grid; grid-template-columns:136px 1fr 36px; align-items:center; margin-top:10px }
-#villageInfo, #bedInfo { display:block; color:#bcd4d5; margin-top:12px; line-height:1.4 }
+#controls label { display:grid; grid-template-columns:minmax(100px,136px) minmax(0,1fr) 36px;
+  align-items:center; gap:4px; margin-top:10px }
 #controls input { width:100%; min-width:0; margin:0 }
 #controls .building-controls { grid-column:1/-1 }
-.building-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px 24px; margin-top:10px }
-.building-grid>div { padding:10px 12px; background:#19363d; border-radius:8px }
+.building-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 18px; margin-top:10px }
+.building-grid>div { min-width:0; padding:10px 12px; background:#19363d; border-radius:8px }
 .building-grid h3 { margin:0; font-size:14px }
 .building-models { display:block; color:#bcd4d5; margin-top:3px }
-#controls .building-grid label:not(.per-village) { grid-template-columns:48px 1fr 36px; gap:6px; margin-top:7px }
+#controls .building-grid label:not(.per-village) { grid-template-columns:48px minmax(0,1fr) 36px; gap:6px; margin-top:7px }
 #controls .per-village { display:flex; align-items:center; justify-content:flex-end;
   gap:5px; margin-top:3px; color:#bcd4d5; font-size:12px }
 #controls .per-village input { width:auto; accent-color:#c4f5ac }
+@media(max-width:1000px) {
+  #controls,.building-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #generation-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:650px) {
+  dialog { width:calc(100vw - 20px); max-height:95vh }
+  dialog form { padding:0 12px }
+  .generation-top { padding:10px 0 8px; margin-bottom:8px }
+  dialog h1 { font-size:20px }
+  #notice { margin:4px 0 8px }
+  #controls,.building-grid { grid-template-columns:minmax(0,1fr); gap:12px }
+  #generation-stats { gap:5px }
+  #generation-stats>div { padding:6px }
+  #generation-stats span { font-size:10px }
+  #generation-stats output { font-size:18px }
+  .generation-details { gap:2px 8px }
+}
 
 #flight { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); padding:10px 16px;
   border-radius:10px; color:#c4f5ac; background:#11282ced; width:max-content; max-width:90vw;

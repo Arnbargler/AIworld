@@ -39,6 +39,7 @@ Use plain modules with no dependency on Three.js in the world-generation and sim
 
 ## World generation and consistency
 
+The Generate dialog uses three desktop columns and a sticky live capacity summary.
 The first Generate dialog and its Defaults button share the explicit UI
 preset in `client/generation.js`: one size-10 city, one lake, 1,000 humans, 1,048 requested
 bed places and the user's selected buildings and terrain. Old API configs

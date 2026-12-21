@@ -103,15 +103,30 @@
 </aside>
 <dialog aria-labelledby="title">
   <form>
-    <h1 id="title">Generate island</h1>
-    <p id="notice"></p>
+    <div class="generation-top">
+      <h1 id="title">Generate island</h1>
+      <p id="notice"></p>
+      <div id="generation-stats" aria-label="Requested island capacity">
+        <div><span>Residents</span><output id="residentCount">—</output></div>
+        <div><span>Bed places</span><output id="bedCount">—</output></div>
+        <div><span>Housing balance</span><output id="housingBalance">—</output></div>
+        <div><span>Jobs (all shifts)</span><output id="jobCount">—</output></div>
+        <div><span>Student places</span><output id="studentCount">—</output></div>
+        <div><span>Buildings · urban / rural</span><output id="buildingCount">—</output></div>
+      </div>
+      <div class="generation-details">
+        <small id="bedInfo"></small>
+        <small id="villageInfo"></small>
+        <small>Requested estimates; actual capacity depends on the lots that fit.</small>
+      </div>
+    </div>
     <fieldset>
       <div class="actions">
         <label>Seed <input id="seed" maxlength="64" required pattern=".*\S.*" value="Meadow"></label>
         <button type="button" id="random">Random seed</button>
       </div>
       <div id="controls"></div>
-      <div class="actions">
+      <div class="actions generation-footer">
         <button type="button" id="defaults">Defaults</button>
         <button type="button" id="cancel">Cancel</button>
         <button type="submit">Generate island</button>

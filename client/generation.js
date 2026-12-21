@@ -30,6 +30,18 @@ export const generateDefaults = Object.freeze({
   recreation:14, recreationRural:0
 })
 
+// Live estimates come from the same capacity calculators as the existing
+// generation controls. None of these estimates reserve or alter world lots.
+export function generationCapacity(config) {
+  const residents=Number(config.population)
+  const beds=requestedResidentialBeds(config)
+  const jobs=requestedJobCapacity(config)
+  const cities=Number(config.cities)
+  const urban=cities?categoryKeys.reduce((sum,key)=>sum+Number(config[key]??0)*(config[perVillageKey(key)]?cities:1),0):0
+  const rural=categoryKeys.reduce((sum,key)=>sum+Number(config[ruralKey(key)]??0),0)
+  return {residents,beds,balance:beds.spaces-residents,jobs,urban,rural}
+}
+
 export function generationMenu(send) {
   const dialog = document.querySelector('dialog')
   const form = dialog.querySelector('form')
@@ -76,19 +88,6 @@ export function generationMenu(send) {
       const spec = key==='spacing' ? [controls[key][0],0,gridSpacings.length-1,gridSpacings.indexOf(controls[key][3]),1] : controls[key]
       slider(group,key,spec)
     }
-    if (keys.includes('citySize')) {
-      const info = document.createElement('small')
-      info.id = 'villageInfo'
-      group.append(info)
-    }
-    if(keys.includes('population')) {
-      const info=document.createElement('small')
-      info.id='bedInfo'
-      group.append(info)
-      const jobs=document.createElement('small')
-      jobs.id='jobInfo'
-      group.append(jobs)
-    }
     panel.append(group)
   }
   const buildings = document.createElement('div')
@@ -125,28 +124,44 @@ export function generationMenu(send) {
     sizeField.max=maxCitySize(count)
     sizeField.value=Math.min(Number(sizeField.value),maxCitySize(count))
     sizeField.oninput()
-    const urban = categoryKeys.reduce((sum,key)=>sum+
-      value(key)*(form.elements.namedItem(perVillageKey(key)).checked ? count : 1),0)
     const config=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))
-    const beds=requestedResidentialBeds(config),balance=beds.spaces-value('population')
-    form.querySelector('#bedInfo').textContent='Requested beds: '+beds.spaces+' sleeping places ('+
-      beds.singles+' single, '+beds.doubles+' double'+(beds.smallSpaces?', '+beds.smallSpaces+' small-house places (mixed design)':'')+(beds.mediumSpaces?', '+beds.mediumSpaces+' medium-house places (mixed design)':'')+(beds.apartmentSpaces?', '+beds.apartmentSpaces+' apartment places (mixed design)':'')+') · '+(balance>=0?balance+' extra places':(-balance)+' short')+
-      '. Actual capacity depends on lots that fit.'
-    const jobs=requestedJobCapacity(config)
-    form.querySelector('#jobInfo').textContent='Requested jobs: '+(jobs.maxJobs===undefined?jobs.jobs:jobs.jobs+'–'+jobs.maxJobs)+' · '+jobs.students+' student places. Includes all shifts; actual capacity depends on lots that fit.'
-    form.querySelector('#villageInfo').textContent = !count ? 'No cities requested. Rural buildings use standalone lots.' :
-      count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m requested diameter each · '+
-      urban+' Urban buildings requested. Max size '+maxCitySize(count)+' for this city count; actual diameter depends on dry land.'
+    const {residents,beds,balance,jobs,urban,rural}=generationCapacity(config)
+    const number=n=>n.toLocaleString('en-CA')
+    const range=(min,max)=>max===undefined||max===min?number(min):number(min)+'–'+number(max)
+    const set=(id,text)=>{form.querySelector('#'+id).textContent=text}
+    set('residentCount',number(residents))
+    set('bedCount',number(beds.spaces))
+    set('housingBalance',(balance>0?'+':'')+number(balance))
+    form.querySelector('#housingBalance').dataset.balance=balance<0?'short':balance===0?'even':'spare'
+    form.querySelector('#housingBalance').title=balance===0?'Exactly enough bed places':number(Math.abs(balance))+(balance>0?' spare bed places':' bed places short')
+    set('jobCount',range(jobs.jobs,jobs.maxJobs))
+    set('studentCount',range(jobs.students,jobs.maxStudents))
+    set('buildingCount',number(urban)+' / '+number(rural))
+    // Keep the detailed mix and settlement limits accessible, but subordinate
+    // to the large counters (which remain visible while the form scrolls).
+    const mix=[
+      beds.singles&&number(beds.singles)+' single',
+      beds.doubles&&number(beds.doubles)+' double',
+      beds.smallSpaces&&number(beds.smallSpaces)+' small-house places',
+      beds.mediumSpaces&&number(beds.mediumSpaces)+' medium-house places',
+      beds.apartmentSpaces&&number(beds.apartmentSpaces)+' apartment places'
+    ].filter(Boolean)
+    set('bedInfo',mix.length?'Bed mix: '+mix.join(' · '):'No residential bed places requested.')
+    set('villageInfo',!count?'No cities requested. Rural buildings use standalone lots.':
+      count+' '+(count===1?'city':'cities')+' · up to '+citySpan(value('citySize'),value('island'))+' m requested diameter each · maximum city size '+maxCitySize(count)+'.')
 
   }
   form.addEventListener('input',villageInfo)
   function populate(config) {
-    for (const [key,value] of Object.entries(settings(config))) {
+    const next=settings(config)
+    // Raise the previous city's size ceiling before assigning slider values.
+    form.elements.namedItem('citySize').max=maxCitySize(next.cities)
+    for (const [key,value] of Object.entries(next)) {
       const field = form.elements.namedItem(key)
       if (!field) continue
       if (field.type==='checkbox') field.checked = value
       else field.value = key==='spacing' ? gridSpacings.indexOf(value) : value
-      field.dispatchEvent(new Event('input'))
+      field.oninput?.()
     }
     villageInfo()
   }

@@ -48,3 +48,95 @@ test('city count constrains diameter consistently for UI and server',()=>{
   }
   assert.equal(settings({cities:2,citySize:3}).citySize,3)
 })
+
+test('live Generate counters preserve estimator semantics for edited population, beds, jobs and cities',async()=>{
+  const {generationCapacity}=await import('../client/generation.js')
+  const estimate=changes=>generationCapacity(settings({...generateDefaults,...changes}))
+  const standard=estimate({})
+  assert.deepEqual([standard.residents,standard.beds.spaces,standard.balance,standard.urban,standard.rural],[1000,1048,48,477,32])
+  assert.deepEqual([standard.jobs.jobs,standard.jobs.maxJobs,standard.jobs.students],[321,387,80])
+  assert.equal(estimate({population:950}).balance,98)
+  assert.equal(estimate({smallHouses:300}).balance,-90)
+  assert.deepEqual(estimate({officeBuildings:3}).jobs,{jobs:359,students:80,maxJobs:425})
+  const two=estimate({cities:2})
+  assert.equal(two.urban,524)
+  assert.equal(two.jobs.students,160)
+  const rural=estimate({cities:0})
+  assert.deepEqual([rural.urban,rural.rural,rural.beds.spaces,rural.balance,rural.jobs.jobs,rural.jobs.students],[0,32,64,-936,23,0])
+})
+
+test('Generate input changes refresh fixed counters and Defaults restores city size after a constrained map',async t=>{
+  const {generationMenu}=await import('../client/generation.js')
+  // Small DOM fixture exercising the actual menu setup, control handlers and
+  // counter text without requiring a graphical browser on the server.
+  class Element {
+    children=[];dataset={};name='';type='';_value='';_max=Infinity;min=0
+    constructor(tag){this.tagName=tag}
+    append(...children){this.children.push(...children.filter(child=>typeof child==='object'))}
+    get lastElementChild(){return this.children.at(-1)}
+    set innerHTML(html){if(html.includes('building-grid'))this.append(new Element('div'))}
+    setAttribute(){}
+    set max(value){this._max=Number(value);if(this.type==='range'&&Number(this._value)>this._max)this.value=this._max}
+    get max(){return this._max}
+    set value(value){this._value=String(this.type==='range'?Math.min(this._max,Math.max(Number(this.min),Number(value))):value)}
+    get value(){return this._value}
+    addEventListener(type,callback){this['event_'+type]=callback}
+    querySelector(selector){
+      const match=node=>selector.startsWith('#')?node.id===selector.slice(1):node.tagName===selector
+      if(match(this))return this
+      for(const child of this.children){const found=child.querySelector(selector);if(found)return found}
+    }
+    get elements(){
+      const inputs=[]
+      const visit=node=>{if(node.tagName==='input'||node.tagName==='output')inputs.push(node);node.children.forEach(visit)}
+      visit(this)
+      inputs.namedItem=name=>inputs.find(el=>el.name===name||el.id===name)
+      return inputs
+    }
+  }
+  const create=(tag,id)=>Object.assign(new Element(tag),{id})
+  const document=new Element('document'),dialog=create('dialog'),form=create('form'),fields=create('fieldset')
+  const input=create('input','seed'),controls=create('div','controls')
+  const ids=['residentCount','bedCount','housingBalance','jobCount','studentCount','buildingCount','bedInfo','villageInfo']
+  const {readFileSync}=await import('node:fs')
+  const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8')
+  const header=html.slice(html.indexOf('class="generation-top"'),html.indexOf('<fieldset>',html.indexOf('class="generation-top"')))
+  for(const id of ids)assert.ok(header.includes('id="'+id+'"'),id+' must be in the fixed header')
+  document.append(dialog,create('button','generate'),create('div','generation-status'))
+  dialog.append(form);dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false}
+  form.append(create('p','notice'),...ids.map(id=>create('output',id)),fields)
+  fields.append(input,controls,create('button','defaults'),create('button','cancel'),create('button','random'))
+  document.createElement=tag=>new Element(tag)
+  const previous=globalThis.document;globalThis.document=document;t.after(()=>{globalThis.document=previous})
+  const menu=generationMenu(()=>true)
+  menu.update(true)
+  const text=id=>form.querySelector('#'+id).textContent
+  const edit=(name,value)=>{
+    const el=form.elements.namedItem(name)
+    if(el.type==='checkbox')el.checked=value
+    else el.value=value
+    el.oninput?.();form.event_input()
+  }
+  assert.deepEqual(ids.slice(0,6).map(text),['1,000','1,048','+48','321–387','80','477 / 32'])
+  edit('smallHouses',300)
+  assert.equal(text('bedCount'),'910')
+  assert.equal(text('housingBalance'),'-90')
+  assert.equal(form.querySelector('#housingBalance').dataset.balance,'short')
+  edit('population',900)
+  assert.equal(text('housingBalance'),'+10')
+  edit('officeBuildings',3)
+  assert.equal(text('jobCount'),'359–425')
+  edit('cities',20)
+  assert.equal(form.elements.namedItem('citySize').value,'1')
+  form.querySelector('#defaults').onclick()
+  assert.equal(form.elements.namedItem('citySize').value,'10')
+  assert.deepEqual(ids.slice(0,6).map(text),['1,000','1,048','+48','321–387','80','477 / 32'])
+  edit('cities',2)
+  edit('restaurantsPerVillage',false)
+  assert.equal(text('jobCount'),'581–647')
+  assert.equal(text('studentCount'),'160')
+  edit('cities',0)
+  assert.equal(text('buildingCount'),'0 / 32')
+  assert.equal(text('bedCount'),'64')
+  assert.equal(text('housingBalance'),'-936')
+})

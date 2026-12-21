@@ -67,8 +67,10 @@ Dog1, an adult black Labrador, and Cat1, an adult calico, nap on separate lawn s
 ## Home-based residents
 
 Generate → Shared island → **Population** selects 0–1,000 humans (Generate default 1,000).
-The live bed counter reports requested sleeping places, including two per double,
-and the housing surplus or shortfall. All eight small-house designs have two sleeping places (one double or two singles); all six medium-house designs have three places (one double and one single or three singles). After generation, the summary reports
+The desktop Generate dialog uses three columns; a fixed, large live summary at
+the top reports requested residents, sleeping places (two per double), housing
+surplus/shortfall, job and student capacity, and urban/rural building counts while
+sliders change. All eight small-house designs have two sleeping places (one double or two singles); all six medium-house designs have three places (one double and one single or three singles). After generation, the summary reports
 actual capacity; the terrain may not fit every requested building. Hospital and
 showroom beds are excluded. Residents own a specific residential furniture
 object and slot, with mixed male/female sharing only in double beds. Residents
