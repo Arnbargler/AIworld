@@ -49,6 +49,20 @@ All 24 beds and all 13 High School job/student destinations pass path tests;
 the actual worker walks an unhoused resident from outside into a reserved bed. A separate smoke simulation completed shelter sleep, wake/bed release, walking to a park, relaxing, and walking around town; an unhoused receptionist reached the correct High School counter and computer work pose.
 Actual browser appearance, busy shelter traffic, and Colossus FPS need playtest.
 
+**Elevator lobby and stairwell refinement (402/402 tests passed, 131 s):** Both enclosed office models
+share the new rear-wall sconces and no longer have STAIRS lettering.
+The logical elevator queue retains arrival order but each of its floors now
+offers 24 authored waiting places; seeded restlessness drives occasional
+slow walks to neighboring vacant places, with staggered pauses and facing
+within about 25 degrees of the elevator when stationary. A boarding waiter
+retraces the relevant short leg before entering. No new pathfinding jobs.
+The focused tests verify wall fixtures and all lobby segments on every
+floor, plus 16 concurrent waiters, distinct positions, facing, wandering,
+arrival-order boarding, interlocked doors and correct floor exits. A separate
+40-worker synthetic rush occupied all 24 waiting places and completed all floor
+transfers in 243 simulation seconds; this is not an FPS benchmark.
+In-game appearance and crowded-lobby FPS are not measured.
+
 ## Performance investigation (before simulation LOD)
 
 F3 defaults to three screenshot-ready columns (server simulation, routes/network,

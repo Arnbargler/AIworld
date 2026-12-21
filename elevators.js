@@ -4,6 +4,7 @@ import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { localPoint,siteAt,doorId,doorHit } from './client/buildings.js'
 import { worldPoint,navigationStep } from './navigation.js'
 import { walkingSpeedFor } from './npc-mobility.js'
+import { npcRandom,traitRange } from './npc-personality.js'
 import { tick } from './client/movement.js'
 import { enclosedOfficeKeys } from './client/assets/buildings/office-specs.js'
 
@@ -25,6 +26,85 @@ const landing=(c,p)=>{
 const tripPoint=(c,n,x,z)=>worldPoint(c.site,x,floorY(c.e,n),z)
 const slotPoint=(c,n,i)=>tripPoint(c,n,c.e.x+(i%3-1)*.85,c.e.insideZ+.8+Math.floor(i/3)*.9)
 const activeTrip=r=>r.phase!=='waiting'&&r.phase!=='complete'
+
+// The lobby is authored with the building, not discovered by pathfinding.
+// Cache the transformed points and sort slots nearest-first, so the first
+// arrivals needn't walk all the way across the floor before boarding.
+function lobby(c,n) {
+  c.lobbies??=new Map()
+  if(!c.lobbies.has(n)) {
+    const {entry,hub,spots}=c.e.waiting
+    const point=([x,z])=>tripPoint(c,n,x,z)
+    const door=tripPoint(c,n,c.e.x,c.e.z)
+    const anchor=tripPoint(c,n,c.e.x,c.e.approachZ)
+    const ordered=spots.map(point).sort((a,b)=>Math.hypot(a.x-anchor.x,a.z-anchor.z)-Math.hypot(b.x-anchor.x,b.z-anchor.z))
+    // Roam along a single clear row or column, not diagonally across desks.
+    const neighbors=ordered.map(p=>ordered.flatMap((q,i)=>{
+      const a=localPoint(c.site,p.x,p.z),b=localPoint(c.site,q.x,q.z)
+      const d=Math.hypot(a.x-b.x,a.z-b.z)
+      return d>.6&&d<=3.1&&(Math.abs(a.x-b.x)<.001||Math.abs(a.z-b.z)<.001)?[i]:[]
+    }))
+    c.lobbies.set(n,{entry:point(entry),hub:point(hub),door,anchor,spots:ordered,neighbors})
+  }
+  return c.lobbies.get(n)
+}
+const waitingDraw=(r,salt)=>npcRandom(r.actor.seed,r.actor.id,'elevator-wait:'+r.wait.serial+':'+salt)
+function occupancy(c,n,except) {
+  const counts=new Map()
+  for(const r of c.trips.values())if(r!==except&&r.phase==='waiting'&&r.from===n) {
+    const i=r.wait.spot
+    counts.set(i,(counts.get(i)??0)+1)
+    // Moving residents still occupy their previous spot until they leave.
+    if(r.wait.origin!==undefined)counts.set(r.wait.origin,(counts.get(r.wait.origin)??0)+1)
+  }
+  return counts
+}
+function beginWaiting(c,r,frame) {
+  const area=lobby(c,r.from)
+  const serial=r.actor.elevatorWaitCount=(r.actor.elevatorWaitCount??0)+1
+  r.wait={serial,phase:'entering',index:0,round:0}
+  const counts=occupancy(c,r.from,r)
+  const min=Math.min(...area.spots.map((_,i)=>counts.get(i)??0))
+  const options=area.spots.map((_,i)=>i).filter(i=>(counts.get(i)??0)===min)
+  // Seeded choices among the nearest free positions; overflow spreads
+  // among least-occupied positions instead of stacking at one endpoint.
+  const choices=options.slice(0,4)
+  const spot=choices[Math.floor(waitingDraw(r,'spot')*choices.length)]
+  Object.assign(r.wait,{spot,path:[area.entry,area.hub,area.spots[spot]],
+    roam:waitingDraw(r,'roam')<traitRange(r.actor.record,'restlessness',.24,.64),
+    angle:(waitingDraw(r,'face')-.5)*.85,next:frame})
+}
+function restFacing(r,area) {
+  const p=r.actor.p
+  p.yaw=Math.atan2(p.x-area.door.x,p.z-area.door.z)+r.wait.angle
+}
+function walkWaiting(c,r,frame,move) {
+  const w=r.wait,area=lobby(c,r.from)
+  if(w.phase!=='resting') {
+    if(!move(r,w.path[w.index],w.phase==='wandering'?.56:1))return
+    if(++w.index<w.path.length)return
+    w.phase='resting';delete w.origin
+    w.next=frame+Math.ceil((2.5+waitingDraw(r,'pause:'+w.round)*5)/tick)
+  }
+  restFacing(r,area)
+  if(!w.roam||frame<w.next||c.floor===r.from&&(c.phase==='opening'||c.phase==='open'))return
+  const counts=occupancy(c,r.from,r)
+  const options=area.neighbors[w.spot].filter(i=>!counts.get(i))
+  w.round++
+  w.next=frame+Math.ceil((3+waitingDraw(r,'pause:'+w.round)*4)/tick)
+  if(!options.length)return
+  const spot=options[Math.floor(waitingDraw(r,'wander:'+w.round)*options.length)]
+  w.origin=w.spot;w.spot=spot;w.path=[area.spots[spot]];w.index=0;w.phase='wandering'
+}
+// A car may arrive during any waiting leg. Reverse only the known-clear
+// part of that leg, then take the same two corners back to the landing.
+function boardingPath(c,r) {
+  const w=r.wait,area=lobby(c,r.from)
+  if(w.phase==='entering')return [...w.path.slice(0,w.index).reverse(),area.anchor]
+  return [...(w.phase==='wandering'?[area.spots[w.origin]]:[]),area.hub,area.entry,area.anchor]
+}
+const waitingLabel=r=>r.wait.phase==='wandering'?'Waiting for elevator · Walking around':'Waiting for elevator'
+
 
 export class Elevators {
   cars=new Map()
@@ -83,13 +163,12 @@ export class Elevators {
     }
     if(!r) {
       if(!atFloor(c,actor.p,a)||Math.hypot(actor.p.x-from.x,actor.p.z-from.z)>.16)return 'failed'
-      const occupied=new Set([...c.trips.values()].filter(q=>q.from===a&&q.phase==='waiting').map(q=>q.queue))
-      const queue=Array.from({length:7},(_,i)=>i).find(i=>!occupied.has(i))??6
-      r={actor,from:a,to:b,phase:'waiting',seen:this.frame,approach:to,queue}
+      r={actor,from:a,to:b,phase:'waiting',seen:this.frame,approach:to}
+      beginWaiting(c,r,this.frame)
       memory.elevatorTrip=r;actor.elevatorTrip=r;c.trips.set(actor.id,r)
     }
     r.seen=this.frame
-    actor.state=r.phase==='waiting'?'Waiting for elevator':'Riding elevator'
+    actor.state=r.phase==='waiting'?waitingLabel(r):'Riding elevator'
     return 'running'
   }
   advance(island) {
@@ -115,11 +194,12 @@ export class Elevators {
     }
     const trips=()=>[...c.trips.values()]
     const wait=()=>trips().filter(r=>r.phase==='waiting')
-    const move=(r,target)=>navigationStep(island.world,r.actor.p,target,walkingSpeedFor(r.actor)*tick,island.openDoors)
-    // Spread the first seven people along the clear landing aisle. More
-    // than seven may share the last point rather than spilling into stairs.
-    // No A* request: every queue leg is on the same validated straight aisle.
-    for(const r of wait())if(!r.queued)r.queued=move(r,tripPoint(c,r.from,e.x+r.queue*.8,e.approachZ))
+    const move=(r,target,scale=1)=>navigationStep(island.world,r.actor.p,target,walkingSpeedFor(r.actor)*tick*scale,island.openDoors)
+    // Separate logical queue order from the occupants' waiting poses.
+    for(const r of wait()) {
+      walkWaiting(c,r,this.frame,move)
+      r.actor.state=waitingLabel(r)
+    }
     const aboard=()=>trips().filter(r=>r.phase==='aboard')
     const occupants=()=>island.actors().filter(({p})=>p&&atFloor(c,p,c.floor)&&cabin(c,p))
     const blocked=()=>island.actors().some(({p})=>{
@@ -178,11 +258,11 @@ export class Elevators {
     for(const r of waiting) {
       if(r.from!==c.floor||used.size+people>=e.capacity)continue
       const slot=Array.from({length:e.capacity},(_,i)=>i).find(i=>!used.has(i))
-      used.add(slot);r.slot=slot;r.phase='boarding';r.stage=-1
+      used.add(slot);r.slot=slot;r.boardPath=boardingPath(c,r);r.boardIndex=0;r.phase='boarding';r.stage=-1
     }
     for(const r of trips())if(r.phase==='boarding') {
       r.actor.state='Boarding elevator'
-      if(r.stage===-1&&move(r,tripPoint(c,c.floor,e.x,e.approachZ)))r.stage=0
+      if(r.stage===-1&&move(r,r.boardPath[r.boardIndex])&&++r.boardIndex===r.boardPath.length)r.stage=0
       if(r.stage===0&&move(r,tripPoint(c,c.floor,e.x,e.insideZ)))r.stage=1
       if(r.stage===1&&move(r,slotPoint(c,c.floor,r.slot))) {
         r.phase='aboard';r.actor.state='Riding elevator'

@@ -65,9 +65,18 @@ A static enclosed cabin is authored at every floor. The reusable controller
 can open, boarding uses real collision-checked walking, and a door cannot
 close while someone obstructs the threshold. Passengers transfer together
 after the travel delay (2.5 m/s plus closing/opening pauses), with every door
-closed. Six NPC standing places, up to seven queue points 0.8 m apart, three
-seconds of open-door dwell, and successive queued stops; excess waiters may
-share the final queue point. Human players may ride along; human capacity is
+closed. Six NPC standing places in the cabin, three seconds of open-door
+dwell and successive queued stops. The logical queue retains arrival order,
+but waiting residents use 24 authored, roughly one-metre-spaced positions in
+the cleared public floor area. Restlessness and a seeded draw determine
+whether they stand facing roughly toward the elevator or occasionally stroll
+to another free position along a validated row or column. During a long
+queue, overflow is spread among least-occupied positions; it is not a hard
+crowd exclusion system. On boarding, a resident retraces the relevant
+waiting leg and follows the clear two-corner approach back to the cabin.
+No additional pathfinding requests. Stair labels have been removed and the
+stairwell ceiling bulbs replaced by shallow, rear-wall-mounted sconces on
+both enclosed designs, including every floor. Human players may ride along; human capacity is
 not a strict enforced maximum. Press F to call; inside the cabin press 1–9.
 The worker planner marks two landing waypoints as an explicit reversible
 elevator edge; `walkRoute` waits for the controller instead of treating it as

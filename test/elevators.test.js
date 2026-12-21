@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { enclosedOfficeTypes,officeElevator as e,officeRise,officeLift,officeCenter } from '../client/assets/buildings/office-specs.js'
-import { siteInteractions,siteBlocked,walkingHeight,doorId } from '../client/buildings.js'
+import { siteInteractions,siteBlocked,walkingHeight,doorId,localPoint } from '../client/buildings.js'
 import { worldPoint,workplaceStation,workplaceRoute,navigationStep } from '../navigation.js'
 import { Island } from '../session.js'
 import { createNpcActor } from '../npc-controller.js'
@@ -133,4 +133,96 @@ test('virtual car walks NPCs into the cabin, carries people together, interlocks
   walk(-1)
   assert.ok(records.every(r=>Math.abs(r.actor.p.y-s.y)<.15))
   island.close()
+})
+
+test('enclosed offices have attached stairwell sconces and a clear shared waiting layout on every floor',()=>{
+  for(const type of enclosedOfficeTypes) {
+    const s=site(type),d=lowRiseDesigns[type],{entry,hub,spots}=e.waiting
+    const parts=d.model.parts
+    assert.ok(!parts.some(p=>p.color===0x45534d),'no old stair sign lettering')
+    for(let n=0;n<e.levels;n++) {
+      // The rear stair wall is at z=-5.5 (8 cm thick on its inner side).
+      const z=-5.5+.08
+      const height=y(n)+officeRise-.4
+      const near=(p,x,h,v)=>Math.abs(p.position[0]-x)<1e-6&&Math.abs(p.position[1]-h)<1e-6&&Math.abs(p.position[2]-v)<1e-6
+      const shell=parts.find(p=>near(p,e.x,height,z+.04)&&p.scale[2]===.08)
+      const light=parts.find(p=>near(p,e.x,height,z+.11)&&p.color==='cool-light'&&p.lamp?.aim[2]===1)
+      assert.ok(shell&&light,type+' stairwell wall fixture floor '+n)
+      assert.ok(!parts.some(p=>p.color==='cool-light'&&near(p,e.x,y(n)+officeRise-.175,-3.1)),
+        'no floating stairwell ceiling bulb')
+      const clear=(a,b)=>{
+        const count=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.08))
+        for(let i=0;i<=count;i++) {
+          const x=a[0]+(b[0]-a[0])*i/count,z=a[1]+(b[1]-a[1])*i/count
+          assert.ok(!siteBlocked(s,x,z,y(n),new Set(),.3),type+' floor '+n+' blocked lobby step '+x+','+z)
+          assert.equal(walkingHeight(s,x,z,y(n)),y(n),'waiting cannot enter the stair void')
+        }
+      }
+      clear([e.x,e.approachZ],entry);clear(entry,hub)
+      for(const [i,p] of spots.entries()) {
+        clear(hub,p)
+        for(const q of spots.slice(i+1)) {
+          const distance=Math.hypot(p[0]-q[0],p[1]-q[1])
+          assert.ok(distance>=.99,'distinct waiting positions')
+          if(distance<=3.1&&(p[0]===q[0]||p[1]===q[1]))clear(p,q)
+        }
+      }
+    }
+  }
+})
+
+test('mixed stationary and roaming lobby waiters face the car, keep queue order and board safely',t=>{
+  const island=new Island()
+  t.after(()=>island.close())
+  island.build('Meadow',{...config,population:0,smallHouses:0})
+  const s=island.world.officeBuildings3[0],c=island.elevators.cars.get(s.type+'/'+s.id)
+  const anchor=n=>({...worldPoint(s,e.x,y(n),e.approachZ),elevator:s.type+'/'+s.id})
+  const records=Array.from({length:16},(_,i)=>{
+    const actor=createNpcActor({id:'lobby-'+i,preferences:{},traits:{restlessness:i%2?100:0},species:'human'},anchor(0),[],'Meadow')
+    island.npcActors.set(actor.id,actor)
+    return {actor,memory:{},done:false}
+  })
+  // Simulate a delayed car so the short local wandering has time to happen.
+  Object.assign(c,{floor:8,phase:'travel',target:0,time:25,riders:[]})
+  const ticket=r=>{
+    if(!r.done)r.done=island.elevators.ride(r.actor,anchor(0),anchor(1),r.memory)==='reached'
+  }
+  const boarded=[]
+  const roaming=new Set(),stationary=new Set()
+  for(let frame=0;frame<120*150;frame++) {
+    for(const r of records)ticket(r)
+    const poses=records.map(r=>({...r.actor.p}))
+    island.elevators.advance(island)
+    assert.ok(c.doors.filter(d=>island.openDoors.has(d.id)).length<=1)
+    if(c.phase==='travel')assert.ok(c.doors.every(d=>!island.openDoors.has(d.id)))
+    assert.ok([...c.trips.values()].filter(r=>['boarding','aboard','exiting'].includes(r.phase)).length<=e.capacity)
+    for(const [i,r] of records.entries()) {
+      const trip=c.trips.get(r.actor.id),p=r.actor.p,prev=poses[i]
+      assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.03,'no horizontal teleport')
+      if(trip?.phase==='waiting') {
+        const q=localPoint(s,p.x,p.z)
+        assert.ok(!siteBlocked(s,q.x,q.z,p.y-s.y,island.openDoors,.3))
+        if(trip.wait.phase==='wandering'&&Math.hypot(p.x-prev.x,p.z-prev.z)>.001)roaming.add(r.actor.id)
+        if(trip.wait.phase==='resting'&&!trip.wait.roam) {
+          stationary.add(r.actor.id)
+          assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.03)
+          const door=worldPoint(s,e.x,y(0),e.z)
+          const angle=Math.atan2(p.x-door.x,p.z-door.z)
+          assert.ok(Math.cos(p.yaw-angle)>Math.cos(.45),'idle resident faces roughly toward lift')
+        }
+      }
+      if(trip?.phase==='boarding'&&!boarded.includes(r.actor.id))boarded.push(r.actor.id)
+    }
+    if(frame===120*20) {
+      const waiters=[...c.trips.values()]
+      assert.equal(waiters.length,16)
+      assert.equal(new Set(waiters.map(r=>r.wait.spot)).size,16,'no final queue-point pileup')
+    }
+    if(records.every(r=>r.done))break
+  }
+  assert.ok(stationary.size>0,'some residents remain at their waiting positions')
+  assert.ok(roaming.size>0,'other residents walk between nearby free waiting positions')
+  assert.deepEqual(boarded,records.map(r=>r.actor.id),'physical wandering does not reorder the queue')
+  assert.ok(records.every(r=>r.done&&Math.abs(r.actor.p.y-s.y-y(1))<.01))
+  assert.equal(c.trips.size,0)
 })

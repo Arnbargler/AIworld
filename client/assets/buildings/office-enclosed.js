@@ -1,4 +1,4 @@
-import { assembly,assembleModules,atHeight,compilePlan,stairStack,doorParts } from './kit.js'
+import { assembly,assembleModules,atHeight,compilePlan,stairStack,doorParts,wallFixture } from './kit.js'
 import { furniture } from './furniture.js'
 import { placeInteractions } from './interaction-kit.js'
 import { signText } from './restaurant-kit.js'
@@ -31,13 +31,16 @@ function build(style) {
       wall('z',coreX-half,lift.z,lift.back),wall('z',coreX+half,lift.z,lift.back),
       wall('x',lift.back,coreX-half,coreX+half),
       wall('x',lift.z,coreX-half,coreX+half,[{center:coreX,width:lift.doorWidth,kind:'passage'}])
-    ],ceilingLights:[[-5,-3.1],[-5,3.8],[-1.4,-3.3],[1.4,-3.3],[4.15,-3.3],[1.4,3.3],[4.15,3.3]].map(([x,z])=>({x,z,height:H-.12,width:1.25,light:'cool-light'}))})
+    ],ceilingLights:[[-5,3.8],[-1.4,-3.3],[1.4,-3.3],[4.15,-3.3],[1.4,3.3],[4.15,3.3]].map(([x,z])=>({x,z,height:H-.12,width:1.25,light:'cool-light'}))})
   const slab=(a,b,c,d,y,finish='porcelain')=>{
     model.solid(finish,b-a,.2,d-c,C+(a+b)/2,y-.1,(c+d)/2)
     model.parts.at(-1).face={normal:[0,-1,0],finish:'plaster'}
   }
   for(let level=0;level<levels;level++) {
     const plan=floorPlan(level),shell=compilePlan(plan)
+    // The stair void has no ceiling at this storey. Mount the fixture on
+    // the inner face of the rear stairwell wall, aimed into the landing.
+    shell.parts.push(...wallFixture(coreX,back+.08,H-.4,.72,colors.frame,'cool-light'))
     shell.doors.push({x:coreX+lift.doorWidth/2,z:lift.z+.09,width:lift.doorWidth,height:2.55,turn:2,slide:lift.doorWidth+.06,leaf:'elevator',elevator:true,label:'elevator'})
     const f=assembleModules([{name:'shell'},...(level?[
       ...[-1.35,1.4,4.15].map((x,i)=>({name:'cubicle',id:'cubicle-'+(i+1),x,z:-3.5})),
@@ -68,7 +71,6 @@ function build(style) {
       model.box(colors.trim,2*X+.35,style?.15:.23,.22,C,y+.13,z)
       model.box(colors.trim,.22,style?.15:.23,2*Z+.35,C+side*(X+.12),y+.13,0)
     }
-    signText(model,'STAIRS',C+coreX,y+2.95,front+.12,.055,1,0x45534d)
     // Cabin control panel and landing call button, visible on every floor.
     model.box('steel',.20,.38,.05,lift.x+1.18,y+1.22,lift.z-.12)
     model.box('cool-light',.09,.09,.06,lift.x+1.18,y+1.31,lift.z-.15)

@@ -50,9 +50,12 @@ select with digit keys; the server validates proximity, cabin/floor and
 destination bounds. NPC work routes carry matching elevator IDs on the two
 non-adjacent-floor landing waypoints. The walk action hands that edge to the
 car, preserving the same route and reverse traversal for return trips.
-Car-owned NPC motion is confined to collision-checked boarding and exit;
-waiting riders use a small straight queue and active rides cannot be
-interrupted midway. No physical car, shaft motion, elevator polling in the
+Car-owned NPC motion includes collision-checked boarding, exit and short
+local waiting walks. The shared office floor plan authors 24 clear waiting
+positions and a two-corner connection to the landing. Independent seeded
+restlessness choices govern occasional movement between free positions and
+idle facing; the original arrival-order queue and car capacity are unchanged.
+No per-waiter graph search. Active rides cannot be interrupted midway. No physical car, shaft motion, elevator polling in the
 route worker or change to the NPC simulation timestep. Authored stair routes
 remain independently usable.
 

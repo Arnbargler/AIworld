@@ -11,9 +11,20 @@ export const officeJobs=36
 export const enclosedOfficeTypes=Object.freeze(['officeBuilding2','officeBuilding3'])
 export const enclosedOfficeKeys=Object.freeze(['officeBuildings2','officeBuildings3'])
 export const enclosedOfficeLevels=9, enclosedOfficeJobs=40
+// Clear shared lobby/office-floor aisle. Both rows and the shorter third
+// row avoid reception, the security desk, cubicles and the stair opening.
+// The two corners connect this area to the actual elevator landing.
+export const officeElevatorWaiting=Object.freeze({
+  entry:Object.freeze([officeCenter-2.4,1.38]),
+  hub:Object.freeze([officeCenter-2.4,.22]),
+  spots:Object.freeze([
+    ...[.22,-.85].flatMap(z=>Array.from({length:9},(_,i)=>[officeCenter-2.1+i,z])),
+    ...Array.from({length:6},(_,i)=>[officeCenter-2.1+i,-1.85])
+  ].map(Object.freeze))
+})
 export const officeElevator=Object.freeze({
   levels:enclosedOfficeLevels,rise:officeRise,lift:officeLift,
   x:officeCenter-5,z:2.3,halfWidth:1.8,back:5.7,doorWidth:1.45,
   // All route legs begin/end on the public side of the landing door.
-  approachZ:1.38,insideZ:3.35,capacity:6
+  approachZ:1.38,insideZ:3.35,capacity:6,waiting:officeElevatorWaiting
 })
