@@ -35,7 +35,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 1. **Choose a stable, lowercase model key.** For another human variant, add an entry to `designs` in [residents.js](../client/assets/people/residents.js). It already supports shared proportions, clothes, hairstyles and accessories. Existing bespoke humans are Male1 in `explorer.js` and Female1 in `female1.js`. Start there if the model needs its own geometry and reuse `articulatedPerson` from `client/assets/people/rig.js` so it can stand, walk and sit.
 2. **Reuse the quadruped rig for four-legged animals.** Use [Dog1](../client/assets/animals/dog1.js) or [Cat1](../client/assets/animals/cat1.js) as a template. `client/assets/animals/rig.js` takes joint positions, leg dimensions and tail lengths. Attach geometry to the correct joint and set paw heights for the standing pose. The animal constructor supplies the model's `root`, `pose` and contact `shadow` to the renderer.
 3. **Register custom constructors in `createNpcModel` in [client/npcs.js](../client/npcs.js).** Human variants in `residents.js` already go through `resident(model)`. The module loader serves `.js` files under `client/assets/`. A model key describes appearance and can be reused by many NPCs.
-4. **Check proportions, joints and cost.** The rigs face local −Z and stand with feet or paws at Y = 0. Put hats, hair and glasses under the head joint, and keep clothes on the body or limb that moves them. Use the helpers in `client/assets/rig-parts.js`. The legacy and simplified human test budget is 1,800 triangles per resident; the two opt-in higher-detail templates target 4,500–5,500 triangles including their contact shadow. Each current animal is below 1,800 triangles. Count triangles after building the model and extend `test/avatar.test.js` to cover its proportions and poses. Keep runtime assets and references local and record the source and licence of imported material.
+4. **Check proportions, joints and cost.** The rigs face local −Z and stand with feet or paws at Y = 0. Put hats, hair and glasses under the head joint, and keep clothes on the body or limb that moves them. Use the helpers in `client/assets/rig-parts.js`. The legacy and simplified human test budget is 1,800 triangles per resident; the optional detailed male template targets 4,500–5,500 triangles; the revised professional female template targets 2,000–4,000 triangles including the contact shadow. Female11 has 3,575 triangles (2,543 in its head/hair), with exactly the same body geometry as its simplified fallback. Its integrated facial surface and clipped geometric features are in `client/assets/people/professional-head.js`. Each current animal is below 1,800 triangles. Count triangles after building the model and extend `test/avatar.test.js` to cover its proportions and poses. Keep runtime assets and references local and record the source and licence of imported material.
 
 ## Register an avatar or resident
 
@@ -98,8 +98,8 @@ or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
 The full roster, global active and shift-worker counts, and remote reserved
 job/temporary-routine slots remain available. **N** displays every resident
 (including dormant/unhoused residents and pets) in a searchable surname-sorted
-grid, independent of actor streaming. Selecting a row opens the map with the
-actor’s actual remaining route. The revision-checked read-only /npc-monitor
+grid, independent of actor streaming. Selecting a row shows the actor’s actual
+remaining route in the current camera view; M remains a manual map toggle. The revision-checked read-only /npc-monitor
 endpoint sends only activity strings (while open) and the selected route
 (while enabled). Movement actions trace their existing route references; no
 additional pathfinding or full-roster poses are requested. Human name tags use the roster
@@ -128,9 +128,9 @@ the render rigs, not the actors, labels, schedule or shared world; wait for
 shader compilation to settle before comparing frame times.
 
 **Perf (F3) → NPC detailed avatars** defaults on. Female11 and Male11 use
-optional original procedural detail geometry in [detail-residents.js](../client/assets/people/detail-residents.js),
-with 5,088 and 4,692 triangles respectively including contact shadows.
-Their simplified variants use 1,710 and 1,504 triangles, with the same palette,
+optional original procedural detail geometry in [professional-head.js](../client/assets/people/professional-head.js) and [detail-residents.js](../client/assets/people/detail-residents.js),
+with 3,575 and 4,692 triangles respectively including contact shadows.
+Their simplified variants use 1,558 and 1,504 triangles, with the same palette,
 proportions, common 13-joint rig and individual identity. No geometry changes
 for the original twenty models. Switching detail disposes and replaces only
 affected streamed and nearby dormant bodies, with separate visibility envelopes
@@ -170,6 +170,6 @@ and debug labels are not affected.
   times and valid wake-up points.
 - Generate **Meadow** on a **4 m** grid with several residential buildings and a pub.
   Inspect homes, verify **N** shows all residents and selecting a name shows
-  their current route on the map, then join from another tab and check the same names, poses and doors.
+  their current route in 3D without forcing the map, then join from another tab and check the same names, poses and doors.
 - Profile baked and animated resident draw calls in the Perf panel before
   increasing the active cap. Check sleep poses in the live browser.

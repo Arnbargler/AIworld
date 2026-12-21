@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { articulatedPerson, joint, oval, piece, profile, strip } from './rig.js'
 import { detailedHead,detailedHand,hasDetailedAvatar } from './detail-residents.js'
+import { professionalHead } from './professional-head.js'
 
 // Each outfit uses the same joint layout with its own body dimensions,
 // garment geometry and face. Forward on the rig is negative Z.
@@ -57,8 +58,8 @@ const designs = {
   },
   female11:{
     female:true, hipHeight:.922, hipWidth:.176, waist:.125, shoulderWidth:.176, depth:.103, torso:.539, arm:.266,
-    face:[.104,.100,.061], skin:0xf1c7aa, hair:0x946b50, style:'waves', sidePart:-1, iris:0x687e78, bust:.037,
-    outfit:'wrap', top:0x486e79, trim:0xd5c0a0, pants:0x464852, shoes:0x59443c
+    face:[.104,.100,.061], skin:0xf1c7aa, hair:0xc6a05e, style:'longPony', metal:0x806442, iris:0x6d6749, bust:.037,
+    outfit:'professionalBlouse', top:0xe6d8b9, trim:0xf1e5ca, pants:0x435740, shoes:0x584834
   },
   male11:{
     hipHeight:.986, hipWidth:.183, waist:.159, shoulderWidth:.235, depth:.123, torso:.575, arm:.296,
@@ -326,6 +327,23 @@ function outfitDetails(chest,design) {
       for (const s of [-1,1]) strip(chest,trim,s*.048,torso-.055,front+.015,.019,.129,.017)
         .rotation.z = -s*.66
       break
+    case 'professionalBlouse': {
+      // Two sharply tailored flat collar flaps, using only four triangles.
+      const points=[],indices=[]
+      for(const s of [-1,1]) {
+        const i=points.length/3
+        points.push(s*.052,torso-.010,-.060,s*.098,torso-.051,-.089,
+          s*.044,torso-.100,-.117,s*.012,torso-.058,-.092)
+        indices.push(...(s===1?[i,i+2,i+1,i,i+3,i+2]:[i,i+1,i+2,i,i+2,i+3]))
+      }
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);g.computeVertexNormals()
+      piece(chest,trim,g).name='Blouse collar'
+      // Narrow tonal belt and subtle buckle, without adding limb detail.
+      piece(chest,new T.Color(pants).multiplyScalar(.73),profile([[.010,hipWidth*1.016,depth*1.03],[.057,hipWidth*1.01,depth*1.03]],10))
+      strip(chest,new T.Color(design.shoes).multiplyScalar(1.28),0,.033,front-.004,.031,.019,.011)
+      break
+    }
     case 'blouse':
       for (const s of [-1,1]) strip(chest,trim,s*.057,torso-.026,front+.031,.053,.079,.021)
         .rotation.z = -s*.41
@@ -422,7 +440,8 @@ function limbs(body,chest,s,design) {
 }
 
 export function resident(model,appearance={},detail=true) {
-  const design = {...designs[model],highDetail:detail&&hasDetailedAvatar(model)}
+  const detailedFace=detail&&hasDetailedAvatar(model)
+  const design = {...designs[model],highDetail:detailedFace&&model==='male11'}
   // Copy palette properties only; no colour variant can change body geometry
   // or mutate the authored model used by the next resident.
   for(const key of ['hair','top','trim','pants','shoes'])
@@ -443,6 +462,6 @@ export function resident(model,appearance={},detail=true) {
   piece(chest,top,profile(shirt,highDetail?20:10))
   piece(chest,skin,profile([[torso-.030,.051,.053],[torso+.084,.052,.052]],highDetail?16:8))
   outfitDetails(chest,design)
-  const head = highDetail?detailedHead(chest,design):face(chest,design)
+  const head = detailedFace?(model==='female11'?professionalHead(chest,design):detailedHead(chest,design)):face(chest,design)
   return articulatedPerson(root,body,chest,head,[-1,1].map(side=>limbs(body,chest,side,design)))
 }

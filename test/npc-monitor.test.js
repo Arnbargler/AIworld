@@ -67,8 +67,9 @@ test('selected navigation overlay draws updated waypoints and hides the route wh
   const npc=debug.root.getObjectByName('Selected NPC')
   const path=[[0,0,0],[10,0,10],[20,1,20]]
   debug.sync({id:'test',position:path[0],path})
-  debug.update(true,true,new Map())
+  debug.update(true,false,new Map()) // regular 3D perspective, not overhead
   assert.equal(debug.root.visible,true)
+  assert.equal(npc.scale.x,.22)
   assert.equal(line.visible,true)
   assert.equal(line.geometry.attributes.position.count,3)
   const old=line.geometry

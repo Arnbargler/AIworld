@@ -23,6 +23,7 @@ const body=root=>{
   return mesh
 }
 const triangles=mesh=>(mesh.geometry.index??mesh.geometry.attributes.position).count/3
+const detailedTriangles=(model,n)=>model==='female11'?n>=2000&&n<=4000:n>=4500&&n<=5500
 const pose={x:11,y:4,z:-16,yaw:.6,phase:1.2,forward:2}
 
 test('detailed pair can switch live geometry without changing actor identity, tag, pose or passenger seat',()=>withCanvas(()=>{
@@ -30,7 +31,7 @@ test('detailed pair can switch live geometry without changing actor identity, ta
     const actor=roamingCharacter(record(model))
     actor.update(pose,false,1)
     const root=actor.root,label=actor.pickTarget().tag,high=body(root)
-    assert.ok(triangles(high)>4500)
+    assert.ok(detailedTriangles(model,triangles(high)))
     let disposed=0,applied=0
     high.geometry.addEventListener('dispose',()=>disposed++)
     high.material.addEventListener('dispose',()=>disposed++)
@@ -74,7 +75,7 @@ test('streamed membership uses selected detail for existing and incoming actors;
   assert.equal(body(stream.loaded.get('male1').root),legacy)
   for(const model of detailedAvatarModels) assert.ok(triangles(body(stream.loaded.get(model).root))<1800)
   stream.sync([{id:first},{id:second},{id:'male1'}],true,true)
-  for(const model of detailedAvatarModels) assert.ok(triangles(body(stream.loaded.get(model).root))>4500)
+  for(const model of detailedAvatarModels) assert.ok(detailedTriangles(model,triangles(body(stream.loaded.get(model).root))))
   assert.equal(body(stream.loaded.get('male1').root),legacy)
   stream.dispose()
 }))
@@ -89,7 +90,7 @@ test('dormant sleepers rebuild only detailed bodies immediately even when the pl
   const high=targets()
   let disposed=0
   for(const model of detailedAvatarModels) {
-    assert.ok(triangles(high.get(model))>4500)
+    assert.ok(detailedTriangles(model,triangles(high.get(model))))
     high.get(model).geometry.addEventListener('dispose',()=>disposed++)
   }
   home.update(p,false,false)

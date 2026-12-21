@@ -44,7 +44,7 @@ const roster=npcRosterPanel($('#npc-navigation-status'),{
   onOpen(){inspector.close();commandMenu.close(false);document.exitPointerLock();reset()},
   onSelect(){
     if(!dev.options.nav)$('#nav').click()
-    setOverhead(true)
+    // Route selection does not change camera mode; M remains manual.
   },
   onClear(){if(dev.options.nav)$('#nav').click()},
   onRoute:selection=>view?.syncRoute(selection),

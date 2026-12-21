@@ -41,7 +41,9 @@ test('22 articulated models retain the original triangle budget except for the o
   for(const id of models) {
     const high=triangles(createNpcModel(id)),low=triangles(createNpcModel(id,{},false))
     assert.ok(low<=1800,id+' simplified '+low)
-    if(detailedAvatarModels.includes(id)) {
+    if(id==='female11') {
+      assert.ok(high>=2000&&high<=4000,id+' detailed '+high)
+    } else if(detailedAvatarModels.includes(id)) {
       assert.ok(high>=4500&&high<=5500,id+' detailed '+high)
     } else assert.equal(high,low,id)
   }
@@ -143,4 +145,39 @@ test('open gyro seats hold visible riders and restore walking poses on exit',()=
     model.pose(locomotion()(start,true,0),false,()=>0,0)
     assert.ok(knee.getWorldPosition(position).y<.6)
   }
+})
+
+test('professional female avatar spends all added triangles on articulated face and ponytail',()=>{
+  const high=createNpcModel('female11'),low=createNpcModel('female11',{},false)
+  const count=root=>{
+    let n=0
+    root.traverse(o=>{if(o.geometry)n+=(o.geometry.index??o.geometry.attributes.position).count/3})
+    return n
+  }
+  const h=high.root.getObjectByName('head'),l=low.root.getObjectByName('head')
+  const total=count(high.root),head=count(h),simplified=count(low.root)
+  assert.equal(total-head,simplified-count(l),'unchanged low-cost body geometry')
+  assert.ok(head/total>.65,'most geometry belongs to head')
+  assert.ok(total>=2000&&total<=4000)
+  assert.ok(h.getObjectByName('Sculpted face'))
+  assert.ok(h.getObjectByName('Ponytail'))
+  assert.ok(h.getObjectByName('Swept front lock'))
+  const hair=h.getObjectByName('Ponytail')
+  const base=createNpcModel('female11',{hair:0x45342b}).root.getObjectByName('Ponytail')
+  assert.notEqual(hair.material.color.getHex(),base.material.color.getHex())
+  assert.equal(count(hair),count(base))
+  h.traverse(o=>{
+    if(o.geometry) {
+      const p=o.geometry.attributes.position
+      assert.ok(Array.from(p.array).every(Number.isFinite))
+      assert.ok(o.geometry.index.array.every(i=>i<p.count))
+    }
+  })
+  high.pose({...start,pitch:.5},false,()=>0,0)
+  high.root.updateMatrixWorld(true)
+  const point=new T.Vector3().fromBufferAttribute(hair.geometry.attributes.position,0)
+  const p=hair.localToWorld(point.clone())
+  high.pose({...start,pitch:-.5},false,()=>0,0)
+  high.root.updateMatrixWorld(true)
+  assert.notDeepEqual(hair.localToWorld(point.clone()).toArray(),p.toArray())
 })

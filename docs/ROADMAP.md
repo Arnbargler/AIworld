@@ -63,7 +63,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
 - [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
-- [x] Two original ~5,000-triangle residents among 22 seeded-shuffled humanoid templates; independent F3 detail switch for the pair with legacy-budget fallback geometry.
+- [x] Two original higher-detail residents among 22 seeded-shuffled humanoid templates; independent F3 detail switch for the pair with legacy-budget fallback geometry. Female11 later redesigned with a 3,575-triangle economy mesh, focusing on the sculpted face and swept ponytail.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.
 - [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.
@@ -111,7 +111,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Local inference integration (llama.cpp, configurable endpoint).
 - [ ] One character, personality, context, reliable text conversation.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
-- [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route, independent of normal proximity streaming.
+- [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route in the current view, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
 - [ ] Graceful inference timeouts/offline behavior.
 
