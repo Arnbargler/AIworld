@@ -28,6 +28,23 @@ export function workerRates(previous,current) {
     searchAvg:current.searches===previous.searches?null:(current.searchMs-previous.searchMs)/(current.searches-previous.searches)}
 }
 
+// Attribute completed search elapsed time to route kinds, using the same
+// elapsed window as the aggregate worker rate. A long ongoing job is
+// separately identified by the last/peak search labels.
+const kindLabels={leisureTrip:'Leisure',inspectionTour:'Inspection / chores',residentTrip:'Admission',
+  buildingTransfer:'Ward transfer',commandTrip:'Commands',unhousedTrip:'Unhoused trips',unhousedWander:'Unhoused wandering',
+  petTrip:'Pets',outdoor:'Outdoor',local:'Local'}
+export function workerBreakdown(previous,current) {
+  if(!workerRates(previous,current))return []
+  const elapsed=(current.ageMs-previous.ageMs)/1000
+  return Object.entries(current.kinds??{}).map(([kind,counts])=>{
+    const old=previous.kinds?.[kind]??{}
+    return {kind,label:kindLabels[kind]??'Other',searches:(counts.searches-(old.searches??0))/elapsed,
+      ms:counts.ms-(old.ms??0),rejected:(counts.rejected-(old.rejected??0))/elapsed,
+      noRoute:counts.noRoute-(old.noRoute??0)}
+  }).filter(k=>k.ms>0||k.searches>0||k.rejected>0).sort((a,b)=>b.ms-a.ms||b.rejected-a.rejected)
+}
+
 export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
@@ -129,7 +146,10 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const p95=samples[Math.ceil(samples.length*.95)-1]
       const stats=view.stats(),{triangles,calls}=renderer.info.render
       const timing=info.serverTiming,p=serverProfile,path=info.pathfinding
-      const rates=workerRates(previousPath,path)
+      const rates=workerRates(previousPath,path),breakdown=workerBreakdown(previousPath,path)
+      const rejectedRate=rates?(path.rejected-previousPath.rejected)*1000/(path.ageMs-previousPath.ageMs):null
+      const cache=rates&&path.cache&&previousPath.cache?
+        [path.cache.hits-previousPath.cache.hits,path.cache.misses-previousPath.cache.misses,path.cache.noRouteHits-previousPath.cache.noRouteHits]:null
       previousPath=path
       const nc=stats.npcCounts
       latest={avg,triangles,calls,spacing:world.config.spacing}
@@ -159,13 +179,18 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       ])
 
       byId('workerStats').innerHTML=group('Background path worker')+rows([
-        ['Worker / queued',path?path.state+' · '+path.queued:'—'],
+        ['Worker / queued',path?path.state+' · '+path.queued+' / '+(path.limit??64):'—'],
         ['Busy during window',rates?fmt(rates.busy,1)+'%':'—'],
         ['Requests / searches per sec',rates?fmt(rates.requests,1)+' / '+fmt(rates.searches,1):'—'],
         ['Search avg / last / peak (ms)',rates&&path?fmt(rates.searchAvg,1)+' / '+fmt(path.lastMs,1)+' / '+fmt(path.peakMs,1):'—'],
         ['Completed / no path / errors',path?path.completed+' / '+path.noRoute+' / '+path.failed:'—'],
-        ['Rejected requests',path?number(path.rejected):'—']
-      ])+group('Synchronous local planning (subset of routine)')+rows([
+        ['Rejected total / per sec',path?number(path.rejected)+' / '+fmt(rejectedRate,1):'—'],
+        ['Cancelled requests',path?number(path.cancelled??0):'—'],
+        ['Last / peak search kind',path?.lastKind?(kindLabels[path.lastKind]??'Other')+' / '+(kindLabels[path.peakKind]??'Other'):'—'],
+        ['Outdoor cache hit / miss / no path',cache?cache.map(number).join(' / '):'—']
+      ])+group('Top worker jobs · searches/s / reply ms / no path')+
+        (breakdown.length?rows(breakdown.slice(0,3).map(k=>[k.label,fmt(k.searches,1)+' / '+fmt(k.ms,0)+' / '+number(k.noRoute)])):row('No completed searches','—'))+
+        group('Synchronous local planning (subset of routine)')+rows([
         ['Attempts / sec',fmt(p?.local.callsPerSecond,1)],
         ['ms / update · max attempt',fmt(p?.local.msPerUpdate,3)+' / '+fmt(p?.local.peakMs)]
       ])+group('Transport & generation')+rows([

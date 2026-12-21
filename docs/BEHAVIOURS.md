@@ -718,6 +718,8 @@ worker that generated the island). Current jobs in [route-jobs.js](../route-jobs
 | `leisureTrip` | `{residentId,activities,draw,from?,fromEntrance?,exclude?,maxDistance?}` | Venue, outbound and home routes, exterior entrance indices, lengths and seats or null |
 | `residentTrip` | `{residentId,building,point}` | `{route}`, null, or `{route:null,reason:"entry"}` |
 | `buildingTransfer` | `{building,start,end}` | Indoor route between interaction approaches, including doors/stairs, or null |
+| `commandTrip` / `unhousedTrip` | `{residentId,start,end,openDoors}` | Validated route between live poses or null (same planner, separate diagnostic categories) |
+| `unhousedWander` | `{residentId,start,angle,reach,openDoors}` | Outdoor wandering route or null |
 | `outdoor` | `{start,end,sameVillage}` | Smoothed route or null |
 | `local` | `{start,end,openDoors:[...ids]}` | Local path or null |
 
@@ -727,7 +729,7 @@ searches and revalidate changes. Add a new pure data-in/data-out handler to
 `routeJobs` if a new destination needs a different connector. Keep geometry
 validation, path smoothing and static route caching inside those handlers.
 One search runs at a time; total accepted work is bounded at 64 pending/running
-tickets. Priority requests (such as admissions) precede queued optional trips.
+tickets. Priority requests (such as admissions and direct commands) precede queued optional trips, and four of 64 slots are reserved for priority. Stagger retries after backpressure. Use exact current endpoints and current door poses for dynamic jobs; only static outdoor paths are shared in the bounded revision-local cache.
 Do not expose this internal job interface directly to WebSocket clients or
 untrusted AI output.
 

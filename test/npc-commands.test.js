@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
 import { advanceNpc,npcSnapshots } from '../npc-controller.js'
+import { npcActions } from '../npc-actions.js'
 import { commandWaitRange,followDistanceRange } from '../npc-commands.js'
 import { joinGround,parkAircraft } from '../fixtures/players.js'
 import { groundSpawn } from '../ground-spawn.js'
@@ -207,4 +208,54 @@ test('commanded followers recover from a tight doorway and a bench even inside t
     assert.ok(Math.hypot(actor.p.x-start.x,actor.p.z-start.z)>.1,site.type)
     assert.ok(clearWalk(actor.p,leader.p),site.type+' follower must have a clear walking connection')
   }
+})
+
+test('an unchanged unreachable command route backs off, then retries promptly after a meaningful pose change',t=>{
+  const {island,actor,advanceTime}=setup(t)
+  // A deterministic no-route worker exercises retry timing independently
+  // of the current map's door layout and CPU scheduling.
+  const home=actor.opportunities.find(o=>o.bindings.homePoint).bindings.homePoint
+  Object.assign(actor.p,{...home,x:home.x+5})
+  actor.command={phase:'returning',retryAt:0,memory:{}}
+  let requests=0
+  island.pathfinding.request=()=>{requests++;return {state:'ready',result:null}}
+  advanceNpc(island,actor)
+  assert.equal(requests,1)
+  advanceNpc(island,actor)
+  assert.equal(actor.command.failure.count,1)
+  advanceTime(2);advanceNpc(island,actor);advanceNpc(island,actor)
+  assert.equal(requests,2)
+  assert.equal(actor.command.failure.count,2)
+  advanceTime(2);advanceNpc(island,actor)
+  assert.equal(requests,2,'second failure waits longer than two seconds')
+  advanceTime(2);advanceNpc(island,actor);advanceNpc(island,actor)
+  assert.equal(requests,3)
+  assert.equal(actor.command.failure.count,3)
+  advanceTime(1);advanceNpc(island,actor)
+  assert.equal(requests,3)
+  actor.p.x+=1
+  advanceNpc(island,actor)
+  assert.equal(requests,4,'meaningful change bypasses stale failure delay')
+})
+
+test('a geometric path that repeatedly fails at a locked door still backs off',t=>{
+  const {island,actor,advanceTime}=setup(t)
+  const home=actor.opportunities.find(o=>o.bindings.homePoint).bindings.homePoint
+  Object.assign(actor.p,{...home,x:home.x+5})
+  actor.command={phase:'returning',retryAt:0,memory:{}}
+  let requests=0
+  island.pathfinding.request=()=>{requests++;return {state:'ready',result:[xyz(actor.p),home]}}
+  const walk=npcActions.walkRoute.run
+  npcActions.walkRoute.run=({actor})=>{actor.state='Waiting for door';return 'running'}
+  t.after(()=>{npcActions.walkRoute.run=walk})
+  advanceNpc(island,actor);advanceNpc(island,actor)
+  advanceTime(3.1);advanceNpc(island,actor)
+  assert.equal(actor.command.failure.count,1)
+  advanceTime(2);advanceNpc(island,actor);advanceNpc(island,actor)
+  advanceTime(3.1);advanceNpc(island,actor)
+  assert.equal(actor.command.failure.count,2)
+  advanceTime(2);advanceNpc(island,actor)
+  assert.equal(requests,2)
+  advanceTime(2);advanceNpc(island,actor)
+  assert.equal(requests,3)
 })

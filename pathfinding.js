@@ -3,12 +3,16 @@
 // boundaries; a worker response never changes authoritative state.
 import { Worker } from 'node:worker_threads'
 import { leisureDestinationProviders } from './navigation.js'
+import { npcRandom } from './npc-personality.js'
 
 export const routeQueueLimit=64
 
 export class PathfindingQueue {
   constructor(world,residents,{limit=routeQueueLimit,worker,ready=false}={}) {
     this.limit=limit
+    this.urgentReserve=Math.min(4,Math.floor(limit/16))
+    this.kinds=new Map()
+    this.cancelled=0
     this.queue=[]
     this.active=null
     this.nextId=1
@@ -29,11 +33,19 @@ export class PathfindingQueue {
     this.worker.unref()
   }
 
+  kindStats(kind) {
+    if(!this.kinds.has(kind))this.kinds.set(kind,{requests:0,rejected:0,searches:0,ms:0,noRoute:0,cancelled:0})
+    return this.kinds.get(kind)
+  }
+
   // Return null for backpressure or an unavailable worker. No synchronous
   // fallback: CPU-heavy searches must never block player/network updates.
   request(kind,data,{priority=false}={}) {
-    if(this.closed||this.queue.length+Number(!!this.active)>=this.limit) {
-      this.rejected++
+    const counters=this.kindStats(kind)
+    counters.requests++
+    const capacity=this.limit-(priority?0:this.urgentReserve)
+    if(this.closed||this.queue.length+Number(!!this.active)>=capacity) {
+      counters.rejected++;this.rejected++
       return null
     }
     // Capture the request at enqueue time (e.g. door states), not dispatch.
@@ -77,13 +89,16 @@ export class PathfindingQueue {
     this.active=null
     if(this.activeSince!==null)this.busyMs+=performance.now()-this.activeSince
     this.activeSince=null;this.searchMs+=message.ms;this.searches++
-    this.lastMs=message.ms
-    this.peakMs=Math.max(this.peakMs,message.ms)
+    const counters=this.kindStats(handle.kind)
+    counters.searches++;counters.ms+=message.ms
+    this.lastMs=message.ms;this.lastKind=handle.kind
+    if(message.ms>=this.peakMs){this.peakMs=message.ms;this.peakKind=handle.kind}
+    if(message.cache)this.cache=message.cache
     if(handle.state==='pending') {
       if(message.error) {this.failed++;this.settle(handle,'failed')}
       else {
         this.completed++
-        if(message.result===null||message.result?.route===null) this.noRoute++
+        if(message.result===null||message.result?.route===null) {this.noRoute++;counters.noRoute++}
         this.settle(handle,'ready',message.result)
       }
     }
@@ -92,6 +107,7 @@ export class PathfindingQueue {
 
   cancel(handle) {
     if(handle?.state!=='pending') return
+    this.cancelled++;this.kindStats(handle.kind).cancelled++
     if(this.active?.handle===handle) this.settle(handle,'cancelled')
     else {
       const i=this.queue.findIndex(job=>job.handle===handle)
@@ -112,8 +128,9 @@ export class PathfindingQueue {
   stats(detailed=false) {
     const now=detailed?performance.now():0
     return {...(detailed&&{ageMs:now-this.started,busyMs:this.busyMs+(this.activeSince===null?0:now-this.activeSince),
-      searches:this.searches,searchMs:this.searchMs,requests:this.nextId-1+this.rejected}),state:this.closed?'offline':!this.ready?'starting':this.active?'busy':'idle',
-      queued:this.queue.length,running:Number(!!this.active),completed:this.completed,failed:this.failed,
+      searches:this.searches,searchMs:this.searchMs,requests:this.nextId-1+this.rejected,
+      kinds:Object.fromEntries([...this.kinds].map(([kind,counters])=>[kind,{...counters}])),cache:this.cache,cancelled:this.cancelled,lastKind:this.lastKind,peakKind:this.peakKind}),state:this.closed?'offline':!this.ready?'starting':this.active?'busy':'idle',
+      queued:this.queue.length,limit:this.limit,running:Number(!!this.active),completed:this.completed,failed:this.failed,
       noRoute:this.noRoute,rejected:this.rejected,lastMs:+this.lastMs.toFixed(1),peakMs:+this.peakMs.toFixed(1)}
   }
 
@@ -139,8 +156,8 @@ export class PathfindingQueue {
 export function queuedLeisurePlanner(pathfinding,world) {
   const activities=[...new Set(leisureDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference))]
   if(!activities.length) return
-  const tickets=new Map()
-  const plan=(actor,request)=>{
+  const tickets=new Map(),backpressure=new Map()
+  const plan=(actor,request,now=performance.now()/1000)=>{
     const key=JSON.stringify(request)
     let ticket=tickets.get(actor.id)
     if(ticket&&ticket.key!==key) {pathfinding.cancel(ticket.job);tickets.delete(actor.id);ticket=null}
@@ -150,8 +167,14 @@ export function queuedLeisurePlanner(pathfinding,world) {
       return ticket.job.result??null
     }
     if(pathfinding.closed) return null
+    // Poll accepted jobs normally, but don't re-submit a rejected optional
+    // outing every civil minute while the queue is full. Stagger retries.
+    if(now<(backpressure.get(actor.id)??0))return undefined
     const job=pathfinding.request('leisureTrip',{residentId:actor.id,...request})
-    if(job) tickets.set(actor.id,{key,job})
+    if(job) {
+      tickets.set(actor.id,{key,job})
+      backpressure.delete(actor.id)
+    } else backpressure.set(actor.id,now+3+5*npcRandom(actor.seed,actor.id,'leisure-queue-retry'))
     return undefined
   }
   plan.activities=activities
@@ -159,6 +182,7 @@ export function queuedLeisurePlanner(pathfinding,world) {
     const ticket=tickets.get(actor.id)
     if(ticket) pathfinding.cancel(ticket.job)
     tickets.delete(actor.id)
+    backpressure.delete(actor.id)
   }
   return plan
 }

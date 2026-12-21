@@ -69,7 +69,11 @@ export function gridRoute(start,end,{bounds,spacing,check,cost=()=>1,minimum=1,s
   const [x0,z0,x1,z1]=bounds, nx=Math.floor((x1-x0)/spacing)+1,nz=Math.floor((z1-z0)/spacing)+1
   const n=nx*nz,source=n,target=n+1
   const position=id=>id===source?start:id===target?end:[x0+(id%nx)*spacing,z0+Math.floor(id/nx)*spacing]
-  const valid=new Map()
+  const valid=new Map(),weights=new Map()
+  const weight=id=>{
+    if(!weights.has(id))weights.set(id,cost(position(id)))
+    return weights.get(id)
+  }
   function ok(id) {
     if(!valid.has(id)) valid.set(id,check(position(id))!==null)
     return valid.get(id)
@@ -108,9 +112,10 @@ export function gridRoute(start,end,{bounds,spacing,check,cost=()=>1,minimum=1,s
     for(const k of next) {
       if(closed.has(k)||!ok(k)) continue
       const q=position(k)
-      if(!clear(p,q)) continue
-      const value=scores.get(id)+distance(p,q)*(cost(p)+cost(q))/2
-      if(value>=(scores.get(k)??Infinity)) continue
+      // A losing relaxation cannot alter the result. Do the inexpensive
+      // score comparison before the costly swept collision test.
+      const value=scores.get(id)+distance(p,q)*(weight(id)+weight(k))/2
+      if(value>=(scores.get(k)??Infinity)||!clear(p,q)) continue
       scores.set(k,value);prev.set(k,id)
       queue.push([value+distance(q,end)*minimum,k])
     }
@@ -320,7 +325,35 @@ function outdoorQueries(world) {
   return result
 }
 
+// The outdoor geometry is static for an island revision. Reuse exact
+// ordered endpoint pairs across generation, leisure, admissions, commands
+// and pets, including genuine no-path results. Never cache live door poses
+// or approximate endpoints; keep the shared cache bounded by route count.
+const outdoorCaches=new WeakMap(),outdoorCacheLimit=2048
+function outdoorCache(world) {
+  if(!outdoorCaches.has(world))outdoorCaches.set(world,{routes:new Map(),hits:0,misses:0,noRouteHits:0})
+  return outdoorCaches.get(world)
+}
+export function outdoorRouteStats(world) {
+  const {routes,hits,misses,noRouteHits}=outdoorCache(world)
+  return {entries:routes.size,hits,misses,noRouteHits}
+}
 export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
+  const cache=outdoorCache(world),key=JSON.stringify([start.x,start.z,end.x,end.z,!!sameVillage,!!smooth])
+  if(cache.routes.has(key)) {
+    const route=cache.routes.get(key)
+    cache.routes.delete(key);cache.routes.set(key,route)
+    cache.hits++
+    if(!route)cache.noRouteHits++
+    return route
+  }
+  cache.misses++
+  const route=searchOutdoorRoute(world,start,end,sameVillage,smooth)
+  cache.routes.set(key,route)
+  if(cache.routes.size>outdoorCacheLimit)cache.routes.delete(cache.routes.keys().next().value)
+  return route
+}
+function searchOutdoorRoute(world,start,end,sameVillage,smooth) {
   const {check,cost,surface}=outdoorQueries(world)
   const a=xz(start),b=xz(end),d=distance(a,b)
   // Keep an economical grid local to the trip, widening only when the
@@ -659,13 +692,11 @@ function destinationEntries() {
 export function leisurePlanner(world,residents,providers=leisureDestinationProviders) {
   const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
   const people=new Map(residents.map(r=>[r.record.id,r])),byVenue=new Map(venues.map(v=>[destinationId(v.site),v]))
-  const entryFor=destinationEntries(),exits=new Map(),connections=new Map()
+  const entryFor=destinationEntries(),exits=new Map()
   function connect(start,origin,end,destination) {
     const same=origin.village!==undefined&&origin.village===destination.village
     if(!same&&Math.hypot(origin.x-destination.x,origin.z-destination.z)>=160) return
-    const key=JSON.stringify([start.x,start.z,end.x,end.z,same])
-    if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
-    return connections.get(key)
+    return outdoorRoute(world,start,end,same)
   }
   return ({residentId,activities,draw=0,from,fromEntrance=false,exclude=[],maxDistance=Infinity,familiar={},familiarWeight=1})=>{
     const resident=people.get(residentId),origin=from&&byVenue.get(from)
@@ -712,12 +743,9 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
 }
 export function mealPlanner(world,providers=mealDestinationProviders) {
   const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
-  const entryFor=destinationEntries(),connections=new Map(),stations=new WeakMap()
+  const entryFor=destinationEntries(),stations=new WeakMap()
   function connection(work,entry,venue,destination) {
-    const key=JSON.stringify([entry[0].x,entry[0].z,venue.site.type,venue.site.id])
-    if(!connections.has(key)) connections.set(key,outdoorRoute(world,entry[0],destination.route[0],
-      work.village!==undefined&&work.village===venue.site.village)??null)
-    return connections.get(key)
+    return outdoorRoute(world,entry[0],destination.route[0],work.village!==undefined&&work.village===venue.site.village)
   }
   return (work,station)=>{
     if(stations.has(station)) return stations.get(station)

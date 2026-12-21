@@ -77,3 +77,44 @@ test('a real worker trip walks an unhoused resident from the street into a shelt
   assert.ok(a.p.lying?.sleeping)
   assert.ok(Math.hypot(a.p.x-initial.x,a.p.z-initial.z)>5)
 })
+
+test('unhoused park visitors walk to a genuinely vacant bench, rest, and release it before leaving',t=>{
+  let now=0
+  const island=new Island(()=>now*1000)
+  island.worldTime=()=>now
+  t.after(()=>island.close())
+  island.build('Meadow',{...config,schools:0,recreation:2,population:2})
+  island.worldTime=()=>now
+  const [actor,holder]=island.npcActors.values(),park=island.unhousedDestinations.parks[0]
+  assert.ok(park.seats.length>=8)
+  actor.unhoused.station=null // isolate bench visits from a due work shift
+  // Test every position individually, with all other seats occupied.
+  // Entrance-to-seat movement uses real navigation and activation metadata.
+  for(const free of park.seats) {
+    assert.ok(island.reserveOverrideSlots(holder,park.seats.filter(s=>s.slot!==free.slot||s.target!==free.target)))
+    Object.assign(actor.p,park.point,{grounded:true})
+    Object.assign(actor.unhoused,{phase:'walking',kind:'park',park,route:[park.point,park.point],memory:{}})
+    for(let i=0;i<120*22&&actor.unhoused.phase!=='resting';i++){
+      now+=1/120
+      advanceUnhoused(island,actor,npcActions)
+    }
+    assert.equal(actor.p.seated?.target,free.target,JSON.stringify(free))
+    assert.equal(actor.p.seated?.slot,free.slot)
+    assert.ok(island.seatOccupied(free.target,free.slot))
+    now=actor.unhoused.next+.1
+    advanceUnhoused(island,actor,npcActions)
+    assert.equal(actor.unhoused.phase,'idle')
+    assert.ok(!actor.p.seated)
+    assert.ok(!island.seatOccupied(free.target,free.slot))
+    island.releaseOverrideSlots(holder)
+  }
+  // A genuinely full park still permits a bounded standing break.
+  assert.ok(island.reserveOverrideSlots(holder,park.seats))
+  Object.assign(actor.p,park.point,{grounded:true})
+  Object.assign(actor.unhoused,{phase:'walking',kind:'park',park,route:[park.point,park.point],memory:{}})
+  for(let i=0;i<120*22&&actor.unhoused.phase!=='resting';i++){
+    now+=1/120;advanceUnhoused(island,actor,npcActions)
+  }
+  assert.equal(actor.state,'Relaxing in park · Standing')
+  assert.ok(!actor.p.seated)
+})

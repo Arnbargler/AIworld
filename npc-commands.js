@@ -6,7 +6,7 @@ import { npcActions,walkPoint } from './npc-actions.js'
 import { cancelLeisurePlanning } from './npc-leisure.js'
 import { completeRoutineOverride } from './npc-overrides.js'
 import { npcRandom } from './npc-personality.js'
-import { siteAt,curtainSightBlocked } from './client/buildings.js'
+import { siteAt,curtainSightBlocked,nearbyDoor } from './client/buildings.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 import { navigationStep } from './navigation.js'
 
@@ -56,6 +56,7 @@ function interrupt(island,actor) {
   if(actor.override) completeRoutineOverride(island,actor)
   else island.releaseOverrideSlots(actor)
   cancelLeisurePlanning(actor)
+  if(actor.actionState?.handle)island.pathfinding?.cancel(actor.actionState.handle)
   clearRouteTrace(actor)
   actor.activity=null;actor.action=null;actor.activityId=null;actor.activityLabel=null
   actor.actionState={};actor.next=null;actor.remaining=undefined;actor.scheduleNext=null
@@ -67,7 +68,7 @@ function interrupt(island,actor) {
 function stop(island,actor,c) {
   clearRouteTrace(actor)
   cancelRoute(island,c)
-  c.phase='stopping';c.retryAt=0
+  c.phase='stopping';c.retryAt=0;c.failure=null
   actor.state='Stopping following'
 }
 export function issueNpcCommand(island,issuer,actor,kind) {
@@ -103,23 +104,37 @@ function wait(island,actor,c,now) {
 }
 // Worker results are polled at simulation boundaries. A replacement command
 // cancels its predecessor; stale paths never move the resident.
+function routeFailure(island,actor,c,goal,now) {
+  const prior=c.failure,unchanged=prior&&distance(prior.start,actor.p)<.5&&distance(prior.goal,goal)<1
+  const count=unchanged?prior.count+1:1
+  const door=nearbyDoor(island.world,actor.p)?.id
+  c.failure={start:pose(actor.p),goal:pose(goal),count,door,open:door!==undefined&&island.openDoors.has(door)}
+  c.retryAt=now+Math.min(16,2**Math.min(count,4))
+}
 function routeTo(island,actor,c,goal,now,label,scale=1) {
+  if(c.failure&&(distance(c.failure.start,actor.p)>=.5||distance(c.failure.goal,goal)>=1||
+    c.failure.door!==undefined&&island.openDoors.has(c.failure.door)!==c.failure.open)) {
+    c.failure=null;c.retryAt=now
+  }
   if(c.job&&c.job.state!=='pending') {
-    const result=c.job.state==='ready'?c.job.result:null
+    const state=c.job.state,result=state==='ready'?c.job.result:null
     c.job=null
     if(result?.length>1&&distance(result[0],actor.p)<.2) {
+      // A geometric path is only a proposal: a prison gate or a
+      // blocked portal can still prevent walking it. Keep prior failures
+      // until meaningful progress or successful arrival.
       c.route=result;c.memory={};c.blockedAt=null
-    } else c.retryAt=now+2
+    } else if(state!=='cancelled')routeFailure(island,actor,c,c.goal??goal,now)
   }
   if(c.route) {
     const result=npcActions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,speedScale:scale},
       bindings:{trip:c.route},memory:c.memory})
     if(actor.state==='Route blocked'||actor.state==='Waiting for door') {
       c.blockedAt??=now
-      if(now-c.blockedAt>3){cancelRoute(island,c);c.retryAt=now+2}
+      if(now-c.blockedAt>3){cancelRoute(island,c);routeFailure(island,actor,c,goal,now)}
     } else c.blockedAt=null
-    if(result==='done'){cancelRoute(island,c);return true}
-    if(result==='failed'||result==='closed'){cancelRoute(island,c);c.retryAt=now+2}
+    if(result==='done'){cancelRoute(island,c);c.failure=null;return true}
+    if(result==='failed'||result==='closed'){cancelRoute(island,c);routeFailure(island,actor,c,goal,now)}
     return false
   }
   if(!c.job&&now>=c.retryAt) {
@@ -154,7 +169,7 @@ export function advanceNpcCommand(island,actor) {
     }
     const d=horizontal(p,q)
     if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)&&clearFollowGap(island,c,p,q,now)) {
-      cancelRoute(island,c);actor.state='Following · Waiting nearby';actor.next=null;return true
+      cancelRoute(island,c);c.failure=null;c.retryAt=0;actor.state='Following · Waiting nearby';actor.next=null;return true
     }
     // Walk normally near the leader, catch up at a jog if they get ahead.
     const scale=Math.min(5.5/walkingSpeedFor(actor),1+Math.max(0,d-c.distance-.3)*.9)
@@ -169,7 +184,7 @@ export function advanceNpcCommand(island,actor) {
       if(d>gap+.05) {
         const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
         const result=walkPoint(island,actor,target,scale,{dynamic:true})
-        if(result!=='blocked'){actor.state='Following';actor.next=target;return true}
+        if(result!=='blocked'){c.failure=null;c.retryAt=0;actor.state='Following';actor.next=target;return true}
       }
     }
     if(q.grounded)routeTo(island,actor,c,q,now,'Following',scale)

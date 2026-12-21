@@ -228,7 +228,7 @@ export const npcActions = {
       const route=memory.detour
       actor.next=route.route[route.index]
       traceRoute(actor,route.route,route.index)
-      const result=walkPoint(island,actor,actor.next)
+      const result=walkPoint(island,actor,actor.next,1,{direct:step.direct})
       if(result==='blocked') return delay(actor,memory,'Waiting for '+station)
       if(result!=='reached'||++route.index<route.route.length) return 'running'
       return sit(route.seat)?'done':delay(actor,memory,'Waiting for '+station)

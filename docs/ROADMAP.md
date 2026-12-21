@@ -102,6 +102,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Recreation employees, janitors and reusable slow cleaning patrols with a low-poly broom pose (v101).
 - [x] Stairwell window geometry audit for all apartment designs and seeded per-home/common/workplace curtain colours with 95% closed opacity (v100).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
+- [x] Skip losing A* collision sweeps, share bounded static outdoor routes, stagger backpressure/failed-command retries, reserve urgent queue capacity, and profile route job kinds in F3. Unhoused park visitors use real bench interactions.
 - [x] Background world/city generation and initial routine planning; atomic revision swap and reuse of generation thread for runtime routes (v72).
 - [x] City shape control with road-first irregular blocks, rounded turns, shorter streets and footprint-checked building placement on curves (v81; supersedes v80).
 - [x] Remove spawn land reserve, aerial host spawn and requested/actual employment capacity (v84).

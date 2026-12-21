@@ -10,7 +10,7 @@ export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
   const sites=new Map([...buildingSites(world)].map(({type,site})=>[type+':'+site.id,site]))
   const leisure=leisurePlanner(world,residents)
-  const exits=new Map(),entries=new Map(),connections=new Map(),transfers=new Map()
+  const exits=new Map(),entries=new Map(),transfers=new Map()
   return {
     inspectionTour:inspectionPlanner(world,residents),
     petTrip:data=>petTrip(world,data),
@@ -31,9 +31,7 @@ export function routeJobs(world,residents) {
       const start=exit.at(-1),end=entry[0]
       const same=resident.site.village!==undefined&&resident.site.village===site.village
       if(!same&&Math.hypot(resident.site.x-site.x,resident.site.z-site.z)>=160) return
-      const key=JSON.stringify([start.x,start.z,end.x,end.z,same])
-      if(!connections.has(key)) connections.set(key,outdoorRoute(world,start,end,same)??null)
-      const outside=connections.get(key)
+      const outside=outdoorRoute(world,start,end,same)
       if(outside) return {route:[...exit,...outside.slice(1),...entry.slice(1)]}
     },
     buildingTransfer({building,start,end}) {
@@ -44,6 +42,9 @@ export function routeJobs(world,residents) {
       return transfers.get(key)
     },
     commandTrip({residentId,start,end,openDoors=[]}) {
+      return commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
+    },
+    unhousedTrip({residentId,start,end,openDoors=[]}) {
       return commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
     },
     unhousedWander({residentId,start,angle,reach,openDoors=[]}) {

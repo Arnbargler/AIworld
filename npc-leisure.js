@@ -66,7 +66,7 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
   if(absolute<actor.leisureNextCheck) return null
   actor.leisureRequest??={...leisureRequest(actor),maxDistance:walkingBudget(actor,seconds,end)}
   if(!actor.leisureRequest.activities.length) {cancelLeisurePlanning(actor);actor.leisureNextCheck=absolute+60;return null}
-  const trip=actor.leisureOpportunity(actor,actor.leisureRequest)
+  const trip=actor.leisureOpportunity(actor,actor.leisureRequest,seconds)
   actor.leisurePlanning=trip===undefined
   actor.leisureNextCheck=absolute+(trip===undefined?1:30)
   if(trip===undefined) return null
@@ -183,7 +183,7 @@ export function runLeisure(context,actions) {
     // Poll at most once per real second, even when the queue is full.
     if(now<(memory.pollAt??0)) return 'running'
     memory.pollAt=now+1
-    const next=actor.leisureOpportunity(actor,memory.request)
+    const next=actor.leisureOpportunity(actor,memory.request,now)
     if(next===undefined) return 'running'
     if(next&&fits(actor,next,now,bindings.deadline)) {
       memory.previousTrip=memory.atHome?undefined:memory.trip

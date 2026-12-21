@@ -1,6 +1,7 @@
 import { parentPort,workerData } from 'node:worker_threads'
 import { routeJobs } from './route-jobs.js'
 import { prepareIsland } from './island-generation.js'
+import { outdoorRouteStats } from './navigation.js'
 
 const started=performance.now()
 const task=workerData.generation
@@ -9,13 +10,14 @@ const task=workerData.generation
 // second worker. An uncaught generation error is handled by the main thread.
 let prepared=task&&prepareIsland(task.seed,task.config,task.workplaceRoles,task.revision,
   stage=>parentPort.postMessage({stage}))
-const jobs=routeJobs(prepared?.world??workerData.world,prepared?.residents??workerData.residents)
+const world=prepared?.world??workerData.world
+const jobs=routeJobs(world,prepared?.residents??workerData.residents)
 parentPort.on('message',({id,kind,data})=>{
   const start=performance.now()
   try {
     if(!Object.hasOwn(jobs,kind)) throw new Error('Unknown route job: '+kind)
     const result=jobs[kind](data)??null
-    parentPort.postMessage({id,result,ms:performance.now()-start})
+    parentPort.postMessage({id,result,ms:performance.now()-start,cache:outdoorRouteStats(world)})
   } catch(error) {
     parentPort.postMessage({id,error:String(error),ms:performance.now()-start})
   }

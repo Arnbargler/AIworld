@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { WebSocket } from 'ws'
 import { serverProfile,profileLocalSearch,stepProfileKeys } from '../server-profile.js'
-import { workerRates,performancePanel } from '../client/performance.js'
+import { workerRates,workerBreakdown,performancePanel } from '../client/performance.js'
 import { connect } from '../network.js'
 import { Island } from '../session.js'
 import { joinGround } from '../fixtures/players.js'
@@ -174,4 +174,15 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.equal(panel.beginFrame(),null)
     assert.deepEqual(toggles,[true,false])
   } finally {globalThis.document=original}
+})
+
+test('worker breakdown ranks completed search costs by kind, not cumulative history',()=>{
+  const a={ageMs:1000,busyMs:400,requests:8,searches:5,searchMs:250,
+    kinds:{inspectionTour:{searches:4,ms:240,noRoute:0,rejected:0},unhousedTrip:{searches:1,ms:10,noRoute:0,rejected:0}}}
+  const b={ageMs:2000,busyMs:1400,requests:18,searches:9,searchMs:1150,
+    kinds:{inspectionTour:{searches:5,ms:340,noRoute:0,rejected:0},unhousedTrip:{searches:4,ms:810,noRoute:1,rejected:2}}}
+  assert.deepEqual(workerBreakdown(a,b).map(({kind,searches,ms,noRoute,rejected})=>({kind,searches,ms,noRoute,rejected})),[
+    {kind:'unhousedTrip',searches:3,ms:800,noRoute:1,rejected:2},
+    {kind:'inspectionTour',searches:1,ms:100,noRoute:0,rejected:0}])
+  assert.deepEqual(workerBreakdown(b,a),[])
 })

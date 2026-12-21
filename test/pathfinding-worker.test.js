@@ -4,8 +4,8 @@ import { setImmediate as nextTurn } from 'node:timers/promises'
 import { Island } from '../session.js'
 import { generate } from '../world.js'
 import { residentHomes } from '../resident-homes.js'
-import { PathfindingQueue } from '../pathfinding.js'
-import { homeExit,leisurePlanner,buildingEntry,outdoorRoute } from '../navigation.js'
+import { PathfindingQueue,queuedLeisurePlanner } from '../pathfinding.js'
+import { homeExit,leisurePlanner,buildingEntry,outdoorRoute,outdoorRouteStats } from '../navigation.js'
 import { wardBeds,admissionInterval } from '../npc-admissions.js'
 import { overrideReady } from '../npc-overrides.js'
 import { scheduleClock } from '../npc-schedule.js'
@@ -97,4 +97,59 @@ test('server peak metrics retain one-off spikes, expire recent peaks, reset on n
   assert.deepEqual(timing.snapshot(12000),{stepPeakMs:1,updatePeakMs:3,gapPeakMs:33,mapPeakMs:100})
   timing.reset()
   assert.deepEqual(timing.snapshot(12000),{stepPeakMs:0,updatePeakMs:0,gapPeakMs:0,mapPeakMs:0})
+})
+
+test('static outdoor cache is exact, option-aware, revision-local, and remembers unreachable endpoints',()=>{
+  const world=generate('Meadow',config),residents=residentHomes(world),r=residents[0]
+  const park=leisurePlanner(world,residents)({residentId:r.record.id,activities:['visitPark']})
+  assert.ok(park)
+  const start=homeExit(r).at(-1),end=park.route[park.entryIndex]
+  const before=outdoorRouteStats(world)
+  const first=outdoorRoute(world,start,end,true)
+  assert.ok(first)
+  const afterFirst=outdoorRouteStats(world)
+  assert.deepEqual(outdoorRoute(world,start,end,true),first)
+  assert.equal(outdoorRouteStats(world).hits,afterFirst.hits+1)
+  outdoorRoute(world,start,end,true,{smooth:false})
+  const invalid={x:10000,y:0,z:10000}
+  assert.equal(outdoorRoute(world,start,invalid,true),undefined)
+  assert.equal(outdoorRoute(world,start,invalid,true),undefined)
+  assert.equal(outdoorRouteStats(world).noRouteHits,before.noRouteHits+1)
+  assert.deepEqual(outdoorRouteStats(structuredClone(world)),{entries:0,hits:0,misses:0,noRouteHits:0})
+})
+
+test('ordinary requests cannot fill urgent reserve and per-kind counters include rejected, cancelled and completed work',async t=>{
+  const world=generate('Meadow',config),residents=residentHomes(world)
+  const queue=new PathfindingQueue(world,residents,{limit:16})
+  t.after(()=>queue.stop())
+  const invalid={residentId:'missing',activities:['visitPark']}
+  const tickets=Array.from({length:15},()=>queue.request('leisureTrip',invalid))
+  assert.ok(tickets.every(Boolean))
+  assert.equal(queue.request('leisureTrip',invalid),null)
+  const urgent=queue.request('residentTrip',{residentId:'missing'},{priority:true})
+  assert.ok(urgent)
+  assert.equal(queue.request('residentTrip',{residentId:'missing'},{priority:true}),null)
+  queue.cancel(tickets.at(-1))
+  await queue.idle()
+  const stats=queue.stats(true)
+  assert.equal(stats.kinds.leisureTrip.requests,16)
+  assert.equal(stats.kinds.leisureTrip.rejected,1)
+  assert.equal(stats.kinds.leisureTrip.cancelled,1)
+  assert.equal(stats.kinds.leisureTrip.searches,14)
+  assert.equal(stats.kinds.leisureTrip.noRoute,14)
+  assert.equal(stats.kinds.residentTrip.searches,1)
+  assert.equal(stats.cancelled,1)
+})
+
+test('rejected optional leisure jobs retry at staggered intervals rather than repeatedly submitting',()=>{
+  const world={pocketParks:[{}]},actor={id:'npc-test',seed:'Meadow'}
+  const requests=[],pathfinding={request(kind,data){requests.push({kind,data});return null}}
+  const plan=queuedLeisurePlanner(pathfinding,world),request={activities:['visitPark']}
+  for(let now=0;now<3;now+=.25)assert.equal(plan(actor,request,now),undefined)
+  assert.equal(requests.length,1)
+  assert.equal(plan(actor,request,9),undefined)
+  assert.equal(requests.length,2)
+  plan.cancel(actor)
+  plan(actor,request,9)
+  assert.equal(requests.length,3)
 })
