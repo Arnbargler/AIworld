@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateDefaults } from '../client/generation.js'
 import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,citySpan,maxCitySize } from '../client/settings.js'
 
-test('Generate startup and Defaults share the specified city preset, with 475 urban buildings and 1048 requested beds',()=>{
+test('Generate startup and Defaults share the specified city preset, with 477 urban buildings and 1048 requested beds',()=>{
   const config=settings(generateDefaults)
   assert.deepEqual([config.cities,config.citySize],[1,10])
   assert.equal(citySpan(1,435),96)
@@ -11,9 +11,9 @@ test('Generate startup and Defaults share the specified city preset, with 475 ur
   assert.deepEqual(categoryKeys.map(key=>[key,config[key],config[ruralKey(key)],config[perVillageKey(key)]]),[
     ['smallHouses',369,20,false],['mediumHouses',32,8,false],['smallApartments',15,0,false],
     ['restaurants',8,0,true],['schools',8,0,true],['hospitals',4,0,true],
-    ['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',0,1,false],['churches',21,3,true],['recreation',14,0,false]
+    ['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',0,1,false],['churches',21,3,true],['officeBuildings',2,0,true],['recreation',14,0,false]
   ])
-  assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?config.cities:1),0),475)
+  assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?config.cities:1),0),477)
   assert.deepEqual(requestedResidentialBeds(config),{singles:0,doubles:0,smallSpaces:778,mediumSpaces:120,apartmentSpaces:150,spaces:1048})
   assert.equal(config.population,1000)
   assert.equal(config.cars,58)
@@ -34,9 +34,9 @@ test('Generate startup and Defaults share the specified city preset, with 475 ur
 test('requested jobs count shifts and per-city workers separately from student places',async()=>{
   const {requestedJobCapacity}=await import('../client/job-capacity.js')
   const {jobCapacity,workplaceRoles}=await import('../workplace-shifts.js')
-  assert.deepEqual(requestedJobCapacity(settings(generateDefaults)),{jobs:245,students:80,maxJobs:311})
+  assert.deepEqual(requestedJobCapacity(settings(generateDefaults)),{jobs:321,students:80,maxJobs:387})
   assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:0})),{jobs:23,students:0})
-  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:2})),{jobs:453,students:160,maxJobs:543})
+  assert.deepEqual(requestedJobCapacity(settings({...generateDefaults,cities:2})),{jobs:605,students:160,maxJobs:695})
   assert.deepEqual(jobCapacity(workplaceRoles.hospital),{jobs:9,students:0})
   assert.deepEqual(jobCapacity(workplaceRoles.school),{jobs:3,students:10})
 })

@@ -378,9 +378,10 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
     if(!profiles.has(name))profiles.set(name,{name,setback:spacing.setback(designs[name],random),gap:spacing.lotGap(random)})
     return {...profiles.get(name),reserved}
   })
-  // Protect per-city reservations, then place the largest footprints
-  // before smaller homes fill the remaining road frontage.
+  // Protect per-city reservations, then prioritise wide-frontage facilities
+  // and place the largest remaining footprints before smaller homes.
   requests.sort((a,b)=>Number(b.reserved)-Number(a.reserved)||
+    (designs[b.name].placementPriority??0)-(designs[a.name].placementPriority??0)||
     designs[b.name].halfWidth*(b.setback+designs[b.name].back)-
     designs[a.name].halfWidth*(a.setback+designs[a.name].back))
   const meanDepth=requests.length?requests.reduce((sum,r)=>sum+r.setback+designs[r.name].back,0)/requests.length:22

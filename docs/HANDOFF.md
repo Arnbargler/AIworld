@@ -1,6 +1,6 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone, mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers local pedestrian avoidance and two optional higher-detail avatar templates (world schema 73, package 0.1.0), based on GitHub main at `54de248ba36a85c341a63918c96012d5a2f927dd`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone, mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates and Office Building 1 (world schema 74, package 0.1.0), based on GitHub main at `ec15dffa2dbfd33f118cf2ffb94d0fd6c1ea855e`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
 ## Start here
 
@@ -27,7 +27,7 @@ Node 22 LTS is the documented deployment target; the latest full suite also pass
 
 The host opens Generate (initially no world), generates a new shared island, and starts in the gyrocopter above the map centre at 130 m. Later humans join on safe ground near the centre. Up to eight browser connections. Host transfer to longest-connected member if host leaves. Shared world stays in memory until server restart, with clock paused when empty. Server movement fixed step 120 Hz; snapshots about 30 Hz. The clock starts at 20:00, 50 real minutes of daylight and 10 of night per civil day.
 
-**Validation at this checkpoint:** 371/371 native Node tests passed on Node 24.24.0 (122 s). Three new detail-regression tests cover active body replacement and disposal, passenger-seat attachment, streamed membership, unaffected legacy models and nearby dormant sleepers. Existing geometry, rig, palette, visibility and roster tests now include all 22 templates and the new models' high/low budgets. All changed/new JavaScript files passed `node --check`. No actual browser or Colossus deployment was performed; avatar appearance and FPS remain to be assessed in the user's playtest. The previous synthetic 1,000-moving-actor / 500 head-on-pair benchmark in this executor measured the movement loop at 0.405 ms/tick without pedestrian avoidance and 0.656 ms/tick with it; this is not a full server or Colossus FPS benchmark.
+**Validation at this checkpoint:** 375/375 native Node tests passed on Node 24.24.0 (130 s). Four new office tests cover modular glass/steel geometry, seven storeys, eight parking bays, all 38 clickable workstations, urban/rural placement, synchronized glazing/door rendering, worker assignments and a complete seventh-floor work trip upstairs and back. A separate full Generate Defaults test with seed Meadow placed both towers, employed all 76 office staff and housed all 1,000 residents. All changed/new JavaScript files passed `node --check`. No actual browser or Colossus deployment was performed; the new office exterior/interior appearance, crowded stairwell behaviour, avatar appearance and FPS remain to be assessed in the user's playtest. The previous synthetic 1,000-moving-actor / 500 head-on-pair benchmark in this executor measured the movement loop at 0.405 ms/tick without pedestrian avoidance and 0.656 ms/tick with it; this is not a full server or Colossus FPS benchmark.
 
 ## Current world and content
 
@@ -47,9 +47,11 @@ The host opens Generate (initially no world), generates a new shared island, and
 | City | 1, diameter 10, density 65%, randomness 71%, Wonky 65%, cul-de-sacs 7 |
 | Population | 1,000 humans, 58 parked cars |
 | Housing (urban/rural) | small 369/20, medium 32/8, apartments 15/0 |
-| Facilities (urban/rural) | restaurants 8/0, schools 8/0, hospitals 4/0, police 3/0, furniture store 1/0, churches 21/3, prison 0/1, recreation 14/0 |
+| Facilities (urban/rural) | restaurants 8/0, schools 8/0, hospitals 4/0, police 3/0, furniture store 1/0, churches 21/3, office buildings 2/0, prison 0/1, recreation 14/0 |
 
-Restaurants, schools, hospitals, police, furniture store and churches have Per city enabled; housing, prison and recreation do not. Requested totals: 475 urban + 32 rural buildings, 1,048 estimated bed places, 245–311 jobs and 80 student places. Actual fitted counts and appointments can be smaller. `fixtures/generation-presets.js` freezes older regression fixtures separately.
+Restaurants, schools, hospitals, police, furniture store, churches and office buildings have Per city enabled; housing, prison and recreation do not. Requested totals: 477 urban + 32 rural buildings, 1,048 estimated bed places, 321–387 jobs and 80 student places. Actual fitted counts and appointments can be smaller. `fixtures/generation-presets.js` freezes older regression fixtures separately.
+
+Office Building 1 adds a 14.4 × 12 m seven-storey tower, eight marked side parking bays, six Cubicle workstations on each office floor, one Receptionist and one Security guard (38 jobs total). The Office Buildings category is dispersed with 0–20 Urban/Rural counts and Per city. Reuses the existing computer, workstation reservations, authored stair flights, occupancy lighting and job routine; modular commercial glass/steel panels and cubicles are reusable. No lifts, toilets or new driving/parking behavior. See [Office Buildings](BUILDINGS.md#office-buildings--office-building-1).
 
 ## Living residents
 

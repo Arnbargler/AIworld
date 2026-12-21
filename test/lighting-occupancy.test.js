@@ -111,9 +111,9 @@ test('ordinary workplaces are switchable, round-the-clock facilities are not; fu
     const b=site(type)
     assert.ok(buildingCircuit(b))
     assert.equal(continuousWorkplace(workplaceRoles[type]),false)
-    const plan=lowRiseDesigns[type].plan
-    assert.ok(lightRegion(b).contains(worldPoint(b,0,plan.depth/2-.85)))
-    assert.ok(!lightRegion(b).contains(worldPoint(b,0,plan.depth/2+.85)))
+    const design=lowRiseDesigns[type],plan=design.plan,door=design.model.doors[0],x=door.x+door.width/2
+    assert.ok(lightRegion(b).contains(worldPoint(b,x,plan.depth/2-.85)))
+    assert.ok(!lightRegion(b).contains(worldPoint(b,x,plan.depth/2+.85)))
   }
   // New ordinary workplaces use the actual same fixture table and shell
   // attributes as the already-switchable pub and restaurant.

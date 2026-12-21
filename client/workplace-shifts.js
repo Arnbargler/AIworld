@@ -1,3 +1,4 @@
+import { officeJobs } from './assets/buildings/office-specs.js'
 import { diningRestaurantTypes,restaurantRoles } from './assets/buildings/restaurant-specs.js'
 // Civil-minute ranges, sampled independently per resident using the world seed.
 // Times may extend beyond midnight; shifts can be defined for any role.
@@ -68,6 +69,7 @@ export const workplaceRoles = {
   prison:[sharedDayNight('Guard',[0,1,2,3])],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10},janitor],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
+  officeBuilding1:[{role:'Office worker',capacity:officeJobs},{role:'Receptionist',capacity:1},{role:'Security guard',capacity:1}],
   hospital:[{...hospitalRole('Doctor',[0]),requiredGender:'male'},{...hospitalRole('Nurse',[0,1]),requiredGender:'female'},
     hospitalRole('Receptionist',[0]),janitor]
 }

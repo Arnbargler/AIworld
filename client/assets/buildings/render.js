@@ -78,7 +78,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   }
   if(glass) {
     glass.castShadow = false
-    Object.assign(glass.material,{transparent:true,opacity:type==='church'?.78:.28,depthWrite:false})
+    Object.assign(glass.material,{transparent:true,opacity:type==='church'?.78:type==='officeBuilding1'?.42:.28,depthWrite:false})
     if(hasCurtains(type)) {
       // Both passes share the original position/instance/state buffers.
       // Only closed panes write depth, and only open ones use ordinary glass.

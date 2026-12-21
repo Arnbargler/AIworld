@@ -31,7 +31,8 @@ export function lightRegion(site,unit) {
     if(apt&&type==='apartments2')
       return Math.abs(y-(apartments2Lift+apt.level*apartments2Rise))<.55&&x>-2&&x<plan.width/2&&Math.abs(z)<plan.depth/2
     return y>=-.3&&y<((lowRiseDesigns[type]?.storeys?.walls.length??1)*plan.height)+.3&&
-      Math.abs(x)<plan.width/2&&Math.abs(z)<plan.depth/2
+      Math.abs(x)<plan.width/2&&Math.abs(z)<plan.depth/2&&
+      lowRiseDesigns[type]?.storeys?.contains?.(x,z,y)!==false
   }
   return {site,circuit,contains,occupants:new Set()}
 }

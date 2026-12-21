@@ -419,7 +419,7 @@ export function workplaceRoute(site,start,end) {
     if(!segment([a.x,a.z],[b.x,b.z],([x,z])=>siteBlocked(site,x,z,y,new Set([doorId(site,i)]),radius+.035)?null:y)) continue
     const n=nodes.length;nodes.push(p,q);link(n,n+1,[p,{...q,door:doorId(site,i)}])
   }
-  if(type==='hospital') for(const flight of hospitalStairRoutes) {
+  for(const flight of (type==='hospital'?hospitalStairRoutes:design?.stairRoutes??[])) {
     const path=flight.map(([x,y,z])=>({...worldPoint(site,x,y,z),stair:true}))
     const n=nodes.length;nodes.push(path[0],path.at(-1));link(n,n+1,path)
   }

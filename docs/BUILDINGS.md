@@ -12,6 +12,40 @@ Use [House2](../client/assets/buildings/house2.js) for a compact home with an of
 4. **Connect rendering, collision and door state.** Include the list in the building-scene check in `client/render.js`. `client/assets/buildings/render.js` reads both low-rise registries and creates instance batches for the shell, glazing and working doors. Include the list in the spatial index in `client/buildings.js` and give `doorId` a unique type prefix. Check that the site lookup radius covers the entrance and exterior fixtures. Include the list in the `openDoors` snapshot gate in `session.js`. Keep `site.id` stable within its type and equal to its position in that type's array, which also indexes its render instance. Keep the door opening order stable across placements. For multistorey designs, use the `storeys` interface in Medium house 1 and check the upper-floor movement rule in `client/movement.js`.
 5. **Set any population capacity.** Add the type and its world list to `population.js` if it provides homes or jobs. Choose a residence capacity or define the named roles and their slot counts. For individual units, give each unit its own stable residence ID. Add coverage in `test/population.test.js` when the new type contributes assignments.
 
+### Office Buildings — Office Building 1
+
+The first office is the selected horizontal ribbon-window design. The 14.4 ×
+12 m tower has one lobby and six repeated 3.25 m office floors (about 23 m
+tall), with two rows of three cubicles on each upper floor, an uninterrupted
+switchback stair core, receptionist counter, security desk and lobby benches.
+Eight full-size 2.6 × 5.1 m marked parking bays flank one side driveway; the
+lot bounds are 32 m wide and include the tower offset. Urban lots have a
+one-metre sidewalk gap and priority within the per-city reservation group
+to retain enough frontage for both the entrance and driveway. No new elevator or
+vehicle-parking simulation. The selection uses a real glass sliding door.
+
+Reusable `steelGlassPanel`, `solidSteelPanel` and `steelBeam` in
+[steel-panels.js](../client/assets/buildings/steel-panels.js) keep the glazing
+separate from the opaque steel frame, with collision on the whole panel.
+No curtain masks are allocated for commercial curtain walls. The original
+~6.5 cm mullions and pale metal slab bands frame large, tinted panes.
+[office-building1.js](../client/assets/buildings/office-building1.js) also
+exports a reusable `officeCubicle` assembled from the existing desk, terminal
+and chair, with partitions and a clear chair approach. `office-specs.js`
+defines the dimensions, side parking and role count for reuse.
+
+The storey geometry and six stair routes share the same tread sampling;
+`workplaceRoute` consumes authored design stair routes. Separate bounds
+exclude the parking lot from the actual interior, occupancy region and floor
+heights. All 36 Office worker seats, the Receptionist counter and the
+Security guard seat expose unique computer-work stations through the existing
+reservation mechanism. The same day's staff work staggered ordinary daytime
+hours, with lunch and home routines. No extra overnight shift is generated.
+Occupancy drives the master lighting circuit and closing as in other ordinary
+workplaces. The new Office Buildings category supports 0–20 urban and 0–20
+rural, with per-city placement and facility dispersion; the preset requests
+two per city (76 jobs). Older explicit configurations default to zero offices.
+
 ### Recreation and Deco Fitness
 
 `gym.js` assembles a 16 × 12 m Art Deco gym from a compiled shell, ribbon

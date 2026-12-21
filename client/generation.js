@@ -24,6 +24,7 @@ export const generateDefaults = Object.freeze({
   hospitals:4, hospitalsRural:0, hospitalsPerVillage:true,
   policeStations:3, policeStationsRural:0, policeStationsPerVillage:true,
   furnitureStores:1, furnitureStoresRural:0, furnitureStoresPerVillage:true,
+  officeBuildings:2, officeBuildingsRural:0, officeBuildingsPerVillage:true,
   churches:21, churchesRural:3, churchesPerVillage:true,
   prisons:0, prisonsRural:1,
   recreation:14, recreationRural:0
@@ -234,14 +235,14 @@ export function generationMenu(send) {
         else if(wasPending&&!failed) notice.textContent=host?'Create the first island for everyone in this session.':'Waiting for the host to create an island…'
       }
     },
-    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],gyms=[],churches=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],hospitals=[],policeStations=[],furnitureStores=[],pocketParks=[],gyms=[],churches=[],officeBuildings1=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const villageSummary=villages.length+' '+(villages.length===1?'city':'cities')
       const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
       const note=(villages.length<requested.cities?' Some requested cities could not fit.':'')+
         (reduced?' Dry land limited the size of '+reduced+' cities.':'')
-      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,gyms,churches,prisons}
+      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,hospitals,policeStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])

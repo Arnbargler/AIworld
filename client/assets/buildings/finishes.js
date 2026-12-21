@@ -16,6 +16,8 @@ export const finishes = {
   'dark-concrete':  {color:0x747f83,pattern:'concrete'},
   paving:           {color:0xbdb9ad,pattern:'concrete'},
   asphalt:          {color:0x565e61,pattern:'plain'},
+  'brushed-steel':  {color:0xc3cbd0,pattern:'metal'},
+  'office-glass':    {color:0x64b8c5,pattern:'glass'},
   steel:            {color:0x293940,pattern:'metal'},
   zinc:             {color:0x85949b,pattern:'metal'},
   'slate-metal':    {color:0x374450,pattern:'metal'},

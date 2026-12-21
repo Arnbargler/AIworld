@@ -1,3 +1,4 @@
+import { officeBuilding1,officeBuilding1Plan,officeBuilding1Door,officeBuilding1Storeys,officeStairRoutes } from './office-building1.js'
 import { convenienceStore } from './convenience-store.js'
 import { restaurantDesigns } from './restaurant-variants.js'
 import { smallHouseDesigns } from './small-house-variants.js'
@@ -24,6 +25,7 @@ import { pocketPark } from "./parks.js"
 import { apartments2,apartments2Plan,apartments2Door,apartments2Storeys } from "./apartments2.js"
 
 export const lowRiseDesigns = Object.freeze({
+  officeBuilding1:{model:officeBuilding1,plan:officeBuilding1Plan,door:officeBuilding1Door,storeys:officeBuilding1Storeys,stairRoutes:officeStairRoutes},
   church:{model:church,plan:churchPlan,door:churchDoor},
   pocketPark,gym:{model:gym,plan:gymPlan,door:gymDoor},
   ...apartmentVariantDesigns,
