@@ -27,7 +27,7 @@ test('population Generate setting accepts zero through 1000 people, defaults to 
     assert.throws(()=>settings({population:value}),RangeError)
 })
 
-test('1000 independent residents reuse twenty avatar templates with unique IDs, names and seeded palettes',()=>{
+test('1000 independent residents reuse twenty-two avatar templates with unique IDs, names and seeded palettes',()=>{
   const full=humans(residentRoster('Meadow',1000))
   const again=humans(residentRoster('Meadow',1000))
   const other=humans(residentRoster('Other',1000))
@@ -38,8 +38,15 @@ test('1000 independent residents reuse twenty avatar templates with unique IDs, 
   assert.equal(new Set(full.map(n=>n.id)).size,1000)
   assert.equal(new Set(full.map(n=>n.name)).size,1000)
   assert.deepEqual(new Set(full.map(n=>n.model)),new Set(models))
+  for(const gender of ['female','male']) {
+    const first=full.filter(n=>n.gender===gender).slice(0,11).map(n=>n.model)
+    assert.deepEqual(new Set(first),new Set(avatarModels[gender]))
+    assert.notDeepEqual(first,other.filter(n=>n.gender===gender).slice(0,11).map(n=>n.model))
+    const next=full.filter(n=>n.gender===gender).slice(11,22).map(n=>n.model)
+    assert.deepEqual(new Set(next),new Set(first))
+  }
   const byId=new Map(full.map(n=>[n.id,n]))
-  for(const count of [1,13,20,21,39,100,999]) {
+  for(const count of [1,13,20,21,22,23,39,100,999]) {
     const roster=humans(residentRoster('Meadow',count))
     assert.equal(roster.length,count)
     // Growing the population cannot rename or recolour an existing ID.
@@ -47,7 +54,7 @@ test('1000 independent residents reuse twenty avatar templates with unique IDs, 
   }
   for(const model of models) {
     const copies=full.filter(n=>n.model===model)
-    assert.equal(copies.length,50)
+    assert.ok([45,46].includes(copies.length))
     assert.deepEqual(copies[0].appearance,{})
     assert.equal(new Set(copies.map(n=>JSON.stringify(n.appearance))).size,copies.length)
     assert.ok(new Set(copies.slice(1).map(n=>n.appearance.hair)).size>1)
@@ -141,7 +148,7 @@ test('both baked preview and animated resident use the same per-instance colours
     createElement:()=>({getContext:()=>({measureText:()=>({width:80}),beginPath(){},roundRect(){},fill(){},fillText(){}})})
   }
   try {
-    const record=humans(residentRoster('Meadow',40))[20]
+    const record=humans(residentRoster('Meadow',40)).find(n=>n.appearance.hair!==undefined)
     assert.ok(record.appearance.hair!==undefined)
     const site={...record,npcId:record.id,x:10,y:1,z:-10,yaw:0}
     const staticView=spawnCharacters([site],()=>1)

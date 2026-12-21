@@ -3,24 +3,25 @@ import { npcNameTag } from './npc-name-tags.js'
 import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
+import { hasDetailedAvatar } from './assets/people/detail-residents.js'
 import { batchNpcBody } from './assets/people/batch.js'
 import { npcEnvelope,npcBodyBounds } from './npc-visibility.js'
 import { npcPoseSampler } from './npc-animation-lod.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
 
-export function createNpcModel(model,appearance={}) {
+export function createNpcModel(model,appearance={},detail=true) {
   if (model==='male1') return explorer(appearance)
   if (model==='female1') return female1(appearance)
   if (model==='dog1') return dog1()
   if (model==='cat1') return cat1()
-  return resident(model,appearance)
+  return resident(model,appearance,detail)
 }
 
 // A stationary NPC needs only one opaque draw. Pose the shared joint rig
 // once and bake its coloured parts into a mesh local to the NPC's origin.
-function standingCharacter(site,terrain,material) {
-  const npc = createNpcModel(site.model,site.appearance)
+function standingCharacter(site,terrain,material,detail=true) {
+  const npc = createNpcModel(site.model,site.appearance,detail)
   npc.pose(site,false,terrain)
   npc.root.updateMatrixWorld(true)
 
@@ -59,7 +60,7 @@ function standingCharacter(site,terrain,material) {
   return {figure,height:geometry.boundingBox.max.y}
 }
 
-export function spawnCharacters(sites,terrain) {
+export function spawnCharacters(sites,terrain,detail=true) {
   const root = new T.Group(), labels = new T.Group(), tags=[],entries=[]
   root.name = 'Spawn characters'
   labels.name = 'NPC names'
@@ -67,7 +68,7 @@ export function spawnCharacters(sites,terrain) {
   if (sites.length) {
     const material = new T.MeshStandardMaterial({vertexColors:true,flatShading:true})
     for (const site of sites) {
-      const {figure,height} = standingCharacter(site,terrain,material)
+      const {figure,height} = standingCharacter(site,terrain,material,detail)
       root.add(figure)
       const tag=npcNameTag(site)
       tag.label.position.set(site.x,site.y+height+.105,site.z)
@@ -90,7 +91,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
   const root=new T.Group(),loaded=new Map()
   root.name='Dormant residents'
   const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true})
-  let last
+  let last,detail=true
   function remove(id,entry) {
     root.remove(entry.figure)
     entry.figure.traverse(o=>{
@@ -99,9 +100,14 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
     entry.tag.dispose()
     loaded.delete(id)
   }
-  return {root,*pickTargets() {if(root.visible)for(const [id,{figure,tag}] of loaded)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},update(p,overhead) {
+  return {root,*pickTargets() {if(root.visible)for(const [id,{figure,tag}] of loaded)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},update(p,overhead,enabled=true) {
     root.visible=!overhead
     if(overhead) return
+    if(detail!==enabled) {
+      detail=enabled
+      for(const [id,entry] of loaded) if(hasDetailedAvatar(entry.model))remove(id,entry)
+      last=null
+    }
     if(last&&Math.hypot(p.x-last.x,p.z-last.z)<3&&Math.abs(p.y-last.y)<1.5) return
     last={x:p.x,y:p.y,z:p.z}
     const nearby=sites.map(site=>({site,d:Math.hypot(site.x-p.x,site.z-p.z)}))
@@ -110,12 +116,12 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
     const ids=new Set(nearby.map(site=>site.npcId))
     for(const [id,entry] of loaded) if(!ids.has(id)) remove(id,entry)
     for(const site of nearby) if(!loaded.has(site.npcId)) {
-      const {figure,height}=standingCharacter(site,terrain,material)
+      const {figure,height}=standingCharacter(site,terrain,material,detail)
       const tag=npcNameTag(site)
       tag.label.position.set(site.x,site.y+height+.105,site.z)
       apply(figure)
       root.add(figure,tag.label)
-      loaded.set(site.npcId,{figure,tag})
+      loaded.set(site.npcId,{figure,tag,model:site.model})
     }
   },updateTags(filter,overhead,stats) {
     for(const {tag} of loaded.values()) {
@@ -131,15 +137,18 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 // Animate only the bounded active residents. Dormant roster entries
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
 const envelopes=new Map()
-export function roamingCharacter(site,batched=true) {
+export function roamingCharacter(site,batched=true,detail=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label
   let model,envelope,poseUpdated=false,pose,riding=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
+  const detailCapable=hasDetailedAvatar(site.model)
+  detail=detailCapable&&detail
   function create() {
     sampler.reset()
-    model=createNpcModel(site.model,site.appearance)
-    if(!envelopes.has(site.model)) envelopes.set(site.model,npcEnvelope(model))
-    envelope=envelopes.get(site.model)
+    model=createNpcModel(site.model,site.appearance,detail)
+    const key=site.model+(detail?'@detail':'')
+    if(!envelopes.has(key)) envelopes.set(key,npcEnvelope(model))
+    envelope=envelopes.get(key)
     if(batched) batchNpcBody(model)
     root.add(model.root)
   }
@@ -151,6 +160,14 @@ export function roamingCharacter(site,batched=true) {
       o.skeleton?.dispose()
     })
   }
+  function configure(batch,enabled,apply=()=>{}) {
+    const nextDetail=detailCapable&&enabled
+    if(batch===batched&&nextDetail===detail)return
+    disposeModel()
+    batched=batch;detail=nextDetail
+    create()
+    apply(model.root)
+  }
   root.name=site.name
   create()
   root.add(label)
@@ -158,13 +175,9 @@ export function roamingCharacter(site,batched=true) {
   return {root,pickTarget() {
     if(!root.visible||!pose)return null
     return {id:site.id,body:(model.root.parent===root||riding)&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:!riding&&envelope?npcBodyBounds(pose,envelope):null}
-  },setBatching(enabled,apply=()=>{}) {
-    if(enabled===batched) return
-    disposeModel()
-    batched=enabled
-    create()
-    apply(model.root)
-  },get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  },setBatching(enabled,apply) {configure(enabled,detail,apply)},
+  setDetail(enabled,apply) {configure(batched,enabled,apply)},
+  configure,get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
   update(p,overhead,time,visibility,animationEye,tagFilter,seat) {
     poseUpdated=false
     pose=p
@@ -228,19 +241,19 @@ export function roamingCharacter(site,batched=true) {
 export function streamedCharacters(records,apply=()=>{}) {
   const root=new T.Group(),loaded=new Map()
   root.name='Streamed active residents'
-  let batching=true
-  return {root,loaded,sync(poses,batch) {
+  let batching=true,detail=true
+  return {root,loaded,sync(poses,batch,enabled=true) {
     const current=new Map(poses.map(p=>[p.id,p]))
     for(const [id,character] of loaded) if(!current.has(id)) {
       character.dispose()
       loaded.delete(id)
     }
-    if(batch!==batching) {
-      batching=batch
-      for(const character of loaded.values()) character.setBatching(batch,apply)
+    if(batch!==batching||enabled!==detail) {
+      batching=batch;detail=enabled
+      for(const character of loaded.values()) character.configure(batch,detail,apply)
     }
     for(const id of current.keys()) if(!loaded.has(id)&&records.has(id)) {
-      const character=roamingCharacter(records.get(id),batch)
+      const character=roamingCharacter(records.get(id),batch,detail)
       apply(character.root)
       root.add(character.root)
       loaded.set(id,character)

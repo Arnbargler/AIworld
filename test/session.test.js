@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Island } from '../session.js'
 import { remotePlayers } from '../client/shared.js'
 import { ground } from '../client/ground.js'
+import { avatarModels,residentRoster } from '../npc-roster.js'
 import { firstNames, lastNames } from '../npc-names.js'
 
 test('joins reuse terrain, preserve existing players and spawn apart',()=>{
@@ -224,7 +225,10 @@ test('late joins and host changes reuse generated scenery and the home residents
   assert.equal(new Set(all).size,22)
   const genders=Map.groupBy(data.population.npcs,n=>n.gender)
   for(const gender of ['female','male']) {
-    assert.deepEqual(genders.get(gender).map(n=>n.model),Array.from({length:10},(_,i)=>gender+(i+1)))
+    const models=genders.get(gender).map(n=>n.model)
+    assert.equal(new Set(models).size,10)
+    assert.ok(models.every(model=>avatarModels[gender].includes(model)))
+    assert.deepEqual(models,residentRoster('Shared',20).filter(n=>n.gender===gender).map(n=>n.model))
     for(const {name,firstName,lastName,home} of genders.get(gender)) {
       assert.ok(firstNames[gender].includes(firstName))
       assert.ok(lastNames.includes(lastName))

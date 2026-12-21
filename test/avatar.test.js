@@ -4,10 +4,12 @@ import * as T from 'three'
 import { locomotion } from '../client/avatar.js'
 import { explorer } from '../client/assets/people/explorer.js'
 import { createNpcModel } from '../client/npcs.js'
+import { avatarModels } from '../npc-roster.js'
+import { detailedAvatarModels } from '../client/assets/people/detail-residents.js'
 import { gyro } from '../client/assets/vehicles/gyro.js'
 
 const start = {x:0,y:0,z:0,pitch:0,yaw:0}
-const models = ['female','male'].flatMap(gender=>Array.from({length:10},(_,i)=>gender+(i+1)))
+const models = Object.values(avatarModels).flat()
 
 test('stride tracks actual motion, strafing, sprint, stopping and jumping',()=>{
   const gait = locomotion()
@@ -27,13 +29,21 @@ test('stride tracks actual motion, strafing, sprint, stopping and jumping',()=>{
   assert.ok(gait(right,true,.5).air<.01)
 })
 
-test('all 20 articulated character models stay within 1800 triangles',()=>{
-  for (const id of models) {
-    let triangles = 0
-    createNpcModel(id).root.traverse(({geometry})=>{
-      if (geometry) triangles += (geometry.index ?? geometry.attributes.position).count/3
+test('22 articulated models retain the original triangle budget except for the optional detailed pair',()=>{
+  assert.equal(models.length,22)
+  const triangles=rig=>{
+    let count=0
+    rig.root.traverse(({geometry})=>{
+      if(geometry) count+=(geometry.index??geometry.attributes.position).count/3
     })
-    assert.ok(triangles<=1800, `${id} uses ${triangles} triangles`)
+    return count
+  }
+  for(const id of models) {
+    const high=triangles(createNpcModel(id)),low=triangles(createNpcModel(id,{},false))
+    assert.ok(low<=1800,id+' simplified '+low)
+    if(detailedAvatarModels.includes(id)) {
+      assert.ok(high>=4500&&high<=5500,id+' detailed '+high)
+    } else assert.equal(high,low,id)
   }
 })
 

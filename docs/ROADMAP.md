@@ -60,6 +60,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
 - [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
+- [x] Two original ~5,000-triangle residents among 22 seeded-shuffled humanoid templates; independent F3 detail switch for the pair with legacy-budget fallback geometry.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.
 - [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.

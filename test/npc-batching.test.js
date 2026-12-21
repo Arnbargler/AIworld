@@ -14,7 +14,7 @@ const parts=rig=>{
 const approximate=(a,b)=>Math.abs(a-b)<1e-6
 const palette={hair:0x64432f,top:0xa05a76,trim:0xe5b9c5,pants:0x536154,shoes:0x51404d}
 
-test('all 20 rigid-skinned bodies preserve every indexed triangle, colour and pose',()=>{
+test('all 22 rigid-skinned bodies preserve every indexed triangle, colour and pose',()=>{
   const start={x:41,y:15,z:-12,yaw:1.6,pitch:.3}
   const poses=[
     start,
@@ -92,7 +92,7 @@ test('live batching toggle retains the actor and label, rebuilds one body and di
     createElement:()=>({getContext:()=>({measureText:()=>({width:80}),beginPath(){},roundRect(){},fill(){},fillText(){}})})
   }
   try {
-    const record=residentRoster('Meadow',40).filter(n=>n.species==='human')[20]
+    const record=residentRoster('Meadow',40).find(n=>n.species==='human'&&n.appearance.hair!==undefined)
     const actor=roamingCharacter(record)
     const label=actor.root.children.find(o=>o.isSprite)
     let mesh

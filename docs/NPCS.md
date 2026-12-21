@@ -3,7 +3,7 @@
 The **Population** slider in Generate → Shared island requests 0–1,000 human residents
 (Generate default 1,000; legacy settings fallback 20). Dog1 and Cat1 are separate from that count. The authoritative roster,
 home/job assignments, preferences and individual appearances live in
-`world.population.npcs`; the 20 human avatar models are just reusable mesh templates.
+`world.population.npcs`; the 22 human avatar models are just reusable mesh templates.
 The requested population is not limited by housing: residents without an available
 bed slot have `home:null` and do not spawn until we add a shelter. Jobs require
 an assigned home in the matching district. Generate displays the requested
@@ -35,7 +35,7 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
 1. **Choose a stable, lowercase model key.** For another human variant, add an entry to `designs` in [residents.js](../client/assets/people/residents.js). It already supports shared proportions, clothes, hairstyles and accessories. Existing bespoke humans are Male1 in `explorer.js` and Female1 in `female1.js`. Start there if the model needs its own geometry and reuse `articulatedPerson` from `client/assets/people/rig.js` so it can stand, walk and sit.
 2. **Reuse the quadruped rig for four-legged animals.** Use [Dog1](../client/assets/animals/dog1.js) or [Cat1](../client/assets/animals/cat1.js) as a template. `client/assets/animals/rig.js` takes joint positions, leg dimensions and tail lengths. Attach geometry to the correct joint and set paw heights for the standing pose. The animal constructor supplies the model's `root`, `pose` and contact `shadow` to the renderer.
 3. **Register custom constructors in `createNpcModel` in [client/npcs.js](../client/npcs.js).** Human variants in `residents.js` already go through `resident(model)`. The module loader serves `.js` files under `client/assets/`. A model key describes appearance and can be reused by many NPCs.
-4. **Check proportions, joints and cost.** The rigs face local −Z and stand with feet or paws at Y = 0. Put hats, hair and glasses under the head joint, and keep clothes on the body or limb that moves them. Use the helpers in `client/assets/rig-parts.js`. The test budget is 1,800 triangles per human and below 1,800 for each of the current animals. Count triangles after building the model and extend `test/avatar.test.js` to cover its proportions and poses. Keep runtime assets and references local and record the source and licence of imported material.
+4. **Check proportions, joints and cost.** The rigs face local −Z and stand with feet or paws at Y = 0. Put hats, hair and glasses under the head joint, and keep clothes on the body or limb that moves them. Use the helpers in `client/assets/rig-parts.js`. The legacy and simplified human test budget is 1,800 triangles per resident; the two opt-in higher-detail templates target 4,500–5,500 triangles including their contact shadow. Each current animal is below 1,800 triangles. Count triangles after building the model and extend `test/avatar.test.js` to cover its proportions and poses. Keep runtime assets and references local and record the source and licence of imported material.
 
 ## Register an avatar or resident
 
@@ -44,8 +44,9 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    hard-coded resident for every model. A new human model can be selected by the
    roster generator and reused by any number of residents.
 2. `residentRoster(seed,count)` generates the requested number of unique human
-   records independently of housing. Model selection cycles through the
-   registered templates. The first use retains the original authored palette;
+   records independently of housing. Model selection shuffles each full gender-specific cycle of 11
+   registered templates with a seeded order; partial cycles draw from that
+   same order and give every model the same opportunity to appear. The first use retains the original authored palette;
    reused models have coordinated seeded `appearance` overrides:
    `{hair,top,trim,pants,shoes}` (hex RGB integers). Skin, body proportions, joints
    and clothing geometry stay unchanged. Both `createNpcModel(model,appearance)`
@@ -108,6 +109,16 @@ contract/tests before using those materials or pivots. For A/B profiling, use
 the render rigs, not the actors, labels, schedule or shared world; wait for
 shader compilation to settle before comparing frame times.
 
+**Perf (F3) → NPC detailed avatars** defaults on. Female11 and Male11 use
+optional original procedural detail geometry in [detail-residents.js](../client/assets/people/detail-residents.js),
+with 5,088 and 4,692 triangles respectively including contact shadows.
+Their simplified variants use 1,710 and 1,504 triangles, with the same palette,
+proportions, common 13-joint rig and individual identity. No geometry changes
+for the original twenty models. Switching detail disposes and replaces only
+affected streamed and nearby dormant bodies, with separate visibility envelopes
+per geometry variant. It does not modify the server, paths, or online residents.
+The setting is client-local and independent of animation LOD and mesh batching.
+
 NPC visibility culling is a separate, on-by-default Perf checkbox. The
 [visibility module](../client/npc-visibility.js) uses the actual camera frustum
 and an indexed hierarchy of authored opaque wall, slab and solid-door boxes.
@@ -121,7 +132,7 @@ Visibility culling itself does not remove residents from the server simulation o
 visibility results may be reused while camera, pose and doors remain unchanged,
 and previous blockers are revalidated whenever those inputs change. Detached
 rigs retain their buffers and are disposed on regeneration, or upon switching
-the mesh batching option. Dormant sleepers, animals and player/visitor rigs
+the mesh batching or applicable detail option. Dormant sleepers, animals and player/visitor rigs
 retain their original body visibility policies.
 
 Independent **NPC name-tag distance culling** defaults on in Perf. The actual

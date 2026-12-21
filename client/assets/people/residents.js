@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { articulatedPerson, joint, oval, piece, profile, strip } from './rig.js'
+import { detailedHead,detailedHand,hasDetailedAvatar } from './detail-residents.js'
 
 // Each outfit uses the same joint layout with its own body dimensions,
 // garment geometry and face. Forward on the rig is negative Z.
@@ -53,6 +54,16 @@ const designs = {
     face:[.107,.102,.047], skin:0xedb08d, hair:0x3e2b31, style:'waves', bust:.061,
     earrings:'drop', metal:0xe2c2a0, necklace:true, sidePart:-1,
     outfit:'blouse', top:0xeee0cb, trim:0x9a7065, pants:0x75708a, shoes:0x794f59
+  },
+  female11:{
+    female:true, hipHeight:.922, hipWidth:.176, waist:.125, shoulderWidth:.176, depth:.103, torso:.539, arm:.266,
+    face:[.104,.100,.061], skin:0xf1c7aa, hair:0x946b50, style:'waves', sidePart:-1, iris:0x687e78, bust:.037,
+    outfit:'wrap', top:0x486e79, trim:0xd5c0a0, pants:0x464852, shoes:0x59443c
+  },
+  male11:{
+    hipHeight:.986, hipWidth:.183, waist:.159, shoulderWidth:.235, depth:.123, torso:.575, arm:.296,
+    face:[.117,.108,.077], skin:0xefc4a5, hair:0x77573b, style:'part', iris:0x6e838c,
+    outfit:'bomber', top:0x767e55, trim:0xc0b8a7, pants:0x4d5663, shoes:0x493d35
   },
   male2:{
     hipHeight:.94, hipWidth:.191, waist:.177, shoulderWidth:.238, depth:.138, torso:.551, arm:.283,
@@ -354,7 +365,9 @@ function outfitDetails(chest,design) {
 }
 
 function limbs(body,chest,s,design) {
-  const {hipHeight,hipWidth,shoulderWidth,torso,arm,pants,shoes,top,trim,skin,outfit,muscle=1} = design
+  const {hipHeight,hipWidth,shoulderWidth,torso,arm,pants,shoes,top,trim,skin,outfit,muscle=1,highDetail=false} = design
+  const ring=n=>highDetail?12:n
+  const jointOval=(parent,color,x,y,z,w,h,d)=>oval(parent,color,x,y,z,w,h,d,highDetail?10:6,highDetail?5:3)
   const leg = hipHeight-.098
   const thigh = leg*.53, shin = leg-thigh
   const width = hipWidth*.52
@@ -362,24 +375,24 @@ function limbs(body,chest,s,design) {
   piece(hip,pants,profile([
     [-thigh-.013,width*.75,width*.79],[-thigh*.69,width*.86,width*.92],
     [-thigh*.18,width,width*1.04],[.036,width*.87,width*.90]
-  ],7))
+  ],ring(7)))
   if (outfit==='coat') piece(hip,top,profile([
     [-.156,width*1.03,width*1.12],[-.061,width*1.18,width*1.25],[.042,width*1.12,width*1.20]
-  ],7))
+  ],ring(7)))
   const knee = joint(hip,0,-thigh)
   knee.name = s<0 ? 'leftKnee' : 'rightKnee'
-  oval(knee,pants,0,0,0,width*.76,width*.77,width*.8,6,3)
+  jointOval(knee,pants,0,0,0,width*.76,width*.77,width*.8)
   piece(knee,pants,profile([
     [-shin+.026,width*.64,width*.70],[-shin*.69,width*.73,width*.78],[-shin*.29,width*.80,width*.84],
     [.010,width*.73,width*.77]
-  ],7))
+  ],ring(7)))
   const foot = joint(knee,0,-shin)
   const sole = new T.Color(shoes).multiplyScalar(.66)
   piece(foot,shoes,profile([
     [-.079,width*.82,.127,-.043],[-.048,width*.80,.131,-.044],
     [.008,width*.66,.085,-.017],[.053,width*.60,.056]
-  ],7))
-  piece(foot,sole,profile([[-.098,width*.85,.135,-.043],[-.077,width*.84,.133,-.043]],7))
+  ],ring(7)))
+  piece(foot,sole,profile([[-.098,width*.85,.135,-.043],[-.077,width*.84,.133,-.043]],ring(7)))
 
   const sleeveless = outfit==='tank'
   const shortSleeve = sleeveless||outfit==='vest'||outfit==='overalls'||outfit==='henley'
@@ -387,48 +400,49 @@ function limbs(body,chest,s,design) {
   const sleeve = sleeveless ? skin : outfit==='vest' ? trim : top
   const cuff = outfit==='sweater' ? top : trim
   const span = shoulderWidth*.4*muscle
-  oval(shoulder,sleeve,0,0,0,span,span*.91,span,6,3)
+  jointOval(shoulder,sleeve,0,0,0,span,span*.91,span)
   piece(shoulder,shortSleeve?skin:sleeve,profile([
     [-arm-.012,span*.68,span*.71],[-arm*.52,span*.81,span*.88],[0,span*.94,span*.96]
-  ]))
+  ],ring(6)))
   if (shortSleeve && !sleeveless) piece(shoulder,sleeve,profile([
     [-arm*.46,span*.85,span*.92],[-arm*.21,span*.98,span*1.02],[.018,span*.94,span*.99]
-  ]))
+  ],ring(6)))
   const elbow = joint(shoulder,0,-arm)
-  oval(elbow,shortSleeve?skin:sleeve,0,0,0,span*.7,span*.77,span*.72,6,3)
+  jointOval(elbow,shortSleeve?skin:sleeve,0,0,0,span*.7,span*.77,span*.72)
   const wrist = -arm*.84
   piece(elbow,shortSleeve?skin:sleeve,profile([
     [wrist,span*.49,span*.50],[-arm*.51,span*.64,span*.67],[0,span*.67,span*.71]
-  ]))
+  ],ring(6)))
   if (!shortSleeve) piece(elbow,cuff,profile([
     [wrist-.016,span*.49,span*.51],[wrist+.013,span*.53,span*.55]
-  ]))
-  oval(elbow,skin,0,wrist-.045,-.005,span*.53,.062,span*.52,6,3)
+  ],ring(6)))
+  if(highDetail)detailedHand(elbow,skin,wrist,span,s)
+  else oval(elbow,skin,0,wrist-.045,-.005,span*.53,.062,span*.52,6,3)
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
-export function resident(model,appearance={}) {
-  const design = {...designs[model]}
+export function resident(model,appearance={},detail=true) {
+  const design = {...designs[model],highDetail:detail&&hasDetailedAvatar(model)}
   // Copy palette properties only; no colour variant can change body geometry
   // or mutate the authored model used by the next resident.
   for(const key of ['hair','top','trim','pants','shoes'])
     if(appearance[key]!==undefined) design[key]=appearance[key]
-  const {hipHeight,hipWidth,waist,shoulderWidth,depth,torso,skin,top,pants,bust=0} = design
+  const {hipHeight,hipWidth,waist,shoulderWidth,depth,torso,skin,top,pants,bust=0,highDetail} = design
   const root = new T.Group()
   const body = joint(root,0,hipHeight)
   const chest = joint(body,0,0)
   piece(body,pants,profile([
     [-.076,hipWidth*.81,depth*.83],[-.028,hipWidth,depth],[.08,hipWidth*.87,depth*.86]
-  ],10))
+  ],highDetail?18:10))
   const shirt = [
     [.018,hipWidth,depth],[.100,hipWidth*.95,depth*.96],[torso*.39,waist,depth*.91],
     [torso*.65,shoulderWidth*.87,depth*1.04+bust*.46,-bust*.54],[torso*.85,shoulderWidth*1.04,depth],
     [torso*.95,shoulderWidth*.76,depth*.81],[torso,.078,.066]
   ]
   if (bust) shirt.splice(3,0,[torso*.51,shoulderWidth*.79,depth*.98+bust*.17,-bust*.18])
-  piece(chest,top,profile(shirt,10))
-  piece(chest,skin,profile([[torso-.030,.051,.053],[torso+.084,.052,.052]],8))
+  piece(chest,top,profile(shirt,highDetail?20:10))
+  piece(chest,skin,profile([[torso-.030,.051,.053],[torso+.084,.052,.052]],highDetail?16:8))
   outfitDetails(chest,design)
-  const head = face(chest,design)
+  const head = highDetail?detailedHead(chest,design):face(chest,design)
   return articulatedPerson(root,body,chest,head,[-1,1].map(side=>limbs(body,chest,side,design)))
 }

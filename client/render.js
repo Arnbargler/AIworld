@@ -296,9 +296,10 @@ export function landscape(world) {
       sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
-      dormant.update(p,overhead)
+      const npcDetail=dev.npcDetail!==false
+      dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
-      const streamed=streamedActors.sync(npcPoses,batch)
+      const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
       navigation.update(dev.nav,overhead,streamed.get(world.npcFocus?.id)??npcState,npcState)
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0

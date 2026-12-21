@@ -6,8 +6,8 @@ import { groundSpawn } from './ground-spawn.js'
 // Appearance catalogue, not a list of residents. The model describes mesh
 // geometry; an individual can use the same model as any number of others.
 export const avatarModels = {
-  female:Array.from({length:10},(_,i)=>'female'+(i+1)),
-  male:Array.from({length:10},(_,i)=>'male'+(i+1))
+  female:Array.from({length:11},(_,i)=>'female'+(i+1)),
+  male:Array.from({length:11},(_,i)=>'male'+(i+1))
 }
 
 // Co-prime palette lengths give repeated uses of one model different colour
@@ -50,14 +50,22 @@ export function residentRoster(seed,count) {
     if(counts[gender]>10) names[gender].push(...drawNpcNames(gender,counts[gender]-10,
       randomStream(seed+'-npc-names-extra-'+gender),names[gender].map(n=>n.name)))
   }
+  // Shuffle each gender's complete template cycle independently of names,
+  // jobs and terrain. Every template appears once per cycle, including the
+  // detailed pair; partially filled cycles are still a stable seeded draw.
+  const orders=Object.fromEntries(genders.map(gender=>{
+    const models=avatarModels[gender]
+    return [gender,Array.from({length:Math.ceil(counts[gender]/models.length)},(_,cycle)=>
+      [...models].sort((a,b)=>npcRandom(seed,gender,'avatar:'+cycle+':'+a)-npcRandom(seed,gender,'avatar:'+cycle+':'+b)))]
+  }))
   const residents=[]
   for(let batch=0;batch*20<count;batch++) for(const gender of genders) {
     const models=avatarModels[gender]
     for(let i=batch*10;i<Math.min(batch*10+10,counts[gender]);i++) {
-      const model=models[i%models.length]
+      const cycle=Math.floor(i/models.length),model=orders[gender][cycle][i%models.length]
       // IDs belong to the person, never the model or the preview position.
       const id='npc:resident:'+String(i*2+(gender==='female'?1:2)).padStart(4,'0')
-      residents.push({...names[gender][i],id,model,species:'human',gender,appearance:variant(seed,model,Math.floor(i/models.length))})
+      residents.push({...names[gender][i],id,model,species:'human',gender,appearance:variant(seed,model,cycle)})
     }
   }
   return [...residents,
