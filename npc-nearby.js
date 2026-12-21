@@ -1,5 +1,5 @@
 // Shared local encounter index for active human residents. Rebuild at 10 Hz
-// (120 Hz simulation); buckets hold live actor references, not stale poses.
+// (elapsed 120 Hz base ticks); buckets hold live actor references, not stale poses.
 // Future social encounters can use the same query instead of an O(n²) scan.
 export const residentCellSize=2
 export const residentRefreshTicks=12
@@ -11,9 +11,14 @@ export class NearbyResidents {
   cells=new Map()
   revision=0
   tick=0
+  elapsedTicks=0
+  nextRefreshTick=0
 
-  advance(actors) {
-    const due=this.tick++%residentRefreshTicks===0
+  advance(actors,stepTicks=1) {
+    const due=this.elapsedTicks>=this.nextRefreshTick
+    if(due)this.nextRefreshTick=(Math.floor(this.elapsedTicks/residentRefreshTicks)+1)*residentRefreshTicks
+    this.elapsedTicks+=stepTicks
+    this.tick++
     if(this.source!==actors||due) {
       this.source=actors
       this.refresh(actors.values())

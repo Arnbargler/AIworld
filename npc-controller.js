@@ -5,6 +5,7 @@ import { gestures } from './npc-idle-gestures.js'
 import { selectRoutineOverride,completeRoutineOverride,overrideSnapshot,overrideReady } from './npc-overrides.js'
 import { initialNeeds,needsSnapshot } from './npc-needs.js'
 import { tick } from './client/movement.js'
+import { npcStepTicks } from './npc-timing.js'
 import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom,activityWeight,traitRange } from './npc-personality.js'
@@ -221,8 +222,8 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
   if(actor.unhoused) {advanceUnhoused(island,actor,actions);return}
-  if(actor.point&&--actor.point.ticks<=0) actor.point=null
-  if(actor.cooldown>0) {actor.cooldown--;return}
+  if(actor.point&&(actor.point.ticks-=npcStepTicks(island))<=0) actor.point=null
+  if(actor.cooldown>0) {actor.cooldown=Math.max(0,actor.cooldown-npcStepTicks(island));return}
   if(!actor.activity) {
     const scheduled=actor.record.schedule&&actor.opportunities.some(option=>option.scheduled)
     actor.activity=selectRoutineOverride(actor)??(scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):

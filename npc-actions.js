@@ -5,6 +5,7 @@ import { runLeisure } from './npc-leisure.js'
 import { traitRange } from './npc-personality.js'
 import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
+import { npcStepTicks,npcStepSeconds } from './npc-timing.js'
 import { scheduleClock } from './npc-schedule.js'
 import { nearbyDoor } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
@@ -35,7 +36,7 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   tracePoint(actor,target)
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
-  const amount=walkingSpeedFor(actor)*speedScale*tick
+  const amount=walkingSpeedFor(actor)*speedScale*npcStepSeconds(island)
   const move=(goal,scale=1)=>{
     const reached=navigationStep(island.world,p,goal,amount*scale,island.openDoors)
     if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
@@ -71,9 +72,9 @@ function delay(actor,memory,state) {
   memory.retry=retryTicks
   return 'running'
 }
-function delayed(memory) {
+function delayed(memory,island) {
   if(!(memory.retry>0)) return false
-  memory.retry--
+  memory.retry=Math.max(0,memory.retry-npcStepTicks(island))
   return true
 }
 // A ward stop always begins and ends at the cart waypoint, so regular
@@ -118,7 +119,7 @@ function clinicalVisit(context,stop,face,status) {
   actor.p.workPose=examining?'examinePatient':'computer'
   status(examining?'Examining patient':'Checking crash cart')
   actor.next=null
-  if(--visit.pause>0)return 'running'
+  if((visit.pause-=npcStepTicks(island))>0)return 'running'
   if(examining) {visit.phase='back';visit.walk={};return 'running'}
   return 'done'
 }
@@ -201,7 +202,7 @@ export const npcActions = {
       if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       memory.started??=island.worldTime()
       if(step.maxWaitSeconds&&island.worldTime()-memory.started>=step.maxWaitSeconds) return 'done'
-      if(delayed(memory)) return 'running'
+      if(delayed(memory,island)) return 'running'
       const preferred=bound(bindings,step.seat),allowed=bound(bindings,step.seats)
       const verb=step.verb??'sit',station=verb==='exercise'?'workout station':'seat'
       const sit=seat=>island.performAction(actor.id,verb,seat.target,seat.slot)
@@ -235,9 +236,9 @@ export const npcActions = {
   },
   wait:{
     ready:step=>Number.isFinite(step.seconds)&&step.seconds>=0,
-    run({actor,step,memory}) {
+    run({island,actor,step,memory}) {
       memory.ticks??=secondsToTicks(step.seconds)
-      if(memory.ticks>0) memory.ticks--
+      if(memory.ticks>0) memory.ticks=Math.max(0,memory.ticks-npcStepTicks(island))
       if(step.countdown) actor.remaining=Math.ceil(memory.ticks*tick)
       return memory.ticks===0?'done':'running'
     }
@@ -380,7 +381,7 @@ export const npcActions = {
     // travel still requires a previously validated walkRoute binding.
     ready:(step,bindings)=>point(bound(bindings,step.point)),
     run({island,actor,step,bindings,memory}) {
-      if(delayed(memory)) return 'running'
+      if(delayed(memory,island)) return 'running'
       const end=bound(bindings,step.point),p=actor.p
       if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'failed'
       if(close(p,end)) return 'done'
@@ -404,7 +405,7 @@ export const npcActions = {
     ready:(step,bindings)=>slot(bound(bindings,step.target))&&['turnOn','turnOff','sit','lieDown','sleep'].includes(step.verb)&&
       (!step.until||Number.isFinite(bound(bindings,step.until))),
     run({island,actor,step,bindings,memory}) {
-      if(delayed(memory)) return 'running'
+      if(delayed(memory,island)) return 'running'
       if(step.until&&scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) return 'done'
       const target=bound(bindings,step.target)
       if(island.performAction(actor.id,step.verb,target.target,target.slot)) return 'done'
@@ -442,7 +443,7 @@ export const npcActions = {
       // Shared shifts commute first, otherwise the retiring shift would
       // retain the station while the successor was still waiting at home.
       if(station.shared) return 'done'
-      if(delayed(memory)) return 'running'
+      if(delayed(memory,island)) return 'running'
       return island.reserveWork(actor,station)?'done':delay(actor,memory,'Work station occupied')
     }
   },
@@ -472,7 +473,7 @@ export const npcActions = {
           if(!memory.blocker&&island.reserveWork(actor,station)) {
             memory.handoverReady=true
           } else memory.retry=Math.ceil(.1/tick)
-        } else memory.retry--
+        } else memory.retry=Math.max(0,memory.retry-npcStepTicks(island))
         if(!actor.work) {
           memory.handoverReady=true
           actor.state='Waiting for shift relief';actor.next=null
@@ -501,7 +502,7 @@ export const npcActions = {
         // A shared station might still be occupied by relief or a player.
         // At deadline just take the normal reverse route home.
         if(step.until&&minute>=until) return 'done'
-        if(delayed(memory)) return 'running'
+        if(delayed(memory,island)) return 'running'
         if(!island.reserveWork(actor,station)) return delay(actor,memory,'Waiting for work station')
       }
       if(memory.phase==='break') {
@@ -526,7 +527,7 @@ export const npcActions = {
       const status=value=>{actor.state=value;actor.work.state=value}
       if(!memory.phase) {
         if(expired) return island.releaseWork(actor)?'done':'running'
-        if(delayed(memory)) return 'running'
+        if(delayed(memory,island)) return 'running'
         if(station.pose!=='standing') {
           if(!island.performAction(actor.id,station.pose==='seated'?'sit':'lieDown',station.target,station.slot))
             return delay(actor,memory,'Waiting for work position')
@@ -555,7 +556,7 @@ export const npcActions = {
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
         if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) {delete actor.p.workPose;return 'running'}
-        if(!station.rounds?.length||--memory.pause>0) return 'running'
+        if(!station.rounds?.length||(memory.pause-=npcStepTicks(island))>0) return 'running'
         memory.phase='round';memory.walk={}
       }
       if(memory.phase==='round'||memory.phase==='return') {
@@ -582,7 +583,7 @@ export const npcActions = {
         if(leg.pose) actor.p.workPose=leg.pose
         status(leg.label??station.roundLabels?.stop??'Checking ward')
         if(expired||step.until&&lunchDue(actor,memory,until,minute)) {memory.phase='return';memory.walk={}}
-        else if(--memory.pause<=0) {memory.phase='round';memory.leg++;memory.walk={}}
+        else if((memory.pause-=npcStepTicks(island))<=0) {memory.phase='round';memory.leg++;memory.walk={}}
       }
       return 'running'
     }

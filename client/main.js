@@ -122,7 +122,7 @@ function update(snapshot,id) {
   if ($('#session').textContent!==label) $('#session').textContent = label
   const {x,y,z,grounded,vehicleId,boardAs,door,fixture,elevator,seated,lying,point,workPose,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
-  dev.snapshot(snapshot)
+  dev.snapshot(snapshot,host)
   view.syncDoors(snapshot.openDoors)
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
@@ -364,7 +364,7 @@ function frame() {
 }
 try {
   renderer = createRenderer(canvas)
-  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}))
+  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
   setInterval(()=>roster.poll(),400)
   window.onresize = resize

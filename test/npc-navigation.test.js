@@ -93,7 +93,7 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
     minY=Math.min(minY,p.y)
     if(p.seated) {seatedTicks++;everSeated=true}
     if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
-      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick+1e-7)
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick*(120/island.npcHz)+1e-7)
       assert.ok(Math.abs(p.y-previous.y)<=.45+1e-7)
       if(i%17===0) {
         const site=siteAt(island.world,p.x,p.z)
@@ -196,7 +196,7 @@ function advanceUntil(island,predicate,maxTicks=120*300) {
     const actor=demoActor(island),p=actor.p,previous={...p}
     island.advance()
     if(!p.seated&&!previous.seated&&!p.lying&&!previous.lying) {
-      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick+1e-7)
+      assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<=walkingSpeedFor(actor)*tick*(120/island.npcHz)+1e-7)
       if(i%7===0) {
         const site=siteAt(island.world,p.x,p.z)
         if(site) {

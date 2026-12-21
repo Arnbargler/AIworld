@@ -57,10 +57,10 @@ test('real background routes walk each animal to another park, nap, then travel 
   t.after(()=>island.close())
   island.build('Meadow',config)
   const player=island.join()
-  ms=20000;island.advance()
+  ms=20000;island.advance();island.advance()
   await island.pathfinding.idle()
-  // Consume worker results at the next live tick, not inside the worker.
-  island.advance()
+  // Consume worker results at the next live NPC update, not inside the worker.
+  island.advance();island.advance()
   for(const actor of island.petActors.values()) {
     const first=actor.at.parkId
     assert.equal(actor.action,'petWalk')

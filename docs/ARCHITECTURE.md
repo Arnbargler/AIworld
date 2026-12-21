@@ -174,6 +174,7 @@ All roles use the same assignment/activation cap and route rules; no
 hospital-specific activation or shift scheduling path remains. Hospitals, police
 stations and prisons use two overlapping shift teams by default; police and
 prison staff reuse the same physical workstations.
+The authoritative physics loop remains 120 Hz; human NPC and pet routines run every second physics tick by default (60 Hz). The host may switch to 120 Hz live in F3. The session accumulates elapsed base ticks so changing cadence does not discard a half-step; NPC walking, relative waits, retries and point/patrol counters consume those ticks. Manual player actions and elevator door/travel/transfer timing remain at 120 Hz; NPC elevator walking uses the NPC cadence, while vehicle passenger poses remain attached to physics. The nearby resident spatial grid still rebuilds at 10 Hz. No render-distance simulation LOD is applied.
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations and continuous replanning remain future work. Unhoused residents use bounded worker trips to shelter beds, parks and jobs, with no permanent residence assignment.
 The human population is generated independently of the avatar catalogue, with
@@ -331,15 +332,13 @@ ticks, avoiding per-actor clock calls on ordinary ticks. The sampled
 controller timings subtract walking and steering subsets; sampled movement
 and posture counts clarify stationary load. Local seat and walk planning
 attempts are measured on all profiled ticks independently. Profile windows
-are sent only to opted-in viewers, once per second, reset on Generate and
+are sent only to opted-in viewers, once per second, reset on Generate or a change of NPC rate and
 stop when the last viewer closes F3/disconnects. Route worker statistics
 report dispatch-to-reply duty and search/request counter deltas, not OS
 CPU usage. Client-side timings distinguish frame CPU wall time, NPC
 interpolation/model sync/culling/pose/labels, building visibility, WebGL
 submission, WebSocket decoding/application and NPC occupancy/track-update
-subsets. GPU time uses the existing asynchronous WebGL timer. Actual
-browser and server rates are unchanged; use F3 data before considering
-simulation LOD.
+subsets. GPU time uses the existing asynchronous WebGL timer. F3 displays measured physics and NPC updates/sec independently. Phase timings are averaged across physics ticks, whereas NPC population counts are averaged only over sampled NPC updates. Changing the host-controlled rate does not affect the client render or network snapshot rate; use F3 data before considering simulation LOD.
 
 The first busy/quiet playtest (831 active residents in each) showed 52 vs
 303 FPS, 570 vs 151 streamed tracks and 185 vs 12 visible actors. Browser

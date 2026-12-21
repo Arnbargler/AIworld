@@ -52,11 +52,13 @@ test('profiling a real Island tick preserves NPC snapshots and does not change t
   for(const i of [a,b]){i.build('Meadow',config);joinGround(i)}
   for(let n=0;n<5;n++){
     const p={}
-    a.advance(p);b.advance()
+    const stepped=a.advance(p);assert.equal(b.advance(),stepped)
     assert.deepEqual(a.snapshot().npcs,b.snapshot().npcs)
     assert.equal(a.npcProfile,null)
-    for(const key of ['players','controller','movement','steering','neighbors','gestures','lighting','pets'])
-      assert.ok(Number.isFinite(p[key])&&p[key]>=0,key)
+    assert.ok(Number.isFinite(p.players))
+    for(const key of ['controller','movement','steering','neighbors','gestures','lighting','pets'])
+      if(stepped)assert.ok(Number.isFinite(p[key])&&p[key]>=0,key)
+      else assert.equal(p[key],undefined,key)
   }
 })
 
@@ -120,8 +122,8 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
   const doc={getElementById:element,addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled))
+    const toggles=[],network=[],rates=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz))
     panel.enter({config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     panel.toggle()
@@ -143,7 +145,18 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.equal(element('perf-metrics').hidden,true)
     doc.pointerLockElement={};listeners.get('pointerlockchange')()
     assert.equal(element('perf-metrics').hidden,false)
-    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25})
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:60},false)
+    assert.equal(element('npcHz').disabled,true)
+    element('npcHz').onchange({target:element('npcHz')})
+    assert.deepEqual(rates,[])
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:60},true)
+    assert.equal(element('npcHz').disabled,false)
+    assert.equal(element('npcHz').value,'60')
+    element('npcHz').value='120'
+    element('npcHz').onchange({target:element('npcHz')})
+    assert.deepEqual(rates,[120])
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:120},true)
+    assert.equal(element('npcHz').value,'120')
     panel.profileMessage(.3,.4)
     panel.profileNpcSnapshot(.1,.2)
     const p=panel.beginFrame()

@@ -54,6 +54,9 @@ export class Island {
   nextId = 1
   clockElapsed = 0
   clockStarted = null
+  npcHz = 60
+  npcPendingTicks = 0
+  npcProfile = null
 
   constructor(now=()=>performance.now(),workplaceRoles) {
     this.now = now
@@ -79,6 +82,7 @@ export class Island {
     // Stage a complete replacement before touching the old island or worker.
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles)
+    next.npcHz=this.npcHz
     next.world=world
     next.elevators=new Elevators(world)
     next.revision=revision
@@ -225,6 +229,11 @@ export class Island {
       if (id!==this.host || typeof msg.seed!=='string' || !msg.seed.trim() ||
         msg.seed.length>64 || !msg.config || typeof msg.config!=='object') return
       return this.requestGeneration(msg.seed.trim(),msg.config)
+    }
+    if(this.world&&msg.type==='npcHz') {
+      if(id!==this.host||![60,120].includes(msg.hz))return false
+      this.npcHz=msg.hz
+      return true
     }
     if(this.world&&msg.type==='npcCommand') {
       const result=issueNpcCommand(this,member,this.npcActors.get(msg.target),msg.action)
@@ -555,47 +564,61 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members,this.npcActors)
-    this.elevators?.advance(this)
-    phase('players')
-    if(this.members.size) {
-      const minute=scheduleClock(this.worldTime()).absolute
-      if(minute>this.needsMinute) {
-        const elapsed=minute-this.needsMinute
-        for(const actor of this.npcActors.values()) advanceNeeds(actor,elapsed)
-        for(const target of this.pendingEntrances.values()) this.setDoor(target,false)
-        this.needsMinute=minute
-      }
-      phase('needs')
-      this.admissions.advance(this,minute)
-      phase('admissions')
-      const seconds=this.worldTime()
-      this.nearbyResidents.advance(this.npcActors)
-      phase('neighbors')
-      if(profile) {
-        Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0})
-        this.npcProfile=profile
-      }
-      for(const actor of this.npcActors.values()) {
-        const {x,y,z}=actor.p
-        let t=profile?performance.now():0
-        advanceNpc(this,actor)
-        if(profile){const now=performance.now();profile.controller+=now-t;t=now}
-        const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
-        if(profile) {
-          profile[stationary?'stationary':'moved']++
-          if(actor.p.lying?.sleeping)profile.sleeping++
-          if(actor.p.seated)profile.seated++
-          t=performance.now()
-        }
-        advanceIdleGestures(this,actor,minute,seconds,stationary)
-        if(profile){const now=performance.now();profile.gestures+=now-t;t=now}
-        this.lightingOccupancy?.update(this,actor)
-        if(profile)profile.lighting+=performance.now()-t
-      }
-      if(profile){this.npcProfile=null;at=performance.now()}
-      for(const actor of this.petActors.values())advancePet(this,actor,seconds)
-      phase('pets')
+    // Accumulate base ticks, including the half-step when changing rates.
+    // Never discard or double-count elapsed movement on a live switch.
+    let npcTicks=0
+    if(this.members.size&&++this.npcPendingTicks>=120/this.npcHz) {
+      npcTicks=this.npcPendingTicks
+      this.npcPendingTicks=0
     }
+    this.elevators?.advance(this,npcTicks)
+    phase('players')
+    if(npcTicks) {
+      this.npcStepTicks=npcTicks
+      try {
+        const minute=scheduleClock(this.worldTime()).absolute
+        if(minute>this.needsMinute) {
+          const elapsed=minute-this.needsMinute
+          for(const actor of this.npcActors.values()) advanceNeeds(actor,elapsed)
+          for(const target of this.pendingEntrances.values()) this.setDoor(target,false)
+          this.needsMinute=minute
+        }
+        phase('needs')
+        this.admissions.advance(this,minute)
+        phase('admissions')
+        const seconds=this.worldTime()
+        this.nearbyResidents.advance(this.npcActors,npcTicks)
+        phase('neighbors')
+        if(profile) {
+          Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0})
+          this.npcProfile=profile
+        }
+        for(const actor of this.npcActors.values()) {
+          const {x,y,z}=actor.p
+          let t=profile?performance.now():0
+          advanceNpc(this,actor)
+          if(profile){const now=performance.now();profile.controller+=now-t;t=now}
+          const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
+          if(profile) {
+            profile[stationary?'stationary':'moved']++
+            if(actor.p.lying?.sleeping)profile.sleeping++
+            if(actor.p.seated)profile.seated++
+            t=performance.now()
+          }
+          advanceIdleGestures(this,actor,minute,seconds,stationary)
+          if(profile){const now=performance.now();profile.gestures+=now-t;t=now}
+          this.lightingOccupancy?.update(this,actor)
+          if(profile)profile.lighting+=performance.now()-t
+        }
+        if(profile){this.npcProfile=null;at=performance.now()}
+        for(const actor of this.petActors.values())advancePet(this,actor,seconds)
+        phase('pets')
+      } finally {
+        delete this.npcStepTicks
+        this.npcProfile=null
+      }
+    }
+    return npcTicks>0
   }
 
   snapshot() {
@@ -616,7 +639,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

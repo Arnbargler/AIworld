@@ -64,7 +64,7 @@ test('balanced category places all three towers and grants actual NPC assignment
   }
 })
 
-test('virtual car walks NPCs into the cabin, carries people together, interlocks doors and exits on correct floors',()=>{
+for(const hz of [60,120])test('virtual car walks NPCs into the cabin, carries people together, interlocks doors and exits on correct floors at '+hz+' Hz',()=>{
   const island=new Island()
   island.build('Meadow',{...config,population:0,smallHouses:0})
   const id=joinGround(island),member=island.members.get(id),s=island.world.officeBuildings2[0]
@@ -74,7 +74,9 @@ test('virtual car walks NPCs into the cabin, carries people together, interlocks
   pose(worldPoint(s,e.x,y(0),e.approachZ))
   assert.equal(island.command(id,{type:'elevatorFloor',floor:8,revision:island.revision}),false)
   island.command(id,{type:'interact',revision:island.revision})
-  const step=()=>island.elevators.advance(island)
+  const stride=120/hz
+  let frameCount=0
+  const step=()=>island.elevators.advance(island,++frameCount%stride===0?stride:0)
   const until=(predicate,limit=120*90)=>{for(let i=0;i<limit;i++){if(predicate())return;step()}assert.fail('timed out')}
   until(()=>c.phase==='open')
   assert.equal(c.floor,0)
@@ -111,10 +113,12 @@ test('virtual car walks NPCs into the cabin, carries people together, interlocks
   const walk=direction=>{
     for(const r of records){r.memory={};r.done=false}
     for(let frame=0;frame<120*180;frame++){
-      for(const r of records)if(!r.done){
+      for(const r of records)if(!r.done&&(frameCount+1)%stride===0){
+        island.npcStepTicks=stride
         const result=npcActions.walkRoute.run({island,actor:r.actor,step:{route:'trip',direction,label:'Walking'},bindings:{trip:r.route},memory:r.memory})
         assert.notEqual(result,'failed')
         r.done=result==='done'
+        delete island.npcStepTicks
       }
       step()
       if(!sharedRide&&c.phase==='open'&&c.floor===8&&Math.abs(member.p.y-s.y-y(8))<.01) {

@@ -76,7 +76,7 @@ export function connect(server,island) {
   let last = performance.now(), lag = 0, revision=island.revision
   let stepMs = 0, wasRunning=false
   const timing=serverTiming()
-  let profiling=null,profileTick=0
+  let profiling=null,profileTick=0,profileNpcHz
   const clock = setInterval(()=>{
     const now = performance.now()
     const changed=revision!==island.revision
@@ -91,7 +91,7 @@ export function connect(server,island) {
     wasRunning=running
     if(!running) lag=0
     if(running&&profilers.size) {
-      if(!profiling||changed){profiling=serverProfile(now);profileTick=0}
+      if(!profiling||changed||profileNpcHz!==island.npcHz){profiling=serverProfile(now);profileTick=0;profileNpcHz=island.npcHz}
     } else profiling=null
     const profile=profiling?.take(now)
     const local=profiling?{ms:0,calls:0,peak:0}:null
@@ -104,9 +104,9 @@ export function connect(server,island) {
       // periodic work such as the 10 Hz pedestrian-grid rebuild.
       const index=profiling?profileTick++:0
       const sample=profiling&&index%profileSampleStride===Math.floor(index/profileSampleStride)%profileSampleStride?{}:undefined
-      island.advance(sample)
+      const npcAdvanced=island.advance(sample)
       const elapsed=performance.now()-start
-      profiling?.recordStep(elapsed,sample)
+      profiling?.recordStep(elapsed,sample,npcAdvanced)
       peakStep=Math.max(peakStep,elapsed)
       stepTotal+=elapsed
       steps++

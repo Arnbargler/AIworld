@@ -171,15 +171,15 @@ export class Elevators {
     actor.state=r.phase==='waiting'?waitingLabel(r):'Riding elevator'
     return 'running'
   }
-  advance(island) {
+  advance(island,npcTicks=1) {
     if(!this.cars.size)return
     this.frame++
     for(const c of this.cars.values()) {
       if(c.phase==='idle'&&!c.calls.size&&!c.players.size&&!c.trips.size)continue
-      this.advanceCar(island,c)
+      this.advanceCar(island,c,npcTicks)
     }
   }
-  advanceCar(island,c) {
+  advanceCar(island,c,npcTicks) {
     const {e,site}=c
     // A cancelled routine may abandon a call, but never an occupied ride.
     for(const [id,r] of c.trips) {
@@ -194,9 +194,9 @@ export class Elevators {
     }
     const trips=()=>[...c.trips.values()]
     const wait=()=>trips().filter(r=>r.phase==='waiting')
-    const move=(r,target,scale=1)=>navigationStep(island.world,r.actor.p,target,walkingSpeedFor(r.actor)*tick*scale,island.openDoors)
+    const move=(r,target,scale=1)=>navigationStep(island.world,r.actor.p,target,walkingSpeedFor(r.actor)*tick*npcTicks*scale,island.openDoors)
     // Separate logical queue order from the occupants' waiting poses.
-    for(const r of wait()) {
+    if(npcTicks)for(const r of wait()) {
       walkWaiting(c,r,this.frame,move)
       r.actor.state=waitingLabel(r)
     }
@@ -241,7 +241,7 @@ export class Elevators {
     }
     // A car cannot close on a boarding or exiting agent. Seats are just
     // standing positions; NPCs walk through the real opening in both directions.
-    for(const r of trips()) {
+    if(npcTicks)for(const r of trips()) {
       if(r.phase==='exiting') {
         r.actor.state='Leaving elevator'
         if(!r.stage&&move(r,tripPoint(c,c.floor,e.x,e.insideZ)))r.stage=1
@@ -255,12 +255,12 @@ export class Elevators {
     const used=new Set(trips().filter(r=>activeTrip(r)).map(r=>r.slot))
     const waiting=wait().filter(r=>r.from===c.floor)
     const people=waiting.length&&used.size<e.capacity?occupants().filter(a=>!c.trips.has(a.id)).length:0
-    for(const r of waiting) {
+    if(npcTicks)for(const r of waiting) {
       if(r.from!==c.floor||used.size+people>=e.capacity)continue
       const slot=Array.from({length:e.capacity},(_,i)=>i).find(i=>!used.has(i))
       used.add(slot);r.slot=slot;r.boardPath=boardingPath(c,r);r.boardIndex=0;r.phase='boarding';r.stage=-1
     }
-    for(const r of trips())if(r.phase==='boarding') {
+    if(npcTicks)for(const r of trips())if(r.phase==='boarding') {
       r.actor.state='Boarding elevator'
       if(r.stage===-1&&move(r,r.boardPath[r.boardIndex])&&++r.boardIndex===r.boardPath.length)r.stage=0
       if(r.stage===0&&move(r,tripPoint(c,c.floor,e.x,e.insideZ)))r.stage=1

@@ -16,19 +16,23 @@ function report(bucket,count) {
   return Object.fromEntries(Object.entries(bucket).map(([k,v])=>[k,[round(v.sum/Math.max(1,count)),round(v.peak)]]))
 }
 export function serverProfile(now) {
-  let start,steps,stepTotal,samples,updates,updateTotal,stepRows,updateRows,local,counts
+  let start,steps,npcSteps,stepTotal,samples,npcSamples,updates,updateTotal,stepRows,updateRows,local,counts
   const reset=time=>{
-    start=time;steps=stepTotal=samples=updates=updateTotal=0
+    start=time;steps=npcSteps=stepTotal=samples=npcSamples=updates=updateTotal=0
     stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys)
     local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0}
   }
   reset(now)
   return {
-    recordStep(ms,p) {
+    recordStep(ms,p,npcAdvanced=true) {
       steps++;stepTotal+=ms
+      if(npcAdvanced)npcSteps++
       if(!p)return
       samples++
-      for(const key of Object.keys(counts))counts[key]+=p[key]??0
+      if(npcAdvanced) {
+        npcSamples++
+        for(const key of Object.keys(counts))counts[key]+=p[key]??0
+      }
       const routine=Math.max(0,(p.controller??0)-(p.movement??0)),walking=Math.max(0,(p.movement??0)-(p.steering??0))
       const values={...p,routine,walking}
       values.other=Math.max(0,ms-stepProfileKeys.filter(k=>k!=='other').reduce((sum,k)=>sum+(values[k]??0),0))
@@ -43,11 +47,11 @@ export function serverProfile(now) {
     take(now) {
       const duration=now-start
       if(duration<1000)return
-      const result={windowMs:round(duration),updates,steps,samples,
+      const result={windowMs:round(duration),updates,steps,samples,npcSteps,npcSamples,
         stepAvgMs:round(stepTotal/Math.max(1,steps)),updateAvgMs:round(updateTotal/Math.max(1,updates)),
-        mainBusyPercent:round(updateTotal/duration*100),stepsPerSecond:round(steps/duration*1000),
+        mainBusyPercent:round(updateTotal/duration*100),stepsPerSecond:round(steps/duration*1000),npcStepsPerSecond:round(npcSteps/duration*1000),
         step:report(stepRows,samples),update:report(updateRows,updates),
-        counts:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,round(value/Math.max(1,samples))])),
+        counts:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,round(value/Math.max(1,npcSamples))])),
         local:{msPerUpdate:round(local.ms/Math.max(1,updates)),callsPerSecond:round(local.calls/duration*1000),peakMs:round(local.peak)}}
       reset(now)
       return result

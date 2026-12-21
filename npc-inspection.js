@@ -9,6 +9,7 @@ import { homeTasks } from './npc-home-tasks.js'
 import { satisfyNeed } from './npc-needs.js'
 import { siteAt,siteInteractions } from './client/buildings.js'
 import { tick } from './client/movement.js'
+import { npcStepTicks } from './npc-timing.js'
 
 export const inspectionRadius=12, inspectionSeconds=120, inspectionLookSeconds=3
 export function resetInspectionCooldown(actor,seconds) {
@@ -100,7 +101,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
         memory.window=null
       }
       delete actor.p.workPose
-    } else if(--memory.lookTicks>0) return 'running'
+    } else if((memory.lookTicks-=npcStepTicks(island))>0) return 'running'
     actor.p.pitch=0
     if(memory.index+1===memory.stops.length) {
       memory.phase='return';memory.returnRoute=stop.back;memory.walk={}

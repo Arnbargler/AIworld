@@ -28,7 +28,7 @@ export function workerRates(previous,current) {
     searchAvg:current.searches===previous.searches?null:(current.searchMs-previous.searchMs)/(current.searches-previous.searches)}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,refreshCost
@@ -78,6 +78,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     if(key==='npcDelta')delta(options[key])
     resetSamples()
   }
+  byId('npcHz').onchange=event=>{
+    if(!event.target.disabled)setNpcHz(Number(event.target.value))
+  }
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
   return {
@@ -101,7 +104,16 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       resetSamples()
     },
     offline(){panel.hidden=toggle.hidden=true;serverProfile=null;previousPath=null;resetSamples()},
-    snapshot(s){info=s;if(s.profile&&!panel.hidden)serverProfile=s.profile},
+    snapshot(s,host=false){
+      if(info?.npcHz!==s.npcHz) {
+        serverProfile=null;previousPath=null
+        resetSamples()
+      }
+      info=s
+      byId('npcHz').disabled=!host||!s.npcHz
+      byId('npcHz').value=String(s.npcHz??60)
+      if(s.profile&&!panel.hidden)serverProfile=s.profile
+    },
     frame(ms,renderer,view,traffic,profile) {
       if(panel.hidden||ms<=0||!info)return
       if(profile) {
@@ -124,16 +136,16 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       byId('baseline').disabled=false
       byId('rate').textContent=number(1000/avg)+(options.uncapped?' render FPS':' FPS')+' · '+fmt(avg,1)+' / '+fmt(p95,1)+' ms p95'
       byId('gpuRate').textContent=options.gpu?.read()??'—'
-      byId('serverRate').textContent=p?fmt(p.updateAvgMs,1)+' / 33.3 ms · '+fmt(p.stepsPerSecond,0)+' ticks/s':'Sampling…'
+      byId('serverRate').textContent=p?fmt(p.updateAvgMs,1)+' / 33.3 ms · '+fmt(p.stepsPerSecond,0)+' physics / '+fmt(p.npcStepsPerSecond,0)+' NPC Hz':'Sampling…'
       byId('populationRate').textContent=number(info.npcSummary?.total??info.npcs?.length??0)+' active · '+number(info.npcs?.length??0)+' streamed · '+nc.visible+' visible'+(options.hideNpcModels?' · hidden':'')
 
       const step=(name,key)=>[name,pair(p?.samples?p.step[key]:null)]
       const update=(name,key)=>[name,pair(p?.updates?p.update[key]:null)]
-      byId('serverStats').innerHTML=group('Per simulation tick · avg / sampled peak (ms)')+rows([
+      byId('serverStats').innerHTML=group('Per physics tick · avg / sampled peak (ms)')+rows([
         ['Step avg / 10s peak',fmt(p?.stepAvgMs??info.stepMs,3)+' / '+fmt(timing?.stepPeakMs)],
-        ['Detailed sample count',p?p.samples+' / '+p.steps:'—'],
-        ['Moved / stationary NPCs',p?.samples?number(p.counts.moved)+' / '+number(p.counts.stationary):'—'],
-        ['Sleeping / seated NPCs',p?.samples?number(p.counts.sleeping)+' / '+number(p.counts.seated):'—'],
+        ['Detailed sample count',p?p.samples+' / '+p.steps+' · '+p.npcSamples+' NPC':'—'],
+        ['Moved / stationary NPCs',p?.npcSamples?number(p.counts.moved)+' / '+number(p.counts.stationary):'—'],
+        ['Sleeping / seated NPCs',p?.npcSamples?number(p.counts.sleeping)+' / '+number(p.counts.seated):'—'],
         step('NPC routine/controller','routine'),step('NPC walk / collision','walking'),
         step('Pedestrian steering','steering'),step('Nearby resident grid','neighbors'),
         step('Gestures','gestures'),step('Occupancy lighting','lighting'),step('Needs / doors','needs'),

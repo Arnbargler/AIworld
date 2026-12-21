@@ -194,7 +194,7 @@ test('a restaurant worker leaves only when due, holds the evening shift until it
   setMinute(shift.depart)
   for(let n=0;n<120*120&&a.state!=='At assigned workplace';n++) step()
   assert.equal(a.state,'At assigned workplace')
-  step() // enter the work pose and face the counter
+  for(let n=0;n<120/island.npcHz;n++)step() // enter the work pose and face the counter
   assert.equal(a.work.state,'At assigned workplace')
   assert.ok(workLight.occupants.has(a.id))
   assert.ok(!island.offLights.has(workLight.circuit))
