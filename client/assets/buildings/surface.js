@@ -5,9 +5,9 @@ import { lampViewFade } from '../../night-lighting.js'
 
 // Metre-scaled detail is evaluated once per fragment across an entire
 // instanced batch. Filter the joints out when they get smaller than pixels.
-export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false,alwaysOn=false,unitCircuits=false,porchCircuits=false,curtains=false) {
+export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false,alwaysOn=false,unitCircuits=false,porchCircuits=false,curtains=false,curtainPass='both') {
   const material = new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
-  material.customProgramCacheKey=()=> 'building-surface/'+(unitCircuits?'unit-circuits':porchCircuits?'porch-circuits':switched?'switchable':alwaysOn?'always-on':'automatic')+(curtains?'/curtains':'')
+  material.customProgramCacheKey=()=> 'building-surface/'+(unitCircuits?'unit-circuits':porchCircuits?'porch-circuits':switched?'switchable':alwaysOn?'always-on':'automatic')+(curtains?'/curtains/'+curtainPass:'')
   material.onBeforeCompile = shader=>{
     shader.uniforms.lampLevel = lampLevel
     shader.uniforms.windowGlow = {value:glazed ? .65 : 0}
@@ -48,6 +48,7 @@ export function buildingMaterial(lampLevel={value:0},glazed=false,switched=false
     `+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
+        ${curtains&&curtainPass==='open'?'if (vCurtain > 0.5) discard;':curtains&&curtainPass==='closed'?'if (vCurtain < 0.5) discard;':''}
         ${curtains?`diffuseColor.a=mix(diffuseColor.a,${closedCurtainOpacity.toFixed(2)},vCurtain); diffuseColor.rgb=mix(diffuseColor.rgb,vCurtainColor,vCurtain);`:''}
         int style = int(vSurface.z+0.5);
         vec2 p = vSurface.xy;

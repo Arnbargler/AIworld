@@ -57,7 +57,7 @@ test('the oversized store has level rural and urban pads, a separate category an
       assert.equal(siteAt(w,...point),site)
     }
     const scene=buildingScene(w)
-    assert.equal(scene.root.children.length,7)
+    assert.equal(scene.root.children.length,8)
     assert.ok(scene.root.getObjectByName('refrigerator doors').count>=1)
     assert.equal(scene.root.getObjectByName('business CLOSED').count,1)
     assert.equal(scene.root.getObjectByName('furniture-store').count,1)

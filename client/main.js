@@ -8,7 +8,7 @@ import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
 import { npcInspector } from './npc-inspector.js'
-import { npcCommandMenu } from './npc-command-menu.js'
+import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -20,6 +20,12 @@ clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const inspector=npcInspector($('#npc-inspector'))
 const commandMenu=npcCommandMenu($('#npc-command-menu'),message=>send(message),()=>canvas.requestPointerLock())
 let commandSequence,commandStatusTimer
+function showCommandStatus(message,ok=false) {
+  const status=$('#npc-command-status')
+  status.textContent=message;status.dataset.error=String(!ok);status.hidden=false
+  clearTimeout(commandStatusTimer)
+  commandStatusTimer=setTimeout(()=>status.hidden=true,3500)
+}
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let curtainMasks=new Map(),openFridges=new Set()
@@ -123,10 +129,7 @@ function update(snapshot,id) {
   const result=snapshot.players.find(person=>person.id===id)?.commandResult
   if(result&&result.seq!==commandSequence) {
     commandSequence=result.seq
-    const status=$('#npc-command-status')
-    status.textContent=result.message;status.dataset.error=String(!result.ok);status.hidden=false
-    clearTimeout(commandStatusTimer)
-    commandStatusTimer=setTimeout(()=>status.hidden=true,3500)
+    showCommandStatus(result.message,result.ok)
   }
   p.id = id
   const changed = vehicleId!==p.vehicleId
@@ -178,7 +181,7 @@ function offline(full) {
   clock.setAttribute('aria-label','Game clock unavailable')
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
-canvas.onclick = event => {
+function leftClick(event) {
   if (p && !overhead && !menu.open && !commandMenu.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
@@ -203,21 +206,24 @@ canvas.onclick = event => {
     canvas.requestPointerLock()
   }
 }
-canvas.oncontextmenu = event => {
-  event.preventDefault()
+function rightClick(event) {
   if(!p||overhead||menu.open)return
   if(commandMenu.open){commandMenu.close();return}
+  inspector.close()
   const locked=!!document.pointerLockElement,rect=canvas.getBoundingClientRect()
   const x=locked?innerWidth/2:event.clientX,y=locked?innerHeight/2:event.clientY
-  const picked=view.pickNpc(locked?0:2*(x-rect.left)/rect.width-1,locked?0:1-2*(y-rect.top)/rect.height)
-  let state=activeNpcStates.find(n=>n.id===picked?.id)
+  const nearby=nearbyCommandResidents(activeNpcStates,p)
+  const picked=view.pickNpc(locked?0:2*(x-rect.left)/rect.width-1,locked?0:1-2*(y-rect.top)/rect.height,
+    id=>nearby.has(id))
+  let state=nearby.get(picked?.id)
   // In the cockpit the passenger may be outside the camera's field of view.
   // Right-click empty space to open the aboard NPC's menu in that case.
-  if(!state&&p.vehicleId)state=activeNpcStates.find(n=>n.vehicleId===p.vehicleId)
-  if(!state||Math.hypot(state.x-p.x,state.y-p.y,state.z-p.z)>5)return
+  if(!state&&p.vehicleId)state=[...nearby.values()].find(n=>n.vehicleId===p.vehicleId)
+  if(!state){showCommandStatus('Aim at an active resident within 5 m to give orders');return}
   const record=currentWorld.population.npcs.find(n=>n.id===state.id)
   if(record?.species==='human')commandMenu.show(record,state,x,y,locked,p.id)
 }
+bindWorldMouse(canvas,leftClick,rightClick)
 document.onpointerlockchange = () => {
   reset()
   document.body.classList.toggle('locked',!!document.pointerLockElement)

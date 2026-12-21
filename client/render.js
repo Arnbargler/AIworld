@@ -209,13 +209,13 @@ export function landscape(world) {
 
   let offLights=new Set()
   return {
-    pickNpc(x,y) {
+    pickNpc(x,y,eligible=()=>true) {
       if(!activeCamera)return null
       function* targets() {
         yield* npcs.pickTargets();yield* dormant.pickTargets()
         for(const character of roaming.values()) {const target=character.pickTarget();if(target)yield target}
       }
-      return pickResident(activeCamera,x,y,targets(),visibility,id=>roster.get(id)?.species==='human')
+      return pickResident(activeCamera,x,y,targets(),visibility,id=>eligible(id)&&roster.get(id)?.species==='human')
     },
     syncNpc(state) {npcState=state},
     syncLiving(fridges,signs) {homes?.syncLiving(fridges,signs);lightFixtures.syncFridges(fridges)},

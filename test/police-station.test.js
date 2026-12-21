@@ -36,7 +36,7 @@ test('police station category, marked parking and leveled lots on all terrain gr
       assert.equal(siteAt(w,...point),site)
     }
     const scene=buildingScene(w)
-    assert.equal(scene.root.children.length,4)
+    assert.equal(scene.root.children.length,5)
     assert.equal(scene.root.getObjectByName('police-station').count,1)
     assert.equal(scene.root.getObjectByName('barred-door').count,1)
     assert.ok(scene.fixtures.some(f=>f.site===site && f.kind==='room'))

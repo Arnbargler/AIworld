@@ -29,9 +29,9 @@ test('bungalows have level pads and shared batches at maximum density',()=>{
   assert.deepEqual(world.bungalows,generate('hill',config).bungalows)
   const scene = buildingScene(world)
   const children = scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/'))
-  assert.equal(children.length,6)
+  assert.equal(children.length,8)
   for (const mesh of children) {
-    assert.equal(mesh.count,children.indexOf(mesh)<3 ? 100 : 1000)
+    assert.equal(mesh.count,children.indexOf(mesh)<4 ? 100 : 1000)
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
   }
   const doors = scene.root.getObjectByName('front-door')

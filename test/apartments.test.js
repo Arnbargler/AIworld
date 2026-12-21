@@ -27,7 +27,7 @@ test('Apartments 1 uses shared lots, batches and distinct hinges on all five flo
   assert.equal(blocksAircraft(w,site.x,site.y+15,site.z),true)
   assert.equal(blocksAircraft(w,site.x,site.y+25,site.z),false)
   const scene = buildingScene(w)
-  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,11)
+  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,14)
   assert.equal(scene.root.getObjectByName('patio-door').count,160)
   const doors = scene.root.children.find(mesh=>mesh.count===220)
   assert.equal(doors.count,220)

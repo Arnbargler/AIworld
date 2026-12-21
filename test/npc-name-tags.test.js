@@ -76,7 +76,11 @@ test('NPC texture allocation is lazy, retained on glance and disposed outside bu
   assert.equal(count(),2)
   assert.ok(tag.label.visible)
   tag.dispose()
-  assert.ok(worldTag({name:'Furniture label'}).material.map)
+  const generic=worldTag({name:'Furniture label'})
+  assert.ok(generic.material.map)
+  assert.ok(generic.renderOrder>0&&tag.label.renderOrder>0,'labels draw after translucent surfaces')
+  assert.equal(generic.material.depthTest,true,'opaque geometry and closed curtains still occlude')
+  assert.equal(generic.material.depthWrite,false,'labels do not write depth')
   assert.equal(count(),3)
 }))
 

@@ -67,13 +67,16 @@ test('apartment circuits remain independent across units, floors, buildings and 
   assert.deepEqual(new Set(island.snapshot().offLights),new Set([9,10].map(i=>objects[i].circuit)))
 })
 
-test('unit fixtures, static glazing and sliding panes switch independently without splitting the batches',()=>{
+test('unit fixtures, static glazing and sliding panes switch independently across the shared glazing passes',()=>{
   const a=site(0),b=site(1,30)
   const scene=buildingScene({apartments:[a,b],bungalows:[],prisons:[]},{value:0})
   const shell=scene.root.getObjectByName('apartments1')
   const glass=scene.root.getObjectByName('windows')
   const patio=scene.root.getObjectByName('patio-glass')
-  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,5)
+  const closed=scene.root.getObjectByName('closed-curtains')
+  assert.equal(closed.geometry,glass.geometry)
+  assert.equal(closed.instanceMatrix,glass.instanceMatrix)
+  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,6)
   for(const mesh of [shell,glass]) {
     assert.deepEqual([...new Set(mesh.geometry.attributes.circuitUnit.array)].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9,10])
     assert.deepEqual([...mesh.geometry.attributes.circuitMask.array],[1023,1023])

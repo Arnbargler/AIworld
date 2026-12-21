@@ -258,8 +258,12 @@ All authored wall-window panes (residential and nonresidential) have a stable `c
 open/close/inspect slot. The built-in window glass is still the same
 instanced geometry: open glass retains 28% opacity and closed glass uses
 95% opacity as of v100, with a muted seeded curtain colour and reduced
-window glow. There are no additional curtain polygons, materials per home
-or draw calls. The shader uses a four-word exact 24-bit instance mask and
+window glow. Open glazing and closed curtains use two masked rendering passes over the
+same instanced geometry and attributes, not per-home meshes. Closed curtains
+write depth before transparent glass and NPC name tags; open glazing does not
+write depth. Foreground tags remain readable while tags behind closed curtains
+are occluded. This adds one shared draw batch per curtain-capable design (or
+spatial chunk). The shader uses a four-word exact 24-bit instance mask and
 a per-pane vertex selector (capacity 96 windows per design); spatial batches
 copy the same attribute. Private windows start with a deterministic seeded
 50/50 state, while lobby/stairwell/common windows start open. A resident prefers curtains closed at privacy >= 50, independent of each pane's initial state.

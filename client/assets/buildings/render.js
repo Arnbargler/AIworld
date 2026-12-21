@@ -22,7 +22,8 @@ import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey 
 import { occluder,doorOccluder } from '../../light-occlusion.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
 
-// One shell, glazing and door batch per design. A door's instance index
+// Shared instanced batches per design; curtains reuse the glazing geometry.
+// A door's instance index
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
@@ -30,7 +31,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits,curtains)
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits,curtains,curtains?'open':'both')
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label
@@ -59,7 +60,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   }
   if (apartments) {
     // Ten unit bits fit exactly in a Float32 attribute; keep the shell and
-    // glazing in their existing single instanced batches.
+    // glazing in shared instanced batches.
     const power=new T.InstancedBufferAttribute(new Float32Array(sites.length).fill(2**aptUnits.length-1),1)
     shell.geometry.setAttribute('circuitMask',power)
     glass.geometry.setAttribute('circuitMask',power)
@@ -78,6 +79,21 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   if(glass) {
     glass.castShadow = false
     Object.assign(glass.material,{transparent:true,opacity:type==='church'?.78:.28,depthWrite:false})
+    if(hasCurtains(type)) {
+      // Both passes share the original position/instance/state buffers.
+      // Only closed panes write depth, and only open ones use ordinary glass.
+      // This preserves 95% curtain opacity while correctly hiding a label
+      // behind a curtain, without covering a label in front of one.
+      const material=buildingMaterial(lighting.level,true,!!sw||apartments,alwaysOn,apartments,false,true,'closed')
+      Object.assign(material,{transparent:true,opacity:.28,depthWrite:true})
+      const closed=new T.InstancedMesh(glass.geometry,material,glass.count)
+      closed.name='closed-curtains'
+      closed.instanceMatrix=glass.instanceMatrix
+      closed.receiveShadow=glass.receiveShadow
+      closed.castShadow=false
+      closed.renderOrder=-1
+      root.add(closed)
+    }
   }
   const matrix = new T.Matrix4()
   const kindOf = d=>d.leaf??(d.slide ? 'gate' : 'door')

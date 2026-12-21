@@ -1,3 +1,29 @@
+// Pointer lock delivers real mouse-button presses to the canvas. Do not
+// use contextmenu to open commands: it can arrive after mouse capture has
+// changed, and may not arrive at all under pointer lock.
+export function bindWorldMouse(canvas,leftClick,rightClick) {
+  canvas.addEventListener('click',event=>{
+    if(event.button===0)leftClick(event)
+  })
+  canvas.addEventListener('mousedown',event=>{
+    if(event.button!==2)return
+    event.preventDefault()
+    event.stopPropagation()
+    rightClick(event)
+  })
+  canvas.addEventListener('contextmenu',event=>event.preventDefault())
+  canvas.addEventListener('auxclick',event=>{
+    if(event.button===2)event.preventDefault()
+  })
+}
+
+// Command proximity is measured from the authoritative player pose, not
+// the chase camera or the much larger inspection/name-tag picking range.
+export function nearbyCommandResidents(states,player,range=5) {
+  return new Map(states.filter(n=>Math.hypot(n.x-player.x,n.y-player.y,n.z-player.z)<=range)
+    .map(n=>[n.id,n]))
+}
+
 // The inspector remains read-only; this compact menu is available from
 // the same picking path, including the gyro cockpit and chase camera.
 export function npcCommandMenu(panel,send,restore) {
@@ -14,6 +40,7 @@ export function npcCommandMenu(panel,send,restore) {
     close()
   }
   $('#npc-command-close').onclick=()=>close()
+  panel.addEventListener('contextmenu',event=>event.preventDefault())
   return {get open(){return !!target},close,show(record,state,x,y,locked,issuer) {
     target=record;wasLocked=locked
     $('#npc-command-name').textContent=record.name

@@ -25,7 +25,7 @@ test('hospital has a separate configurable category, level lots, a lit high H an
     assert.ok(site)
     const scene=buildingScene(w)
     assert.equal(scene.root.getObjectByName('hospital').count,1)
-    assert.equal(scene.root.children.length,3)
+    assert.equal(scene.root.children.length,4)
     const lamps=scene.fixtures.filter(f=>f.site===site && f.kind==='sign')
     assert.equal(lamps.length,3)
     assert.ok(lamps.every(f=>f.color===0x248dff && f.position.y>site.y+hospitalLevels*hospitalRise))

@@ -1,6 +1,6 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the initial NPC Follow me / Stop following milestone (world schema 73, package 0.1.0), based on GitHub main at `b13a6384214362c22f94142f5631a6b250e4aa5e`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-21.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone and its mouse-input and curtain/name-tag fixes (world schema 73, package 0.1.0), based on GitHub main at `5588c1f260946eb21db4a7ba80088e8356f92050`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
 ## Start here
 
@@ -27,7 +27,7 @@ Node 22 LTS is the documented deployment target; the latest full suite also pass
 
 The host opens Generate (initially no world), generates a new shared island, and starts in the gyrocopter above the map centre at 130 m. Later humans join on safe ground near the centre. Up to eight browser connections. Host transfer to longest-connected member if host leaves. Shared world stays in memory until server restart, with clock paused when empty. Server movement fixed step 120 Hz; snapshots about 30 Hz. The clock starts at 20:00, 50 real minutes of daylight and 10 of night per civil day.
 
-**Validation at this checkpoint:** 357/357 native Node tests passed on Node 24.24.0 (127 s), including the prior 351 regressions plus command interruption, follow distance, waiting/return route, real aircraft boarding/exiting, pilot disconnect and passenger rig lifecycle. All changed/new JavaScript files passed `node --check`. Real browser pointer-lock/menu behaviour, in-game appearance, performance, diverse indoor follow routes and Colossus deployment still require manual playtesting; no new live benchmark was run.
+**Validation at this checkpoint:** 360/360 native Node tests passed on Node 24.24.0 (118 s), including three new mouse-routing/proximity tests, curtain depth/order and mesh-sharing assertions, and the previous NPC command/server regressions. All changed/new JavaScript files passed `node --check`. The local Chromium executable was unavailable, so real browser pointer-lock/menu behaviour and curtain/name-tag appearance still require manual playtesting; no new live FPS benchmark or Colossus deployment was performed.
 
 ## Current world and content
 
@@ -66,6 +66,11 @@ Restaurants, schools, hospitals, police, furniture store and churches have Per c
 Right-click a visible active human within 5 m (including from a gyro) to
 follow or stop following; an aboard passenger can also be selected by
 right-clicking empty cockpit space. Left-click inspection remains unchanged.
+Right-button press opens commands directly rather than relying on the native
+context-menu event. Selection filters for eligible residents in player range
+before ray picking; a missed command target closes stale inspection and shows
+feedback. Closed curtains write depth in a separate shared geometry pass
+before glazing and NPC name tags, so foreground text is not obscured by curtains.
 Orders supersede routine work/sleep/temporary overrides, release real
 reservations and cancel pending leisure routes. Follow maintains a seeded
 1.5–3.5 m gap; a landed gyro can carry one actual NPC passenger. A stop

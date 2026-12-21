@@ -27,6 +27,10 @@ export function worldTagTexture(lines,canvasWidth=256) {
 export function worldTag({name,lines=[name],width:worldWidth=1.40,deferTexture=false}) {
   const sprite = new T.Sprite(new T.SpriteMaterial({map:deferTexture?null:worldTagTexture(lines),depthWrite:false,
     toneMapped:false,fog:false}))
+  // Transparent window batches are depth-sorted as a whole, not pane by
+  // pane. Draw labels after those surfaces so a distant curtain cannot
+  // paint over a nearer label. Keep depth testing against real occluders.
+  sprite.renderOrder = 2
   sprite.name = name+' label'
   sprite.center.y = 0
   sprite.scale.set(worldWidth,worldWidth*(48*lines.length+16)/256,1)
