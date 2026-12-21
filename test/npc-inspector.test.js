@@ -31,7 +31,7 @@ test('inspection exposes immutable traits and current or explicitly stale needs'
   const job={role:'Nurse',address:'Hospital 1'},home={address:'House 2'}
   const state={state:'Making rounds',needs:{hunger:70,comfort:20}}
   const live=residentDetails(record,job,home,state,null,true)
-  assert.equal(live.traits.length,12)
+  assert.equal(live.traits.length,13)
   assert.deepEqual(Object.fromEntries(live.traits),record.traits)
   assert.deepEqual(Object.fromEntries(live.needs),state.needs)
   assert.equal(live.occupation,'Nurse (night)')

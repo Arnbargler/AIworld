@@ -7,6 +7,7 @@ import { interactionObject } from './interaction-kit.js'
 // Walkable aisle/landing checkpoints in local metres. A mobile job uses
 // the normal work reservation and rounds executor, without claiming seats.
 const cleaningPatrols={
+  church:[[0,0,7],[0,0,3],[0,0,-3],[5.7,0,-3],[5.7,0,6],[-5.7,0,6],[-5.7,0,-3]],
   gym:[[0,0,5],[6,0,5],[6,0,2],[-7,0,2],[-7,0,-1],[0,0,-1],[5,0,-1]],
   pocketPark:[[0,0,4.5],[0,0,-2],[-4,0,-2],[4,0,-2]],
   school:[[0,0,5],[-7,0,5],[-5,0,1],[-7,0,-5],[7,0,5],[5,0,1],[7,0,-5]],
@@ -109,13 +110,19 @@ export function attachJobStations(type,objects) {
       }]))
     }
   }
-  if(cleaningPatrols[type]) objects.push(mobileWork(type==='gym'?'Custodian':'Janitor',0,cleaningPatrols[type],{
+  if(cleaningPatrols[type]) objects.push(mobileWork(['gym','church'].includes(type)?'Custodian':'Janitor',0,cleaningPatrols[type],{
     workPose:'sweep',roundSpeed:.4,roundLabels:{base:'Sweeping floor',walk:'Sweeping',stop:'Sweeping floor'},
     roundExtras:[
       ...objects.filter(o=>['roundTable','diningBooth'].includes(o.model)).slice(0,3).map(o=>({id:o.id,pose:'wipe',label:'Wiping table'})),
-      ...objects.filter(o=>['chair','diningChair','bench','waitingBench','backlessBench','officeChair'].includes(o.model)).slice(0,2).map(o=>({id:o.id,pose:'straighten',label:'Straightening furniture'}))
+      ...objects.filter(o=>['chair','diningChair','bench','waitingBench','backlessBench','officeChair','pew'].includes(o.model)).slice(0,2).map(o=>({id:o.id,pose:'straighten',label:'Straightening furniture'}))
     ]
   }))
+  if(type==='church') {
+    for(const [i,s] of [-1,1].entries()) {
+      objects.push(mobileWork('Priest',i,[[s*1.8,0,-5.8]]))
+      objects.push(mobileWork('Altar server',i,[[s*4.5,0,-5.8]]))
+    }
+  }
   if(type==='gym') for(const [i,points] of [
     [[-6,0,-1],[-7,0,2],[-5,0,5]],
     [[0,0,-3],[0,0,-1],[0,0,2]],

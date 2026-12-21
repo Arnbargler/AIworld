@@ -17,8 +17,8 @@ const record=(name,value)=>({id:'resident',species:'human',traits:{[name]:value}
 const actor=(name,value)=>({...createNpcActor(record(name,value),{x:0,y:0,z:0},[],'Meadow'),leisureChoices:0})
 const time=secondsAtMinute(500)
 
-test('all 12 traits are stable, independent 0-100 integers, JSON safe and available to future AI',()=>{
-  assert.equal(personalityTraits.length,12)
+test('all 13 traits are stable, independent 0-100 integers, JSON safe and available to future AI',()=>{
+  assert.equal(personalityTraits.length,13)
   const profiles=Array.from({length:1000},(_,i)=>npcTraits('Meadow','resident:'+i))
   assert.equal(new Set(profiles.map(p=>JSON.stringify(p))).size,1000)
   for(const name of personalityTraits) {

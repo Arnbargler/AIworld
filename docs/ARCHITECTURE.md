@@ -137,7 +137,7 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 See [NPC actions and behaviours](BEHAVIOURS.md). The server's active actor map
 runs validated actions through the common session/interaction executor. Data-only
 activities combine actions, and seeded resident preferences weight eligible
-activity opportunities. Twelve stable personality scores additionally modulate optional
+activity opportunities. Thirteen stable personality scores additionally modulate optional
 choices, cooldowns and gestures; punctuality varies departure within the authored
 work window. A detached personality profile is available to a future AI controller
 without adding per-tick network fields. Per-step timers, paths and progress stay on individual

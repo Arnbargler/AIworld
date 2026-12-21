@@ -27,6 +27,17 @@ public exercise station.
 The Recreation category mixes gym and Pocket Park using the seeded
 balanced model picker, accepting 0–50 urban/rural lots.
 
+### St. Michael's Church (v107)
+
+A 15 × 18 m stone chapel with a burgundy roof, raised bell tower, cross,
+faceted arch surrounds and colored glazing. Two banks of five parking
+bays flank the entrance path. The sacristy and altar leave central and side
+aisles clear. Ten reusable oak pews provide three separate forward-facing
+seat approaches each. Two Priests, two Altar servers and one sweeping
+Custodian have separate job slots. Generate has its own Churches category,
+with 0–50 urban/rural lots, optional per-city counts, normal dispersion
+and a zero default. Stained glass has no curtain activators.
+
 ### Outdoor public parks
 
 `parks.js` demonstrates a doorless outdoor design. Register its real
@@ -151,7 +162,7 @@ transactions or customer shopping behaviour yet.
 
 ## Furniture Store
 
-The 26 × 18 m warehouse showroom in `client/assets/buildings/furniture-store.js` combines the existing building kit with three glazed sawtooth roof spans, an open floor, a timber entrance and geometric FURNITURE lettering. It uses the same shell, glazing and door batches as other low-rise buildings. The showroom's wider rural sites reserve 32 m level cores before ordinary large buildings. All 29 furniture factories appear once at their default size; mounted fittings use plain display stands or the rear wall. Nineteen remaining reserved bays of 2.5 × 1.35 m fit future compact pieces; wider pieces can use adjacent bays. A clear central aisle runs from the entrance to the back.
+The 26 × 18 m warehouse showroom in `client/assets/buildings/furniture-store.js` combines the existing building kit with three glazed sawtooth roof spans, an open floor, a timber entrance and geometric FURNITURE lettering. It uses the same shell, glazing and door batches as other low-rise buildings. The showroom's wider rural sites reserve 32 m level cores before ordinary large buildings. All 30 furniture factories appear once at their default size; mounted fittings use plain display stands or the rear wall. Eighteen remaining reserved bays (mostly 2.5 × 1.35 m) fit future compact pieces; wider pieces can use adjacent bays. A clear central aisle runs from the entrance to the back.
 
 `showroomDisplays` is shared data with catalogue IDs, readable names, categories, local location and rotation, label elevations and local collision bounds. `client/showroom-tags.js` uses the shared NPC label helper to recycle one set of camera-facing sprites between stores, showing nearby exhibits only while a player is inside and not viewing the map. The furniture store does not modify the existing furniture factories or house layouts. See [the furniture guide](FURNITURE.md) for adding future stock. Buying, moving furniture and NPC shopping are future systems; no store jobs have been specified.
 

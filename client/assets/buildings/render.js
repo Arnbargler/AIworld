@@ -26,7 +26,7 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','gym'].includes(type)
+  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','gym','church'].includes(type)
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)
@@ -77,7 +77,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   }
   if(glass) {
     glass.castShadow = false
-    Object.assign(glass.material,{transparent:true,opacity:.28,depthWrite:false})
+    Object.assign(glass.material,{transparent:true,opacity:type==='church'?.78:.28,depthWrite:false})
   }
   const matrix = new T.Matrix4()
   const kindOf = d=>d.leaf??(d.slide ? 'gate' : 'door')

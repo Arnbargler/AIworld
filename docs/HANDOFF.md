@@ -26,6 +26,21 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## St. Michael's Church (v107)
+
+World schema 72. Churches have a dedicated 0–50 Generate category, five ordinary jobs and
+30 exclusive pew seats. Site registration covers roads, parking accesses,
+collision, rendering, addresses, job estimates, door IDs and rural placement.
+The religious trait (0–100) is independently seeded and included in the
+resident inspector and detached future-AI personality profile.
+Churches are idle-only leisure venues, open independently of work shifts;
+the route worker chooses among the nearest three as usual, without occupancy
+queries. On arrival the existing seat action waits/retries before the shared
+redirect logic selects another venue. Sitting at church satisfies comfort
+through the existing relax action. No church-specific tick or network fields.
+Tests cover all seat routes, five work stations, worker trip, full-venue
+redirect and comfort recovery. Visual LAN review remains a manual check.
+
 ## Live resident inspector and independent lakes (v106)
 
 World schema 71 replaces the former outlet/channel data with seeded lake

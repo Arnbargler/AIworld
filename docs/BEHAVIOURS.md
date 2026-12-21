@@ -794,7 +794,7 @@ rather than a second schedule (`lighting-occupancy.js`, `session.js`).
 ## Permanent personality traits (v105)
 
 Every generated human, including residents without a home or an active
-actor, has a `record.traits` object with 12 named integer scores (0–100).
+actor, has a `record.traits` object with 13 named integer scores (0–100).
 `npcTraits(seed,id)` salts each trait independently; growing the roster or
 adding later traits does not change an existing score. The old standalone
 friendliness and curtainsClosed fields are replaced by the canonical
@@ -817,6 +817,7 @@ state and colour remain independently seeded by the building.
 | techAffinity | Hourly idle phone probability 2.5% → 17.5%; required computer duties are unchanged. |
 | adventurousness | Last successfully visited venue of each kind receives relative weight 4 → 0.35, within the original three nearest candidates; all three remain possible. |
 | frugality | Pub/restaurant weight 1.6 → 0.4, park/home weight 0.5 → 1.5. Economic cost/payment is not simulated yet. |
+| religious | Church leisure preference weight 0 → 2, with a comfort-need multiplier just like parks. A zero score excludes voluntary church visits; a 100 score doubles the base preference. |
 
 Straightening furniture at home is a 3–5 civil-minute cosmetic task using
 the same safe approach/return route worker and existing straighten pose;

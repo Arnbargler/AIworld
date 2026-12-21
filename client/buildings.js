@@ -28,7 +28,7 @@ const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,...smallHouseKeys.map(key=>world[key]),world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
     world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.hospitals,world.policeStations,
-    world.furnitureStores,world.pocketParks,world.gyms,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
+    world.furnitureStores,world.pocketParks,world.gyms,world.churches,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
   let index = indexes.get(world)
@@ -51,7 +51,7 @@ function nearbySites(world,x,z) {
 }
 
 function siteRadius(site) {
-  return site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='furnitureStore') ? 16 : 12
+  return site.type==="church"?23:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='furnitureStore') ? 16 : 12
 }
 
 export function siteAt(world,x,z,margin=0) {
@@ -103,6 +103,7 @@ export function doorId(site,index) {
   if (site.type==='house') return 'h'+site.id+':'+index
   if (site.type==='mediumHouse1'||mediumHouseTypes.includes(site.type)) return 'mh'+site.type.slice(-1)+'/'+site.id+':'+index
   if (houseSites[site.type]) return 'h'+site.type.slice(5)+'/'+site.id+':'+index
+  if (site.type==='church') return 'church/'+site.id+':'+index
   if (site.type==='pub') return 'pub/'+site.id+':'+index
   if (site.type==='furnitureStore') return 'furniture/'+site.id+':'+index
   if (site.type==='policeStation') return 'police/'+site.id+':'+index

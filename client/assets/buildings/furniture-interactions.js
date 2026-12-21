@@ -72,6 +72,7 @@ export function furnitureInteraction(name,dimensions,options) {
   const sz=(options.depth??dimensions.depth)/dimensions.depth
   const baseY=options.baseY??0
   const definition=name==='bench'?benchSlots(2.45,.475,.6,plus,sx):
+    name==='pew'?benchSlots(2.45,.475,.66,plus,sx):
     name==='waitingBench'?benchSlots(2.4,.46,.6,minus,sx):
     name==='backlessBench'?backlessSlots(sz):definitions[name]
   const slots=definition.map(({anchor:[x,y,z],approaches,...s})=>({

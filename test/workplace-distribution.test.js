@@ -18,7 +18,7 @@ test('cities disperse exact non-residential models without losing requested site
     for(const [key,category] of Object.entries(buildingCategories)) {
       if(!category.disperse)continue
       const sites=category.models.flatMap(model=>world[model]).filter(site=>site.village===0)
-      assert.equal(sites.length,options[key],key)
+      assert.equal(sites.length,options[key]??0,key)
       for(const model of category.models) {
         const matching=world[model].filter(site=>site.village===0)
         assert.ok(separation(matching)>=45,model+' avoids immediate same-design neighbours')

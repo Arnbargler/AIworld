@@ -21,7 +21,7 @@ export function npcPreferences(seed,id,catalogue=npcActivities) {
 export const personalityTraits=Object.freeze([
   'cleanliness','sociability','friendliness','curiosity','athleticism',
   'industriousness','punctuality','privacy','restlessness','techAffinity',
-  'adventurousness','frugality'
+  'adventurousness','frugality','religious'
 ])
 export function npcTraits(seed,id) {
   return Object.fromEntries(personalityTraits.map(name=>[name,Math.floor(npcRandom(seed,id,

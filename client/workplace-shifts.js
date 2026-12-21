@@ -60,6 +60,7 @@ export const workplaceRoles = {
   pub:[{role:'Bartender',capacity:2},janitor],
   gym:[{role:'Trainer',capacity:3},{role:'Custodian',capacity:1}],
   pocketPark:[janitor],
+  church:[{role:'Priest',capacity:2},{role:'Altar server',capacity:2},{role:'Custodian',capacity:1}],
   prison:[sharedDayNight('Guard',[0,1,2,3])],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10},janitor],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],

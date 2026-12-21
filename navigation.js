@@ -571,8 +571,8 @@ export const mealDestinationProviders=[
 ]
 // Exercise stations use the same installed interaction approaches as all
 // furniture, with an entry route to a station and alternatives on arrival.
-export function gymEntry(site) {
-  const stations=siteInteractions(site).flatMap(object=>object.slots.filter(s=>s.actions.includes('exercise')&&s.approaches.length)
+function activitySeatEntry(site,verb,model) {
+  const stations=siteInteractions(site).filter(object=>!model||object.model===model).flatMap(object=>object.slots.filter(s=>s.actions.includes(verb)&&s.approaches.length)
     .map(slot=>({object,slot})))
   const seats=stations.map(({object,slot})=>({target:object.id,slot:slot.id}))
   for(const {object,slot} of stations) for(const approach of slot.approaches) {
@@ -580,8 +580,11 @@ export function gymEntry(site) {
     if(route) return {route,seat:{target:object.id,slot:slot.id},seats}
   }
 }
+export const gymEntry=site=>activitySeatEntry(site,'exercise')
+export const churchEntry=site=>activitySeatEntry(site,'sit','pew')
 export const leisureDestinationProviders=[
-  ...mealDestinationProviders,{key:'gyms',kind:'gym',preference:'visitGym',entry:gymEntry}
+  ...mealDestinationProviders,{key:'gyms',kind:'gym',preference:'visitGym',entry:gymEntry},
+  {key:'churches',kind:'church',preference:'visitChurch',entry:churchEntry}
 ]
 export const destinationId=site=>site.type+':'+site.id
 // Positive familiarity weights keep every one of the three candidates

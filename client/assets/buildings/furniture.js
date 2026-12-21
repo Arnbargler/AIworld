@@ -78,6 +78,19 @@ const bench = sized(2.45,.97,.6,{finish:'blue-siding',frame:'steel'},(out,{finis
   out.box(finish,2.45,.56,.11,0,.69,-.25)
   footprint(out,2.45,.6)
 })
+// Open-front wooden church seating: all three positions can be approached
+// directly from the aisle between rows, including the centre position.
+const pew=sized(2.45,1.02,.66,{finish:'oak',frame:'cedar'},(out,{finish,frame})=>{
+  out.box(finish,2.45,.12,.60,0,.415,.03)
+  out.box(finish,2.38,.53,.11,0,.72,-.255)
+  out.box(frame,2.45,.075,.13,0,1.0,-.255)
+  for(const x of [-1.15,1.15]) {
+    out.box(frame,.15,.83,.66,x,.415,0)
+    out.box(finish,.18,.085,.66,x,.86,0)
+  }
+  out.box(frame,.15,.35,.43,0,.175,0)
+  footprint(out,2.45,.66)
+})
 const waitingBench = sized(2.4,.92,.6,{finish:0x28466b,frame:'steel'},(out,{finish,frame})=>{
   out.box(frame,2.25,.34,.48,0,.17,0)
   out.box(finish,2.4,.12,.6,0,.4,0)
@@ -317,7 +330,7 @@ const diningChair=sized(.55,.95,.56,{finish:0x426d60,frame:'cedar',detail:0xc8a5
 })
 
 const models = {
-  desk,pedestalDesk,chair,officeChair,bench,waitingBench,backlessBench,bed,examBed,
+  desk,pedestalDesk,chair,officeChair,bench,pew,waitingBench,backlessBench,bed,examBed,
   domesticBed1,domesticBed2,domesticBed3,domesticBed4,
   domesticDoubleBed1,domesticDoubleBed2,domesticDoubleBed3,medicalCart,
   diningBooth,roundTable,diningChair,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,

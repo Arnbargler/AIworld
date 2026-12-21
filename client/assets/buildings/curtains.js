@@ -22,7 +22,8 @@ export const hasCurtains=type=>curtainPanes(type).length>0
 export const curtainSiteId=site=>(site.type??'bungalow')+'/'+site.id
 let originalApartmentPanes
 export function curtainPanes(type) {
-  return type==='apartments1'?(originalApartmentPanes??=apartmentModel().panes):
+  // Stained-glass church windows have no curtain activators.
+  return type==='church'?[]:type==='apartments1'?(originalApartmentPanes??=apartmentModel().panes):
     type==='bungalow'?bungalow.panes:type==='prison'?prison.panes:lowRiseDesigns[type]?.model.panes??[]
 }
 export const privateWindow=(type,pane)=>houseTypes.has(type)||!!(apartmentUnitsFor(type)&&pane.circuitUnit)

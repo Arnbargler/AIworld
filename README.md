@@ -74,7 +74,7 @@ showroom beds are excluded. Residents own a specific residential furniture
 object and slot, with mixed male/female sharing only in double beds. Residents
 without a home remain in the roster; there is no homeless shelter yet.
 
-Every human receives twelve stable seeded personality traits (0–100) and an
+Every human receives thirteen stable seeded personality traits (0–100) and an
 individual timetable, independent of appearance. Traits change optional activity
 choices, cleaning and inspection frequency, leisure preferences, gesture rates,
 curtain preference and departure timing without replacing mandatory routines.
@@ -88,7 +88,7 @@ is explicitly marked as last observed, and dormant residents have no live needs.
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
 workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Any active housed resident can choose
-pubs, restaurants and parks during free time, using their individual preferences.
+pubs, restaurants, parks, gyms and churches during free time, using their individual preferences.
 
 Up to 1,000 total residents with validated routes, regardless of occupation, execute
 the timetable using
@@ -252,11 +252,12 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Small Houses** includes eight seeded compact designs (House1–House8). All have two sleeping places; House8 includes a second storey. House5–House8 have light furnishings and usable seating. Press **F** at the front door.
 - **Medium Houses** selects among six procedural designs, including the original bungalow. Every house has three sleeping places; the four newer designs have one or two storeys, a smaller footprint than the bungalow, bedrooms and light furnishings. The existing shared Urban/Rural limit of 200 remains unchanged.
 - **Restaurants** selects Burger World or Pub. Burger World has booths and a service counter, with a passage to its kitchen. Pub has a stepped flat roof, a geometric PUB sign, two booths and a bar with a staff aisle.
-- **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (24), with 24 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. One Salesman job uses the existing reception counter; furniture purchases and NPC shopping are not implemented yet.
+- **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (30), with 18 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. One Salesman job uses the existing reception counter; furniture purchases and NPC shopping are not implemented yet.
 - **Police Station** places a single-storey cream and charcoal station with a shed roof, new recessed ribbon windows, a two-bay asphalt forecourt and one barred holding room. Press **F** at the entry, staff door and cell door. Its Urban and Rural sliders each accept 0–5.
 - **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception with five three-seat waiting benches (15 seats), two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
 - **School** places single-storey schools with two classrooms. Each has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
 - **Recreation** mixes Pocket Park (12 × 12 m, twelve seats) and Deco Fitness (16 × 12 m, twelve exercise stations). Urban/Rural counts each accept 0–50, with Per city placement; the seeded design mix alternates where lots fit. Parks are lunch and leisure destinations; gyms are idle leisure only. The Generate preset leaves Recreation at zero.
+- **Churches** places St. Michael’s stone church, with a bell tower, ten parking bays, thirty pew seats, two Priests, two Altar servers and a Custodian. Independent 0–50 Urban and Rural counts, optional Per city placement; defaults to zero. Church visits are idle leisure and improve comfort, weighted by the Religious trait.
 - **Shared island** sets the number of parked cars (0–100), Generate default 58. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
 - Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
 - Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Lakes occupy independently seeded inland locations, including land inside a city. The generator removes intersecting road links before placing lots, retains a connected dry road network and respects a protected bank. Lakes have level water and no outlets; zero lakes leaves only the ocean. The shader animates surface waves.

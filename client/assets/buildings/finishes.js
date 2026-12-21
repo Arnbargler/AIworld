@@ -3,6 +3,7 @@
 export const patterns = {plain:0,brick:1,siding:2,wood:3,concrete:4,metal:5,tile:6,lamp:7,glass:8,switch:9}
 export const finishes = {
   'red-brick':      {color:0xad5540,pattern:'brick'},
+  limestone:       {color:0xd4c9b1,pattern:'brick'},
   'buff-brick':     {color:0xccaa7b,pattern:'brick'},
   'brown-brick':    {color:0x814536,pattern:'brick'},
   'sage-siding':    {color:0x809c96,pattern:'siding'},

@@ -5,13 +5,14 @@ const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
   {action:'waitUntil',until:'untilMinute',label:'Outside'},
   {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
 ]})
-const leisure=(label,seatRequired,effect,verb='sit',traitWeights={})=>({label,traitWeights,leisure:{seatRequired,effect,verb},completionLabel:'At home',steps:[
+const leisure=(label,seatRequired,effect,verb='sit',traitWeights={},options={})=>({label,traitWeights,leisure:{seatRequired,effect,verb,...options},completionLabel:'At home',steps:[
   {action:'leisureVisit',label:'Going out'}
 ]})
 export const npcActivities = {
   visitPub:leisure('Visit pub',true,'wait','sit',{sociability:[.4,1.6],frugality:[1.6,.4]}),
   visitRestaurant:leisure('Visit restaurant',true,'eat','sit',{sociability:[.4,1.6],frugality:[1.6,.4]}),
   visitPark:leisure('Visit park',false,'relax','sit',{sociability:[.6,1.4],frugality:[.5,1.5]}),
+  visitChurch:leisure('Visit church',true,'relax','sit',{religious:[0,2]},{stayLabel:'Attending '}),
   visitGym:leisure('Work out',true,'exercise','exercise',{athleticism:[.1,1.9]}),
   goForWalk:{...outing('Go for a walk','Walking outside'),traitWeights:{athleticism:[.5,1.5],restlessness:[.5,1.5]}},
   workShift:{

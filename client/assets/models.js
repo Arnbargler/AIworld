@@ -18,6 +18,7 @@ function primitive(shape, variant) {
     case 'box': return new T.BoxGeometry()
     case 'round': return new T.CylinderGeometry(.5,.5,1,12)
     case 'pole': return new T.CylinderGeometry(.39,.5,1,6)
+    case 'pyramid': return new T.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4)
     case 'cone': return new T.ConeGeometry(.5,1,8)
     case 'blade': return new T.ConeGeometry(.5,1,3)
     case 'bud': return new T.OctahedronGeometry(.5)

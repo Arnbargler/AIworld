@@ -17,7 +17,7 @@ export function leisureRequest(actor,{from,exclude=[]}={}) {
   actor.leisureChoices=visit+1
   const options=(actor.leisureOpportunity?.activities??[]).map(activity=>({
     activity,weight:activityWeight(actor.record,activity)*
-      (activity==='visitPark'&&actor.needs?.comfort>=65?2:1)
+      (npcActivities[activity]?.leisure?.effect==='relax'&&actor.needs?.comfort>=65?2:1)
   })).filter(o=>o.weight>0)
   const activities=[]
   while(options.length) {
@@ -123,7 +123,7 @@ export function runLeisure(context,actions) {
     return 'running'
   }
   if(memory.phase==='stay') {
-    actor.state=(policy.effect==='relax'?'Relaxing at ':policy.effect==='eat'?'Eating at ':policy.effect==='exercise'?'Working out at ':'Visiting ')+trip.address
+    actor.state=(policy.stayLabel??(policy.effect==='relax'?'Relaxing at ':policy.effect==='eat'?'Eating at ':policy.effect==='exercise'?'Working out at ':'Visiting '))+trip.address
     const result=policy.effect==='relax'?
       invoke('relax',{until:'until'},{until:scheduleClock(memory.until).absolute}):
       policy.effect==='eat'&&memory.dwell>0?invoke('eat',{seconds:Math.max(minDwell,memory.dwell),deadline:'until'},{until:memory.until}):
