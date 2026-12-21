@@ -179,7 +179,7 @@ under the current door state. The return value includes
 the target/slot IDs, walking waypoints and starting route index. The shared `sit` action rechecks occupancy twice per running-world second while approaching, retries at one-second intervals
 when no seat is free, executes `performAction` only on arrival. The shared leisure runner returns from the seat exit to the main route and can request a worker-planned redirect when a venue is full or closed. No reservations are made until someone sits;
 two actors arriving at the same slot cannot both claim it. This local planner
-does not implement whole-world replanning or crowd avoidance.
+does not implement whole-world replanning; soft NPC avoidance is applied separately by the movement layer.
 
 The common articulated rig consumes a timed `point:{target,weight}` gesture and a
 `seated:{target,slot,height,yaw,approach}` pose from snapshots; the left shoulder aims toward

@@ -45,8 +45,36 @@ action. Park, lunch and home-rest round-trip time budgets use that same
 actor speed. Player-assisted jobs retain the previous base pace.
 The navigation panel displays the selected resident's percentage from
 their static record; no extra movement snapshot fields are needed.
-This is speed variation, not collision avoidance: residents can still pass
-through each other or briefly overlap, and random draws can repeat.
+Speed variation and avoidance are independent; random speed draws can repeat.
+
+## Local pedestrian avoidance
+
+Every shared NPC walk uses the existing `walkPoint` movement layer. The server
+refreshes a two-metre spatial hash of active human residents every 12 simulation
+ticks (10 Hz); proximity queries return live actor references on a similar
+floor elevation (within 0.6 m). Only moving residents steer. Seated residents
+are considered nearby obstacles, lying residents and vehicle passengers are
+excluded, and manual player movement is unchanged.
+
+Within roughly 1 m of a resident in the walking direction, try a local lateral
+offset of up to 0.65 m, preferring the right side in head-on encounters and the
+side away from an off-centre neighbour. Within 0.5 m reduce speed to 65%.
+Brief local collision probes use the existing terrain, architecture and vehicle
+checks and verify a return to the original line. If one side is obstructed,
+try the other, then continue straight rather than deadlock. The actor gradually
+returns to the original line. Door/stair edges, shift-takeover approaches and
+the last 0.45 m of waypoints remain precise; stationary NPCs are never pushed.
+This is soft spacing, not solid body collision or guaranteed separation: narrow
+passages and occupied exact destinations can still overlap. No route search,
+waypoint changes, worker requests or extra network fields are required.
+
+The reusable `NearbyResidents.query(actor, range, vertical)` API in
+`npc-nearby.js` is also intended for future social encounters. A later activity
+may check whether two passing residents have combined friendliness greater than
+100, can see one another, and are available to chat; use a pair cooldown and
+respect commands and obligations. Do not start conversations from the steering
+code. Chat initiation, pausing/resuming activities and pair cooldowns are not
+implemented in this milestone.
 
 ## Daily timetables
 
@@ -275,7 +303,7 @@ and exact approach/exit positions are not passed to the outdoor simplifier.
 The actor reuses the resulting path for its daily routine and reverse
 journey; no per-tick route simplification is necessary. This improves
 appearance and reduces turns and stored points. It does not implement
-crowd avoidance, runtime rerouting or curved turns. The route is sent with
+runtime rerouting or curved turns; the separate movement layer handles soft pedestrian spacing. The route is sent with
 the world payload, not every snapshot, so packet-rate savings are limited.
 
 ## Verification
@@ -923,4 +951,4 @@ accepts an authoritative NPC issuer for later Big Boss integration.
   vehicle ID, and the client uses the existing seated avatar rig attached
   to the actual passenger seat.
 - No dormant actor activation, AI inference, relationship-based rejection,
-  arrest command, additional vehicles or general crowd avoidance yet.
+  arrest command, additional vehicles or full crowd simulation yet.

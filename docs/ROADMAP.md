@@ -48,7 +48,9 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Initial apartment/pub NPC route (superseded by reusable leisure), generated building address labels and route/map debug overlay.
 - [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
-- [ ] General indoor navigation for all buildings, dynamic replanning and crowd avoidance.
+- [x] Soft local pedestrian avoidance between nearby active human residents without route replanning.
+- [ ] General indoor navigation for all buildings, dynamic replanning and full crowd simulation.
+- [ ] Social encounters between passing NPCs based on combined friendliness greater than 100, with availability and pair cooldown checks.
 
 ## v0.5 — First AI inhabitant
 

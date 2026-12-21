@@ -9,6 +9,7 @@ import { nearbyDoor } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
 import { walkingSpeedFor } from './npc-mobility.js'
+import { pedestrianSteering } from './npc-avoidance.js'
 import { seatOrder,nextSeatSalt } from './npc-seats.js'
 export { npcSpeed } from './npc-mobility.js'
 export const retryTicks=Math.ceil(1/tick)
@@ -20,17 +21,32 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 
 // Every walk, including seat detours, uses the same terrain, wall and vehicle
 // collision rules. No action is allowed to teleport a standing actor.
-export function walkPoint(island,actor,target,speedScale=1) {
+export function walkPoint(island,actor,target,speedScale=1,options) {
   const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
-  const reached=navigationStep(island.world,p,target,walkingSpeedFor(actor)*speedScale*tick,island.openDoors)
-  if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
-    Object.assign(p,old)
-    return 'blocked'
+  const amount=walkingSpeedFor(actor)*speedScale*tick
+  const move=(goal,scale=1)=>{
+    const reached=navigationStep(island.world,p,goal,amount*scale,island.openDoors)
+    if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
+      Object.assign(p,old)
+      return 'blocked'
+    }
+    return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
   }
-  return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
+  const steering=pedestrianSteering(island,actor,target,options)
+  if(steering?.point&&steering.point!==target) {
+    const result=move(steering.point,steering.scale)
+    // Reaching a temporary local point is not reaching a route waypoint.
+    if(result!=='blocked'&&(p.x!==old.x||p.z!==old.z))return 'moving'
+    // Doors and cars may move after the probe. Fall back safely rather
+    // than wait on a temporary point that is no longer traversable.
+    if(steering.returnPoint&&move(steering.returnPoint)!=='blocked'&&
+        (p.x!==old.x||p.z!==old.z))return 'moving'
+  }
+  return move(target,steering?.scale??1)
 }
+
 function doorNear(island,actor,id) {
   const near=nearbyDoor(island.world,actor.p)
   return near?.id===id?near:undefined
@@ -142,7 +158,8 @@ export const npcActions = {
           memory.opened=near
         }
       }
-      const result=walkPoint(island,actor,target,step.speedScale??1)
+      const result=walkPoint(island,actor,target,step.speedScale??1,{from:route[memory.index],
+        direct:step.direct||door!==undefined||target.stair||route[memory.index].stair})
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'
@@ -444,7 +461,7 @@ export const npcActions = {
           return 'running'
         }
       }
-      return npcActions.walkRoute.run({...context,step:{route:'handover',direction:1,label:'Taking over shift'},
+      return npcActions.walkRoute.run({...context,step:{route:'handover',direction:1,label:'Taking over shift',direct:true},
         memory:memory.walk??={}})
     }
   },

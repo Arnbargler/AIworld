@@ -1,4 +1,5 @@
 import { issueNpcCommand } from './npc-commands.js'
+import { NearbyResidents } from './npc-nearby.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { resetHomeTask } from './npc-home-tasks.js'
 import { advanceIdleGestures } from './npc-idle-gestures.js'
@@ -34,6 +35,7 @@ const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Spa
 export class Island {
   members = new Map()
   npcActors = new Map()
+  nearbyResidents = new NearbyResidents()
   overrideReservations = new Map()
   revision = 0
   openDoors = new Set()
@@ -548,6 +550,7 @@ export class Island {
       }
       this.admissions.advance(this,minute)
       const seconds=this.worldTime()
+      this.nearbyResidents.advance(this.npcActors)
       for(const actor of this.npcActors.values()) {
         const {x,y,z}=actor.p
         advanceNpc(this,actor)

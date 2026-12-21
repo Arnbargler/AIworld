@@ -175,7 +175,7 @@ authored stairs and doors and an outdoor path grid. A collision-checked post-pas
 removes unnecessary outdoor zigzags while preserving the original walking-surface
 preference, turning corridor and exact doorway/stair/interaction endpoints.
 Same-storey indoor connectors already shortcut clear straight segments. The route provider supports
-all residential designs, supported dining venues, parks, gyms, churches and job stations, including hospital stairs and ward doors. Worker-planned leisure redirects, admissions and household tasks are implemented; general arbitrary-goal indoor navigation, continuous dynamic replanning, crowd avoidance and unhoused-resident routines remain future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
+all residential designs, supported dining venues, parks, gyms, churches and job stations, including hospital stairs and ward doors. Worker-planned leisure redirects, admissions and household tasks are implemented; lightweight local pedestrian avoidance steers active human residents around nearby peers without modifying their routes. General arbitrary-goal indoor navigation, continuous dynamic replanning, full crowd simulation and unhoused-resident routines remain future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
 ### NPC commands

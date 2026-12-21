@@ -136,7 +136,7 @@ export function advanceNpcCommand(island,actor) {
       const gap=ride?2.5:c.distance
       if(d>gap+.05) {
         const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
-        const result=walkPoint(island,actor,target,scale)
+        const result=walkPoint(island,actor,target,scale,{dynamic:true})
         if(result!=='blocked'){actor.state='Following';actor.next=target;return true}
       }
     }
