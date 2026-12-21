@@ -35,7 +35,7 @@ export function officeCubicle() {
   for(const p of unit.parts)p.interior=true
   return unit
 }
-const workstation=()=>{const desk=assembleModules([
+export const workstation=()=>{const desk=assembleModules([
   {name:'pedestalDesk',id:'desk',options:{finish:'oak',frame:'zinc'}},
   {name:'computerTerminal',id:'terminal',options:{baseY:.80}},
   {name:'officeChair',id:'chair',z:.89}

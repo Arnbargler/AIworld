@@ -120,7 +120,7 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,seated,lying,point,workPose,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,elevator,seated,lying,point,workPose,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
   motion.remember(p)
   dev.snapshot(snapshot)
   view.syncDoors(snapshot.openDoors)
@@ -151,6 +151,7 @@ function update(snapshot,id) {
   }
   p.id = id
   const changed = vehicleId!==p.vehicleId
+  const liftTransfer=!changed&&Math.abs(y-p.y)>2.5
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
   const workChanged=!!p.working!==!!work
   Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work})
@@ -163,12 +164,14 @@ function update(snapshot,id) {
     motion.reset(p)
     gait=locomotion()
   }
+  if(liftTransfer){motion.reset(p);gait=locomotion()}
+  p.elevator=elevator
   if (changed) {
     gait = locomotion()
     reset()
   }
   const flight = $('#flight')
-  let message = door ? 'F · '+door+' '+(fixture??'door') : boardAs ? 'F · Board as '+boardAs : ''
+  let message = elevator || (door ? 'F · '+door+' '+(fixture??'door') : boardAs ? 'F · Board as '+boardAs : '')
   if (vehicleId) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
@@ -285,6 +288,7 @@ document.onkeydown = event => {
     setOverhead(!overhead)
   }
   if (!p || !document.pointerLockElement || overhead) return
+  if(p.elevator&&/^Digit[1-9]$/.test(event.code)){send({type:'elevatorFloor',floor:Number(event.code.slice(-1))-1});return}
   if (event.code==='KeyF') {
     send({type:'interact'})
     return

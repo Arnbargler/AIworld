@@ -152,6 +152,13 @@ export const npcActions = {
       if(!target)return memory.retreat?'closed':'done'
       actor.next=target
       traceRoute(actor,route,next,direction,memory.retreat?memory.retreatTo:direction===1?route.length-1:0)
+      if(target.elevator&&target.elevator===route[memory.index].elevator&&Math.abs(target.y-route[memory.index].y)>1) {
+        const result=island.elevators?.ride(actor,route[memory.index],target,memory)
+        if(result==='failed'||!result)return 'failed'
+        if(result!=='reached')return 'running'
+        memory.index=actor.index=next
+        return next===(direction===1?route.length-1:0)?'done':'running'
+      }
       // Door annotation belongs to the outbound edge's destination, even
       // when following the edge backwards.
       const door=direction===1?target.door:route[memory.index].door
@@ -173,7 +180,7 @@ export const npcActions = {
         }
       }
       const result=walkPoint(island,actor,target,step.speedScale??1,{from:route[memory.index],
-        direct:step.direct||door!==undefined||target.stair||route[memory.index].stair})
+        direct:step.direct||door!==undefined||target.stair||route[memory.index].stair||!!target.elevator||!!route[memory.index].elevator})
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'

@@ -105,7 +105,8 @@ export function remotePlayers() {
           tracks.set(p.id,{camera,gait:locomotion(),current:p})
         }
         const track = tracks.get(p.id)
-        track.camera.remember(track.current)
+        if(Math.abs(p.y-track.current.y)>2.5)track.camera.reset(p)
+        else track.camera.remember(track.current)
         const delta = p.yaw-track.current.yaw
         track.current = {...p,yaw:track.current.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))}
       }

@@ -1,4 +1,4 @@
-import { officeCenter,officeLevels } from './office-specs.js'
+import { officeCenter,officeLevels,enclosedOfficeLevels } from './office-specs.js'
 import { restaurantSpecs,restaurantTables } from './restaurant-specs.js'
 // Work slots belong to the installed object, not every copy of a furniture
 // model (a showroom crash cart is not a hospital job). Coordinates are in
@@ -48,10 +48,11 @@ export function attachJobStations(type,objects) {
     if(slot.pose==='lying') slot.approaches=[slot.exit]
     if(role==='Student') slot.approaches=slot.approaches.map(([x,y,z])=>[x,y,z+.12])
   }
-  if(type==='officeBuilding1') {
-    for(let level=1;level<officeLevels;level++) for(let i=0;i<6;i++) {
+  if(type.startsWith('officeBuilding')) {
+    const count=type==='officeBuilding1'?6:5,levels=type==='officeBuilding1'?officeLevels:enclosedOfficeLevels
+    for(let level=1;level<levels;level++) for(let i=0;i<count;i++) {
       const id='floor-'+level+'/tower/cubicle-'+(i+1)+'/chair/officeChair'
-      rest(id,'Office worker',(level-1)*6+i)
+      rest(id,'Office worker',(level-1)*count+i)
       find(id).slots[0].workPose='computer'
     }
     const reception='floor-0/tower/reception/receptionCounter'

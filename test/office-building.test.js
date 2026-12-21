@@ -24,7 +24,7 @@ import { lightRegion } from '../lighting-occupancy.js'
 import { joinGround } from '../fixtures/players.js'
 
 const site=(extras={})=>({type:'officeBuilding1',id:0,x:0,y:3,z:0,turn:0,...extras})
-const cfg={spacing:4,lakes:0,cities:1,citySize:5,smallHouses:30,officeBuildings:1,population:60}
+const cfg={spacing:4,lakes:0,cities:1,citySize:5,houses:30,officeBuildings1:1,population:60}
 
 test('reusable glass/steel panels preserve glazing, physical collision, and orientation on placement',()=>{
   const glass=steelGlassPanel({width:2.4,height:3.25})
@@ -85,7 +85,7 @@ test('seven storeys, 36 cubicles, eight bays, unique workstations and transparen
 })
 
 test('Office Buildings category generates urban and rural lots with correct job totals and level parking',()=>{
-  const options={...cfg,officeBuildingsRural:1,population:0,smallHouses:0}
+  const options={...cfg,officeBuildings1Rural:1,population:0,houses:0,bungalows:0}
   assert.equal(categoryControls.officeBuildings[2],20)
   assert.deepEqual(requestedJobCapacity(settings(options)),{jobs:76,students:0})
   const w=generate('Meadow',options)

@@ -23,7 +23,7 @@ export const curtainSiteId=site=>(site.type??'bungalow')+'/'+site.id
 let originalApartmentPanes
 export function curtainPanes(type) {
   // Stained glass and commercial curtain-wall glazing have no curtain activators.
-  return (type==='church'||type==='officeBuilding1')?[]:type==='apartments1'?(originalApartmentPanes??=apartmentModel().panes):
+  return (type==='church'||type?.startsWith('officeBuilding'))?[]:type==='apartments1'?(originalApartmentPanes??=apartmentModel().panes):
     type==='bungalow'?bungalow.panes:type==='prison'?prison.panes:lowRiseDesigns[type]?.model.panes??[]
 }
 export const privateWindow=(type,pane)=>houseTypes.has(type)||!!(apartmentUnitsFor(type)&&pane.circuitUnit)

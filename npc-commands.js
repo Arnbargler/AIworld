@@ -70,6 +70,7 @@ function stop(island,actor,c) {
 }
 export function issueNpcCommand(island,issuer,actor,kind) {
   if(!issuer?.p||!actor?.p||actor.record.species!=='human')return 'Resident unavailable'
+  if(actor.elevatorTrip&&actor.elevatorTrip.phase!=='waiting')return 'Resident is boarding or riding the elevator; try again at the landing'
   const p=actor.p,q=issuer.p
   const sameRide=p.vehicleId&&p.vehicleId===q.vehicleId
   if(!sameRide&&(distance(p,q)>commandRange||!clearSight(island,p,q)))return 'Resident is out of reach'

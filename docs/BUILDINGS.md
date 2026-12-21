@@ -44,7 +44,47 @@ hours, with lunch and home routines. No extra overnight shift is generated.
 Occupancy drives the master lighting circuit and closing as in other ordinary
 workplaces. The new Office Buildings category supports 0–20 urban and 0–20
 rural, with per-city placement and facility dispersion; the preset requests
-two per city (76 jobs). Older explicit configurations default to zero offices.
+two per city; since the two new designs were added, actual jobs depend on the mixture. Older explicit configurations default to zero offices.
+
+### Office Buildings 2 and 3 — enclosed towers with virtual elevators
+
+The selected concept #1 is Office Building 2: cream Art Deco pilasters,
+recessed punched windows and a stepped crown. Concept #4 is Office Building 3:
+charcoal opaque cladding with silver slab-edge bands and a restrained roof.
+Both use `office-enclosed.js`, the existing 14.4 × 12 m offset tower footprint
+and eight side parking bays. Nine 3.25 m storeys include the ground lobby and
+eight identical office floors (five cubicles per floor). Each offers 40 Office
+worker seats, one Receptionist and one Security guard (42 jobs). The real
+glazing area is about 166 m² per tower versus 909 m² for Office Building 1
+(~82% less); opaque wall parts participate in the standard lighting and
+NPC/interior visibility occlusion index. No new render pass or LOD policy.
+Neither visual appearance nor actual FPS has been measured in a LAN browser yet.
+
+A static enclosed cabin is authored at every floor. The reusable controller
+`elevators.js` runs one logical car per site: only the matching landing slider
+can open, boarding uses real collision-checked walking, and a door cannot
+close while someone obstructs the threshold. Passengers transfer together
+after the travel delay (2.5 m/s plus closing/opening pauses), with every door
+closed. Six NPC standing places, up to seven queue points 0.8 m apart, three
+seconds of open-door dwell, and successive queued stops; excess waiters may
+share the final queue point. Human players may ride along; human capacity is
+not a strict enforced maximum. Press F to call; inside the cabin press 1–9.
+The worker planner marks two landing waypoints as an explicit reversible
+elevator edge; `walkRoute` waits for the controller instead of treating it as
+a walk segment. All eight authored emergency stair flights retain the
+same geometry, elevations and collision validation; `workplaceRoute` also
+supports a `stairsOnly` option. No moving cars or shaft physics, no floor
+selection menu beyond the keyboard hint, no emergency power/dispatch logic.
+Commands during an active boarding/ride/exit are refused until the safe
+landing; waiting calls may be cancelled. The existing Follow trip worker
+can use an elevator route, but coordinated following/leader boarding is
+not specifically implemented. Test every floor, both directions and shared
+human/NPC travel with `node --test test/elevators.test.js`.
+
+The original Office Building 1 remains unchanged. All three belong to the
+existing Office Buildings category; the balanced picker cycles through a
+seeded starting design so three successful placements include each model.
+No change to the default count or 20-lot limits.
 
 ### Recreation and Deco Fitness
 

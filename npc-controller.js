@@ -216,6 +216,7 @@ export function beginOnDuty(island,actor,seconds) {
 }
 
 export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {
+  if(actor.elevatorTrip&&!['waiting','complete'].includes(actor.elevatorTrip.phase))return
   clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
   if(actor.point&&--actor.point.ticks<=0) actor.point=null

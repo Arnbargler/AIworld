@@ -404,9 +404,25 @@ const reverseRoute=route=>[...route].reverse().map((p,i)=>{
 })
 const lengthOf=route=>route.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-route[i].x,p.y-route[i].y,p.z-route[i].z),0)
 
-export function workplaceRoute(site,start,end) {
+export function workplaceRoute(site,start,end,{stairsOnly=false}={}) {
   if(lowRiseDesigns[site.type]?.plan.outdoor) return parkRoute(site,start,end)
   const type=site.type,design=lowRiseDesigns[type],doors=design?.model.doors??(type==='prison'?prison.doors:[])
+  // A virtual cabin is an explicit reversible edge, not a walking
+  // segment. Only the elevator controller may execute that vertical leg.
+  if(design?.elevator&&!stairsOnly) {
+    const from=workFloor(site,start.y),to=workFloor(site,end.y),lift=design.elevator
+    if(from!==to) {
+      const a=localPoint(site,start.x,start.z),b=localPoint(site,end.x,end.z)
+      const approach=[lift.x,lift.approachZ],first=indoor(type,from,[a.x,a.z],approach),
+        last=indoor(type,to,approach,[b.x,b.z])
+      if(first&&last) {
+        const points=(path,level)=>path.map(([x,z])=>worldPoint(site,x,workY(site,x,z,level),z))
+        const before=points(first,from),after=points(last,to),id=type+'/'+site.id
+        before[before.length-1].elevator=id;after[0].elevator=id
+        return [...before,...after]
+      }
+    }
+  }
   const nodes=[start,end],edges=new Map()
   const link=(i,j,route)=>{edges.set(i+':'+j,route);edges.set(j+':'+i,reverseRoute(route))}
   // Only interior doors; exterior openings are handled by the entry provider.
@@ -968,7 +984,7 @@ export function commandRoute(world,resident,start,end,openDoors=new Set()) {
   if(a&&a===b) {
     const local=localWalkRoute(world,start,end,openDoors)
     if(local) return [start,...local]
-    if(a!==resident?.site&&['hospital','policeStation','prison'].includes(a.type)) {
+    if(a!==resident?.site&&(['hospital','policeStation','prison'].includes(a.type)||lowRiseDesigns[a.type]?.elevator)) {
       const indoor=workplaceRoute(a,start,end)
       if(indoor?.length>1&&Math.abs(indoor[0].y-start.y)<.2&&Math.abs(indoor.at(-1).y-end.y)<.2) return indoor
     }

@@ -1,3 +1,4 @@
+import { Elevators } from './elevators.js'
 import { createPetActor,advancePet } from './npc-pets.js'
 import { issueNpcCommand } from './npc-commands.js'
 import { NearbyResidents } from './npc-nearby.js'
@@ -78,6 +79,7 @@ export class Island {
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles)
     next.world=world
+    next.elevators=new Elevators(world)
     next.revision=revision
     next.json=json
     next.nextId=this.nextId
@@ -191,6 +193,7 @@ export class Island {
     // safely disembark it (or retain its seat until an exit becomes clear).
     if(this.fleet?.vehicles.some(v=>this.npcActors.has(v.passenger))) {
       this.fleet.advance(this.members,this.npcActors)
+    this.elevators?.advance(this)
       for(const v of this.fleet.vehicles) {
         const actor=this.npcActors.get(v.passenger)
         if(actor?.command)advanceNpc(this,actor)
@@ -233,10 +236,12 @@ export class Island {
       if(!target || target.object.id!==msg.target || target.slot.id!==msg.slot) return
       return this.performAction(id,msg.action,msg.target,msg.slot)
     }
+    if(this.world&&msg.type==='elevatorFloor')return this.elevators?.choose(this,member,msg.floor)
     if (this.world && msg.type==='interact') {
       if(member.manualWork) return this.stopManualWork(member)
       if(member.p.seated || member.p.lying) return this.standUp(member)
       const target = nearbyDoor(this.world,member.p)
+      if(target?.door.elevator||this.elevators?.locate(this.world,member.p)?.inside)return this.elevators.call(this,member)
       if (!target) return this.fleet.interact(id,member)
       return this.setDoor(target,!this.openDoors.has(target.id),member)
     }
@@ -259,6 +264,7 @@ export class Island {
   // Closing a business does not lock people inside; employees can always
   // enter their own workplace to reopen it. Other callers cannot enter.
   canOpenDoor(target,actor) {
+    if(target.door.elevator)return false
     // Prison permissions follow the NPC's actual assigned facility, not
     // its current shift, position or temporary command. Human players retain
     // their sandbox access. All prison door indices share this rule.
@@ -289,6 +295,7 @@ export class Island {
 
   setDoor(target,opening,actor,rollbackPass=false) {
     const {site,door}=target
+    if(door.elevator)return false
     if(opening&&(!rollbackPass||site.type==='prison')&&!this.canOpenDoor(target,actor)) return false
     if(this.openDoors.has(target.id)===opening) return true
     for(const {p} of this.actors()) {
@@ -545,6 +552,7 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members,this.npcActors)
+    this.elevators?.advance(this)
     phase('players')
     if(this.members.size) {
       const minute=scheduleClock(this.worldTime()).absolute
@@ -596,8 +604,9 @@ export class Island {
       const boardAs = nearby ? (nearby.pilot ? 'passenger' : 'pilot') : null
       // A seated player has no active door target, just like one far from a door.
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
-      const door = site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
-      players.push({id,...(commandResult?{commandResult}:{}),door,fixture:site?.door.label,x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
+      const elevator=!work&&!p.seated&&!p.lying?this.elevators?.hint(this.world,p):undefined
+      const door = !elevator&&site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
+      players.push({id,...(commandResult?{commandResult}:{}),door,fixture:site?.door.label,...(elevator?{elevator}:{}),x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
@@ -605,7 +614,7 @@ export class Island {
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
-      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
+      ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

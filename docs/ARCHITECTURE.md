@@ -37,6 +37,25 @@ The server owns the live world, connection-scoped player identities and position
 
 Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. The prototype defaults to 2 m height samples (501 × 501), with 1 m (1001 × 1001) and 4 m (251 × 251) options. The entire grid loads at once.
 
+## Virtual elevators
+
+The enclosed office designs share a static cabin at each landing. The server
+alone owns each car's floor, pending calls, passenger requests and travel
+state in `elevators.js`; the ordinary door API cannot open its opaque sliding
+landing doors. While every landing is closed, an arrival atomically updates
+the supported Y position of every occupant, then opens only the destination
+door. Client interpolation resets on a floor-sized Y discontinuity rather
+than displaying movement through the building. Players call with F and
+select with digit keys; the server validates proximity, cabin/floor and
+destination bounds. NPC work routes carry matching elevator IDs on the two
+non-adjacent-floor landing waypoints. The walk action hands that edge to the
+car, preserving the same route and reverse traversal for return trips.
+Car-owned NPC motion is confined to collision-checked boarding and exit;
+waiting riders use a small straight queue and active rides cannot be
+interrupted midway. No physical car, shaft motion, elevator polling in the
+route worker or change to the NPC simulation timestep. Authored stair routes
+remain independently usable.
+
 ## World generation and consistency
 
 The Generate dialog uses three desktop columns and a sticky live capacity summary.

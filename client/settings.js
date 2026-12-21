@@ -14,7 +14,7 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','hospitals','policeStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1','officeBuildings2','officeBuildings3']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
@@ -28,7 +28,7 @@ export const buildingCategories = {
   furnitureStores:{disperse:true,label:'Furniture Store',models:['furnitureStores']},
   prisons:{disperse:true,label:'Prisons',models:['prisons']},
   churches:{disperse:true,label:'Churches',models:['churches'],max:50},
-  officeBuildings:{disperse:true,label:'Office Buildings',models:['officeBuildings1'],max:20},
+  officeBuildings:{disperse:true,mixEvenly:true,label:'Office Buildings',models:['officeBuildings2','officeBuildings3','officeBuildings1'],max:20},
   recreation:{disperse:true,mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50}
 }
 export const categoryKeys = Object.keys(buildingCategories)
@@ -88,6 +88,8 @@ export const controls = {
   pocketParks: ['Pocket Park',0,30,0,1],
   gyms: ['Deco Fitness Gym',0,25,0,1],
   churches: ['Churches',0,50,0,1],
+  officeBuildings2: ['Office Building 2',0,20,0,1],
+  officeBuildings3: ['Office Building 3',0,20,0,1],
   officeBuildings1: ['Office Building 1',0,20,0,1],
   population: ['Population',0,1000,20,1],
   cars: ['Parked cars',0,100,0,1],

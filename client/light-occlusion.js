@@ -26,7 +26,7 @@ export function doorOccluder(door,site,yaw,lift,id,elevation) {
     return occluder({position:[door.x+Math.cos(angle)*door.width/2,elevation+(door.height+.07)/2,
       door.z-Math.sin(angle)*door.width/2],scale:[door.width,door.height-.07,.09],yaw:angle},site,yaw,lift)
   }
-  const closed=pose(turn),opened=pose(turn+Math.PI/2)
+  const closed=pose(turn),opened=door.slide?occluder({position:[door.x+Math.cos(turn)*(door.width/2+door.slide),elevation+door.height/2,door.z-Math.sin(turn)*(door.width/2+door.slide)],scale:[door.width,door.height,.09],yaw:turn},site,yaw,lift):pose(turn+Math.PI/2)
   return {...closed,bounds:closed.bounds.clone().union(opened.bounds),opened,doorId:id}
 }
 

@@ -42,6 +42,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Player house/restaurant master switches, independent apartment unit switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Furnished houses and apartment units, shared bed occupancy, player sleep/get-up, and clear foot exits.
 - [x] Office Buildings category: first seven-storey ribbon-window tower, modular glass/steel panels, 36 cubicles and 38 reachable jobs.
+- [x] Office Buildings 2 (Art Deco) and 3 (charcoal/steel): nine storeys, 40 cubicles and 42 jobs each, opaque façades, static-cabin elevators shared by NPCs and humans, independent walkable emergency stairs.
 - [x] Seeded settlements (now unified cities) with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [x] Demand-sized connected cities and denser upper-end spacing for all settlement types.
 - [x] Reusable bounded household chores, idle gestures and friendliness-based waves, openable lit refrigerators, staff entrance/sign state and optional work-round chores.
