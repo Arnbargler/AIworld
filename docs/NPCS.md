@@ -10,7 +10,7 @@ an assigned home in the matching district. Generate displays the requested
 sleeping places as housing sliders change and the actual count after generation.
 
 Each small house has two sleeping places (one double or two singles), each medium house has three (one double and one single or three singles),
-and each apartment unit has its own single. `population.residences[].beds`
+and each apartment unit has one to three actual sleep slots according to the design. `population.residences[].beds`
 contains the actual valid sleep slots, each with `target`, `slot`, and `shared`.
 A resident's `home` holds the residence ID, its slot index, and the exact object
 and slot in `home.bed`. No two residents own the same slot and a double bed can
@@ -22,13 +22,13 @@ and roster, not avatar model keys.
 pose. The server starts up to 1,000 total active residents at their own bed feet, except an on-duty shift team starts at
 work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
-does not render them. Dog1 and Cat1 still spawn on the clearing. Active residents
+does not render them. Dog1 and Cat1 spawn on safe dry ground near the centre; there is no fixed clearing. Active residents
 are removed from this static list and their poses appear in shared snapshots;
 `world.npcActive` identifies them. There is no human lineup. Every human receives a seeded daily schedule, but
 only active actors execute it. Each apartment is its own household; multiple
 residents may be active in the same household. See [NPC actions and behaviours](BEHAVIOURS.md).
 
-For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation. Active humans have authoritative needs (hunger first), with a reusable mid-shift lunch break, real dining-seat interactions and staggered workplace coverage. See [Lunch breaks and needs](BEHAVIOURS.md#lunch-breaks-and-needs-v68).
+For scripted behaviour, reusable actions, randomized preferences and adding new activities, see [NPC actions and behaviours](BEHAVIOURS.md). All humans receive stable seeded activity preferences at generation. All humans also receive thirteen independently seeded traits and a permanent walking-speed percentage. Active humans have authoritative hunger and comfort needs, with a reusable mid-shift lunch break, real dining-seat interactions and staggered workplace coverage. See [Lunch breaks and needs](BEHAVIOURS.md#lunch-breaks-and-needs-v68).
 
 ## Add a character model
 
@@ -62,14 +62,13 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    and `gender:null` as in Dog1 and Cat1. They do not count toward the human
    population setting.
 5. `populationFor(world,roster)` in [population.js](../population.js) assigns
-   actual residential bed slots and jobs to the complete roster. Ordinary jobs
-   fill before Student slots. Keep allocations based on resident IDs
+   actual residential bed slots and jobs to the complete roster. Gender-constrained jobs fill first, then unrestricted employment, then Student slots. Keep allocations based on resident IDs
    and furniture/interaction IDs, not models.
 6. `resident-homes.js` resolves the home placement, using the authored foot exit
    for standing and the bed anchor for sleeping. Add residential designs to the
    population catalogue and make sure their sleep slots have valid exits. Extend
    the residential route provider in `navigation.js` for routine activation.
-   `animalSpawns` in npc-roster.js places only the animals on the dry graded pad.
+   `animalSpawns` in npc-roster.js places only the animals on safe dry ground near the centre.
 
 ## Render and validate
 

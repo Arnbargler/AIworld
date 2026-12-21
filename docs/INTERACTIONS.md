@@ -1,11 +1,9 @@
 # Interaction metadata
 
 Interaction metadata describes **what** a human player, scripted NPC or AI boss could do
-with an object, and **where** to do it. Executable actions include building light switches, seating and lying down/sleeping. Other declared
-actions remain metadata. One demonstration NPC navigates and uses doors and seating;
-automatic NPC sleep routines and appliance execution are future work.
+with an object, and **where** to do it. Executable actions include doors, light switches, seating, sleeping/lying, work, exercise, curtains and refrigerator doors. Scripted NPCs also reuse validated approaches for inspection and household tasks. Some declared actions are still metadata or cosmetic poses; see [NPC behaviours](BEHAVIOURS.md) for the current runner.
 
-All 27 shared furniture factories provide it, and existing furniture placements inherit it
+All 30 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
 through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
 Generated residential beds expose stable sleeping slots; apartment beds also carry the unit number and residence ID.
@@ -16,7 +14,7 @@ An assembly has an `interactions` array alongside `parts`, `panes`, `walls` and 
 An interaction object has a unique placement-local `id`, a `model` catalogue key,
 an `initialState` dictionary of primitive default values, and one or more `slots`.
 Slots have a unique ID within the object. Each seated or lying slot represents room for one
-character; seated slots are now reserved by the authoritative session. Lying slots are not yet executable. A booth has four seats (two per side), and
+character; seated and lying slots are reserved by the authoritative session, including owned residential beds and temporary patient admissions. A booth has four seats (two per side), and
 each standalone bench has one, two or three independent seats based on installed length (three from 2.1 m, two from 1.4 m). Standing usage slots describe a single work position, not a capacity
 limit on who can stand nearby.
 
@@ -49,12 +47,11 @@ A chair's default local slot is approximately:
   Doors may have two sides; either side can be blocked.
 - Bed slots specify an explicit `exit` at the foot, transformed and collision-checked like an approach. Sleeping is only enabled when this exit is clear; get-up rechecks it before moving the actor.
 - `initialState` describes defaults only. The live door state still comes from the existing
-  session `openDoors` set. Building lighting uses `offLights`; other appliance power and open
-  defaults do not yet change visible meshes.
+  session `openDoors` set. Building lighting uses `offLights`; curtain and refrigerator state also drive visible changes. Other appliance declarations need an explicit executor.
 
 The action vocabulary in `client/assets/buildings/interaction-kit.js` is:
 `sit`, `standUp`, `lieDown`, `sleep`, `getUp`, `use`, `inspect`, `cook`,
-`turnOn`, `turnOff`, `open`, `close`. These are stable identifiers, not UI labels.
+`turnOn`, `turnOff`, `open`, `close`, `work`, `exercise`. These are stable identifiers, not UI labels.
 Extend that list deliberately as new objects need additional actions.
 
 ## Place an existing object
@@ -167,7 +164,7 @@ regeneration releases them. The authoritative occupancy query is
 `Island.performAction(id,action,targetId,slotId)` is the authoritative action path used by the
 player command handler after aiming validation. It resolves the target through
 `nearbyInteraction` in `interaction-runtime.js`, checks proximity and walkable approach, and
-updates only server-owned state. Future NPC controllers should route an actor to the same
+updates only server-owned state. NPC controllers route an actor to the same
 approach and invoke this validation/execution path (currently actor lookup is the player member
 map plus the server-owned active NPC map). Do not accept arbitrary instructions or
 positions from an LLM. See [NPC actions and behaviours](BEHAVIOURS.md) for the shared runner and mechanic authoring contract.
@@ -180,8 +177,7 @@ per-attempt preference order and a venue-wide (or bounded indoor) radius.
 Each candidate must have a collision-clear route to an executable approach
 under the current door state. The return value includes
 the target/slot IDs, walking waypoints and starting route index. The shared `sit` action rechecks occupancy twice per running-world second while approaching, retries at one-second intervals
-when no seat is free, executes `performAction` only on arrival. The pub activity composes a separate
-`walkTo` action to return from its standing exit to the main route. No reservations are made until someone sits;
+when no seat is free, executes `performAction` only on arrival. The shared leisure runner returns from the seat exit to the main route and can request a worker-planned redirect when a venue is full or closed. No reservations are made until someone sits;
 two actors arriving at the same slot cannot both claim it. This local planner
 does not implement whole-world replanning or crowd avoidance.
 
@@ -190,7 +186,7 @@ The common articulated rig consumes a timed `point:{target,weight}` gesture and 
 the target and blends back to the normal pose. The seated root is snapped to the authored
 seat and the camera lowers. This is a reusable simple pose, not inverse kinematics or a
 continuous sit/stand transition. Other models using the same rig can consume these fields
-when NPC simulation is added.
+as active NPCs do today.
 
 One front-entry master switch controls all lamps, signs and window glow on each house
 (including Medium Houses), Pub and Burger World. Apartments 1 instead has ten independent
@@ -198,14 +194,12 @@ unit switches, two per floor, mounted inside their respective entry doors. Each 
 its living-room, kitchen and bathroom fixtures as well as its window and patio-door glow.
 Shared lobby, stairwell and entrance lighting remains on; the former building-wide
 switch is removed. Switchable fixtures start on, including daytime; window glow still
-fades with dusk. Hospital and police fixtures remain powered at all times. School,
-furniture store, prison and street lighting retain their previous automatic dusk behavior. Active residents operate their home lights at bedtime and wake-up; automatic
-business closing is not implemented yet. The first player to act does not gain ownership
+fades with dusk. Hospital and police fixtures remain powered at all times. Street lighting follows dusk. Ordinary dining restaurants, pubs, schools and furniture stores use first/last employee occupancy to switch lights and entrance lock/sign state; round-the-clock facilities use shift staffing rather than this closing policy. Active residents operate home lights at bedtime/wake-up and on first arrival/final departure. Private house porch lights have an 80% chance to follow actual master-circuit transitions. The first player to act does not gain ownership
 or special permissions; those rules belong to a future simulation.
 
 Apartment switch objects carry `unit` (101–502) and `residenceId` (for example,
 `apartments1:3:201`), which matches the existing population residence ID. The circuit
-is `apartments1/3/unit-201` for this example. A future NPC can find its switch by
+is `apartments1/3/unit-201` for this example. An NPC can find its switch by
 matching its home to `residenceId` and then execute `turnOff` or `turnOn` through the
 same action interface. The shared unit definitions in `apartments.js` drive the unit
 numbers, signage and population assignments. Circuit index zero means always-powered
@@ -216,9 +210,7 @@ direct lamp light, so closed-off units are isolated from neighboring fixtures. A
 light and light through genuine openings can still illuminate a switched-off room.
 
 Objects are derived on demand from the same world/site definitions and modules. The interaction catalogue does not duplicate objects in the island JSON. The working
-switch adds three box parts per circuit; snapshots carry only off-circuit IDs,
-active seats, reserved work slots and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so a future
-unified executor can use existing door state instead of creating parallel door state.
+switch adds three box parts per circuit; snapshots carry off-circuit IDs and other compact shared state, including door/curtain/fridge changes, active seats, reserved work slots and short-lived gestures, not the full catalogue. A door object exposes its established `legacyDoorId`, so the shared executor uses existing door state instead of creating parallel door state.
 
 ## Job stations
 
@@ -226,7 +218,7 @@ Use the existing interaction **slot** as the workstation. Work metadata belongs
 to the installed building object, not every copy of its furniture model. Add
 placements in `client/assets/buildings/job-stations.js` via `attachJobStations`,
 which runs before the local-to-world transform. Each role and zero-based
-`jobIndex` must match exactly one capacity slot in population.js. Add the
+`jobIndex` must match an authored physical station in client/workplace-shifts.js; multiple shift jobs may share the same station. Add the
 `work` action and `jobRole` / `jobIndex` to an existing seated or lying slot
 when appropriate. For standing jobs add a distinct slot with an aimable
 `anchor`, collision-clear `approaches`, normalized `facing` and
@@ -234,12 +226,11 @@ when appropriate. For standing jobs add a distinct slot with an aimable
 aims at, the approach is where the actor stands. For beds use the foot exit.
 An optional `roundTo` is an ordered array of installed-object local IDs (or
 a single ID for a one-stop route). Navigation resolves clear approaches and
-plans each leg plus a return to the base. The hospital circuits visit all three
-ward floors and the ground exam rooms. Day/night team bases are distinct to
+plans each leg plus a return to the base. The hospital circuits visit all six cart/bed pairs on three ward floors; ground-floor exam beds are separate. Nurses always use carts; doctors use a validated bedside detour when a patient is present, otherwise the cart. Day/night team bases are distinct to
 permit overlapping shifts. For new building types add any portal/stair connectors
 required by `workplaceRoute` and verify the commute in both directions.
 
-NPCs reserve the slot before walking to it; players can aim at a free slot and
+NPCs reserve dedicated slots before walking to them (shared shift stations are claimed on arrival); players can aim at a free slot and
 left-click **Work as [role]**. Both use the same authoritative reservation and
 work routine. A seat/bed used for work is also unavailable to ordinary sit/lie
 actions. Click, F, movement or disconnection releases player work; NPC release
@@ -250,7 +241,7 @@ door and stair transitions, work pose, release and return.
 
 ## Validation
 
-Run `npm test`. The interaction tests cover all 27 factories, repeat/nested assembly,
+Run `npm test`. The interaction tests cover all 30 factories, repeat/nested assembly,
 resize and mount options, arbitrary site yaw, explicit identity, duplicate IDs, all existing
 building types, clear approach endpoints, ward floor elevation, apartment door IDs and a
 custom future switch. Action tests also cover all switch placements, aim selection of
@@ -271,8 +262,7 @@ window glow. There are no additional curtain polygons, materials per home
 or draw calls. The shader uses a four-word exact 24-bit instance mask and
 a per-pane vertex selector (capacity 96 windows per design); spatial batches
 copy the same attribute. Private windows start with a deterministic seeded
-50/50 state, while lobby/stairwell/common windows start open. The fixed
-50/50 resident preference is independent of each pane's initial state.
+50/50 state, while lobby/stairwell/common windows start open. A resident prefers curtains closed at privacy >= 50, independent of each pane's initial state.
 Nonresidential windows start open. Each building gets one colour; apartments
 use independent colours per private unit and one shared colour for common areas.
 A shared 16-colour palette and two 24-bit packed instance words encode up to

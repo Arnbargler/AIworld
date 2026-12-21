@@ -10,7 +10,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 - Fixed, finite 1 × 1 km world, with a seeded heightmap rather than voxels.
 - Low-poly visual style, with contemporary rural and urban environments.
 - Node.js server on Colossus; browser clients on the local network.
-- Server-authoritative multiplayer, persistent world state and text chat.
+- Server-authoritative multiplayer now; persistent world state and text chat are future milestones.
 - Local llama.cpp inference for eventual interactive AI inhabitants.
 - Minimal dependencies. Prefer modular, comprehensible code over frameworks and abstractions introduced before they are needed.
 
@@ -46,7 +46,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 ## Implementation
 
-Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Player light switching and sitting are implemented; other furniture actions are still declarations.
+Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Players and scripted NPCs share validated doors, switches, seating, sleeping, work, exercise, curtains and refrigerator interactions. Some catalogue actions describe future mechanics; see the interaction and behaviour guides for executable actions.
 
 Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs on the server at 120 simulation steps per second. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
 
@@ -153,7 +153,7 @@ existing physical job stations.
 Their scheduled departures and finishes overlap to allow a real commute and
 handover. Shift schedules and station assignments are defined in
 `workplace-shifts.js` for any workplace role; all employees count toward the
-same 1,000-person cap and employment roles compete equally for residents.
+same 1,000-person cap. Gender-constrained clinical posts are assigned before unrestricted jobs; students are assigned after employment.
 At initial dusk generation an on-duty shift team starts at available designated
 work stations; subsequent commutes are walked. Round-the-clock staffing
 requires enough housed and active residents with valid routes. Other housed residents
@@ -172,10 +172,7 @@ authored stairs and doors and an outdoor path grid. A collision-checked post-pas
 removes unnecessary outdoor zigzags while preserving the original walking-surface
 preference, turning corridor and exact doorway/stair/interaction endpoints.
 Same-storey indoor connectors already shortcut clear straight segments. The route provider supports
-all residential designs, reachable pub seats and job stations, including hospital
-stairs and ward doors; general-purpose indoor
-navigation, crowd avoidance, unhoused-resident routines and dynamic replanning are
-future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
+all residential designs, supported dining venues, parks, gyms, churches and job stations, including hospital stairs and ward doors. Worker-planned leisure redirects, admissions and household tasks are implemented; general arbitrary-goal indoor navigation, continuous dynamic replanning, crowd avoidance and unhoused-resident routines remain future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 
 ### Try a job as a player
@@ -201,7 +198,7 @@ The server owns vehicle positions and seats in `vehicles.js`. The browser draws 
 
 ## Camera and graphics
 
-Press Esc and open **Graphics**. Settings apply immediately and last until reload. Reset graphics restores the defaults without moving the player. The default camera interpolates between the last two server snapshots, adding about one snapshot interval of delay. Mouse look is immediate unless you choose 15 or 30 ms smoothing. You can also change sensitivity and vertical field of view.
+Press Esc and open **Graphics & Perf** (or press F3). Settings apply immediately and last until reload. Reset graphics restores the defaults without moving the player. The default camera interpolates between the last two server snapshots, adding about one snapshot interval of delay. Mouse look is immediate unless you choose 15 or 30 ms smoothing. You can also change sensitivity and vertical field of view.
 
 - Press **G** for the last 120 browser frame intervals. The white line is 16.7 ms, orange bars exceed 25 ms and bars stop at 50 ms. Mean and maximum are calculated over roughly half a second. These timings describe browser animation callbacks and cannot detect tearing during display scanout.
 - Strafe around a streetlight while pressing **I** to compare interpolated and direct positioning. The graph shows the current mode. Test mouse smoothing separately with a fixed render scale.
@@ -225,7 +222,7 @@ See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
 
 1. Stand still or hover and wait for loading to settle. Click **Record baseline** and toggle one setting at a time. Compare average and p95 frame times alongside triangles and draw calls.
 2. **Extra trees (local test)** adds temporary pines in this tab only. Select Off to remove them. Closing the panel keeps the test running.
-3. **Uncapped render FPS** submits frames independently of display refresh while the tab is visible. Both counters then measure render submissions per second. The browser or GPU may still throttle rendering, and the screen can only show frames at its refresh rate. Turn this off after benchmarking to reduce GPU load.
+3. **Uncapped render FPS** (off by default) submits frames independently of display refresh while the tab is visible. Both counters then measure render submissions per second. The browser or GPU may still throttle rendering, and the screen can only show frames at its refresh rate. Turn this off after benchmarking to reduce GPU load.
 4. **NPC mesh batching** (on by default) combines each active human’s opaque body into one rigid-skinned mesh, preserving its geometry, colours, existing animation, name tag and contact shadow. Uncheck it to compare the original individual parts without changing the population or regenerating the island. Allow a few seconds after toggling for mesh creation and shader compilation to settle.
 5. **NPC visibility culling** (on by default) skips active human body poses and scene-graph updates outside the rendered camera frustum or fully concealed by opaque architecture. Windows and open passages remain visible; doors use their current poses. Name tags are tested separately. The Perf row counts visible, offscreen and architecture-occluded active bodies; uncheck the option to restore the original rendering path without regenerating.
 6. **NPC proximity streaming** (on by default) is a per-connection server preference, not a world or render setting. Only active residents within 120 m horizontally (180 m when aboard an aircraft) are eligible to enter the stream; an existing resident remains until 20 m beyond that radius. The browser creates rigs only for streamed actors and disposes them on exit. Colossus still simulates the whole population. The Perf rows show streamed/total and radius; compare incoming WebSocket KiB/s with the option off, which restores all active snapshots. The larger flight radius reduces rapid appearance at speed, but distant residents may still pop into view. Other players, vehicles, doors, lights, global counts, the first NPC's navigation marker, and remote job-slot reservations are unaffected. The roster and static map still load in full.
@@ -233,10 +230,10 @@ See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
 8. **Spatial building batching** (off by default) partitions expensive building instance batches into 128 m horizontal cells, keeping their existing vertex buffers/materials and independent door and light circuit state. Batches under 8,192 triangles or already in a single cell stay global. Every 100 ms the client chooses the local or original batch per design/material group, retaining the cheaper original in broad views when the potential triangle savings do not justify more draws. Three.js performs the actual camera and shadow-frustum tests on the active representation. No change to the map, lighting, collision or simulation. The **Building tris / batches** row counts camera-frustum building triangles and visible/selected batch counts, not shadow passes; the existing totals include render passes. Toggle and compare from the same street/airborne viewpoint.
 9. **NPC animation LOD** (on by default) independently reduces the frequency of visible active NPC joint poses by 3D distance from the actual rendered camera: full frame rate within 15 m, 30 Hz from 15–40 m, 15 Hz from 40–80 m and 8 Hz beyond 80 m. Root position, heading and label still follow the interpolated world pose each frame. Distance-band changes, starting/stopping movement, sitting, lying, pointing and return from culling refresh immediately. Distant limb motion may look stepped. **NPC pose updates / reused** counts fresh evaluations and held poses on the sampled frame; disabling restores full animation updates. No change to mesh triangle counts, server routines, player avatars, network cadence or culling. The renderer still updates world matrices and skinning as needed.
 10. **NPC name-tag distance culling** (on by default) shows NPC names within 15 m of the rendered camera; from 15–30 m only names within an 8° cone around the crosshair are eligible, and beyond 30 m all NPC names are hidden. Existing visibility tests still apply. Name textures are allocated on demand and released beyond 35 m to avoid churn at the boundary. **NPC tags shown / textures** counts enabled sprites and allocated NPC name textures, not actual GPU draws. Toggle independently of the bodies, animation LOD and streaming. Navigation debug and furniture labels are unaffected.
-11. **Building resident hovertext** (off by default) uses the same 15 m / 30 m gaze rule and 35 m texture retention boundary. Each label floats above the highest part of its building and shows the address, assigned resident count, names and occupations from the generated roster, even if residents are away or outside the NPC stream. It does not track temporary visitors or add network messages.
-11. **Building interior / floor visibility** (off by default) groups opaque interior partitions, fixtures, furniture and apartment floor finishes by level and quadrant. Generated beds participate independently. A group is omitted only outside the eye frustum or when one real opaque box covers its entire bounds, so windows, open doors and stairs stay visible; uncertain cases remain drawn. Door and camera changes immediately revoke outdated proofs. Full architecture is restored for sun shadow refreshes and overhead view. The generation worker prepares static group membership, while client cameras do local visibility checks; no change to NPC routines, interactions or streaming. **Interior hidden / offscreen / total** counts omitted groups in the selected batches and eligible groups; **Interior triangles skipped** counts triangles omitted from those buffers (not necessarily actual GPU savings). The original renderer is retained if the triangle saving does not justify the extra draws. Compare both busy city flights and indoor views; this trades CPU work and calls for fewer triangles.
-12. **Scenery LOD** simplifies pine, oak and birch beyond 180 m and hides small vegetation beyond 100 m. Batches refresh every 10 m. **Terrain culling** lets the camera skip roughly 125 m ground tiles outside its view. Both start off. Tiles preserve mesh triangles and can increase draw calls. Their buffers remain allocated until the next island loads.
-13. To compare 1, 2 and 4 m grids, use Generate with the same seed and other settings. This host operation replaces the shared island. The baseline stays in this tab across generation. Reapply any extra test trees and use the same viewpoint.
+11. **Building resident hovertext** (on by default) selects building volumes up to 220 m away, using a broad 35° gaze cone (65° within 25 m), independent of NPC tag culling. Up to four non-overlapping labels float above roofs or clamp to the visible edge, with at most twelve cached textures. They show the address and assigned residents, including occupations, not live visitor occupancy. No extra network messages.
+12. **Building interior / floor visibility** (off by default) groups opaque interior partitions, fixtures, furniture and apartment floor finishes by level and quadrant. Generated beds participate independently. A group is omitted only outside the eye frustum or when one real opaque box covers its entire bounds, so windows, open doors and stairs stay visible; uncertain cases remain drawn. Door and camera changes immediately revoke outdated proofs. Full architecture is restored for sun shadow refreshes and overhead view. The generation worker prepares static group membership, while client cameras do local visibility checks; no change to NPC routines, interactions or streaming. **Interior hidden / offscreen / total** counts omitted groups in the selected batches and eligible groups; **Interior triangles skipped** counts triangles omitted from those buffers (not necessarily actual GPU savings). The original renderer is retained if the triangle saving does not justify the extra draws. Compare both busy city flights and indoor views; this trades CPU work and calls for fewer triangles.
+13. **Scenery LOD** simplifies pine, oak and birch beyond 180 m and hides small vegetation beyond 100 m. Batches refresh every 10 m. **Terrain culling** lets the camera skip roughly 125 m ground tiles outside its view. Both start off. Tiles preserve mesh triangles and can increase draw calls. Their buffers remain allocated until the next island loads.
+14. To compare 1, 2 and 4 m grids, use Generate with the same seed and other settings. This host operation replaces the shared island. The baseline stays in this tab across generation. Reapply any extra test trees and use the same viewpoint.
 
 Triangles and calls sample the latest rendered frame including extra passes. Frustum counts include entire visible batches, even offscreen instances. Geometry memory counts unique backing buffers in the scene, including cached detached NPC body meshes. Shadow memory estimates eight bytes per map pixel. Neither measures total GPU memory. Simulation time is a smoothed server step duration. WebSocket rates count payload bytes, excluding framing and the HTTP world download.
 
@@ -244,7 +241,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per city checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+The current world schema is 73 (distinct from the package version 0.1.0). Generation uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - **Cities** selects 0–20 settlements. **City diameter** selects a shared size from 1–10: size 1 targets a 96 m single-street town, and size 10 targets 90% of the island diameter (783 m on the default 870 m island). Intermediate sizes interpolate between these endpoints. This targets the diameter across a rounded district, nominally similar in both axes, not a guaranteed footprint or capacity. City count limits the maximum size (one: 10, two: 5, three–four: 4, five–seven: 3, eight–twelve: 2, thirteen–twenty: 1). The generator prefers broad circular/oval districts, reducing diameter to avoid water and other cities rather than squeezing them into long strips. Cities are allocated before rural prisons; there is no reserved spawn area. Roads are 6 m wide with 1.5 m sidewalks. There are no village tiers or preset road/lot quotas.
 - **Regular ↔ Wonky** varies the regular round-edged grid into irregular, rounded districts with offset rows, curved approaches and shorter streets. **Cul-de-sacs** requests 0–10 circular turnarounds per city, where sufficient room and connectivity permit. The smallest cities use a single street. Buildings can face any suitable curve or straight road; terrain and scenery reservations follow actual road, lot and cell envelopes.
@@ -256,11 +253,11 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Small Apartments** includes six procedural apartment designs with three to seven floors. All share the 50-building Urban/Rural limits; the seed chooses the design. The mixed category estimates ten sleeping places per building on average; after generation, capacity uses the actual individual beds and units. Each private unit has its own light switch.
 - **Small Houses** includes eight seeded compact designs (House1–House8). All have two sleeping places; House8 includes a second storey. House5–House8 have light furnishings and usable seating. Press **F** at the front door.
 - **Medium Houses** selects among six procedural designs, including the original bungalow. Every house has three sleeping places; the four newer designs have one or two storeys, a smaller footprint than the bungalow, bedrooms and light furnishings. The existing shared Urban/Rural limit of 200 remains unchanged.
-- **Restaurants** selects Burger World or Pub. Burger World has booths and a service counter, with a passage to its kitchen. Pub has a stepped flat roof, a geometric PUB sign, two booths and a bar with a staff aisle.
+- **Restaurants** mixes seven designs (0–50 urban and 0–50 rural): Burger World, Pub, Taco Town, Fry Stop, Maple Room, The Lantern and 24/7. Five dining restaurants serve meals; pubs and restaurants are lunch/leisure destinations. The 24/7 corner store is staffed around the clock and is not a dining destination. Shopping is not implemented.
 - **Furniture Store** places a 26 × 18 m warehouse showroom with a sawtooth glazed roof. Browse one example of every current furniture factory (30), with 18 spare compact display bays. Each nearby exhibit shows its name and category when you are inside. Urban and Rural counts each accept 0–5. One Salesman job uses the existing reception counter; furniture purchases and NPC shopping are not implemented yet.
 - **Police Station** places a single-storey cream and charcoal station with a shed roof, new recessed ribbon windows, a two-bay asphalt forecourt and one barred holding room. Press **F** at the entry, staff door and cell door. Its Urban and Rural sliders each accept 0–5.
 - **Hospital** places a 23.5 × 16 m clinic and four-storey patient tower. A ground-floor reception with five three-seat waiting benches (15 seats), two exam rooms and a side emergency entrance connect to three upper floors with two private single-bed wards with a medical cart in each. The roofline carries a blue H that lights up at night. Press **F** to open doors; use the switchback stairs to visit the wards.
-- **School** places single-storey schools with two classrooms. Each has two Teacher jobs and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
+- **School** places single-storey schools with two classrooms. Each has two Teacher jobs, one Janitor and ten Student places. Press **F** at the entrance and follow the lobby into either classroom.
 - **Recreation** mixes Pocket Park (12 × 12 m, twelve seats) and Deco Fitness (16 × 12 m, twelve exercise stations). Urban/Rural counts each accept 0–50, with Per city placement; the seeded design mix alternates where lots fit. Parks are lunch and leisure destinations; gyms are idle leisure only. The Generate preset requests 14 urban Recreation sites.
 - **Churches** places St. Michael’s stone church, with a bell tower, ten parking bays (one metre from the urban sidewalk), thirty pew seats, two Priests, two Altar servers and a Custodian. Independent 0–50 Urban and Rural counts, optional Per city placement; defaults to 21 Urban per city and 3 Rural. Church visits are idle leisure and improve comfort, weighted by the Religious trait.
 - **Shared island** sets the number of parked cars (0–100), Generate default 58. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
@@ -269,7 +266,7 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - All trees sets overall density. Pine, oak, birch and dead trees each have a separate percentage multiplier. Rocks and ground cover also scale independently. Zero disables that group. Elevation, slope, water depth and seeded moisture patterns determine the ground palette and where trees, rock, grass and reeds grow.
 - The ocean extends beyond the playable grid. The deep-water boundary is 1.15 m below sea level. Lakes can be crossed on foot.
 
-`geography.js` builds the relief, channels and habitats. `world.js` adds scenery and spawn. The shader in `client/water.js` uses the same grid diagonals as the terrain for shorelines and sloping water.
+`geography.js` builds the relief, independent inland lakes and habitats. There is no river/channel generator. `world.js` adds scenery and spawn. The shader in `client/water.js` uses the same grid diagonals as the terrain for the shorelines.
 
 ## NPC homes and jobs
 
@@ -279,7 +276,24 @@ After generation the server builds a roster of the selected population (0–1,00
 
 Each human NPC receives a first and last name from [the name lists](npc-names.js). The island seed determines their names, and all players see the same assignments.
 
-Burger World offers one Counter worker and one Cook, the Furniture Store has one Salesman, each Pub offers two Bartender jobs, each hospital offers two Doctors, four Nurses, two Receptionists (one day/night team each) and six ward beds for temporary admissions, each police station offers two Receptionist and four Officer jobs across two shifts, prisons offer eight Guard jobs across two shifts (one seated checkpoint guard and three yard guards per team), and schools offer two Teacher jobs and ten Student places. Gender-restricted hospital posts are filled first from eligible local residents, followed by unrestricted nearby jobs. Residents without ordinary jobs can take a Student place in the same village after regular jobs are filled. Unassigned places remain available. Later joins use the same roster. The assignments are stored in the island data; active residents follow the timetable described above.
+Employment capacity is defined in [client/workplace-shifts.js](client/workplace-shifts.js), with dining role definitions in [restaurant-specs.js](client/assets/buildings/restaurant-specs.js).
+
+| Building | Employment slots (both shifts where applicable) |
+| --- | --- |
+| Burger World, Taco Town, Fry Stop | 1 Counter worker, 1 Cook, 1 Janitor |
+| Pub | 2 Bartenders, 1 Janitor |
+| Maple Room, The Lantern | 2 Cooks, 3 Servers, 1 Janitor |
+| 24/7 | 2 Cashiers, 2 Stock clerks |
+| Furniture Store | 1 Salesman |
+| Hospital | 2 Doctors, 4 Nurses, 2 Receptionists, 1 Janitor; 6 temporary ward beds (not jobs) |
+| Police Station | 2 Receptionists, 4 Officers |
+| Prison | 8 Guards |
+| School | 2 Teachers, 1 Janitor; 10 Student places (not jobs) |
+| Pocket Park | 1 Janitor |
+| Deco Fitness | 3 Trainers, 1 Custodian |
+| St. Michael’s Church | 2 Priests, 2 Altar servers, 1 Custodian |
+
+Gender-constrained hospital posts are filled first from eligible local residents, followed by unrestricted nearby jobs. Residents without ordinary jobs can take a Student place in the same district after regular jobs are filled. Unassigned places remain available. Later joins use the same roster. Assignments are stored in the island data; active residents follow the timetable described above.
 
 ## Adding scenery
 
@@ -296,6 +310,9 @@ The former fixed spawn fences, lights and clearing are gone. City streetlights r
 - [Architecture](docs/ARCHITECTURE.md)
 - [Modular buildings](docs/BUILDINGS.md)
 - [Adding NPCs](docs/NPCS.md)
+- [NPC actions and behaviours](docs/BEHAVIOURS.md)
+- [Interactions](docs/INTERACTIONS.md)
+- [Furniture catalogue](docs/FURNITURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Development guidance](AGENTS.md)
 

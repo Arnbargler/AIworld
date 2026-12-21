@@ -1,6 +1,6 @@
 # AIworld roadmap
 
-Each milestone should result in a runnable, testable increment. No speculative frameworks.
+Each milestone should result in a runnable, testable increment. No speculative frameworks. This is a milestone/history checklist, not the current configuration or package version; later items supersede earlier limits. See [HANDOFF.md](HANDOFF.md) for the current state.
 
 ## v0.1 — Browser terrain explorer
 
@@ -11,7 +11,7 @@ Each milestone should result in a runnable, testable increment. No speculative f
 - [x] First-person controls, ground collision, walkable slopes, finite bounds, jump/sprint.
 - [x] Overhead map camera, seed selection/regeneration in prototype mode, FPS and coordinates HUD.
 - [x] Native tests for same/different seeds, bounds, spawn, height interpolation and prop placement.
-- [ ] Verify the browser client on Thinker over Wi-Fi/LAN; test rendering quality and FPS.
+- [x] Verify the browser client on Thinker over Wi-Fi/LAN; test rendering quality and FPS (manual user tests; latest changes still require manual checks).
 - [x] Document the development workflow and how to run the server without external internet services.
 
 Acceptance: a user on the LAN opens a URL with a modern browser and can explore the entire finite 3D landscape, with no need to install a game or engine.
@@ -41,11 +41,11 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Data-only furniture and door interaction slots, placement IDs and world-space approach points.
 - [x] Player house/restaurant master switches, independent apartment unit switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Furnished houses and apartment units, shared bed occupancy, player sleep/get-up, and clear foot exits.
-- [x] Seeded villages with mixed street angles, modular enterable buildings and Urban/Rural category controls.
+- [x] Seeded settlements (now unified cities) with mixed street angles, modular enterable buildings and Urban/Rural category controls.
 - [x] Demand-sized connected cities and denser upper-end spacing for all settlement types.
 - [x] Reusable bounded household chores, idle gestures and friendliness-based waves, openable lit refrigerators, staff entrance/sign state and optional work-round chores.
 - [x] Per-design facility dispersion and neutral straight/curved/cul-de-sac frontage preference, preserving fitted inventory.
-- [x] First apartment/pub NPC route, generated building address labels and route/map debug overlay.
+- [x] Initial apartment/pub NPC route (superseded by reusable leisure), generated building address labels and route/map debug overlay.
 - [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [ ] General indoor navigation for all buildings, dynamic replanning and crowd avoidance.
@@ -53,7 +53,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.5 — First AI inhabitant
 
 - [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
-- [x] Twelve seeded personality traits, shared trait-aware decisions and future AI-readable profile (v105).
+- [x] Thirteen seeded personality traits (12 original + Religious), shared trait-aware decisions and future AI-readable profile (v105–107).
 - [x] Click-to-inspect resident traits, live needs and activity (v106).
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
 - [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
@@ -63,10 +63,10 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.
 - [x] Assigned work slots, shared NPC/player reservations and job poses; medical ward rounds with door and stair navigation.
 - [x] Day/night hospital teams and multi-floor medical rounds; cook and showroom salesman work stations.
-- [x] Expand the active ordinary resident group to 50 plus hospital shift teams; prefer distinct homes without excluding housemates.
+- [x] Historical: expand to 50 ordinary residents plus hospital teams; superseded by the common 1,000-person cap.
 - [x] Batch active human bodies into one articulated mesh per NPC; add live local A/B performance toggle.
 - [x] Active NPC frustum and conservative architecture occlusion culling, with independent live local A/B toggle.
-- [x] Expand the ordinary active group to 200 with both hospital shift teams still exempt.
+- [x] Historical: expand to 200 ordinary residents plus hospital teams; superseded by the common 1,000-person cap.
 - [x] Per-player NPC proximity streaming with hysteresis, live A/B toggle, global debug counts and streamed rig lifecycle.
 - [x] Replace the hospital staffing exception with a strict 500-total active resident cap and reusable data-defined role shifts, shared stations and handover.
 - [x] Enable round-the-clock police and prison staffing using existing shared workstations and the general shift system.

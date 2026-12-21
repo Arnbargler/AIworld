@@ -4,7 +4,7 @@ Import `furniture` from `client/assets/buildings/furniture.js`. Each factory acc
 
 ## Interaction metadata
 
-Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, sitting/standing and building light switches execute in the shared session; sleeping, lying down and getting up also execute; remaining actions are declarations for future use. The three standalone bench modules provide independent slots based on installed seat length: three at 2.1 m or longer, two at 1.4–2.09 m, one below 1.4 m. Backless benches use depth as their seat length. A dining booth provides two per side (four total). A dining chair has one independently reservable seat; round tables have standing contact approaches at all four diagonals for service rounds.
+Every catalogue module exposes supported action slots, contact anchors, facing and candidate approach points. Existing placements inherit them through assembly. See [Interaction metadata](INTERACTIONS.md) for IDs, floor placement, authoring and the world query API. Doors, switches, sitting/standing, sleep/lie-down/get-up, work, exercise, curtains and refrigerator actions execute through the shared session. Other declared actions may be cosmetic or await an executor; see [NPC behaviours](BEHAVIOURS.md). The three standalone bench modules provide independent slots based on installed seat length: three at 2.1 m or longer, two at 1.4–2.09 m, one below 1.4 m. Backless benches use depth as their seat length. A dining booth provides two per side (four total). A dining chair has one independently reservable seat; round tables have standing contact approaches at all four diagonals for service rounds.
 
 ## Catalogue
 
@@ -17,6 +17,7 @@ All factories accept `width`, `height` and `depth` in metres along local X, Y an
 | `chair` | 0.42 × 0.78 × 0.42 | `finish` blue-siding |
 | `officeChair` | 0.48 × 0.93 × 0.48 | `finish` `0x28466b` |
 | `bench` | 2.45 × 0.97 × 0.60 | `finish` blue-siding, `frame` steel |
+| `pew` | 2.45 × 1.02 × 0.66 | `finish` oak, `frame` cedar |
 | `waitingBench` | 2.40 × 0.92 × 0.60 | `finish` `0x28466b`, `frame` steel |
 | `backlessBench` | 0.80 × 0.535 × 2.15 | `finish` zinc, `frame` dark-concrete |
 | `bed` | 1.12 × 1.00 × 2.22 | `finish` blue-siding (cover), `frame` steel, `base` zinc, `mattress` ivory, `pillow` plaster |

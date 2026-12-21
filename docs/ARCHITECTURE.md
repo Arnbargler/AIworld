@@ -18,13 +18,13 @@
 | Deployment | Native Node service eventually managed by systemd, Nginx if useful |
 | Network scope | LAN only initially; no public exposure |
 
-These decisions are design directions, not claims that features already exist. Choose and pin actual dependency versions at implementation time, using a supported Node LTS release. Start with native APIs and Three.js. Add a small WebSocket server library such as ws when multiplayer is introduced. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
+The implemented stack is Node.js (22 LTS tested), Three.js 0.180.0 and ws 8.23.3. Persistence, chat and inference are still design directions. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
 
 ## Boundaries
 
 ```
 Browser (Three.js, UI, input, local visual interpolation)
-        | HTTP and later WebSocket
+        | HTTP and WebSocket
 Colossus: Node.js server
         | authoritative simulation and world data
         +-- Island generation / pathfinding worker (one per active island)
@@ -33,7 +33,7 @@ Colossus: Node.js server
         +-- Local llama.cpp API (later: character intelligence)
 ```
 
-The server owns the world and eventually player positions, identities, NPCs, time, shared objects and changes. Clients load the game from the server and render their own viewpoints. Do not run graphics on Colossus or stream rendered video.
+The server owns the live world, connection-scoped player identities and positions, NPCs, time, shared objects and changes. Durable identities and saves are not yet implemented. Clients load the game from the server and render their own viewpoints. Do not run graphics on Colossus or stream rendered video.
 
 Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. The prototype defaults to 2 m height samples (501 × 501), with 1 m (1001 × 1001) and 4 m (251 × 251) options. The entire grid loads at once.
 
@@ -123,9 +123,9 @@ Initially use ground-height interpolation, a finite boundary, and simple static 
 
 Begin with primitive/generated low-poly assets (including irregular boulders rather than cubes). Add curated, stylistically consistent glTF/GLB models when the geometry and asset conventions are established. Record origin and license for every imported asset. Use a semantic asset catalogue with dimensions, pivot, orientation, collider representation, variations, and connection points. Do not purchase or import asset packs automatically.
 
-## Networking and persistence (later)
+## Networking and future persistence
 
-- WebSocket messages carry input, authoritative state, chat and events. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
+- WebSocket messages carry input, authoritative state and events. Chat is not implemented. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
 - Use reliable world initialization, bounded snapshots, interpolation, reconnect handling and version negotiation. Start with a small LAN test (~2–8 players, not a capacity guarantee).
 - Run simulation at a fixed configurable tick rate, separate from browser rendering, and measure before optimizing.
 - Start with server-side state and versioned storage; introduce SQLite when player IDs, world edits and memories actually need durability. Keep initial storage implementation small. Define recovery/restart tests and backup policy.
@@ -152,8 +152,7 @@ hospital-specific activation or shift scheduling path remains. Hospitals, police
 stations and prisons use two overlapping shift teams by default; police and
 prison staff reuse the same physical workstations.
 The controller binds absolute world-minute deadlines; scheduling pauses with
-the island and requires no per-resident timers. General city-wide routing and
-unhoused-resident routines remain future work.
+the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented; arbitrary destinations, continuous replanning and unhoused-resident routines remain future work.
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
 sleepers are baked by the client. Unhoused residents have no spawn pose.
@@ -230,7 +229,7 @@ reports the latest wire record count and received payload rate.
 
 ## AI inhabitants (later)
 
-Start with one character, then expand. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
+Start with one autonomous embodied resident (working name Big Boss), then expand only if requested. The intended character initially believes they are an ordinary inhabitant, follows a sleep schedule and may later discover the nature of the world. Scripted residents remain inexpensive; a future validated command interface can let Big Boss direct them. No current inference or command integration exists. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
 
 Godot is not part of this project. AI decisions will not control animation or each simulation tick. Failure or outage must not freeze the game. Text chat first, optional voice later using the existing Whisper.cpp/Piper approach. Do not add a separate AI framework or vector database until justified.
 

@@ -26,10 +26,9 @@ Profiles are regenerated deterministically for an identical seed and ID, not
 yet saved to a database. Animals do not have human preferences.
 
 A resident may have interests without working mechanics; entries with no steps
-cannot be chosen. The runnable home activities include `visitPub`, `visitRestaurant`, `visitPark`, `workShift`
+cannot be chosen. The runnable activities include `visitPub`, `visitRestaurant`, `visitPark`, `visitChurch`, `visitGym`, `homeTask`, `inspectSurroundings`, `workShift`
 (reserve and attend an assigned furniture work station; medical staff make rounds), `goForWalk` and
-`sleepAtHome`. Each outing follows its route, waits until the scheduled end,
-then walks home. `stayHome` is a low-priority executable preference: relax
+`sleepAtHome`. Scheduled outings follow their route until the scheduled end and return home; voluntary leisure uses a bounded trip, dwell and return budget. `stayHome` is a low-priority executable preference: relax
 in an available private seat between scheduled obligations. Sleep is a
 separate nightly obligation: follow the switch
 route if available, turn off lights, sleep in the assigned bed until wake-up,
@@ -72,8 +71,7 @@ Only the active actors (up to 1,000 total reachable housed residents, including 
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see the selected resident's timetable and each actor's next due event
 or current wait deadline. Work routes are limited to the existing provider;
-no clock-based opening hours, role-specific tasks or general crowd navigation
-yet. A missing work route may yield a walk instead. All active residents can
+ordinary hospitality hours, workplace opening/closing and reusable role-specific rounds are implemented; general crowd navigation is not. A missing work route may yield a walk instead. All active residents can
 choose registered leisure visits during gaps between obligations.
 
 ### Residential leisure
@@ -257,8 +255,7 @@ scheduling and crowd handling, not a second activity interpreter.
 The debug HUD (N) displays the current activity and action ID. Static interests
 and route data are sent with the world, not repeated in each simulation snapshot.
 The snapshot sends the live movement/pose, action status, activity, countdown and
-next waypoint as relevant. `cycles` counts finished activities; in the demo the
-completed activity is a separate outing or an overnight sleep/wake sequence.
+next waypoint as relevant. `cycles` counts finished activities, including outings, home routines and sleep/wake sequences.
 
 ## Route simplification
 
@@ -316,7 +313,7 @@ routines out of this slice.
 
 ### Reusable workplace shifts and multi-stop rounds
 
-All role definitions live in [workplace-shifts.js](../workplace-shifts.js).
+All role definitions live in [client/workplace-shifts.js](../client/workplace-shifts.js), re-exported by the server-facing workplace-shifts.js.
 A simple `{role:'Teacher',capacity:2}` keeps the usual seeded daytime schedule
 (two distinct physical stations; bartenders retain their later schedule).
 For explicit shifts use `shiftedRole(role, shifts, {handoverMinutes})`.
@@ -606,9 +603,9 @@ controller handle any registered venue, including off-duty shift workers.
 No per-character or per-building activity scripts are needed.
 
 `leisurePlanner(world,residents)` selects from a preference-weighted order
-of activity types. For each type it draws uniformly from the three nearest
+of activity types. For each type it draws from the three nearest
 destinations to the current origin, excluding venues already rejected on
-this outing. If the drawn route is impossible or exceeds the round-trip
+this outing. The last successfully visited venue of that kind receives a familiarity weight interpolated from 4 to 0.35 by adventurousness; other candidates have weight 1 and all three remain eligible. If the drawn route is impossible or exceeds the round-trip
 walking budget, it tries the remaining candidates. Outdoor connections
 and failed paths are cached by entrance pair in the existing worker.
 No seat occupancy or entrance lock query occurs before departure. The server
@@ -625,10 +622,10 @@ At most two redirects are allowed in a single outing. If a replacement
 cannot be planned within five running-world seconds or fits no remaining
 free-time budget, the resident walks home normally.
 
-Initial checks are staggered across 120 civil minutes, pending requests
+Initial checks are staggered across a sociability-dependent 60–180 civil-minute window, pending requests
 are polled at civil-minute intervals, and visits are followed by a
-30–90 civil-minute cooldown. Work, sleep, prescribed walks and temporary
-overrides retain precedence. Visits use real walking speeds, 45–75 seconds
+sociability-adjusted cooldown (base 30–90 civil minutes). Work, sleep, prescribed walks and temporary
+overrides retain precedence. Visits use real walking speeds, a restlessness-adjusted base 45–75 seconds
 of dwell and conservative round-trip time budgets. Parks permit standing
 relaxation and restaurant visits use the shared hunger relief effect.
 
