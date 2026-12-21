@@ -289,6 +289,19 @@ export function nightLighting(fixtures,level,boxes=[]) {
   }
 }
 
+// Keep the actual orthographic projection in sync with its configured
+// bounds; do not depend on the renderer's first shadow-map allocation
+// to refresh the projection.
+export function configureSunShadows(sun) {
+  sun.castShadow=true
+  Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,far:300})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.mapSize.set(2048,2048)
+  sun.shadow.normalBias=.11
+  sun.shadow.autoUpdate=false
+  sun.shadow.needsUpdate=true
+}
+
 export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
   const darkSky = new T.Color(0x09142e), blueSky = new T.Color(0x9bd5f4)
   const warmSky = new T.Color(0xe4aa8a)
@@ -299,7 +312,7 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
   const moon = new T.Color(0xabcaff)
   const direction = new T.Vector3(), sunlight = new T.Vector3()
   let last = -Infinity, shadowAngle = -1, shadowEligible = false
-  return (seconds,p,shadows)=>{
+  return (seconds,p,shadows,shadowAnchor=p)=>{
     if (Math.abs(seconds-last)>=.075) {
       last = seconds
       const state = dayLight(seconds)
@@ -332,11 +345,14 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
         sun.shadow.needsUpdate = true
       }
     }
-    sun.castShadow = shadows && shadowEligible
-    if (sun.target.position.distanceTo(p)>15) {
-      sun.target.position.set(p.x,p.y,p.z)
+    const active=shadows&&shadowEligible
+    if(active&&!sun.castShadow)sun.shadow.needsUpdate=true
+    sun.castShadow=active
+    if (sun.target.position.distanceTo(shadowAnchor)>15) {
+      sun.target.position.set(shadowAnchor.x,shadowAnchor.y,shadowAnchor.z)
       sun.position.copy(sun.target.position).add(sunlight)
       sun.shadow.needsUpdate = true
     }
+    return active?'active':shadows?'night/twilight':'off'
   }
 }

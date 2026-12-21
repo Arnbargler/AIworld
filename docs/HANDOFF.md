@@ -104,6 +104,31 @@ samples with offscreen LOD versus 570 without. It is not a live FPS
 benchmark. Chromium's executable is unavailable; the in-game A/B,
 visual transitions and actual Colossus performance need user testing.
 
+The next user playtest (1,002 active, mostly asleep) gave 92/147 FPS with
+models visible/hidden at the identical busy location, 605/314 calls,
+3.043/2.772 million triangles and 7.77/4.06 ms WebGL submission. The quiet
+view gave 426/449 FPS and identical triangle/call counts. The next pass
+retains NPC/pet contact discs only within 15 m of the local player's feet
+in 3D, preserves baked/held pose visibility and seated/lying/passenger
+rules, and counts enabled discs in F3. No changes to avatar body polygons,
+player shadows, simulation, tick rate, networking or route worker.
+The daylight shadow camera now explicitly refreshes its projection matrix
+after setting its ±65 m bounds (Three.js also refreshes this on shadow map
+allocation); in flight the existing 130 m patch now follows the terrain
+beneath the aircraft instead of its altitude. Turning sun shadows back on requests a refresh; existing
+High/Medium/Off settings are retained, and F3 shows active estimated shadow
+memory or night/twilight, map view, off. The last screenshots were nighttime,
+so absence of sun shadows there was expected even before the fix.
+Ground centring may include more daylight casters during flight; benchmark
+day and night separately. **Validation:** 409/409 automated tests passed
+(Node 24.24.0, 128 s), including four new tests for 3D range and cached
+pose transitions, static/dormant shadows, actual projection bounds and
+ground anchor/daylight refresh. A separate Three.js shadow-frustum check
+at aircraft Y=130 m and ground Y=18 m included the ground directly beneath
+the player at all five sampled daylight angles with the new anchor,
+versus only one of five with the old aircraft-altitude anchor. Browser
+appearance and FPS remain untested (no working Chromium binary).
+
 ## Current world and content
 
 - City count 0–20; common diameter 1–10 (96 m single street up to 90% of island diameter). Larger count limits max size. No village tiers, road:building ratio or reserved central spawn parcel. Older `villages`/`perVillage` names are internal compatibility keys, not old layout logic.

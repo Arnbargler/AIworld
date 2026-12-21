@@ -187,8 +187,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['NPC interpolation samples / reused',(nc.interpolated??0)+' / '+(nc.interpolationReused??0)],
         ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
+        ['NPC contact shadows (15 m)',number(nc.contactShadows??0)],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
-        ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
+        ['Textures / sun shadows',renderer.info.memory.textures+' / '+(stats.shadowStatus==='active'||!stats.shadowStatus?stats.shadow+' MiB':stats.shadowStatus)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
       ])
       if(baseline)byId('comparison').textContent='Baseline '+baseline.spacing+' m · '+fmt(baseline.avg,1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+fmt(avg-baseline.avg,1)+' ms'

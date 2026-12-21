@@ -358,6 +358,25 @@ parented to aircraft seats) and picking while preserving track, pose and
 tag preparation, simulation, networking and roster/route data. This is
 not simulation LOD, and does not require changes to the world schema.
 
+The city render-only A/B at 1,002 active actors showed 92/147 FPS,
+605/314 draw calls and 3.043/2.772 million triangles with NPCs shown/hidden.
+The next pass limits resident and pet contact discs to 15 m in three
+dimensions from the rendered local player's feet, regardless of camera mode.
+The per-pose visibility flag is retained independently from the distance
+check so approaching a held animation pose restores its disc immediately
+without drawing a seated, sleeping or passenger disc. Static/dormant
+residents use the same range rule; the player avatar is unchanged.
+The F3 counter counts enabled discs before camera-frustum culling.
+
+Explicitly refresh the sun shadow camera projection after setting its
+declared ±65 m bounds (Three.js also refreshes this during shadow map
+allocation). Retain the original 130 m patch and map sizes, re-centre on
+terrain below the aircraft rather than its altitude, and refresh when
+re-enabled. F3 distinguishes inactive map/night/off modes from estimated
+active shadow-map bytes. The ground-centred patch may expose additional
+casters during daylight flight; no new shadow light, night pass or
+continuous shadow refresh is introduced.
+
 ### Resident inspection and water obstacles
 
 The inspector is client-only: the same roster used to construct avatars

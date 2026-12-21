@@ -23,7 +23,7 @@ import { scenery } from './assets/models.js'
 import { waterSurface } from './water.js'
 import { terrainBuffers, edge, ground } from './ground.js'
 import streetlight from './assets/structures/streetlight.js'
-import { daylightRig, emitters, nightLighting, placeEmitters } from './night-lighting.js'
+import { configureSunShadows, daylightRig, emitters, nightLighting, placeEmitters } from './night-lighting.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true})
@@ -82,13 +82,8 @@ export function landscape(world) {
   map.rotation.x = -Math.PI/2
   const sun = new T.DirectionalLight(0xffebca,2.35)
   sun.position.set(65,110,45)
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,far:300})
-  sun.shadow.mapSize.set(2048,2048)
-  sun.shadow.normalBias = 0.11
   // Static scenery only needs a new shadow map when leaving the central patch.
-  sun.shadow.autoUpdate = false
-  sun.shadow.needsUpdate = true
+  configureSunShadows(sun)
   const fill = new T.HemisphereLight(0xe4f4ff,0xffdfba,1.65)
   scene.add(sun,sun.target,fill)
 
@@ -207,7 +202,7 @@ export function landscape(world) {
   scene.add(marker)
   lightFixtures.apply(scene)
 
-  let offLights=new Set(),hideNpcModels=false
+  let offLights=new Set(),hideNpcModels=false,shadowStatus="off"
   return {
     pickNpc(x,y,eligible=()=>true) {
       if(!activeCamera||hideNpcModels)return null
@@ -272,7 +267,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
@@ -308,7 +303,11 @@ export function landscape(world) {
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
       const eyeHeight=p.lying?p.lying.height+.26:p.seated?p.seated.height+(p.seated.stance==='standing'?1.7:.86):1.7
-      lightSky(worldTime,p,!overhead && options.shadows>0)
+      // The local sun shadow footprint belongs on the island, not at the
+      // aircraft's altitude. Keep the same shadow map size/update cadence.
+      const shadowAnchor=p.vehicleId?{x:p.x,y:terrain(p.x,p.z),z:p.z}:p
+      shadowStatus=lightSky(worldTime,p,!overhead && options.shadows>0,shadowAnchor)
+      if(overhead)shadowStatus='map view'
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
         sun.shadow.map = null
@@ -402,18 +401,19 @@ export function landscape(world) {
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0,
-        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0}
+        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0,contactShadows:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
       buildingLabels.update(camera,dev.buildingTags===true,overhead)
-      npcs.updateTags(tagFilter,overhead,npcCounts)
-      dormant.updateTags(tagFilter,overhead,npcCounts)
+      npcs.updateTags(tagFilter,overhead,npcCounts,p)
+      dormant.updateTags(tagFilter,overhead,npcCounts,p)
       for(const [id,character] of roaming) {
         const rider=states.find(v=>v.passenger===id)
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p)
         npcCounts[state]++
         character.countTags(npcCounts)
+        if(character.contactShadowVisible)npcCounts.contactShadows++
         if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++
         character.hidePassengerModel(hide)
       }
@@ -426,6 +426,7 @@ export function landscape(world) {
         npcCounts.hidden=npcCounts.visible
         npcCounts.visible=0
         npcCounts.tagsVisible=0
+        npcCounts.contactShadows=0
       }
       if(profile){profile.npcPose=performance.now()-measuredAt;measuredAt=performance.now()}
       const timing = dev.gpu?.begin(performance.now())

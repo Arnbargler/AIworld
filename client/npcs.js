@@ -18,6 +18,16 @@ export function createNpcModel(model,appearance={},detail=true) {
   return resident(model,appearance,detail)
 }
 
+// NPC contact shadows are decorative, local-only and independent of the
+// sun shadow map. Use the player's feet in three dimensions, not the
+// camera, so chase views and aircraft do not extend the 15 m radius.
+export const npcContactShadowRadius=15
+function limitContactShadow(shadow,poseVisible,position,observer,overhead=false) {
+  const near=!observer||(position.x-observer.x)**2+(position.y-observer.y)**2+
+    (position.z-observer.z)**2<=npcContactShadowRadius**2
+  return shadow.visible=poseVisible&&!overhead&&near
+}
+
 // A stationary NPC needs only one opaque draw. Pose the shared joint rig
 // once and bake its coloured parts into a mesh local to the NPC's origin.
 function standingCharacter(site,terrain,material,detail=true) {
@@ -57,30 +67,31 @@ function standingCharacter(site,terrain,material,detail=true) {
   figure.position.copy(npc.root.position)
   figure.rotation.copy(npc.root.rotation)
   figure.add(body,npc.shadow)
-  return {figure,height:geometry.boundingBox.max.y}
+  return {figure,height:geometry.boundingBox.max.y,shadowVisible:npc.shadow.visible}
 }
 
 export function spawnCharacters(sites,terrain,detail=true) {
-  const root = new T.Group(), labels = new T.Group(), tags=[],entries=[]
+  const root = new T.Group(), labels = new T.Group(), entries=[]
   root.name = 'Spawn characters'
   labels.name = 'NPC names'
   root.add(labels)
   if (sites.length) {
     const material = new T.MeshStandardMaterial({vertexColors:true,flatShading:true})
     for (const site of sites) {
-      const {figure,height} = standingCharacter(site,terrain,material,detail)
+      const {figure,height,shadowVisible} = standingCharacter(site,terrain,material,detail)
       root.add(figure)
       const tag=npcNameTag(site)
       tag.label.position.set(site.x,site.y+height+.105,site.z)
       labels.add(tag.label)
-      tags.push(tag)
-      entries.push({id:site.npcId,figure,tag})
+      entries.push({id:site.npcId,figure,tag,shadowVisible})
     }
   }
-  return {root,labels,*pickTargets() {for(const {id,figure,tag} of entries)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},updateTags(filter,overhead,stats) {
-    for(const tag of tags) {
+  return {root,labels,*pickTargets() {for(const {id,figure,tag} of entries)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},updateTags(filter,overhead,stats,observer) {
+    for(const {figure,tag,shadowVisible} of entries) {
       tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
       tag.count(stats)
+      if(limitContactShadow(figure.children[1],shadowVisible,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
+        stats.contactShadows++
     }
   }}
 }
@@ -116,17 +127,19 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
     const ids=new Set(nearby.map(site=>site.npcId))
     for(const [id,entry] of loaded) if(!ids.has(id)) remove(id,entry)
     for(const site of nearby) if(!loaded.has(site.npcId)) {
-      const {figure,height}=standingCharacter(site,terrain,material,detail)
+      const {figure,height,shadowVisible}=standingCharacter(site,terrain,material,detail)
       const tag=npcNameTag(site)
       tag.label.position.set(site.x,site.y+height+.105,site.z)
       apply(figure)
       root.add(figure,tag.label)
-      loaded.set(site.npcId,{figure,tag,model:site.model})
+      loaded.set(site.npcId,{figure,tag,shadowVisible,model:site.model})
     }
-  },updateTags(filter,overhead,stats) {
-    for(const {tag} of loaded.values()) {
+  },updateTags(filter,overhead,stats,observer) {
+    for(const {figure,tag,shadowVisible} of loaded.values()) {
       tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
       tag.count(stats)
+      if(limitContactShadow(figure.children[1],shadowVisible,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
+        stats.contactShadows++
     }
   },dispose() {
     for(const [id,entry] of loaded) remove(id,entry)
@@ -139,13 +152,14 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true,detail=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label
-  let model,envelope,poseUpdated=false,pose,riding=false
+  let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   const detailCapable=hasDetailedAvatar(site.model)
   detail=detailCapable&&detail
   function create() {
     sampler.reset()
     model=createNpcModel(site.model,site.appearance,detail)
+    poseShadowVisible=false
     const key=site.model+(detail?'@detail':'')
     if(!envelopes.has(key)) envelopes.set(key,npcEnvelope(model))
     envelope=envelopes.get(key)
@@ -178,10 +192,11 @@ export function roamingCharacter(site,batched=true,detail=true) {
   },setBatching(enabled,apply) {configure(enabled,detail,apply)},
   setDetail(enabled,apply) {configure(batched,enabled,apply)},
   configure,get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  get contactShadowVisible(){return model.root.visible&&model.shadow.visible&&!riding&&model.root.parent===root&&root.visible},
   // Passenger rigs are parented to the vehicle rather than streamedActors.root.
   // Their visibility must follow the diagnostic switch independently.
   hidePassengerModel(hidden) {if(riding)model.root.visible=!hidden},
-  update(p,overhead,time,visibility,animationEye,tagFilter,seat) {
+  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer) {
     poseUpdated=false
     pose=p
     root.visible=!!p&&!overhead
@@ -217,6 +232,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
       }
       if(sampler.due(p,animationEye,time)) {
         model.pose(p,false,()=>p.y,time)
+        poseShadowVisible=model.shadow.visible
         poseUpdated=true
       } else {
         // Hold the joint pose, not the location or heading. NPC shadows
@@ -225,6 +241,10 @@ export function roamingCharacter(site,batched=true,detail=true) {
         model.root.position.set(p.x,p.y,p.z)
         model.root.rotation.y=p.lying?p.lying.yaw+Math.PI:p.seated?p.seated.yaw:p.yaw
       }
+      // Recheck distance even when a joint pose is reused; the player's
+      // movement must restore nearby shadows without waiting for pose LOD.
+      // Keep the rig's own seated/lying shadow suppression intact.
+      limitContactShadow(model.shadow,poseShadowVisible,p,observer)
     } else {
       model.root.removeFromParent()
       sampler.reset()
