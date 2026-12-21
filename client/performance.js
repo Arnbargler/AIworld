@@ -1,111 +1,207 @@
 import { gpuTimer } from './gpu-timer.js'
 
-const byId = id=>document.getElementById(id)
-const number = n=>Math.round(n).toLocaleString()
+const byId=id=>document.getElementById(id)
+const number=n=>Math.round(n).toLocaleString()
+const fmt=(n,digits=2)=>Number.isFinite(n)?n.toFixed(digits):'—'
+const pair=values=>values?values.map(n=>fmt(n)).join(' / '):'—'
+const row=(label,value)=>'<div>'+label+'<span>'+value+'</span></div>'
+const group=title=>'<b>'+title+'</b>'
+const rows=items=>items.map(([label,value])=>row(label,value)).join('')
+const frameKeys=['total','interpolate','npcSync','npcPose','buildingCull','submit','other']
+function bucket(keys) {return Object.fromEntries(keys.map(k=>[k,{sum:0,peak:0}]))}
+function record(values,target) {
+  for(const [key,b] of Object.entries(target)) {
+    const n=Math.max(0,values[key]??0)
+    b.sum+=n;b.peak=Math.max(b.peak,n)
+  }
+}
+const read=(target,key,count)=>count?[target[key].sum/count,target[key].peak]:null
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{}) {
-  const panel = byId('perf'), toggle = byId('devToggle')
-  const canvas = panel.querySelector('canvas'), ctx = canvas.getContext('2d')
-  let elapsed = 0, baseline, latest, samples = [], world, info
-  const history = []
-  const options = {lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
+// Busy time and attempted/completed search rates use deltas of cumulative
+// worker counters, not one instantaneous running/idle observation.
+export function workerRates(previous,current) {
+  if(!previous||!current||!(current.ageMs>previous.ageMs)||current.busyMs<previous.busyMs||
+    current.requests<previous.requests||current.searches<previous.searches)return null
+  const ms=current.ageMs-previous.ageMs
+  return {busy:Math.max(0,Math.min(100,(current.busyMs-previous.busyMs)/ms*100)),
+    requests:(current.requests-previous.requests)*1000/ms,searches:(current.searches-previous.searches)*1000/ms,
+    searchAvg:current.searches===previous.searches?null:(current.searchMs-previous.searchMs)/(current.searches-previous.searches)}
+}
+
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{}) {
+  const panel=byId('perf'),toggle=byId('devToggle')
+  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
+  let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,refreshCost
+  let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
+  const history=[]
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
+  function clearWindow() {
+    samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
+    frameRows=bucket(frameKeys);messageRows=bucket(['decode','apply']);npcMessageRows=bucket(['occupancy','tracks'])
+  }
   function resetSamples() {
     options.gpu?.reset()
-    options.gpu = panel.hidden ? null : gpuTimer(gl)
-    byId('gpuRate').textContent = 'GPU · Sampling…'
-    samples = []
-    elapsed = 0
-    latest = null
-    byId('baseline').disabled = true
+    options.gpu=panel.hidden?null:gpuTimer(gl)
+    options.frameProfile=null
+    byId('gpuRate').textContent='Sampling…'
+    clearWindow()
+    latest=null
+    byId('baseline').disabled=true
+  }
+  function settings(open) {
+    byId('perf-metrics').hidden=open
+    byId('perf-controls').hidden=!open
+    byId('perfTab').textContent=open?'Show diagnostics':'Graphics settings'
+    byId('perfTab').setAttribute('aria-expanded',String(open))
+  }
+  function togglePanel() {
+    panel.hidden=!panel.hidden
+    settings(false)
+    serverProfile=null;previousPath=null
+    byId('rate').textContent='Sampling…'
+    byId('serverRate').textContent='Sampling…'
+    byId('populationRate').textContent='—'
+    for(const id of ['serverStats','workerStats','clientStats'])byId(id).textContent='Sampling…'
+    resetSamples()
+    profileServer(!panel.hidden)
   }
   gl.canvas.addEventListener('webglcontextrestored',resetSamples)
-  toggle.onclick = ()=>{
-    panel.hidden = !panel.hidden
-    resetSamples()
-  }
-  byId('closePerf').onclick = toggle.onclick
+  toggle.onclick=togglePanel
+  byId('closePerf').onclick=togglePanel
+  byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('input',resetSamples)
   byId('graphics').querySelector('button').addEventListener('click',resetSamples)
-  for (const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling','buildingTags']) byId(key).onchange = event=>{
-    options[key] = event.target.checked
-    if(key==='npcStreaming') stream(options[key])
-    if(key==='npcDelta') delta(options[key])
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling','buildingTags'])byId(key).onchange=event=>{
+    options[key]=event.target.checked
+    if(key==='npcStreaming')stream(options[key])
+    if(key==='npcDelta')delta(options[key])
     resetSamples()
   }
-  byId('extraTrees').onchange = event=>{
-    apply(Number(event.target.value))
-    resetSamples()
-  }
-  byId('baseline').onclick = ()=>{ baseline = latest }
+  byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
+  byId('baseline').onclick=()=>{baseline=latest}
   return {
     options,
+    profiling:()=>!panel.hidden,
+    profileMessage(decode,apply) {
+      if(!panel.hidden){messages++;record({decode,apply},messageRows)}
+    },
+    profileNpcSnapshot(occupancy,tracks) {
+      if(!panel.hidden){npcMessages++;record({occupancy,tracks},npcMessageRows)}
+    },
+    beginFrame() {
+      options.frameProfile=panel.hidden?null:{}
+      return options.frameProfile
+    },
     toggle:()=>toggle.click(),
     enter(w) {
-      world = w
-      toggle.hidden = false
-      history.length = 0
-      byId('comparison').textContent = ''
-      byId('extraTrees').value = '0'
+      world=w;toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null
+      byId('comparison').textContent=''
+      byId('extraTrees').value='0'
       resetSamples()
     },
-    offline() { panel.hidden = toggle.hidden = true; resetSamples() },
-    snapshot(s) { info = s },
-    frame(ms,renderer,view,traffic) {
-      if (panel.hidden || ms<=0 || !info) return
+    offline(){panel.hidden=toggle.hidden=true;serverProfile=null;previousPath=null;resetSamples()},
+    snapshot(s){info=s;if(s.profile&&!panel.hidden)serverProfile=s.profile},
+    frame(ms,renderer,view,traffic,profile) {
+      if(panel.hidden||ms<=0||!info)return
+      if(profile) {
+        profile.other=Math.max(0,profile.total-frameKeys.filter(k=>!['total','other'].includes(k)).reduce((n,k)=>n+(profile[k]??0),0))
+        record(profile,frameRows);frames++
+      }
       history.push(ms)
-      if (history.length>150) history.shift()
-      elapsed += ms
-      samples.push(ms)
-      if (elapsed<1000) return
-      const avg = elapsed/samples.length
+      if(history.length>150)history.shift()
+      elapsed+=ms;samples.push(ms)
+      if(elapsed<1000)return
+      const refreshStart=performance.now(),avg=elapsed/samples.length
       samples.sort((a,b)=>a-b)
-      const p95 = samples[Math.ceil(samples.length*.95)-1]
-      const stats = view.stats()
-      const {triangles,calls} = renderer.info.render
-      latest = {avg,triangles,calls,spacing:world.config.spacing}
-      byId('baseline').disabled = false
-      byId('rate').textContent = number(1000/avg)+(options.uncapped?' render FPS · ':' FPS · ')+avg.toFixed(1)+' ms avg · '+p95.toFixed(1)+' ms p95'
-      byId('gpuRate').textContent = 'GPU · '+options.gpu.read()
-      byId('stats').innerHTML = [
+      const p95=samples[Math.ceil(samples.length*.95)-1]
+      const stats=view.stats(),{triangles,calls}=renderer.info.render
+      const timing=info.serverTiming,p=serverProfile,path=info.pathfinding
+      const rates=workerRates(previousPath,path)
+      previousPath=path
+      const nc=stats.npcCounts
+      latest={avg,triangles,calls,spacing:world.config.spacing}
+      byId('baseline').disabled=false
+      byId('rate').textContent=number(1000/avg)+(options.uncapped?' render FPS':' FPS')+' · '+fmt(avg,1)+' / '+fmt(p95,1)+' ms p95'
+      byId('gpuRate').textContent=options.gpu?.read()??'—'
+      byId('serverRate').textContent=p?fmt(p.updateAvgMs,1)+' / 33.3 ms · '+fmt(p.stepsPerSecond,0)+' ticks/s':'Sampling…'
+      byId('populationRate').textContent=number(info.npcSummary?.total??info.npcs?.length??0)+' active · '+number(info.npcs?.length??0)+' streamed · '+nc.visible+' visible'
+
+      const step=(name,key)=>[name,pair(p?.samples?p.step[key]:null)]
+      const update=(name,key)=>[name,pair(p?.updates?p.update[key]:null)]
+      byId('serverStats').innerHTML=group('Per simulation tick · avg / sampled peak (ms)')+rows([
+        ['Step avg / 10s peak',fmt(p?.stepAvgMs??info.stepMs,3)+' / '+fmt(timing?.stepPeakMs)],
+        ['Detailed sample count',p?p.samples+' / '+p.steps:'—'],
+        ['Moved / stationary NPCs',p?.samples?number(p.counts.moved)+' / '+number(p.counts.stationary):'—'],
+        ['Sleeping / seated NPCs',p?.samples?number(p.counts.sleeping)+' / '+number(p.counts.seated):'—'],
+        step('NPC routine/controller','routine'),step('NPC walk / collision','walking'),
+        step('Pedestrian steering','steering'),step('Nearby resident grid','neighbors'),
+        step('Gestures','gestures'),step('Occupancy lighting','lighting'),step('Needs / doors','needs'),
+        step('Admissions','admissions'),step('Players / vehicles','players'),step('Pets','pets'),step('Other / sampling overhead','other')
+      ])+group('Complete server update · avg / peak (ms)')+rows([
+        update('Simulation ticks','ticks'),update('Snapshot + shared context','snapshot'),
+        update('Interest / deltas (all peers)','interest'),update('JSON / sends (all peers)','encode'),update('Other','other'),
+        ['Update avg / peak (10s)',fmt(p?.updateAvgMs)+' / '+fmt(timing?.updatePeakMs)],
+        ['Update gap / map peak',fmt(timing?.gapPeakMs)+' / '+fmt(timing?.mapPeakMs)],
+        ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
+      ])
+
+      byId('workerStats').innerHTML=group('Background path worker')+rows([
+        ['Worker / queued',path?path.state+' · '+path.queued:'—'],
+        ['Busy during window',rates?fmt(rates.busy,1)+'%':'—'],
+        ['Requests / searches per sec',rates?fmt(rates.requests,1)+' / '+fmt(rates.searches,1):'—'],
+        ['Search avg / last / peak (ms)',rates&&path?fmt(rates.searchAvg,1)+' / '+fmt(path.lastMs,1)+' / '+fmt(path.peakMs,1):'—'],
+        ['Completed / no path / errors',path?path.completed+' / '+path.noRoute+' / '+path.failed:'—'],
+        ['Rejected requests',path?number(path.rejected):'—']
+      ])+group('Synchronous local planning (subset of routine)')+rows([
+        ['Attempts / sec',fmt(p?.local.callsPerSecond,1)],
+        ['ms / update · max attempt',fmt(p?.local.msPerUpdate,3)+' / '+fmt(p?.local.peakMs)]
+      ])+group('Transport & generation')+rows([
+        ['WS ↓ / ↑ KiB/s',fmt(traffic.down,1)+' / '+fmt(traffic.up,1)],
+        ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' Δ · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],
+        ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m + buffer':'Unlimited'],
+        ['Players / vehicles',info.players.length+' / '+(info.vehicles?.length??0)],
+        ['Generation',info.generation?.state==='building'?(info.generation.elapsedMs/1000).toFixed(1)+' s · working':info.generation?.state==='ready'?fmt(info.generation.elapsedMs/1000,2)+' s total':info.generation?.state??'—'],
+        ['Gen worker / install',info.generation?.state==='ready'?fmt(info.generation.workerMs/1000,2)+' s / '+fmt(info.generation.installMs,1)+' ms':'—']
+      ])
+
+      const cpu=(name,key)=>[name,pair(read(frameRows,key,frames))]
+      byId('clientStats').innerHTML=group('Browser frame · CPU wall time avg / peak (ms)')+rows([
+        cpu('Frame work (excl. F3 refresh)','total'),cpu('NPC interpolation','interpolate'),
+        cpu('NPC model / stream sync','npcSync'),cpu('NPC cull + pose + labels','npcPose'),
+        cpu('Building visibility','buildingCull'),cpu('WebGL render submission','submit'),
+        cpu('Other frame work','other'),['Last F3 refresh',fmt(refreshCost,1)+' ms']
+      ])+group('Snapshot message · avg / peak (ms)')+rows([
+        ['JSON parse + NPC delta decode',pair(read(messageRows,'decode',messages))],
+        ['Apply snapshot / scene state',pair(read(messageRows,'apply',messages))],
+        ['↳ NPC occupancy rebuild',pair(read(npcMessageRows,'occupancy',npcMessages))],
+        ['↳ NPC track/inspector update',pair(read(npcMessageRows,'tracks',npcMessages))],
+        ['Messages / second',fmt(messages*1000/elapsed,1)]
+      ])+group('Rendered scene')+rows([
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
         ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
-        ['Interior hidden / offscreen / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
+        ['Interiors hidden / off / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
         ['Interior triangles skipped',number(stats.interiors?.triangles??0)],
-        ['NPC streamed / active',(info.npcs?.length??0)+' / '+(info.npcSummary?.total??info.npcs?.length??0)],
-        ['NPC stream radius',info.npcStream?.enabled?info.npcStream.radius+' m · +20 m buffer':'Unlimited'],
-        ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' changed · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],
-        ['NPC visible / offscreen / occluded',stats.npcCounts.visible+' / '+stats.npcCounts.offscreen+' / '+stats.npcCounts.occluded],
-        ['NPC pose updates / reused',stats.npcCounts.updated+' / '+stats.npcCounts.reused],
-        ['NPC tags shown / textures',stats.npcCounts.tagsVisible+' / '+stats.npcCounts.tagTextures],
-        ['Geometry buffers',(stats.bytes/1048576).toFixed(1)+' MiB'],
+        ['NPC visible / off / occluded',nc.visible+' / '+nc.offscreen+' / '+nc.occluded],
+        ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
+        ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
+        ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
         ['Textures / shadow est.',renderer.info.memory.textures+' / '+stats.shadow+' MiB'],
-        ['Players / vehicles',info.players.length+' / '+info.vehicles.length],
-        ['Simulation step',(info.stepMs??0).toFixed(3)+' ms'],
-        ['Server step peak (10 s)',info.serverTiming?info.serverTiming.stepPeakMs.toFixed(2)+' ms':'—'],
-        ['Server update peak (10 s / map)',info.serverTiming?info.serverTiming.updatePeakMs.toFixed(2)+' / '+info.serverTiming.mapPeakMs.toFixed(2)+' ms':'—'],
-        ['Server update gap peak (10 s)',info.serverTiming?info.serverTiming.gapPeakMs.toFixed(2)+' ms':'—'],
-        ['Island generation',info.generation?.state==='building'?(info.generation.elapsedMs/1000).toFixed(1)+' s · working':
-          info.generation?.state==='ready'?(info.generation.elapsedMs/1000).toFixed(2)+' s total':info.generation?.state??'—'],
-        ['Gen worker / install',info.generation?.state==='ready'?(info.generation.workerMs/1000).toFixed(2)+' s / '+info.generation.installMs.toFixed(1)+' ms':'—'],
-        ['Path worker',info.pathfinding?info.pathfinding.state+' · '+info.pathfinding.running+' running / '+info.pathfinding.queued+' queued':'—'],
-        ['Routes done / no path / errors',info.pathfinding?info.pathfinding.completed+' / '+info.pathfinding.noRoute+' / '+info.pathfinding.failed:'—'],
-        ['Route worker last / peak',info.pathfinding?info.pathfinding.lastMs.toFixed(1)+' / '+info.pathfinding.peakMs.toFixed(1)+' ms':'—'],
-        ['WS ↓ / ↑ KiB/s',traffic.down.toFixed(1)+' / '+traffic.up.toFixed(1)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
-      ].map(([label,value])=>'<div>'+label+'<span>'+value+'</span></div>').join('')
-      if (baseline) byId('comparison').textContent = 'Base ('+baseline.spacing+' m) '+baseline.avg.toFixed(1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+(avg-baseline.avg).toFixed(1)+' ms'
-      ctx.clearRect(0,0,300,54)
-      const scale = 54/Math.max(54,...history)
+      ])
+      if(baseline)byId('comparison').textContent='Baseline '+baseline.spacing+' m · '+fmt(baseline.avg,1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+fmt(avg-baseline.avg,1)+' ms'
+      const h=canvas.height,w=canvas.width
+      ctx.clearRect(0,0,w,h)
+      const scale=h/Math.max(h,...history)
       history.forEach((v,i)=>{
-        ctx.fillStyle = v>33.33 ? '#ff9469' : '#96db9d'
-        ctx.fillRect(300-2*(history.length-i),54,2,-v*scale)
+        ctx.fillStyle=v>33.33?'#ff9469':'#96db9d'
+        ctx.fillRect(w-2*(history.length-i),h,2,-v*scale)
       })
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(0,Math.round(54-33.33*scale),300,1)
-      byId('comparison').title = 'Lower frame times are faster'
-      elapsed = 0
-      samples = []
+      ctx.fillStyle='#fff'
+      ctx.fillRect(0,Math.round(h-33.33*scale),w,1)
+      refreshCost=performance.now()-refreshStart
+      clearWindow()
     }
   }
 }

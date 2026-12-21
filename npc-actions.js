@@ -11,6 +11,7 @@ import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
 import { walkingSpeedFor } from './npc-mobility.js'
 import { pedestrianSteering } from './npc-avoidance.js'
+import { profileLocalSearch } from './server-profile.js'
 import { seatOrder,nextSeatSalt } from './npc-seats.js'
 export { npcSpeed } from './npc-mobility.js'
 export const retryTicks=Math.ceil(1/tick)
@@ -23,6 +24,13 @@ const bound=(bindings,name)=>typeof name==='string'&&Object.hasOwn(bindings,name
 // Every walk, including seat detours, uses the same terrain, wall and vehicle
 // collision rules. No action is allowed to teleport a standing actor.
 export function walkPoint(island,actor,target,speedScale=1,options) {
+  const profile=island.npcProfile
+  if(!profile)return walkPointImpl(island,actor,target,speedScale,options)
+  const start=performance.now()
+  try {return walkPointImpl(island,actor,target,speedScale,options,profile)}
+  finally {profile.movement+=performance.now()-start}
+}
+function walkPointImpl(island,actor,target,speedScale,options,profile) {
   const p=actor.p
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   tracePoint(actor,target)
@@ -36,7 +44,9 @@ export function walkPoint(island,actor,target,speedScale=1,options) {
     }
     return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
   }
+  const steerStart=profile?performance.now():0
   const steering=pedestrianSteering(island,actor,target,options)
+  if(profile)profile.steering+=performance.now()-steerStart
   if(steering?.point&&steering.point!==target) {
     const result=move(steering.point,steering.scale)
     // Reaching a temporary local point is not reaching a route waypoint.
@@ -200,9 +210,9 @@ export const npcActions = {
         // first choice. Randomize the actual venue seats on arrival.
         if(!allowed?.length&&sit(preferred)) return 'done'
         if(allowed?.length&&!memory.seatOrder) memory.seatOrder=seatOrder(allowed,actor.seed,actor.id,nextSeatSalt(actor))
-        memory.detour=planNearbySeat(island.world,actor.p,island.openDoors,
+        memory.detour=profileLocalSearch(island,()=>planNearbySeat(island.world,actor.p,island.openDoors,
           (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),
-          step.range??(allowed?.length?Infinity:undefined),verb,memory.seatOrder)
+          step.range??(allowed?.length?Infinity:undefined),verb,memory.seatOrder))
         if(!memory.detour) return delay(actor,memory,'Waiting for '+station)
         memory.seatCheckAt=now+.5
       }
@@ -368,7 +378,7 @@ export const npcActions = {
       if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'failed'
       if(close(p,end)) return 'done'
       if(!memory.detour) {
-        const route=localWalkRoute(island.world,p,end,island.openDoors)
+        const route=profileLocalSearch(island,()=>localWalkRoute(island.world,p,end,island.openDoors))
         if(!route) return delay(actor,memory,'Waiting for route')
         memory.detour={route,index:0}
       }

@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { WebSocket } from 'ws'
+import { serverProfile,profileLocalSearch,stepProfileKeys } from '../server-profile.js'
+import { workerRates,performancePanel } from '../client/performance.js'
+import { connect } from '../network.js'
+import { Island } from '../session.js'
+import { joinGround } from '../fixtures/players.js'
+
+test('profiling windows partition sampled simulation phases and all network updates without double counting',()=>{
+  const profile=serverProfile(0)
+  profile.recordStep(4,{players:.2,needs:.1,admissions:.2,neighbors:.1,controller:2,
+    movement:.8,steering:.3,gestures:.3,lighting:.2,pets:.1})
+  profile.recordStep(8)
+  profile.recordUpdate(20,{ticks:12,snapshot:3,interest:2,encode:1},{ms:2,calls:2,peak:1.5})
+  assert.equal(profile.take(999),undefined)
+  const p=profile.take(1000)
+  assert.equal(p.steps,2)
+  assert.equal(p.samples,1)
+  assert.equal(p.stepAvgMs,6)
+  assert.deepEqual(p.step.routine,[1.2,1.2])
+  assert.deepEqual(p.step.walking,[.5,.5])
+  assert.deepEqual(p.step.steering,[.3,.3])
+  assert.ok(Math.abs(Object.values(p.step).reduce((n,[avg])=>n+avg,0)-4)<.005)
+  assert.equal(p.updateAvgMs,20)
+  assert.equal(p.mainBusyPercent,2)
+  assert.deepEqual(p.update.other,[2,2])
+  assert.deepEqual(p.local,{msPerUpdate:2,callsPerSecond:2,peakMs:1.5})
+  assert.equal(profile.take(1500),undefined)
+  assert.equal(profile.take(2000).samples,0)
+  const island={localSearchProfile:{ms:0,calls:0,peak:0}}
+  const result=profileLocalSearch(island,()=>({route:true}))
+  assert.deepEqual(result,{route:true})
+  assert.equal(island.localSearchProfile.calls,1)
+  assert.ok(island.localSearchProfile.ms>=0)
+})
+
+test('worker utilization and request rates are counter deltas and ignore map resets',()=>{
+  const a={ageMs:1000,busyMs:400,requests:8,searches:5,searchMs:250}
+  const b={ageMs:2000,busyMs:900,requests:12,searches:7,searchMs:650}
+  assert.deepEqual(workerRates(a,b),{busy:50,requests:4,searches:2,searchAvg:200})
+  assert.equal(workerRates(b,a),null)
+  assert.equal(workerRates(null,a),null)
+})
+
+test('profiling a real Island tick preserves NPC snapshots and does not change their update frequency',t=>{
+  const config={spacing:4,lakes:0,cities:1,citySize:2,houses4:1,population:2,bungalows:0}
+  const a=new Island(()=>0),b=new Island(()=>0)
+  t.after(()=>{a.close();b.close()})
+  for(const i of [a,b]){i.build('Meadow',config);joinGround(i)}
+  for(let n=0;n<5;n++){
+    const p={}
+    a.advance(p);b.advance()
+    assert.deepEqual(a.snapshot().npcs,b.snapshot().npcs)
+    assert.equal(a.npcProfile,null)
+    for(const key of ['players','controller','movement','steering','neighbors','gestures','lighting','pets'])
+      assert.ok(Number.isFinite(p[key])&&p[key]>=0,key)
+  }
+})
+
+test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops with the last viewer',async t=>{
+  const members=new Map(),state={revision:1,players:[],npcs:[],vehicles:[]}
+  let sampled=0,all=0,next=1
+  const island={revision:1,world:{},members,
+    join(){const id=next++;members.set(id,true);state.players.push({id,x:0,y:0,z:0});return id},
+    leave(id){members.delete(id);state.players=state.players.filter(p=>p.id!==id)},
+    advance(p){all++;if(p){sampled++;p.controller=.1;p.movement=0;p.steering=0}},
+    snapshot(){return state},command(){}}
+  const http=createServer(),socketServer=connect(http,island),clients=[]
+  t.after(async()=>{
+    for(const socket of clients)socket.terminate()
+    await new Promise(resolve=>socketServer.close(resolve))
+    await new Promise(resolve=>http.close(resolve))
+  })
+  http.listen(0,'127.0.0.1');await once(http,'listening')
+  const base='127.0.0.1:'+http.address().port
+  async function join() {
+    const socket=new WebSocket('ws://'+base+'/play',{origin:'http://'+base})
+    clients.push(socket)
+    const packets=[]
+    socket.on('message',raw=>packets.push(JSON.parse(raw)))
+    await once(socket,'message')
+    return {socket,packets,send:enabled=>socket.send(JSON.stringify({type:'profiling',enabled,revision:1}))}
+  }
+  async function waitFor(client,predicate) {
+    for(let n=0;n<100;n++) {
+      const packet=client.packets.find(predicate)
+      if(packet)return packet
+      await once(client.socket,'message')
+    }
+    assert.fail('expected packet missing')
+  }
+  const a=await join(),b=await join()
+  assert.equal(sampled,0)
+  a.send(true)
+  const packet=await waitFor(a,p=>p.profile)
+  assert.ok(packet.profile.samples>0&&packet.profile.steps>packet.profile.samples)
+  assert.ok(packet.profile.samples<=Math.ceil(packet.profile.steps/8)+1)
+  assert.ok(stepProfileKeys.every(k=>packet.profile.step[k].every(Number.isFinite)))
+  assert.ok(!b.packets.some(p=>p.profile))
+  a.send(false)
+  await new Promise(resolve=>setTimeout(resolve,120))
+  const previous=sampled,ticks=all
+  await new Promise(resolve=>setTimeout(resolve,180))
+  assert.equal(sampled,previous)
+  assert.ok(all>ticks,'normal simulation must continue')
+})
+
+test('F3 defaults to screenshot diagnostics, retains settings and keeps measurements off while hidden',()=>{
+  const original=globalThis.document
+  const ids=new Map(),listeners=new Map()
+  function element(id) {
+    if(!ids.has(id))ids.set(id,{id,hidden:id==='perf'||id==='perf-controls',disabled:false,value:'0',textContent:'',innerHTML:'',
+      addEventListener(){},setAttribute(){},querySelector:sel=>sel==='canvas'?canvas:element('reset'),click(){this.onclick?.()}})
+    return ids.get(id)
+  }
+  const canvas={width:300,height:42,getContext:()=>({clearRect(){},fillRect(){}})}
+  const doc={getElementById:element,addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
+  globalThis.document=doc
+  try {
+    const toggles=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,()=>{},()=>{},enabled=>toggles.push(enabled))
+    panel.enter({config:{spacing:4}})
+    assert.equal(panel.beginFrame(),null)
+    panel.toggle()
+    assert.equal(panel.profiling(),true)
+    assert.equal(element('perf-metrics').hidden,false)
+    assert.equal(element('perf-controls').hidden,true)
+    assert.deepEqual(toggles,[true])
+    element('perfTab').click()
+    assert.equal(element('perf-controls').hidden,false)
+    assert.equal(element('perf-metrics').hidden,true)
+    doc.pointerLockElement={};listeners.get('pointerlockchange')()
+    assert.equal(element('perf-metrics').hidden,false)
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25})
+    panel.profileMessage(.3,.4)
+    panel.profileNpcSnapshot(.1,.2)
+    const p=panel.beginFrame()
+    Object.assign(p,{total:6,interpolate:1,npcSync:1,npcPose:1,buildingCull:.5,submit:2})
+    panel.frame(1000,{info:{render:{triangles:123,calls:4},memory:{textures:3}},domElement:{width:1280,height:720}},
+      {stats:()=>({npcCounts:{visible:4,offscreen:2,occluded:1,updated:3,reused:1,tagsVisible:2,tagTextures:2},meshes:1,instances:2,bytes:0,shadow:0})},
+      {up:1,down:2},p)
+    assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
+    assert.match(element('workerStats').innerHTML,/Busy during window/)
+    assert.match(element('clientStats').innerHTML,/NPC track\/inspector update/)
+    assert.match(element('clientStats').innerHTML,/6\.00 \/ 6\.00/)
+    panel.toggle()
+    assert.equal(panel.profiling(),false)
+    assert.equal(panel.beginFrame(),null)
+    assert.deepEqual(toggles,[true,false])
+  } finally {globalThis.document=original}
+})

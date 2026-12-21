@@ -296,11 +296,14 @@ export function landscape(world) {
       sky.root.visible = !overhead
       marker.visible = overhead
       npcs.labels.visible = !overhead
+      const profile=dev.frameProfile
+      let measuredAt=profile?performance.now():0
       const npcDetail=dev.npcDetail!==false
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
       const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
       navigation.update(dev.nav,overhead,streamed)
+      if(profile)profile.npcSync=performance.now()-measuredAt
       showroomLabels.update(p,overhead)
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
@@ -377,9 +380,11 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      if(profile)measuredAt=performance.now()
       homes?.selectSpatial(camera)
       // Keep complete architecture in any refreshed directional shadow map.
       homes?.selectInterior(camera,dev.buildingInterior===true&&!overhead,sun.castShadow&&sun.shadow.needsUpdate)
+      if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
@@ -398,6 +403,7 @@ export function landscape(world) {
         character.countTags(npcCounts)
         if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++
       }
+      if(profile){profile.npcPose=performance.now()-measuredAt;measuredAt=performance.now()}
       const timing = dev.gpu?.begin(performance.now())
       try {
         if (options.aa==='FXAA') {
@@ -410,6 +416,7 @@ export function landscape(world) {
         }
       } finally {
         if (timing) dev.gpu.end()
+        if(profile)profile.submit=performance.now()-measuredAt
       }
     },
     dispose() {

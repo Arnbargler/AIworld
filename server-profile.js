@@ -1,0 +1,69 @@
+// Opt-in diagnostic windows. Timings are elapsed wall-clock CPU-side work,
+// not OS CPU utilization. All update costs are measured; detailed actor
+// phases are sampled to limit measurement overhead.
+export const profileSampleStride=8
+export const stepProfileKeys=['players','needs','admissions','neighbors','routine','walking','steering','gestures','lighting','pets','other']
+const updateKeys=['ticks','snapshot','interest','encode','other']
+const round=n=>+n.toFixed(3)
+function rows(keys) {return Object.fromEntries(keys.map(key=>[key,{sum:0,peak:0}]))}
+function add(bucket,values) {
+  for(const [key,row] of Object.entries(bucket)) {
+    const ms=Math.max(0,values[key]??0)
+    row.sum+=ms;row.peak=Math.max(row.peak,ms)
+  }
+}
+function report(bucket,count) {
+  return Object.fromEntries(Object.entries(bucket).map(([k,v])=>[k,[round(v.sum/Math.max(1,count)),round(v.peak)]]))
+}
+export function serverProfile(now) {
+  let start,steps,stepTotal,samples,updates,updateTotal,stepRows,updateRows,local,counts
+  const reset=time=>{
+    start=time;steps=stepTotal=samples=updates=updateTotal=0
+    stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys)
+    local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0}
+  }
+  reset(now)
+  return {
+    recordStep(ms,p) {
+      steps++;stepTotal+=ms
+      if(!p)return
+      samples++
+      for(const key of Object.keys(counts))counts[key]+=p[key]??0
+      const routine=Math.max(0,(p.controller??0)-(p.movement??0)),walking=Math.max(0,(p.movement??0)-(p.steering??0))
+      const values={...p,routine,walking}
+      values.other=Math.max(0,ms-stepProfileKeys.filter(k=>k!=='other').reduce((sum,k)=>sum+(values[k]??0),0))
+      add(stepRows,values)
+    },
+    recordUpdate(ms,p,search) {
+      updates++;updateTotal+=ms
+      p.other=Math.max(0,ms-p.ticks-p.snapshot-p.interest-p.encode)
+      add(updateRows,p)
+      local.ms+=search.ms;local.calls+=search.calls;local.peak=Math.max(local.peak,search.peak)
+    },
+    take(now) {
+      const duration=now-start
+      if(duration<1000)return
+      const result={windowMs:round(duration),updates,steps,samples,
+        stepAvgMs:round(stepTotal/Math.max(1,steps)),updateAvgMs:round(updateTotal/Math.max(1,updates)),
+        mainBusyPercent:round(updateTotal/duration*100),stepsPerSecond:round(steps/duration*1000),
+        step:report(stepRows,samples),update:report(updateRows,updates),
+        counts:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,round(value/Math.max(1,samples))])),
+        local:{msPerUpdate:round(local.ms/Math.max(1,updates)),callsPerSecond:round(local.calls/duration*1000),peakMs:round(local.peak)}}
+      reset(now)
+      return result
+    }
+  }
+}
+
+// Count local planning attempts on every profiled tick, including rare slow
+// seat searches that the sampled actor breakdown might miss.
+export function profileLocalSearch(island,run) {
+  const p=island.localSearchProfile
+  if(!p)return run()
+  const start=performance.now()
+  try {return run()}
+  finally {
+    const ms=performance.now()-start
+    p.ms+=ms;p.calls++;p.peak=Math.max(p.peak,ms)
+  }
+}

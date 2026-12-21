@@ -2,7 +2,7 @@ import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
 import { npcDeltaDecoder } from './npc-delta.js'
 
-export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true}) {
+export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true,profiling=()=>false,profileMessage=()=>{}}) {
   let down = 0, up = 0, last = performance.now()
   let socket, id, revision, requested, latest
   async function load(version,connection,curtains,fixtures) {
@@ -36,12 +36,14 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
         down = up = 0
         last = now
       }
+      const measure=profiling(),decodeStart=measure?performance.now():0
       try { latest = decoder.decode(JSON.parse(event.data)) }
       catch(error) {
         console.error(error)
         connection.close()
         return
       }
+      const decodedAt=measure?performance.now():0
       if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map();fixtures={}}
       for(const [key,mask] of latest.curtains??[]) curtains.set(key,mask)
       if(latest.openFridges!==undefined)Object.assign(fixtures,{openFridges:latest.openFridges,lockedEntrances:latest.lockedEntrances})
@@ -54,6 +56,11 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
           up+=data.length
           connection.send(data)
         }
+        if(profiling()) {
+          const data=JSON.stringify({type:'profiling',enabled:true,revision:latest.revision})
+          up+=data.length
+          connection.send(data)
+        }
         if(!npcStreaming()) {
           const data=JSON.stringify({type:'npcStream',enabled:false,revision:latest.revision})
           up+=data.length
@@ -63,6 +70,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
       else if (requested!==latest.revision) load(latest.revision,connection,curtains,fixtures)
+      if(measure)profileMessage(decodedAt-decodeStart,performance.now()-decodedAt)
     }
     connection.onclose = event=>{
       socket = id = revision = requested = null

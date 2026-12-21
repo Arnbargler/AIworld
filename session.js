@@ -526,8 +526,10 @@ export class Island {
     return true
   }
 
-  advance() {
+  advance(profile) {
     if (!this.world) return
+    let at=profile?performance.now():0
+    const phase=key=>{if(profile){const now=performance.now();profile[key]=now-at;at=now}}
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
       if(m.point && --m.point.ticks<=0) m.point=null
@@ -543,6 +545,7 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members,this.npcActors)
+    phase('players')
     if(this.members.size) {
       const minute=scheduleClock(this.worldTime()).absolute
       if(minute>this.needsMinute) {
@@ -551,16 +554,36 @@ export class Island {
         for(const target of this.pendingEntrances.values()) this.setDoor(target,false)
         this.needsMinute=minute
       }
+      phase('needs')
       this.admissions.advance(this,minute)
+      phase('admissions')
       const seconds=this.worldTime()
       this.nearbyResidents.advance(this.npcActors)
+      phase('neighbors')
+      if(profile) {
+        Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0})
+        this.npcProfile=profile
+      }
       for(const actor of this.npcActors.values()) {
         const {x,y,z}=actor.p
+        let t=profile?performance.now():0
         advanceNpc(this,actor)
-        advanceIdleGestures(this,actor,minute,seconds,x===actor.p.x&&y===actor.p.y&&z===actor.p.z)
+        if(profile){const now=performance.now();profile.controller+=now-t;t=now}
+        const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
+        if(profile) {
+          profile[stationary?'stationary':'moved']++
+          if(actor.p.lying?.sleeping)profile.sleeping++
+          if(actor.p.seated)profile.seated++
+          t=performance.now()
+        }
+        advanceIdleGestures(this,actor,minute,seconds,stationary)
+        if(profile){const now=performance.now();profile.gestures+=now-t;t=now}
         this.lightingOccupancy?.update(this,actor)
+        if(profile)profile.lighting+=performance.now()-t
       }
+      if(profile){this.npcProfile=null;at=performance.now()}
       for(const actor of this.petActors.values())advancePet(this,actor,seconds)
+      phase('pets')
     }
   }
 

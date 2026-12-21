@@ -301,6 +301,24 @@ are reported separately in F3. Message transfer/deserialization and browser
 scene rebuild still have a cost; generation is not guaranteed to finish faster. The network
 update publishes completed previous-callback samples, not unfinished timing.
 
+F3 now opts a peer into detailed profiling using a connection-local
+`profiling` preference (no authority or simulation changes). While any
+peer requests it, `server-profile.js` aggregates one-second windows of
+every complete network update and one rotating sample per eight simulation
+ticks, avoiding per-actor clock calls on ordinary ticks. The sampled
+controller timings subtract walking and steering subsets; sampled movement
+and posture counts clarify stationary load. Local seat and walk planning
+attempts are measured on all profiled ticks independently. Profile windows
+are sent only to opted-in viewers, once per second, reset on Generate and
+stop when the last viewer closes F3/disconnects. Route worker statistics
+report dispatch-to-reply duty and search/request counter deltas, not OS
+CPU usage. Client-side timings distinguish frame CPU wall time, NPC
+interpolation/model sync/culling/pose/labels, building visibility, WebGL
+submission, WebSocket decoding/application and NPC occupancy/track-update
+subsets. GPU time uses the existing asynchronous WebGL timer. Actual
+browser and server rates are unchanged; use F3 data before considering
+simulation LOD.
+
 ### Resident inspection and water obstacles
 
 The inspector is client-only: the same roster used to construct avatars

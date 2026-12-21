@@ -20,6 +20,8 @@ export class PathfindingQueue {
     this.rejected=0
     this.peakMs=0
     this.lastMs=0
+    this.started=performance.now()
+    this.busyMs=0;this.activeSince=null;this.searchMs=0;this.searches=0
     this.worker=worker??new Worker(new URL('./pathfinding-worker.js',import.meta.url),{workerData:{world,residents}})
     this.worker.on('message',message=>this.receive(message))
     this.worker.on('error',error=>this.stop(error))
@@ -53,6 +55,7 @@ export class PathfindingQueue {
     // each group. The running search is never interrupted.
     const priority=this.queue.findIndex(job=>job.priority)
     this.active=this.queue.splice(Math.max(0,priority),1)[0]
+    this.activeSince=performance.now()
     const {handle,data}=this.active
     try {this.worker.postMessage({id:handle.id,kind:handle.kind,data})}
     catch(error) {this.receive({id:handle.id,error:String(error),ms:0})}
@@ -72,6 +75,8 @@ export class PathfindingQueue {
     if(!this.active||message.id!==this.active.handle.id) return
     const {handle}=this.active
     this.active=null
+    if(this.activeSince!==null)this.busyMs+=performance.now()-this.activeSince
+    this.activeSince=null;this.searchMs+=message.ms;this.searches++
     this.lastMs=message.ms
     this.peakMs=Math.max(this.peakMs,message.ms)
     if(handle.state==='pending') {
@@ -104,8 +109,10 @@ export class PathfindingQueue {
     }
   }
 
-  stats() {
-    return {state:this.closed?'offline':!this.ready?'starting':this.active?'busy':'idle',
+  stats(detailed=false) {
+    const now=detailed?performance.now():0
+    return {...(detailed&&{ageMs:now-this.started,busyMs:this.busyMs+(this.activeSince===null?0:now-this.activeSince),
+      searches:this.searches,searchMs:this.searchMs,requests:this.nextId-1+this.rejected}),state:this.closed?'offline':!this.ready?'starting':this.active?'busy':'idle',
       queued:this.queue.length,running:Number(!!this.active),completed:this.completed,failed:this.failed,
       noRoute:this.noRoute,rejected:this.rejected,lastMs:+this.lastMs.toFixed(1),peakMs:+this.peakMs.toFixed(1)}
   }
@@ -113,6 +120,8 @@ export class PathfindingQueue {
   stop(error) {
     if(this.closed) return
     this.closed=true
+    if(this.activeSince!==null)this.busyMs+=performance.now()-this.activeSince
+    this.activeSince=null
     if(error) console.error('Pathfinding worker unavailable:',error.message)
     const jobs=[...this.queue,...(this.active?[this.active]:[])]
     this.queue.length=0

@@ -3,6 +3,7 @@ import { npcInterest, npcSnapshotContext } from './npc-interest.js'
 import { npcDeltaEncoder, npcDeltaContext } from './npc-delta.js'
 import { tick } from './client/movement.js'
 import { serverTiming } from './server-timing.js'
+import { serverProfile,profileSampleStride } from './server-profile.js'
 
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
@@ -27,13 +28,18 @@ export function curtainPacket(data,peer) {
 export function connect(server,island) {
   const sockets = new WebSocketServer({server,path:'/play',maxPayload:2048,
     verifyClient:({origin,req})=>origin==='http://'+req.headers.host})
-  const streams = new WeakMap()
-  const send = (socket,snapshot,context,fields,id)=>{
+  const streams = new WeakMap(),profilers=new Set()
+  const send = (socket,snapshot,context,fields,id,measure,profile)=>{
     if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
       const peer=streams.get(socket),{stream,delta}=peer
+      const start=measure?performance.now():0
       const data=delta.snapshot(stream.snapshot(snapshot,context),fields)
       const packet=curtainPacket(data,peer)
+      const encoded=measure?performance.now():0
+      if(measure)measure.interest+=encoded-start
+      if(profile&&profilers.has(socket))packet.profile=profile
       socket.send(JSON.stringify(id===undefined?packet:{id,...packet}))
+      if(measure)measure.encode+=performance.now()-encoded
     }
   }
   sockets.on('connection',socket=>{
@@ -45,7 +51,7 @@ export function connect(server,island) {
     socket.alive = true
     socket.on('pong',()=>{socket.alive=true})
     socket.on('error',()=>socket.terminate())
-    socket.on('close',()=>island.leave(id))
+    socket.on('close',()=>{profilers.delete(socket);island.leave(id)})
     socket.on('message',data=>{
       try {
         const message=JSON.parse(data)
@@ -53,6 +59,9 @@ export function connect(server,island) {
           stream.setEnabled(message.enabled)
         } else if(message?.type==='npcDelta') {
           delta.setEnabled(message.enabled)
+        } else if(message?.type==='profiling'&&typeof message.enabled==='boolean') {
+          if(message.enabled)profilers.add(socket)
+          else profilers.delete(socket)
         } else island.command(id,message)
       }
       catch (error) {
@@ -67,6 +76,7 @@ export function connect(server,island) {
   let last = performance.now(), lag = 0, revision=island.revision
   let stepMs = 0, wasRunning=false
   const timing=serverTiming()
+  let profiling=null,profileTick=0
   const clock = setInterval(()=>{
     const now = performance.now()
     const changed=revision!==island.revision
@@ -80,26 +90,44 @@ export function connect(server,island) {
     last = now
     wasRunning=running
     if(!running) lag=0
+    if(running&&profilers.size) {
+      if(!profiling||changed){profiling=serverProfile(now);profileTick=0}
+    } else profiling=null
+    const profile=profiling?.take(now)
+    const local=profiling?{ms:0,calls:0,peak:0}:null
+    const measure=profiling?{ticks:0,snapshot:0,interest:0,encode:0}:null
+    if(local)island.localSearchProfile=local
     let steps = 0,peakStep=0,stepTotal=0
     while (lag>=tick) {
       const start=performance.now()
-      island.advance()
+      // Rotate the sampled position through each group to avoid aliasing
+      // periodic work such as the 10 Hz pedestrian-grid rebuild.
+      const index=profiling?profileTick++:0
+      const sample=profiling&&index%profileSampleStride===Math.floor(index/profileSampleStride)%profileSampleStride?{}:undefined
+      island.advance(sample)
       const elapsed=performance.now()-start
+      profiling?.recordStep(elapsed,sample)
       peakStep=Math.max(peakStep,elapsed)
       stepTotal+=elapsed
       steps++
       lag -= tick
     }
+    if(local)island.localSearchProfile=null
+    if(measure)measure.ticks=performance.now()-now
     if (!island.members.size) return
     if (steps) stepMs = .9*stepMs+.1*stepTotal/steps
     // Publish completed update measurements from the preceding callback;
     // the next packet includes this callback's serialization/send cost.
+    const snapshotStart=measure?performance.now():0
     const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4)),
-      serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats()})}
+      serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats(!!profiling)})}
     const context = npcSnapshotContext(snapshot,island.world)
     const fields=npcDeltaContext()
-    for (const socket of sockets.clients) if(streams.has(socket)) send(socket,snapshot,context,fields)
-    if(running) timing.record(now,{step:peakStep,update:performance.now()-now,gap})
+    if(measure)measure.snapshot=performance.now()-snapshotStart
+    for (const socket of sockets.clients) if(streams.has(socket)) send(socket,snapshot,context,fields,undefined,measure,profile)
+    const update=performance.now()-now
+    if(running) timing.record(now,{step:peakStep,update,gap})
+    if(measure)profiling.recordUpdate(update,measure,local)
   },1000/30)
   const heartbeat = setInterval(()=>{
     for (const socket of sockets.clients) {

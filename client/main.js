@@ -134,10 +134,13 @@ function update(snapshot,id) {
   const curtainChanges=[]
   for(const [key,mask] of snapshot.curtains??[]) if(curtainMasks.get(key)!==mask) {curtainMasks.set(key,mask);curtainChanges.push([key,mask])}
   if(curtainChanges.length) view.syncCurtains(curtainChanges)
+  const profile=dev.profiling(),occupancyStart=profile?performance.now():0
   occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...(snapshot.npcReservedOverrides??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
+  const tracksStart=profile?performance.now():0
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
   inspector.update(activeNpcStates)
+  if(profile)dev.profileNpcSnapshot(tracksStart-occupancyStart,performance.now()-tracksStart)
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
@@ -346,19 +349,24 @@ function frame() {
     lastClockTick = clockTick
   }
   const playerView = avatar.vehicleId ? flightView : walkingView
-  view.draw(renderer,avatar,overhead,options,playerView,others.sample(alpha,dt),vehicles,dt,dev.options,drawnTime,npcTracks.sample(alpha,dt))
+  const profile=dev.beginFrame()
+  const otherPoses=others.sample(alpha,dt),start=profile?performance.now():0
+  const npcPoses=npcTracks.sample(alpha,dt)
+  if(profile)profile.interpolate=performance.now()-start
+  view.draw(renderer,avatar,overhead,options,playerView,otherPoses,vehicles,dt,dev.options,drawnTime,npcPoses)
   if (uncapped) renderer.getContext().flush()
-  dev.frame(ms,renderer,view,traffic)
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'
+  if(profile)profile.total=performance.now()-now
+  dev.frame(ms,renderer,view,traffic,profile)
 }
 try {
   renderer = createRenderer(canvas)
-  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}))
+  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
   setInterval(()=>roster.poll(),400)
   window.onresize = resize
   window.onresize()
-  send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming,npcDelta:()=>dev.options.npcDelta})
+  send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming,npcDelta:()=>dev.options.npcDelta,profiling:dev.profiling,profileMessage:dev.profileMessage})
   setInterval(()=>{ if (document.pointerLockElement) transmit() },1000/30)
   requestAnimationFrame(frame)
 } catch (error) {
