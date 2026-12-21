@@ -6,16 +6,17 @@ import { commandWaitRange,followDistanceRange } from '../npc-commands.js'
 import { joinGround,parkAircraft } from '../fixtures/players.js'
 import { groundSpawn } from '../ground-spawn.js'
 import { residentHomes } from '../resident-homes.js'
-import { homeExit,commandRoute } from '../navigation.js'
+import { homeExit,commandRoute,localWalkRoute,worldPoint,navigationStep } from '../navigation.js'
+import { localPoint,siteBlocked } from '../client/buildings.js'
 import { ground } from '../client/ground.js'
 import { tick } from '../client/movement.js'
 
 const cfg={spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,hospitals:1,population:16,bungalows:0}
 const xyz=p=>({x:p.x,y:p.y,z:p.z})
-function setup(t) {
+function setup(t,config=cfg) {
   let now=0
   const island=new Island(()=>now)
-  island.build('Meadow',cfg)
+  island.build('Meadow',config)
   t.after(()=>island.close())
   const id=joinGround(island),leader=island.members.get(id)
   const actor=[...island.npcActors.values()].find(a=>a.opportunities.some(o=>o.bindings.homePoint))
@@ -149,4 +150,61 @@ test('last pilot disconnect recovers the airborne NPC passenger without orphanin
   assert.equal(actor.command.phase,'waiting')
   island.join()
   assert.equal(actor.p.vehicleId,null)
+})
+
+// Both starts are legal standing positions at 30 cm clearance but fail
+// the ordinary 37 cm interaction detour. The park goal is off the path.
+test('commanded followers recover from a tight doorway and a bench even inside their preferred following distance',async t=>{
+  const {island,actor,leader,cmd,advanceTime}=setup(t,{
+    spacing:4,lakes:0,cities:1,citySize:3,houses4:1,pocketParks:1,population:2,bungalows:0
+  })
+  const world=island.world,resident=residentHomes(world).find(r=>r.record.id===actor.id)
+  const fixtures=[
+    {site:world.houses4[0],from:[1.15,-.55],to:[.5,1.5],gap:2.5},
+    {site:world.pocketParks[0],from:[-3,-.72],to:[-3,.95],gap:2.5},
+    {site:world.pocketParks[0],from:[-3,-.72],to:[-3,2.5],gap:1.5}
+  ]
+  const clearWalk=(start,end)=>{
+    const p=xyz(start)
+    for(let n=0;n<600;n++){
+      const before=xyz(p)
+      if(navigationStep(world,p,end,.06,island.openDoors))return true
+      if(p.x===before.x&&p.z===before.z)return false
+    }
+    return false
+  }
+  for(const {site,from,to,gap} of fixtures) {
+    const start=worldPoint(site,from[0],.0625,from[1]),end=worldPoint(site,to[0],.0625,to[1])
+    assert.equal(siteBlocked(site,...from,.0625,island.openDoors,.3),false,site.type)
+    assert.equal(siteBlocked(site,...from,.0625,island.openDoors,.37),true,site.type)
+    assert.equal(localWalkRoute(world,start,end,island.openDoors),undefined,site.type)
+    assert.equal(clearWalk(start,end),false,site.type)
+    const route=commandRoute(world,resident,start,end,island.openDoors)
+    assert.ok(route?.length>2,site.type)
+    assert.deepEqual(route[0],start)
+    assert.ok(Math.hypot(route.at(-1).x-end.x,route.at(-1).z-end.z)<1e-5)
+    for(let i=1;i<route.length;i++)assert.ok(clearWalk(route[i-1],route[i]),site.type+' segment '+i)
+    // Issue the order in reach, then reproduce the stuck position as the
+    // leader moves around the corner. The real command worker must recover.
+    Object.assign(leader.p,xyz(actor.p),{grounded:true})
+    assert.ok(cmd('follow'),leader.commandResult?.message)
+    Object.assign(actor.p,start,{grounded:true})
+    Object.assign(leader.p,end,{grounded:true})
+    actor.command.distance=gap
+    advanceTime(tick);advanceNpc(island,actor)
+    assert.notEqual(actor.state,'Following · Waiting nearby',site.type)
+    await island.pathfinding.idle()
+    for(let n=0;n<1200;n++){
+      const before=xyz(actor.p)
+      advanceTime(tick);advanceNpc(island,actor)
+      const q=localPoint(site,actor.p.x,actor.p.z)
+      assert.equal(siteBlocked(site,q.x,q.z,actor.p.y-site.y,island.openDoors,.3),false,site.type)
+      assert.ok(Math.hypot(actor.p.x-before.x,actor.p.z-before.z)<=5.5*tick+1e-6,'no teleport')
+      if(actor.state==='Following · Waiting nearby')break
+      if(n%120===119)await island.pathfinding.idle()
+    }
+    assert.equal(actor.state,'Following · Waiting nearby',site.type)
+    assert.ok(Math.hypot(actor.p.x-start.x,actor.p.z-start.z)>.1,site.type)
+    assert.ok(clearWalk(actor.p,leader.p),site.type+' follower must have a clear walking connection')
+  }
 })

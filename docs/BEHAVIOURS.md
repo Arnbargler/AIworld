@@ -940,8 +940,16 @@ accepts an authoritative NPC issuer for later Big Boss integration.
   start at home rather than at an arbitrary position. Do not force a
   teleport or claim a commute completed. An interrupted shift can restart
   if its current window is still active.
-- `commandTrip` in the route worker uses the same local movement grids,
-  outdoor routes and authored entry/exit routes. It is not a general
+- `commandTrip` in the route worker first tries a bounded same-level
+  fine-grid detour (up to 18 m separation) with the normal 30 cm walking
+  clearance, current door poses, terrain, and prop collision. Unlike seated
+  interaction detours it permits traversable park lawns and tight legal
+  positions beside door jambs and benches. Ordinary routine route grids and
+  clearance are unchanged. Before waiting within the chosen follow distance,
+  the follower checks a cached collision-sampled walking connection, not
+  just eye-height sight. Short in-progress detours are kept while the leader
+  moves ahead; longer trips refresh. Existing outdoor and authored entry/exit
+  routes remain the fallback, and door permissions are unchanged. It is not a general
   cross-floor apartment navigation system; blocked or no-route states retry
   with backoff and remain visible. No paths are computed synchronously as
   a fallback. A cancelled worker result cannot change a new command.

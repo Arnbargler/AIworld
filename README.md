@@ -197,8 +197,11 @@ The resident releases its current seat, workstation and other reservations
 through the existing interaction rules; if no safe seat exit exists, the
 order is rejected. Follow uses a seeded, stable 1.5–3.5 m personal distance,
 normal walking speed nearby and faster catch-up if the leader gets ahead.
-It uses collision-checked movement and bounded background route requests;
-unreachable targets wait/retry rather than teleport. Arbitrary indoor
+It uses collision-checked movement and bounded background route requests.
+A short command-specific detour uses normal walking clearance, including
+open doorways and traversable park lawns. A follower waits within its
+personal distance only if a physical walking connection is clear.
+Unreachable targets wait/retry rather than teleport. Arbitrary indoor
 routes, especially across unrelated apartments, are not guaranteed yet.
 
 If the leader is in a landed gyrocopter, a follower within boarding range

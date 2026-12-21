@@ -922,10 +922,49 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
   return route.length?route:[end]
 }
 
+// A following NPC can stop against a jamb or on the grass beside a park
+// bench. Unlike authored routines it has no prevalidated clearance margin
+// or path-only start/end anchor. Search a small fine grid using exactly the
+// actual movement collision radius and current door poses.
+function commandLocalRoute(world,start,end,openDoors,site) {
+  if(Math.hypot(start.x-end.x,start.z-end.z)>18||Math.abs(start.y-end.y)>.65)return
+  // Align the grid with narrow doorways even in rotated buildings.
+  const local=p=>site?localPoint(site,p.x,p.z):p
+  const position=([x,z])=>site?worldPoint(site,x,0,z):{x,z}
+  const a=xz(local(start)),b=xz(local(end))
+  const minY=Math.min(start.y,end.y)-.45,maxY=Math.max(start.y,end.y)+.45
+  const dx=b[0]-a[0],dz=b[1]-a[1],length2=dx*dx+dz*dz
+  const check=point=>{
+    const {x,z}=position(point)
+    if(Math.max(Math.abs(x),Math.abs(z))>edge-1)return null
+    const t=length2?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dz)/length2)):0
+    const y=walkableHeight(world,x,z,start.y+(end.y-start.y)*t,openDoors)
+    return y===null||y<minY||y>maxY?null:y
+  }
+  const ay=check(a),by=check(b)
+  if(ay===null||by===null||Math.abs(ay-start.y)>.2||Math.abs(by-end.y)>.2)return
+  const margin=3.5
+  const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,
+    Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin],
+    spacing:.18,check,straight:true,maxVisited:16000})
+  if(!points||points.length<2)return
+  const route=[start]
+  for(let i=0;i<points.length-1;) {
+    let j=points.length-1
+    while(j>i+1&&!segment(points[i],points[j],check))j--
+    route.push({...position(points[j]),y:check(points[j])});i=j
+  }
+  // Preserve exact endpoints instead of introducing rounding at a wall.
+  route[route.length-1]={...end,y:by}
+  return route
+}
+
 // A commanded resident can begin anywhere, rather than only at their bed.
 // Reuse the validated local, outdoor and authored entrance/stair routes.
 export function commandRoute(world,resident,start,end,openDoors=new Set()) {
   const a=siteAt(world,start.x,start.z),b=siteAt(world,end.x,end.z)
+  const detour=commandLocalRoute(world,start,end,openDoors,a===b?a:undefined)
+  if(detour)return detour
   if(a&&a===b) {
     const local=localWalkRoute(world,start,end,openDoors)
     if(local) return [start,...local]
@@ -993,14 +1032,23 @@ export function navigationStep(world,p,target,amount,openDoors) {
   const dx=target.x-p.x,dz=target.z-p.z,length=Math.hypot(dx,dz)
   if(length<1e-6) return true
   const t=Math.min(1,amount/length),x=p.x+dx*t,z=p.z+dz*t,expected=p.y+(target.y-p.y)*t
-  let y=ground(world.heights,x,z)
+  const y=walkableHeight(world,x,z,expected,openDoors)
+  if(y===null||Math.abs(y-p.y)>.45) return false
+  Object.assign(p,{x,y,z,yaw:Math.atan2(-dx,-dz),grounded:true,vy:0,supportY:y})
+  return t===1
+}
+
+
+// Shared collision/surface query for movement and the command-only detour.
+function walkableHeight(world,x,z,expected,openDoors) {
+  const terrain=ground(world.heights,x,z)
+  let y=terrain
   const site=siteAt(world,x,z)
   if(site) {
     const q=localPoint(site,x,z)
-    if(siteBlocked(site,q.x,q.z,expected-site.y,openDoors,radius)) return false
+    if(siteBlocked(site,q.x,q.z,expected-site.y,openDoors,radius))return null
     y+=walkingHeight(site,q.x,q.z,expected-site.y)
   }
-  if(!outdoorQueries(world).propClear(x,z)||ground(world.heights,x,z)<ground(world.levels,x,z)-.01||Math.abs(y-p.y)>.45) return false
-  Object.assign(p,{x,y,z,yaw:Math.atan2(-dx,-dz),grounded:true,vy:0,supportY:y})
-  return t===1
+  if(!outdoorQueries(world).propClear(x,z)||terrain<ground(world.levels,x,z)-.01)return null
+  return y
 }

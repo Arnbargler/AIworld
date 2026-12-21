@@ -7,6 +7,7 @@ import { completeRoutineOverride } from './npc-overrides.js'
 import { npcRandom } from './npc-personality.js'
 import { siteAt,curtainSightBlocked } from './client/buildings.js'
 import { walkingSpeedFor } from './npc-mobility.js'
+import { navigationStep } from './navigation.js'
 
 export const commandRange=5
 export const followDistanceRange=[1.5,3.5]
@@ -18,6 +19,26 @@ function clearSight(island,p,q) {
   const a=siteAt(island.world,p.x,p.z),b=siteAt(island.world,q.x,q.z)
   const from=[p.x,p.y+1.3,p.z],to=[q.x,q.y+1.3,q.z]
   return ![...new Set([a,b])].some(site=>site&&curtainSightBlocked(site,from,to,island.openDoors))
+}
+// Eye-height visibility is enough to issue a command, but a low bench can
+// leave the follower visually close while physically on the wrong side.
+// Probe the swept walk in small steps only when about to settle, at most
+// once per 100 ms unless either endpoint has moved substantially.
+function clearFollowGap(island,c,p,q,now) {
+  const cached=c.gapProbe
+  if(cached&&now<cached.until&&distance(p,cached.start)<.15&&distance(q,cached.end)<.15&&
+    cached.doors===island.openDoors.size)return cached.clear
+  const probe=pose(p)
+  const d=horizontal(p,q)
+  const goal=pose(q)
+  let clear=false
+  for(let i=0;i<=Math.ceil(d/.06);i++) {
+    const x=probe.x,z=probe.z
+    if(navigationStep(island.world,probe,goal,.06,island.openDoors)){clear=true;break}
+    if(probe.x===x&&probe.z===z)break
+  }
+  c.gapProbe={start:pose(p),end:pose(q),until:now+.1,doors:island.openDoors.size,clear}
+  return clear
 }
 function cancelRoute(island,c) {
   if(c.job) island.pathfinding?.cancel(c.job)
@@ -129,12 +150,15 @@ export function advanceNpcCommand(island,actor) {
       cancelRoute(island,c);actor.state='Waiting for passenger seat';return true
     }
     const d=horizontal(p,q)
-    if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)) {
+    if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)&&clearFollowGap(island,c,p,q,now)) {
       cancelRoute(island,c);actor.state='Following · Waiting nearby';actor.next=null;return true
     }
     // Walk normally near the leader, catch up at a jog if they get ahead.
     const scale=Math.min(5.5/walkingSpeedFor(actor),1+Math.max(0,d-c.distance-.3)*.9)
-    if(c.goal&&distance(c.goal,q)>4&&now>=c.retryAt)cancelRoute(island,c)
+    // Finish a short corner detour rather than restarting at the jamb
+    // every time the leader gets a few metres ahead. Refresh longer trips.
+    if(c.goal&&distance(c.goal,q)>4&&now>=c.retryAt&&
+      (!c.route||horizontal(c.route[0],c.goal)>8))cancelRoute(island,c)
     if(c.route||c.job) {routeTo(island,actor,c,q,now,'Following',scale);return true}
     if(q.grounded&&Math.abs(q.y-p.y)<.65&&clearSight(island,p,q)) {
       // Target the edge of the personal following radius, not the leader's feet.
