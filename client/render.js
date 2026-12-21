@@ -10,6 +10,7 @@ import { terrainTiles, sceneryDetail } from './detail.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
 import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
+import { pickResident } from './npc-picking.js'
 import { npcNameTagView } from './npc-name-tags.js'
 import { buildingTags } from './building-tags.js'
 import { showroomTags } from './showroom-tags.js'
@@ -208,6 +209,14 @@ export function landscape(world) {
 
   let offLights=new Set()
   return {
+    pickNpc(x,y) {
+      if(!activeCamera)return null
+      function* targets() {
+        yield* npcs.pickTargets();yield* dormant.pickTargets()
+        for(const character of roaming.values()) {const target=character.pickTarget();if(target)yield target}
+      }
+      return pickResident(activeCamera,x,y,targets(),visibility,id=>roster.get(id)?.species==='human')
+    },
     syncNpc(state) {npcState=state},
     syncLiving(fridges,signs) {homes?.syncLiving(fridges,signs);lightFixtures.syncFridges(fridges)},
     syncCurtains(changes) {homes?.syncCurtains(changes)},

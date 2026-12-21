@@ -7,6 +7,7 @@ import { graphics, frameMeter } from './graphics.js'
 import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
+import { npcInspector } from './npc-inspector.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -15,6 +16,7 @@ const canvas = $('canvas'), hint = $('#hint'), clock = $('#world-clock')
 const clockHand = $('#clock-hand')
 clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
+const inspector=npcInspector($('#npc-inspector'))
 const menu = generationMenu(message=>send(message))
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let curtainMasks=new Map(),openFridges=new Set()
@@ -52,6 +54,7 @@ function instructions() {
 function enter(world,initial) {
   const nextView = landscape(world)
   currentWorld=world
+  inspector.enter(world)
   dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
   offLights=new Set()
@@ -105,6 +108,7 @@ function update(snapshot,id) {
   occupiedSeats=new Set([...dormantOccupied,...(snapshot.npcReservedWork??[]),...(snapshot.npcReservedOverrides??[]),...[...snapshot.players,...(snapshot.npcs??[])].map(player=>player.seated??player.lying??player.work).filter(Boolean).map(pose=>pose.target+'/'+pose.slot)])
   npcTracks.update(snapshot.npcs??[])
   activeNpcStates=snapshot.npcs??[]
+  inspector.update(activeNpcStates)
   npcSummary=snapshot.npcSummary
   npcState=activeNpcStates.find(n=>n.id===currentWorld?.npcFocus?.id)??snapshot.npcDebug
   view.syncNpc(npcState)
@@ -145,6 +149,7 @@ function update(snapshot,id) {
 }
 function offline(full) {
   p = null
+  inspector.close()
   $('#action-hint').hidden = true
   $('#npc-navigation-status').hidden = true
   $('#flight').hidden = true
@@ -158,13 +163,15 @@ function offline(full) {
   clock.setAttribute('aria-label','Game clock unavailable')
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
-canvas.onclick = () => {
-  if (p && !overhead) {
+canvas.onclick = event => {
+  if (p && !overhead && !menu.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
-      if(p.vehicleId || walkingView!==0 || menu.open) return
-      const hit=aimedInteraction(currentWorld,p,openDoors)
+      const hit=!p.vehicleId&&walkingView===0?aimedInteraction(currentWorld,p,openDoors):null
+      const npc=view.pickNpc(0,0)
+      if(npc&&(!hit||npc.distance<Math.hypot(hit.slot.anchor[0]-p.x,hit.slot.anchor[1]-p.y-1.7,hit.slot.anchor[2]-p.z))&&inspector.select(npc.id,activeNpcStates))return
+      if(p.vehicleId || walkingView!==0) return
       if(hit) {
         transmit()
         const {object,slot}=hit
@@ -174,6 +181,9 @@ canvas.onclick = () => {
       }
       return
     }
+    const rect=canvas.getBoundingClientRect()
+    const npc=view.pickNpc(2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height)
+    if(npc&&inspector.select(npc.id,activeNpcStates))return
     document.activeElement.blur()
     canvas.requestPointerLock()
   }
@@ -192,6 +202,7 @@ document.onmousemove = event => {
 }
 document.onkeydown = event => {
   if (!p || menu.open || event.repeat) return
+  if (event.code==='KeyX') {inspector.close();return}
   if (event.code==='F3') {
     event.preventDefault()
     dev.toggle()

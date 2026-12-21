@@ -3,21 +3,8 @@ import { grid, edge } from './ground.js'
 
 // Match the ground diagonals so interpolated depth reaches zero at the beach.
 // Stretch one extra ring of deep water beyond the camera's visible range.
-export function waterSurface({heights,water,levels,rivers}) {
+export function waterSurface({heights,water,levels}) {
   const {spacing,cells} = grid(heights)
-  const directions = new Float32Array((cells+3)**2*2)
-  for (const {path,dx,dz,width} of rivers) {
-    for (const {index} of path) {
-      const row = Math.floor(index/(cells+1))
-      const center = (row+1)*(cells+3)+index%(cells+1)+1
-      const span = Math.ceil(width/spacing)+1
-      for (let k=-span;k<=span;k++) {
-        const i = center+k*(dx ? cells+3 : 1)
-        directions[i*2] = dx
-        directions[i*2+1] = dz
-      }
-    }
-  }
   const vertices = (cells+3)**2
   const positions = new Float32Array(vertices*3)
   const depths = new Float32Array(vertices)
@@ -46,7 +33,6 @@ export function waterSurface({heights,water,levels,rivers}) {
     }
   }
   const geometry = new T.BufferGeometry()
-  geometry.setAttribute('flow',new T.BufferAttribute(directions,2))
   geometry.setAttribute('position',new T.BufferAttribute(positions,3))
   geometry.setAttribute('depthBelow',new T.BufferAttribute(depths,1))
   geometry.setIndex(new T.BufferAttribute(indices.subarray(0,count),1))
@@ -59,12 +45,9 @@ export function waterSurface({heights,water,levels,rivers}) {
     },
     vertexShader:`
       attribute float depthBelow;
-      attribute vec2 flow;
-      varying vec2 current;
       varying float depth;
       varying vec3 point;
       void main() {
-        current = flow;
         depth = depthBelow;
         point = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
@@ -79,11 +62,10 @@ export function waterSurface({heights,water,levels,rivers}) {
       uniform float sunVisibility;
       uniform vec3 skyTint;
       uniform vec3 hazeColor;
-      varying vec2 current;
       varying float depth;
       varying vec3 point;
       void main() {
-        vec2 p = point.xz-current*mod(time,500.)*1.7;
+        vec2 p = point.xz;
         vec3 view = normalize(cameraPosition-point);
         float distanceToEye = length(cameraPosition-point);
         // Bend the wave fronts and fade frequencies smaller than a pixel.
@@ -100,7 +82,6 @@ export function waterSurface({heights,water,levels,rivers}) {
         vec3 shallow = vec3(.12,.69,.59);
         vec3 color = mix(shallow,vec3(.012,.29,.41),smoothstep(0.,1.35,depth));
         color = mix(color,vec3(.008,.085,.22),smoothstep(1.,6.,depth));
-        color += .13*length(current)*smoothstep(.55,1.,sin(dot(point.xz,current)*1.9-time*3.2+swell));
         color *= 1.+.055*swell+.035*crossWave;
         if (!overhead) {
           float fresnel = pow(1.-clamp(dot(view,normal),0.,1.),4.);

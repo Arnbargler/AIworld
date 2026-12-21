@@ -173,6 +173,10 @@ export function npcVisibility(boxes=[]) {
     return {state:blocker?'occluded':'visible',blocker}
   }
   return {
+    blocker(camera,target) {
+      occlusion??=architectureOcclusion(boxes)
+      return occlusion.blocker(camera,target)
+    },
     syncDoors(ids) {
       occlusion??=architectureOcclusion(boxes)
       occlusion.syncDoors(ids)

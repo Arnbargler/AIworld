@@ -26,6 +26,25 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Live resident inspector and independent lakes (v106)
+
+World schema 71 replaces the former outlet/channel data with seeded lake
+metadata (centre, radius, aspect, phase, elevation). There is no flowing-water
+geometry or drainage pass. Lake centres are sampled independently of city
+placement; lakes have a dry rim and terrain-relative flat water surface.
+The city fitter permits inland wet areas inside larger city envelopes, removes
+entire intersecting junction-to-junction links, retains the largest connected
+dry road component, and re-allocates lots using the lake-bank clearance test.
+Corner rounding also checks that clearance. Sparse/small towns prefer dry
+sites. Lakes may reduce the achievable building count; no bridges are added.
+
+The browser inspector uses a click-only rendered-camera ray against visible
+resident bodies/name tags with existing opaque architecture occlusion.
+The panel is non-modal; show seeded roster personality and existing streamed
+needs, activity and job/home data. No new wire fields, worker or per-frame scan.
+X or the close button dismisses it. Outside streaming range last-known data
+is marked stale; dormant residents display no invented needs.
+
 ## Permanent NPC personality (v105)
 
 World schema 70. Each human receives 12 deterministic named 0–100 scores

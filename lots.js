@@ -9,7 +9,7 @@ import { buildingCountKeys, categoryKeys, buildingPicker, dispersedBuildingTypes
 import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
-export function buildingLots(heights,levels,config,random) {
+export function buildingLots(heights,levels,config,random,lakes=[]) {
   const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],gyms:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
@@ -134,7 +134,7 @@ export function buildingLots(heights,levels,config,random) {
   }
   // Cities have first claim on land; rural prisons no longer reserve the centre.
   if (villagesEnabled) {
-    placeVillages(result,heights,levels,config,random,pads)
+    placeVillages(result,heights,levels,config,random,pads,lakes)
     cityPads.push(...pads)
   }
   if (ruralPrisons) placePrisons(villages.length ? [] : [[-40,0]],ruralPrisons)

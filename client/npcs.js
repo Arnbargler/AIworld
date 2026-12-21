@@ -4,7 +4,7 @@ import { explorer } from './assets/people/explorer.js'
 import { female1 } from './assets/people/female1.js'
 import { resident } from './assets/people/residents.js'
 import { batchNpcBody } from './assets/people/batch.js'
-import { npcEnvelope } from './npc-visibility.js'
+import { npcEnvelope,npcBodyBounds } from './npc-visibility.js'
 import { npcPoseSampler } from './npc-animation-lod.js'
 import { dog1 } from './assets/animals/dog1.js'
 import { cat1 } from './assets/animals/cat1.js'
@@ -60,7 +60,7 @@ function standingCharacter(site,terrain,material) {
 }
 
 export function spawnCharacters(sites,terrain) {
-  const root = new T.Group(), labels = new T.Group(), tags=[]
+  const root = new T.Group(), labels = new T.Group(), tags=[],entries=[]
   root.name = 'Spawn characters'
   labels.name = 'NPC names'
   root.add(labels)
@@ -73,9 +73,10 @@ export function spawnCharacters(sites,terrain) {
       tag.label.position.set(site.x,site.y+height+.105,site.z)
       labels.add(tag.label)
       tags.push(tag)
+      entries.push({id:site.npcId,figure,tag})
     }
   }
-  return {root,labels,updateTags(filter,overhead,stats) {
+  return {root,labels,*pickTargets() {for(const {id,figure,tag} of entries)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},updateTags(filter,overhead,stats) {
     for(const tag of tags) {
       tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
       tag.count(stats)
@@ -98,7 +99,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
     entry.tag.dispose()
     loaded.delete(id)
   }
-  return {root,update(p,overhead) {
+  return {root,*pickTargets() {if(root.visible)for(const [id,{figure,tag}] of loaded)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},update(p,overhead) {
     root.visible=!overhead
     if(overhead) return
     if(last&&Math.hypot(p.x-last.x,p.z-last.z)<3&&Math.abs(p.y-last.y)<1.5) return
@@ -132,7 +133,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label
-  let model,envelope,poseUpdated=false
+  let model,envelope,poseUpdated=false,pose
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   function create() {
     sampler.reset()
@@ -154,7 +155,10 @@ export function roamingCharacter(site,batched=true) {
   create()
   root.add(label)
   root.visible=false
-  return {root,setBatching(enabled,apply=()=>{}) {
+  return {root,pickTarget() {
+    if(!root.visible||!pose)return null
+    return {id:site.id,body:model.root.parent===root&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:envelope?npcBodyBounds(pose,envelope):null}
+  },setBatching(enabled,apply=()=>{}) {
     if(enabled===batched) return
     disposeModel()
     batched=enabled
@@ -163,6 +167,7 @@ export function roamingCharacter(site,batched=true) {
   },get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
   update(p,overhead,time,visibility,animationEye,tagFilter) {
     poseUpdated=false
+    pose=p
     root.visible=!!p&&!overhead
     if(!root.visible) {model.root.removeFromParent();sampler.reset();tag.apply('hold',false);return 'absent'}
     label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+(p.seated.stance==='standing'?2.05:1.35):2.05),p.z)

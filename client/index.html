@@ -19,6 +19,15 @@
 </div>
 <aside id="generation-status" role="status" hidden></aside>
 <aside id="npc-navigation-status" hidden></aside>
+<aside id="npc-inspector" aria-label="Resident inspector" hidden>
+  <div class="bar"><strong id="inspect-name"></strong><button id="inspect-close" aria-label="Close resident inspector">×</button></div>
+  <div id="inspect-job"></div><div id="inspect-home"></div>
+  <small id="inspect-status"></small><div id="inspect-action"></div>
+  <h3>Needs <small>Higher = greater need</small></h3>
+  <div id="inspect-needs" class="inspect-bars"></div><small id="inspect-no-needs">No live needs available</small>
+  <h3>Personality</h3><div id="inspect-traits" class="inspect-bars"></div>
+  <small>Click another resident to inspect · X to close</small>
+</aside>
 <aside id="perf" hidden>
   <div class="bar"><strong>Graphics &amp; Performance</strong><button id="closePerf" aria-label="Close graphics and performance">×</button></div>
   <div id="perf-columns">

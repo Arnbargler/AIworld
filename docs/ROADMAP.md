@@ -35,6 +35,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.4 — Environments
 
 - [x] Terrain refinement and a procedural low-poly scenery collection.
+- [x] Independently placed inland lakes and lake-aware connected city generation (v106).
 - [x] Slowly drifting low-poly clouds above flight height.
 - [ ] Semantic asset catalogue; consistent collision and scale.
 - [x] Data-only furniture and door interaction slots, placement IDs and world-space approach points.
@@ -53,6 +54,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 
 - [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
 - [x] Twelve seeded personality traits, shared trait-aware decisions and future AI-readable profile (v105).
+- [x] Click-to-inspect resident traits, live needs and activity (v106).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.

@@ -1,6 +1,6 @@
 import { roadStrip } from './client/assets/road-surface.js'
-import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners } from './city-layout.js'
-import { pruneUnusedRoads } from './road-cleanup.js'
+import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners,populate } from './city-layout.js'
+import { pruneUnusedRoads,dryRoadNetwork } from './road-cleanup.js'
 import { lowRiseSites,siteDriveways } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
 import { categoryKeys, buildingPicker, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
@@ -140,15 +140,19 @@ function findOrganicPad(heights,levels,result,plan,random,pads,preferred) {
         return other?.fitMask?masksOverlap(mask,x,z,other.fitMask,v.x,v.z):
           maskHitsRect(mask,x,z,v.x-v.hx-margin,v.x+v.hx+margin,v.z-v.hz-margin,v.z+v.hz+margin)
       }))continue
-      const y=heights[index(x,z)]
-      if(y<=0)continue
-      let slope=0
+      const center=index(x,z)
+      if(heights[center]<=0)continue
+      const drySample=levels[center]?samples.find(([u,v])=>!levels[index(x+u,z+v)]&&heights[index(x+u,z+v)]>0):null
+      const y=drySample?heights[index(x+drySample[0],z+drySample[1])]:heights[center]
+      let slope=0,dry=0
       for(const [px,pz] of samples) {
         const i=index(x+px,z+pz)
-        if(levels[i]||heights[i]<=0){slope=Infinity;break}
+        if(heights[i]<=0){slope=Infinity;break}
+        if(levels[i])continue
+        dry++
         slope=Math.max(slope,Math.abs(heights[i]-y))
       }
-      if(Number.isFinite(slope)) {
+      if(Number.isFinite(slope)&&dry>=samples.length*(plan.small?1:.5)) {
         // Multiple cities benefit from spreading across the island and
         // orienting their longest axes tangentially. This is a soft fit
         // preference, not another central exclusion or reserved parcel.
@@ -163,10 +167,31 @@ function findOrganicPad(heights,levels,result,plan,random,pads,preferred) {
     for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i+=2)
       for(let u=rows[j][i];u<=rows[j][i+1];u+=spacing) {
         const k=index(x+u,z+firstZ+j*spacing)
-        if(levels[k]||heights[k]<=0)continue next
+        if(heights[k]<=0||(plan.small&&levels[k]))continue next
       }
     return pad
   }
+}
+
+// Exclude each lake's full possible shoreline plus a dry bank, grid
+// interpolation allowance and repaired junction miters.
+function lakeClearance(lakes,pad,spacing) {
+  const clear=poly=>lakes.every(lake=>{
+    const points=poly.map(([x,z])=>pad.orientation.local(x,z))
+    const x=lake.x-pad.x,z=lake.z-pad.z
+    const r=lake.radius*1.12+8+2*Math.SQRT2*spacing+5
+    if(x<Math.min(...points.map(p=>p.x))-r||x>Math.max(...points.map(p=>p.x))+r||
+      z<Math.min(...points.map(p=>p.z))-r||z>Math.max(...points.map(p=>p.z))+r)return true
+    let inside=false
+    for(let i=0,j=points.length-1;i<points.length;j=i++) {
+      const a=points[j],b=points[i],dx=b.x-a.x,dz=b.z-a.z
+      const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)))
+      if(Math.hypot(x-a.x-t*dx,z-a.z-t*dz)<=r)return false
+      if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside
+    }
+    return !inside
+  })
+  return {road:r=>clear(roadStrip(r,2*curb)),lot:l=>clear(lotCorners(l,l.setback-curb).map(p=>[p.x,p.z])),polygon:clear}
 }
 
 // Spend the old frontage-based lamp budget on the entire road network,
@@ -258,7 +283,7 @@ export function roadLights(roads,paths,trees,buildings,budget) {
   return lamps
 }
 
-export function placeVillages(result,heights,levels,config,random,pads) {
+export function placeVillages(result,heights,levels,config,random,pads,lakes=[]) {
   const categorical=usesBuildingCategories(config)
   const keys=categorical?categoryKeys:Object.keys(designs)
   function inventory(perCity) {
@@ -305,13 +330,22 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         const rotation=(angle+retry*Math.PI/4)%(Math.PI*2)
         const variant=retry?{...template,seed:Math.floor(rotation*1e8),pitch:template.pitch*[1,.94,1.06][retry]}:template
         for(const aspect of small?[0]:aspects) {
-          const candidate=cityPlan(variant,designs,span,aspect,small)
+          let candidate=cityPlan(variant,designs,span,aspect,small)
           if(!candidate)continue
-          const score=candidate.lots.length+candidate.lots.filter(l=>l.reserved).length*.1
-          if(best&&score<=best.score)continue
+          const potential=candidate.lots.length+candidate.lots.filter(l=>l.reserved).length*.1
+          if(best&&potential<=best.score&&!lakes.length)continue
           candidate.angles=[0,Math.PI/2,rotation,rotation+Math.PI/2]
           const site=findOrganicPad(heights,levels,result,candidate,random,pads,preferredCenter)
           if(!site)continue
+          const clear=lakeClearance(lakes,site,grid(heights).spacing)
+          const roads=dryRoadNetwork(candidate.roads,clear.road)
+          if(!roads.length)continue
+          if(roads!==candidate.roads||candidate.lots.some(l=>!clear.lot(l))) {
+            candidate={...candidate,roads,lots:populate(roads,template.requests,designs,candidate.seed,clear.lot),
+              polygons:candidate.polygons.filter(clear.polygon)}
+          }
+          const score=candidate.lots.length+candidate.lots.filter(l=>l.reserved).length*.1
+          if(best&&score<=best.score)continue
           best={plan:candidate,pad:site,score}
           if(candidate.lots.length===requests.length)break
         }
@@ -323,7 +357,9 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     // Retain the exact fitted dry-land reservation, so a more dispersed
     // workplace layout cannot compromise another city or the housing mix.
     const {fitMask,orientation}=pad
+    const clear=lakeClearance(lakes,pad,grid(heights).spacing)
     const fits=lot=>{
+      if(!clear.lot(lot))return false
       const points=lotCorners(lot,lot.setback-curb).map(p=>orientation.local(p.x,p.z))
       const {step,firstZ,rows}=fitMask,margin=12
       const l=Math.floor((Math.min(...points.map(p=>p.x))-margin)/step)*step
@@ -338,7 +374,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       return true
     }
     plan=spreadCityWorkplaces(plan,template.requests,designs,fits)
-    const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex)),plan.lots,designs,template.shape)
+    const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex)),plan.lots,designs,template.shape,clear.road)
     const {x,y,z,hx,hz} = pad
     function point(u,v) {
       const p = orientation.local(u,v)
@@ -404,6 +440,6 @@ export function placeVillages(result,heights,levels,config,random,pads) {
         if(obstructions.some(poly=>close(trees[i],poly)))trees.splice(i,1)
     }
     const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:cleanup.junctions,streetCount:cleanup.streetCount,roadCleanup:cleanup.stats,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:plan.culDeSacs,footprint:cityMask(plan,orientation,4,4)})
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:cleanup.junctions,streetCount:cleanup.streetCount,roadCleanup:cleanup.stats,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:new Set(roads.filter(r=>r.culDeSac!==undefined).map(r=>r.culDeSac)).size,footprint:cityMask(lakes.length?{...plan,polygons:[...plan.polygons,...cleanup.roads.map(r=>roadStrip(r,2*curb))]}:plan,orientation,4,4)})
   }
 }

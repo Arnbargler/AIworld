@@ -353,8 +353,8 @@ function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
   return {candidates,profiles,occupancy,occupy,at}
 }
 
-function populate(roads,requests,designs,seed) {
-  const allocator=lotAllocator(roads,requests,designs,seed),occupied=allocator.occupancy([])
+export function populate(roads,requests,designs,seed,accept) {
+  const allocator=lotAllocator(roads,requests,designs,seed,accept),occupied=allocator.occupancy([])
   const lots=[],nextCandidate=new Map(),exhausted=new Set()
   for(const request of requests) {
     const {name}=request
@@ -555,7 +555,7 @@ function chainRoads(roads) {
   return {roads:out,sourceIndices,streetCount,junctions:[...junctions].sort((a,b)=>a-b)}
 }
 
-export function roundPrunedCorners(cleanup,lots,designs,shape) {
+export function roundPrunedCorners(cleanup,lots,designs,shape,clear=()=>true) {
   if(!shape)return cleanup
   let roads=cleanup.roads.map((r,i)=>({...r,source:cleanup.sourceIndices[i]}))
   const byRoad=new Map(),obstacles=index(),accessPaths=index(),stripCache=new WeakMap()
@@ -629,7 +629,7 @@ export function roundPrunedCorners(cleanup,lots,designs,shape) {
       const strips=curve.map(r=>polygon(roadStrip(r,2*curb)))
       // A corner may cut across a building on the inside of the bend.
       // Check the actual full-width strip, not just the centre line.
-      if(strips.some(p=>obstacles.blocked(p)))continue
+      if(strips.some(p=>obstacles.blocked(p))||chain.some(r=>!clear(r)))continue
       const others=roads.filter(r=>!gone.has(r))
       const otherStrips=others.map(r=>{
         if(!stripCache.has(r))stripCache.set(r,polygon(roadStrip(r,2*curb)))

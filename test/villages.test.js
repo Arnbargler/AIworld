@@ -707,3 +707,32 @@ test('dense size-10 city preserves the original two-apartment road cleanup regre
     assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
   } finally {category.models=models;medium.models=mediumModels;restaurants.models=restaurantModels}
 })
+
+test('seeded inland lakes can lie inside a large city; dry roads, lots and access stay connected',()=>{
+  const options={spacing:4,lakes:3,island:435,coast:100,cities:1,citySize:10,houses:90,apartments1:12,density:100,cityShape:65,population:0}
+  const w=generate('lake-city',options),v=w.villages[0]
+  const natural=generate('lake-city',{...options,cities:0,houses:0,apartments1:0})
+  assert.deepEqual(w.lakes,natural.lakes)
+  assert.ok(v&&v.span>600)
+  assert.ok(w.lakes.some(l=>Math.hypot(l.x-v.x,l.z-v.z)+l.radius<v.span/2))
+  assert.equal(w.houses.length,90)
+  const key=(x,z)=>Math.round(x*1e4)+','+Math.round(z*1e4),graph=new Map()
+  function connect(a,b){if(!graph.has(a))graph.set(a,new Set());graph.get(a).add(b)}
+  for(const r of v.roads) {
+    const c=Math.cos(r.angle)*r.length/2,s=Math.sin(r.angle)*r.length/2
+    const a=key(r.x-c,r.z-s),b=key(r.x+c,r.z+s)
+    connect(a,b);connect(b,a)
+    for(const [x,z] of roadStrip(r,roadWidth+2*sidewalkWidth)) {
+      assert.equal(ground(w.levels,x,z),0)
+      assert.ok(Math.abs(ground(w.heights,x,z)-v.y)<.001)
+    }
+  }
+  const reached=new Set([graph.keys().next().value])
+  for(const n of reached)for(const next of graph.get(n))reached.add(next)
+  assert.equal(reached.size,graph.size)
+  for(const path of v.paths)for(const [x,z] of roadStrip(path,path.width??1.55)){
+    assert.equal(ground(w.levels,x,z),0)
+    assert.ok(Math.abs(ground(w.heights,x,z)-v.y)<.001)
+  }
+  for(const home of [...w.houses,...w.apartments])assert.equal(ground(w.levels,home.x,home.z),0)
+})

@@ -404,3 +404,50 @@ export function pruneUnusedRoads(roads,occupiedIndices) {
       deadEndsReconnected:deadEndsBefore-[...nodes.values()].filter(leaf).length,deadEndsAfter:[...incident.values()].filter(r=>r.length===1).length,
       repairedCorners:new Set([...repairs.values()].flatMap(f=>Object.values(f).map(v=>v.node))).size}}
 }
+
+// Cut whole road links at inland obstacles, never individual curve chords.
+// Keep the largest connected dry district, so every allocated lot has a
+// continuous route to every other lot in this city.
+export function dryRoadNetwork(roads,clear) {
+  const eligible=roads.map(clear)
+  if(eligible.every(Boolean))return roads
+  const nodes=new Map(),edges=roads.map((r,i)=>{
+    const a=end(r,-1),b=end(r,1),e={i,a,b}
+    for(const k of [a,b]) {
+      if(!nodes.has(k))nodes.set(k,[])
+      nodes.get(k).push(e)
+    }
+    return e
+  })
+  const seen=new Set()
+  function trace(e,start) {
+    const link=[]
+    let at=start
+    while(e&&!seen.has(e.i)) {
+      seen.add(e.i);link.push(e.i)
+      at=e.a===at?e.b:e.a
+      const adjacent=nodes.get(at)
+      if(adjacent.length!==2)break
+      e=adjacent.find(next=>!seen.has(next.i))
+    }
+    if(link.some(i=>!eligible[i]))for(const i of link)eligible[i]=false
+  }
+  for(const [k,es] of nodes)if(es.length!==2)for(const e of es)trace(e,k)
+  for(const e of edges)trace(e,e.a)
+  const badBulbs=new Set(roads.filter((r,i)=>!eligible[i]&&r.culDeSac!==undefined).map(r=>r.culDeSac))
+  for(const [i,r] of roads.entries())if(badBulbs.has(r.culDeSac))eligible[i]=false
+  const visited=new Set()
+  let best=[],length=0
+  for(const e of edges) {
+    if(!eligible[e.i]||visited.has(e.i))continue
+    const component=new Set([e.i])
+    for(const i of component) {
+      visited.add(i)
+      for(const k of [edges[i].a,edges[i].b])for(const next of nodes.get(k))
+        if(eligible[next.i])component.add(next.i)
+    }
+    const score=[...component].reduce((sum,i)=>sum+roads[i].length,0)
+    if(score>length){best=[...component];length=score}
+  }
+  return best.sort((a,b)=>a-b).map(i=>roads[i])
+}

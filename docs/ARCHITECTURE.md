@@ -293,3 +293,16 @@ work/queue timings. Generation elapsed, worker preparation and main-thread insta
 are reported separately in F3. Message transfer/deserialization and browser
 scene rebuild still have a cost; generation is not guaranteed to finish faster. The network
 update publishes completed previous-callback samples, not unfinished timing.
+
+### Resident inspection and water obstacles
+
+The inspector is client-only: the same roster used to construct avatars
+provides immutable traits and assignment IDs; the existing delta-reconstructed
+snapshots provide current needs and activity. Picking occurs on click only
+and uses the rendered camera and opaque architecture index. No inspection
+request or global NPC streaming is required.
+
+Lakes are independent of settlement placement. The generation worker fits
+city envelopes to land, treats inland lakes as fixed obstacles, removes wet
+road links and re-allocates lots on the largest connected dry network. The
+same final road/lot geometry feeds grading and navigation.

@@ -79,6 +79,12 @@ individual timetable, independent of appearance. Traits change optional activity
 choices, cleaning and inspection frequency, leisure preferences, gesture rates,
 curtain preference and departure timing without replacing mandatory routines.
 See [personality traits](docs/BEHAVIOURS.md#permanent-personality-traits-v105).
+Click a visible resident or their name tag within 35 m (aim the camera centre
+while the mouse is captured, or click directly with the cursor released).
+The non-modal inspector shows all traits, hunger, comfort need, home,
+occupation, current activity and status. Press X or click × to close.
+It follows the selected resident's existing snapshots; out-of-range data
+is explicitly marked as last observed, and dormant residents have no live needs.
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
 workers depart around 07:45–09:00 and finish around 15:45–17:30; bartenders
 have staggered afternoon/evening shifts. Any active housed resident can choose
@@ -253,9 +259,9 @@ Generator v63 uses a 1 km square. The default 2 m grid has 501 × 501 samples an
 - **Recreation** mixes Pocket Park (12 × 12 m, twelve seats) and Deco Fitness (16 × 12 m, twelve exercise stations). Urban/Rural counts each accept 0–50, with Per city placement; the seeded design mix alternates where lots fit. Parks are lunch and leisure destinations; gyms are idle leisure only. The Generate preset leaves Recreation at zero.
 - **Shared island** sets the number of parked cars (0–100), Generate default 58. The server saves their seeded placements with the island in memory. Joining downloads the shared island without regenerating it. Parked cars and NPCs have no collision.
 - Highest peak sets the summit elevation above sea level. Off removes mountain ridges and leaves natural hills. Flat ↔ Hilly adjusts rolling terrain independently of the ridges. Roughness varies fine detail. Island radius sets the base coastline and coast variation adjusts the size of coves and headlands.
-- Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Each lake sits above sea level and drains through exactly one river to the ocean. Zero lakes also removes all rivers. The shader animates downstream flow without simulating fluid dynamics.
+- Lakes sets the total from zero to three. Max lake size ranges from 1 (the original size range) to 5 (roughly five times the maximum area). The seed and available inland space determine which sizes fit. Smaller lakes can appear at any setting. Lakes occupy independently seeded inland locations, including land inside a city. The generator removes intersecting road links before placing lots, retains a connected dry road network and respects a protected bank. Lakes have level water and no outlets; zero lakes leaves only the ocean. The shader animates surface waves.
 - All trees sets overall density. Pine, oak, birch and dead trees each have a separate percentage multiplier. Rocks and ground cover also scale independently. Zero disables that group. Elevation, slope, water depth and seeded moisture patterns determine the ground palette and where trees, rock, grass and reeds grow.
-- The ocean extends beyond the playable grid. The deep-water boundary is 1.15 m below sea level. Rivers and lakes can be crossed on foot.
+- The ocean extends beyond the playable grid. The deep-water boundary is 1.15 m below sea level. Lakes can be crossed on foot.
 
 `geography.js` builds the relief, channels and habitats. `world.js` adds scenery and spawn. The shader in `client/water.js` uses the same grid diagonals as the terrain for shorelines and sloping water.
 
