@@ -5,7 +5,7 @@ import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { placeVillages, villageApron, maskHitsRect } from './villages.js'
 import { gradeBuildingTerrain } from './grading.js'
-import { buildingCountKeys, categoryKeys, buildingPicker, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance } from './client/settings.js'
+import { buildingCountKeys, categoryKeys, buildingPicker, dispersedBuildingTypes, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
@@ -89,7 +89,7 @@ export function buildingLots(heights,levels,config,random) {
     return lots
   }
 
-  function candidates(radius,preferred,needed,cluster=false) {
+  function candidates(radius,preferred,needed,cluster=false,spread=false) {
     const list = []
     function consider(x,z,first=false) {
       if (prisons.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<radius+24) ||
@@ -109,7 +109,18 @@ export function buildingLots(heights,levels,config,random) {
         if (preferred.every(([u,v])=>Math.max(Math.abs(x-u),Math.abs(z-v))>=pitch))
           consider(x,z)
     }
-    const scattered = list.sort((a,b)=>a.score-b.score).slice(0,remaining).map(({x,y,z,turn})=>{
+    list.sort((a,b)=>a.score-b.score)
+    // Repeated standalone facilities can use different parts of the island.
+    // Prefer a dry pad outside the immediate neighbourhood, then fall back
+    // to the usual terrain ranking if there is not enough land.
+    const selected=[]
+    if(spread) {
+      while(selected.length<remaining&&list.length) {
+        const i=list.findIndex(p=>selected.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>=45))
+        selected.push(...list.splice(i<0?0:i,1))
+      }
+    } else selected.push(...list.slice(0,remaining))
+    const scattered = selected.map(({x,y,z,turn})=>{
       pads.push({x,y,z,hx:radius-4,hz:radius-4,apron:radius===24 ? 24 : 16})
       return {x,y,z,turn}
     })
@@ -118,7 +129,7 @@ export function buildingLots(heights,levels,config,random) {
   const villagesEnabled = config.cities>0
   const ruralPrisons = config.prisonsRural ?? (villagesEnabled && config[perVillageKey('prisons')] ? 0 : config.prisons)
   function placePrisons(preferred,count) {
-    for (const lot of candidates(24,preferred,count))
+    for (const lot of candidates(24,preferred,count,false,true))
       prisons.push({...lot,id:prisons.length,type:'prison'})
   }
   // Cities have first claim on land; rural prisons no longer reserve the centre.
@@ -149,14 +160,14 @@ export function buildingLots(heights,levels,config,random) {
   // ordinary 24 m large lots. Keep quarter turns on these wider pads.
   const storeCount=target('furnitureStores')-furnitureStores.length
   if (storeCount>0) {
-    for (const lot of candidates(20,villages.length ? [] : [[0,4]],storeCount))
+    for (const lot of candidates(20,villages.length ? [] : [[0,4]],storeCount,false,true))
       furnitureStores.push({...lot,id:furnitureStores.length,type:'furnitureStore'})
   }
 
   for(const [key,type,sites,radius] of [["gyms","gym",gyms,16],["pocketParks","pocketPark",pocketParks,12]]) {
     const count=target(key)-sites.length
     if(count<=0) continue
-    for(const lot of candidates(radius,[],count)) {
+    for(const lot of candidates(radius,[],count,false,true)) {
       sites.push({...lot,id:sites.length,type})
       recreationPads.push({x:lot.x,z:lot.z,hx:radius-4,hz:radius-4})
     }
@@ -189,13 +200,43 @@ export function buildingLots(heights,levels,config,random) {
     if (heights[k]>0 && levels[k]===0 && outsideVillages(x,z,0)) dryArea+=16**2
   }
   const preferred = villages.length ? [] : large.map((_,i)=>[i*32,4])
-  for (const [i,lot] of candidates(16,preferred,count,requestedArea<dryArea).entries()) {
+  const assignments=[],assigned=new Map()
+  const mostlyFacilities=large.some(d=>dispersedBuildingTypes.has(d.key)&&d.count-d.sites.length>count/2)
+  for (const [i,lot] of candidates(16,preferred,count,requestedArea<dryArea&&!mostlyFacilities,mostlyFacilities).entries()) {
     const index = preferred.findIndex(([x,z])=>lot.x===x && lot.z===z)
     const design = largeOrder ? large.find(d=>d.key===largeOrder[i]) :
-      large[index] ?? [...large].reverse().find(d=>d.sites.length<d.count)
-    const {sites,type} = design
-    sites.push({...lot,id:sites.length,...(type && {type})})
+      large[index] ?? [...large].reverse().find(d=>d.sites.length+(assigned.get(d.key)??0)<d.count)
+    assigned.set(design.key,(assigned.get(design.key)??0)+1)
+    assignments.push({lot,design})
   }
+  // All large rural pads have the same clearance. Exchange designs without
+  // changing the reserved terrain if two matching facilities are neighbours.
+  function ruralPenalty(lot,design,skipA,skipB) {
+    if(!dispersedBuildingTypes.has(design.key))return 0
+    let score=0
+    for(const other of assignments) {
+      if(other===skipA||other===skipB||other.design!==design)continue
+      const p=other.lot
+      score+=Number(lot.ruralCluster!==undefined&&lot.ruralCluster===p.ruralCluster)*100+
+        10*Math.max(0,1-Math.hypot(lot.x-p.x,lot.z-p.z)/45)**2
+    }
+    return score
+  }
+  if(large.some(d=>dispersedBuildingTypes.has(d.key)&&(assigned.get(d.key)??0)>1)) {
+    for(const a of assignments) {
+      if(!ruralPenalty(a.lot,a.design,a))continue
+      let best=0,chosen
+      for(const b of assignments) {
+        if(a.design===b.design)continue
+        const before=ruralPenalty(a.lot,a.design,a,b)+ruralPenalty(b.lot,b.design,a,b)
+        const after=ruralPenalty(a.lot,b.design,a,b)+ruralPenalty(b.lot,a.design,a,b)
+        if(before-after>best){best=before-after;chosen=b}
+      }
+      if(chosen)[a.design,chosen.design]=[chosen.design,a.design]
+    }
+  }
+  for(const {lot,design:{sites,type}} of assignments)
+    sites.push({...lot,id:sites.length,...(type && {type})})
   const compact = Object.entries(houseSites).filter(([,design])=>result[design.key].length<target(design.key))
   if (compact.length) {
     const compactOrder = ruralModels?.filter(key=>compact.some(([,design])=>design.key===key))

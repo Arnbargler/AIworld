@@ -26,6 +26,23 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## Exact-design facility distribution (v103)
+
+All frontage now follows one seeded ordering, whether straight, curved or a
+cul-de-sac. After the city's dry-land fit, the generator scores duplicate
+non-residential **models**, not categories: a Burger World and Fry Shop can
+be neighbours, while two Burger Worlds have a spacing penalty. Schools,
+hospitals, police stations, prisons, furniture stores, parks and gyms follow
+the same rule. Sharing a cul-de-sac is strongly discouraged for matching
+models; otherwise the immediate 45 m neighbourhood and a softer block-scale
+spacing target apply. Two bounded repair sweeps relocate individual lots or
+exchange eligible frontages, rechecking both building footprints, entrances,
+driveways and the original dry-land reservation. Counts and reservations
+are preserved even if no better placement is available. Rural repeated
+facilities prefer separate pads; mixed equal-sized rural pads can exchange
+design assignments. Housing is not scored for clustering. All work is
+generation-only; regenerate to see the layout. Supersedes v97 below.
+
 ## 24/7 corner store (v102)
 
 The new Art Deco convenience store is a seeded seventh Restaurants variant;
@@ -94,7 +111,7 @@ curtain state uses compact synchronized 24-bit masks and the existing glass mesh
 and [interactions](INTERACTIONS.md#residential-curtains-v98). Target GPU and live
 Colossus browser measurements remain outstanding.
 
-## Workplace distribution (v97)
+## Workplace distribution (v97, superseded by v103)
 
 After fitting a city's roads and lots to dry land, generation tries one
 refined placement if same-category workplaces are crowded. It prefers roughly

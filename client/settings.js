@@ -27,14 +27,12 @@ export const buildingCategories = {
   policeStations:{disperse:true,label:'Police Station',models:['policeStations']},
   furnitureStores:{disperse:true,label:'Furniture Store',models:['furnitureStores']},
   prisons:{disperse:true,label:'Prisons',models:['prisons']},
-  recreation:{mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50}
+  recreation:{disperse:true,mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50}
 }
 export const categoryKeys = Object.keys(buildingCategories)
-// Models in the same workplace category share a spacing preference,
-// including different restaurant variants and explicit model requests.
-export const workplaceCategory = new Map(Object.entries(buildingCategories)
-  .filter(([,category])=>category.disperse)
-  .flatMap(([key,category])=>category.models.map(model=>[model,key])))
+// Generation spacing is per exact non-residential model, not per category.
+export const dispersedBuildingTypes = new Set(Object.values(buildingCategories)
+  .filter(category=>category.disperse).flatMap(category=>category.models))
 export const usesBuildingCategories = config=>categoryKeys.some(key=>!buildingCountKeys.includes(key) &&
   [key,ruralKey(key),perVillageKey(key)].some(field=>Object.hasOwn(config,field)))
 export function pickBuilding(category,random) {

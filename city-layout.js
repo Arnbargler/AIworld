@@ -1,6 +1,6 @@
 // Road-first city generation. A rounded district outline contains a connected
 // street graph; every verge is a potential building lot.
-import { roadWidth,sidewalkWidth,workplaceCategory } from './client/settings.js'
+import { roadWidth,sidewalkWidth,dispersedBuildingTypes } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 import { siteDriveways } from './client/assets/buildings/low-rise-sites.js'
 
@@ -285,79 +285,88 @@ function index() {
     })}}
 }
 
-function populate(roads,requests,designs,seed,separation=0,accept=()=>true) {
-  const full=index(),pavement=index(),occupied=index()
-  for(const r of roads) {
-    full.add(polygon(roadStrip(r,2*curb)))
-    pavement.add(polygon(roadStrip(r,roadWidth)))
-  }
+// All buildings use the same seeded ordering of road verges. Curves and
+// cul-de-sacs participate only when the actual footprint and access fit.
+function frontageCandidates(roads,seed) {
   const lanes=new Map()
   for(const [i,r] of roads.entries()) for(const side of [-1,1]) {
     const key=r.street+':'+side
     if(!lanes.has(key)) lanes.set(key,[])
-    const lane=lanes.get(key)
-    const steps=Math.max(1,Math.floor(r.length/2))
+    const lane=lanes.get(key),steps=Math.max(1,Math.floor(r.length/2))
     for(let j=0;j<steps;j++) lane.push({r,side,along:-r.length/2+r.length*(j+.5)/steps,i})
   }
   const groups=[...lanes.values()].sort((a,b)=>noise(seed,a[0].i,a[0].side,21)-noise(seed,b[0].i,b[0].side,21))
-  // Interleave street verges, leaving long runs of candidate positions in
-  // order along each street rather than randomizing individual doorways.
   const candidates=[]
   for(let i=0;i<Math.max(...groups.map(g=>g.length));i++) for(const g of groups) if(g[i]) candidates.push(g[i])
-  // Offer angled verges first to small footprints, including the outside
-  // of circular turnarounds. Large buildings still try every frontage.
-  const curved=candidates.filter(({r})=>r.turnaround||
-    Math.abs(Math.sin(2*r.angle))>.12)
-  const curvedSet=new Set(curved)
-  const curveFirst=[...curved,...candidates.filter(c=>!curvedSet.has(c))]
-  const lots=[],nextCandidate=new Map(),placed=new Map(),exhausted=new Set()
-  const workplaces=new Map(),desiredSpacing2=separation**2
+  return candidates
+}
+
+function lotGeometry(lot,request,design,road) {
+  const {x,z,side,setback}=lot,{gap}=request,d=design
+  const c=Math.cos(road.angle),s=Math.sin(road.angle)
+  const shift=side*(d.back-d.front)/2
+  const footprint=polygon(box(x-s*shift,z+c*shift,road.angle,d.halfWidth+gap*.45,(d.front+d.back)/2+.35))
+  function access(entry,front,width) {
+    const mid=(setback+front-curb)/2
+    return polygon(box(x-c*side*entry+s*side*mid,z-s*side*entry-c*side*mid,road.angle,width/2,(setback-front-curb)/2))
+  }
+  const paths=[access(d.entryX??0,d.doorZ??d.front,1.55)]
+  for(const drive of siteDriveways(d))paths.push(access(drive.x,d.front,drive.width))
+  return {lot,footprint,paths}
+}
+
+function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
+  const full=index(),pavement=index(),profiles=new Map(requests.map(r=>[r.name,r]))
+  for(const r of roads) {
+    full.add(polygon(roadStrip(r,2*curb)))
+    pavement.add(polygon(roadStrip(r,roadWidth)))
+  }
+  const candidates=frontageCandidates(roads,seed)
+  const geometry=lot=>lotGeometry(lot,profiles.get(lot.name),designs[lot.name],roads[lot.roadIndex])
+  function occupy(occupied,placed) {
+    occupied.add(placed.footprint)
+    for(const path of placed.paths)occupied.add(path)
+  }
+  function occupancy(lots) {
+    const occupied=index()
+    for(const lot of lots)occupy(occupied,geometry(lot))
+    return occupied
+  }
+  function fits(placed,occupied) {
+    return !full.blocked(placed.footprint)&&!occupied.blocked(placed.footprint)&&
+      !placed.paths.some(p=>pavement.blocked(p)||occupied.blocked(p))&&accept(placed.lot)
+  }
+  function at(request,candidate,occupied,score=()=>0,best=Infinity) {
+    const {name,reserved}=request,d=designs[name],drives=siteDriveways(d)
+    const {r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
+    const t=along+side*(d.entryX??0)
+    if(drives.length&&drives.some(drive=>Math.abs(t-side*drive.x)>r.length/2-.1))return
+    for(const extra of r.turnaround?[0,2,4,6,8]:[0,2,4]) {
+      const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
+      const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i,reserved}
+      const cost=score(lot)
+      if(cost>=best)continue
+      const placed=lotGeometry(lot,request,d,r)
+      if(fits(placed,occupied))return {...placed,cost}
+    }
+  }
+  return {candidates,profiles,occupancy,occupy,at}
+}
+
+function populate(roads,requests,designs,seed) {
+  const allocator=lotAllocator(roads,requests,designs,seed),occupied=allocator.occupancy([])
+  const lots=[],nextCandidate=new Map(),exhausted=new Set()
   for(const request of requests) {
-    const {name,gap}=request,d=designs[name],drives=siteDriveways(d)
+    const {name}=request
     if(exhausted.has(name))continue
-    let chosen,bestSpacing=-1
-    const category=separation?workplaceCategory.get(name):undefined,peers=workplaces.get(category)??[]
-    // A soft, roughly block-sized separation. If the entire city is
-    // crowded, keep the farthest valid fallback rather than lose a job site.
-    const prefer=d.halfWidth<=7.5&&(placed.get(name)??0)%4===0
-    const choices=prefer?curveFirst:candidates,key=name+':'+prefer
-    for(let ci=category?0:nextCandidate.get(key)??0;ci<choices.length;ci++) {
-      const candidate=choices[ci],{r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
-      // Anchor the door, rather than the building centre, to the actual
-      // road chord. This works even on short segments of a rounded bend.
-      const t=along+side*(d.entryX??0)
-      if(drives.length&&drives.some(drive=>Math.abs(t-side*drive.x)>r.length/2-.1)) continue
-      const x0=r.x+c*t-s*side*request.setback,z0=r.z+s*t+c*side*request.setback
-      let spacing=Infinity
-      for(const peer of peers) spacing=Math.min(spacing,(peer.x-x0)**2+(peer.z-z0)**2)
-      if(spacing<=bestSpacing)continue
-      for(const extra of r.turnaround?[0,2,4,6,8]:[0,2,4]) {
-        const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
-        const shift=side*(d.back-d.front)/2
-        const footprint=polygon(box(x-s*shift,z+c*shift,r.angle,d.halfWidth+gap*.45,(d.front+d.back)/2+.35))
-        if(full.blocked(footprint)||occupied.blocked(footprint)) continue
-        function access(entry,front,width) {
-          const mid=(curb+setback-front)/2,u=t-side*entry
-          return polygon(box(r.x+c*u-s*side*mid,r.z+s*u+c*side*mid,r.angle,width/2,(setback-front-curb)/2))
-        }
-        const paths=[access(d.entryX??0,d.doorZ??d.front,1.55)]
-        for(const drive of drives) paths.push(access(drive.x,d.front,drive.width))
-        if(paths.some(p=>pavement.blocked(p)||occupied.blocked(p)))continue
-        const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i}
-        if(!accept(lot))continue
-        chosen={lot,footprint,paths}
-        bestSpacing=spacing
-        break
-      }
-      if(bestSpacing>=desiredSpacing2){nextCandidate.set(key,ci+1);break}
+    let chosen
+    for(let i=nextCandidate.get(name)??0;i<allocator.candidates.length;i++) {
+      chosen=allocator.at(request,allocator.candidates[i],occupied)
+      if(chosen){nextCandidate.set(name,i+1);break}
     }
     if(!chosen){exhausted.add(name);continue}
-    lots.push({...chosen.lot,reserved:request.reserved});placed.set(name,(placed.get(name)??0)+1);occupied.add(chosen.footprint)
-    for(const p of chosen.paths)occupied.add(p)
-    if(category) {
-      if(!workplaces.has(category))workplaces.set(category,peers)
-      peers.push(chosen.lot)
-    }
+    lots.push(chosen.lot)
+    allocator.occupy(occupied,chosen)
   }
   return lots
 }
@@ -380,40 +389,75 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
   return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs}
 }
 
-// Refine the already fitted plan, not the city size or terrain search.
-// Protect the original model/reservation inventory even when spacing
-// would make the sequential allocator less efficient.
+// Move individual duplicated non-residential designs within the already
+// fitted land. Never sacrifice a building/reservation if spacing is tight.
+// Same turnaround and immediate-neighbour conflicts outweigh a preference
+// for separate neighbourhoods. Different models incur no spacing penalty.
 export function spreadCityWorkplaces(plan,requests,designs,accept) {
-  if(plan.small)return plan
-  const spacing=Math.min(100,plan.pitch*1.5)
-  function crowding(lots) {
-    const peers=new Map()
-    let penalty=0
-    for(const lot of lots) {
-      const group=workplaceCategory.get(lot.name)
-      if(!group)continue
-      if(!peers.has(group))peers.set(group,[])
-      const sites=peers.get(group)
-      for(const p of sites)penalty+=Math.max(0,1-Math.hypot(p.x-lot.x,p.z-lot.z)/spacing)**2
-      sites.push(lot)
-    }
-    return penalty
+  const lots=plan.lots.slice(),roads=plan.roads
+  const groups=Map.groupBy(lots.filter(lot=>dispersedBuildingTypes.has(lot.name)),lot=>lot.name)
+  if(![...groups.values()].some(peers=>peers.length>1))return plan
+  const spacing=Math.min(100,Math.max(45,plan.pitch*1.5))
+  const sameBulb=(a,b)=>roads[a.roadIndex].culDeSac!==undefined&&roads[a.roadIndex].culDeSac===roads[b.roadIndex].culDeSac
+  const close=(a,b)=>sameBulb(a,b)||Math.hypot(a.x-b.x,a.z-b.z)<45
+  function cost(a,b) {
+    const d=Math.hypot(a.x-b.x,a.z-b.z)
+    return (sameBulb(a,b)?100:0)+
+      10*Math.max(0,1-d/45)**2+Math.max(0,1-d/spacing)**2
   }
-  const oldPenalty=crowding(plan.lots)
-  if(!oldPenalty)return plan
-  const counts=lots=>{
-    const result=new Map()
-    for(const lot of lots) {
-      const key=lot.name+':'+lot.reserved
-      result.set(key,(result.get(key)??0)+1)
-    }
-    return result
+  const allocator=lotAllocator(roads,requests,designs,plan.seed,accept)
+  const peers=lot=>lots.filter(other=>other!==lot&&other.name===lot.name)
+  const requestFor=lot=>({...allocator.profiles.get(lot.name),reserved:lot.reserved})
+  function entrance(lot) {
+    const r=roads[lot.roadIndex],c=Math.cos(r.angle),s=Math.sin(r.angle)
+    return {r,i:lot.roadIndex,side:lot.side,along:(lot.x-r.x)*c+(lot.z-r.z)*s-lot.side*(designs[lot.name].entryX??0)}
   }
-  const original=counts(plan.lots)
-  const lots=populate(plan.roads,requests,designs,plan.seed,spacing,accept)
-  const refined=counts(lots)
-  if(lots.length!==plan.lots.length||original.size!==refined.size||
-    [...original].some(([key,n])=>refined.get(key)!==n)||crowding(lots)>=oldPenalty)return plan
+  // If free frontage cannot resolve an immediate conflict, try trading a
+  // doorway with a different design. Recheck BOTH footprints and accesses.
+  function swap(i) {
+    const a=lots[i],same=peers(a)
+    if(!same.some(b=>close(a,b)))return false
+    const score=lot=>same.reduce((sum,b)=>sum+cost(lot,b),0),original=score(a)
+    const alternatives=lots.flatMap((b,j)=>b.name===a.name||same.some(p=>close(b,p))?[]:[{j,b,estimate:score(b)}])
+      .sort((a,b)=>a.estimate-b.estimate).slice(0,32)
+    for(const {j,b} of alternatives) {
+      const others=dispersedBuildingTypes.has(b.name)?peers(b):[]
+      const otherScore=lot=>others.reduce((sum,p)=>sum+cost(lot,p),0)
+      const occupied=allocator.occupancy(lots.filter((_,k)=>k!==i&&k!==j))
+      const first=allocator.at(requestFor(a),entrance(b),occupied,score,original)
+      if(!first||same.some(p=>close(first.lot,p)))continue
+      allocator.occupy(occupied,first)
+      const second=allocator.at(requestFor(b),entrance(a),occupied,otherScore,original+otherScore(b)-first.cost)
+      if(!second||others.some(p=>close(second.lot,p)&&!close(b,p)))continue
+      lots[i]=first.lot;lots[j]=second.lot
+      return true
+    }
+    return false
+  }
+  // Bounded deterministic sweeps. Each accepted move strictly lowers
+  // the total pair penalty, even when not every conflict can be removed.
+  for(let pass=0;pass<2;pass++) {
+    let changed=false
+    for(let i=0;i<lots.length;i++) {
+      const original=lots[i]
+      if(!dispersedBuildingTypes.has(original.name))continue
+      const same=peers(original)
+      const score=lot=>same.reduce((sum,other)=>sum+cost(lot,other),0)
+      let best=score(original),chosen
+      if(best<1e-9)continue
+      const occupied=allocator.occupancy(lots.filter((_,j)=>i!==j))
+      const request=requestFor(original)
+      for(const candidate of allocator.candidates) {
+        const placement=allocator.at(request,candidate,occupied,score,best)
+        if(!placement)continue
+        best=placement.cost;chosen=placement.lot
+        if(best<1e-9)break
+      }
+      if(chosen){lots[i]=chosen;changed=true}
+      if(swap(i))changed=true
+    }
+    if(!changed)break
+  }
   return {...plan,lots}
 }
 
