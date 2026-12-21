@@ -168,7 +168,9 @@ Press **N** for the complete, searchable resident roster, sorted by surname with
 muted blue/pink rows and live activities. Select a name to draw that resident's
 remaining movement route (cyan), position (pink),
 next waypoint (white) and destination (amber), in the current 3D view even
-outside your stream radius. M remains the manual overhead-map toggle.
+outside your stream radius. M remains the manual overhead-map toggle. The
+selected resident is a high-contrast, gently pulsing, fixed-screen-size pink
+target on the overhead map; the small pink marker is retained in 3D.
 Stationary residents show only their position; unhoused inactive residents have
 no position or route. Pets appear after people. **N** reopens the roster, and
 **Perf (F3) → Show selected NPC route** toggles the overlay; **Clear route**

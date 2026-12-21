@@ -424,6 +424,7 @@ export function landscape(world) {
       buildingLabels.dispose()
       dormant.dispose()
       streamedActors.dispose()
+      navigation.dispose()
       const disposed=new Set()
       scene.traverse(obj=>disposeObject(obj,disposed))
       lightFixtures.dispose()
