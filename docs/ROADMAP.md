@@ -56,6 +56,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.5 — First AI inhabitant
 
 - [x] Named NPC roster, human and quadruped rigs, and home and job assignments.
+- [x] Dog1 and Cat1 independently walk between parks and take seeded lawn naps with the existing route worker and NPC streaming.
+- [ ] Human/pet ownership pairs and owner-related pet routines.
 - [x] Thirteen seeded personality traits (12 original + Religious), shared trait-aware decisions and future AI-readable profile (v105–107).
 - [x] Click-to-inspect resident traits, live needs and activity (v106).
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).

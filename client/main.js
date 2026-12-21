@@ -360,7 +360,7 @@ function frame() {
       'Home (green): '+demo.homeAddress+' · '+coords(demo.homeSite),
       npcState?.override?'Temporary destination: '+npcState.override.destination:npcState?.leisureAddress?'Leisure destination: '+npcState.leisureAddress:'Destination (amber): '+demo.destinationAddress+' · '+coords(demo.destinationSite),
       npcState?'NPC (pink): '+coords(npcState)+' · Y '+npcState.y.toFixed(1)+' · Activities '+npcState.cycles:'',
-      'Active residents: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
+      'Active NPCs: '+(npcSummary?.total??activeNpcStates.length)+' · Resting at home: '+dormantOccupied.size,
       'Streamed residents: '+activeNpcStates.length,
       'Hospital patients: '+(npcSummary?.patients??activeNpcStates.filter(n=>n.override?.kind==='hospital').length)+' ('+(npcSummary?.admitted??activeNpcStates.filter(n=>n.override?.kind==='hospital'&&n.override.phase==='admitted').length)+' in bed)',
       'Lunch breaks: '+(npcSummary?.lunching??activeNpcStates.filter(n=>n.lunch).length)+' ('+(npcSummary?.awayAtLunch??activeNpcStates.filter(n=>n.lunch?.offsite).length)+' away)',

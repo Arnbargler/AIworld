@@ -5,6 +5,7 @@ import { residentHomes } from './resident-homes.js'
 import { planResidentRoutines } from './navigation.js'
 import { prepareInteriorPlans } from './client/assets/buildings/interior-plan.js'
 import { hospitalAdmissions } from './npc-admissions.js'
+import { petParkPlans } from './pet-routes.js'
 
 export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{}) {
   progress('terrain')
@@ -15,9 +16,11 @@ export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{
   world.npcActive=plans.map(plan=>({id:plan.id,activity:plan.activity,homeAddress:plan.homeAddress,
     destinationAddress:plan.destinationAddress,role:plan.role,...(plan.shift?{shift:plan.shift}:{})}))
   if(plans.length) world.npcFocus=plans[0]
-  const active=new Set(plans.map(p=>p.id))
+  const pets=petParkPlans(world)
+  world.petActive=pets.map(p=>p.id)
+  const active=new Set([...plans.map(p=>p.id),...world.petActive])
   world.spawnNpcs=world.spawnNpcs.filter(n=>!active.has(n.npcId))
   world.interiorPlans=prepareInteriorPlans(world)
   progress('packaging')
-  return {world,residents,plans,revision,json:JSON.stringify({...world,revision})}
+  return {world,residents,plans,pets,revision,json:JSON.stringify({...world,revision})}
 }

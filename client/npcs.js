@@ -197,7 +197,8 @@ export function roamingCharacter(site,batched=true,detail=true) {
     }
     if(riding) {riding=false;model.root.removeFromParent();sampler.reset()}
 
-    label.position.set(p.x,p.y+(p.lying?p.lying.height+.55:p.seated?p.seated.height+(p.seated.stance==='standing'?2.05:1.35):2.05),p.z)
+    const petHeight=site.species==='dog'?(p.gesture==='petNap'?.52:.90):site.species==='cat'?(p.gesture==='petNap'?.35:.57):null
+    label.position.set(p.x,p.y+(petHeight??(p.lying?p.lying.height+.55:p.seated?p.seated.height+(p.seated.stance==='standing'?2.05:1.35):2.05)),p.z)
     tag.setStatus(p.override)
     tag.setActivity(p.state??p.activityLabel)
     const mode=tagFilter?.(label.position)??'all'

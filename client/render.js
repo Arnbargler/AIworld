@@ -189,7 +189,7 @@ export function landscape(world) {
   scene.add(npcs.root)
   const dormant=homeCharacters(spawns.filter(n=>n.lying),terrain,root=>lightFixtures.apply(root))
   scene.add(dormant.root)
-  const active=new Set((world.npcActive??[]).map(n=>n.id))
+  const active=new Set([...(world.npcActive??[]).map(n=>n.id),...(world.petActive??[])])
   const residents=new Map([...roster].filter(([id])=>active.has(id)))
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded

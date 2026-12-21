@@ -74,9 +74,11 @@ export function npcNameTag({name,firstName,lastName,species,jobTitle,workplace,s
     apply(mode='all',visible=true) {
       label.visible=visible&&(mode==='all'||mode==='show')
       const material=label.material
-      if(label.visible&&(!material.map||(human&&(status!==drawnStatus||activity!==drawnActivity)))) {
+      if(label.visible&&(!material.map||((human&&status!==drawnStatus||activity!==drawnActivity)))) {
         material.map?.dispose()
-        material.map=human?residentTexture(name,jobTitle??'Unemployed',workplace,status,activity):worldTagTexture(lines)
+        const petLines=activity?[...lines,activity]:lines
+        material.map=human?residentTexture(name,jobTitle??'Unemployed',workplace,status,activity):worldTagTexture(petLines)
+        if(!human) label.scale.set(1.4,1.4*(48*petLines.length+16)/256,1)
         drawnStatus=status
         drawnActivity=activity
         material.needsUpdate=true

@@ -1,3 +1,4 @@
+import { createPetActor,advancePet } from './npc-pets.js'
 import { issueNpcCommand } from './npc-commands.js'
 import { NearbyResidents } from './npc-nearby.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
@@ -35,6 +36,7 @@ const codes = new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Spa
 export class Island {
   members = new Map()
   npcActors = new Map()
+  petActors = new Map()
   nearbyResidents = new NearbyResidents()
   overrideReservations = new Map()
   revision = 0
@@ -71,7 +73,7 @@ export class Island {
     this.generation=undefined
   }
 
-  install({world,residents,plans,revision,json},worker) {
+  install({world,residents,plans,pets=[],revision,json},worker) {
     // Stage a complete replacement before touching the old island or worker.
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles)
@@ -100,11 +102,12 @@ export class Island {
       }
       if(plan.shift) beginOnDuty(next,actor,daySeconds)
     }
+    for(const plan of pets)next.petActors.set(plan.id,createPetActor(records.get(plan.id),plan,world.seed,daySeconds))
     next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
     next.lightingOccupancy=new OccupancyLighting(next,residents)
     next.fleet=new Fleet(world,next.openDoors)
     for(const id of this.members.keys()) next.spawn(id)
-    next.pathfinding=plans.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
+    next.pathfinding=plans.length||pets.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
     const leisureOpportunity=next.pathfinding&&queuedLeisurePlanner(next.pathfinding,world)
     for(const actor of next.npcActors.values()) actor.leisureOpportunity=leisureOpportunity
@@ -203,7 +206,7 @@ export class Island {
     if(!this.members.size) this.fleet.startPilot(id,p)
     else {
       const occupied=[...this.members.values()].map(m=>m.p).filter(Boolean)
-      occupied.push(...this.fleet.vehicles,...this.world.spawnNpcs.filter(n=>!n.lying),...([...this.npcActors.values()].map(a=>a.p)))
+      occupied.push(...this.fleet.vehicles,...this.world.spawnNpcs.filter(n=>!n.lying),...([...this.npcActors.values(),...this.petActors.values()].map(a=>a.p)))
       Object.assign(p,groundSpawn(this.world,{occupied}))
     }
     this.members.set(id,{id,p,keys:new Set(),jump:false,age:0})
@@ -557,6 +560,7 @@ export class Island {
         advanceIdleGestures(this,actor,minute,seconds,x===actor.p.x&&y===actor.p.y&&z===actor.p.z)
         this.lightingOccupancy?.update(this,actor)
       }
+      for(const actor of this.petActors.values())advancePet(this,actor,seconds)
     }
   }
 
@@ -579,6 +583,6 @@ export class Island {
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3))}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:npcSnapshots(this.npcActors),npcReservedOverrides:[...this.overrideReservations.keys()]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

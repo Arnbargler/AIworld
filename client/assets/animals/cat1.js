@@ -64,7 +64,7 @@ export function cat1() {
   const fore = {mount:[.054,-.005,-.169],upper:[-.090,.017],lower:[-.087,-.009],pawHeight:.018,pawZ:-.008}
   const hind = {mount:[.057,-.004,.168],upper:[-.079,-.048],lower:[-.072,.056],pawHeight:.018,pawZ:-.010}
   const rig = quadruped({
-    height:.231,neckAt:[0,.019,-.177],headAt:[0,.057,-.074],fore,hind,
+    napTucked:true,height:.231,neckAt:[0,.019,-.177],headAt:[0,.057,-.074],fore,hind,
     tailAt:[0,.036,.219],tailLengths:[.092,.091,.087],tailPitch:[-1.12,-.37,.38],shadowSize:[.132,.31]
   })
   const {body,neck,head,legs,tail} = rig

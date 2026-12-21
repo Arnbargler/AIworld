@@ -62,7 +62,7 @@ Look down to see your body. Press **C** to switch between first-person and third
 
 Visit the homes to see the named residents, each assigned to an actual bed or one side of a double bed. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 22 models use the same joint animation code as the player. The seeded population generator shuffles the 11 templates per gender, with coordinated palette variation on reuse. The two optional higher-detail models can be switched between their detailed and simplified geometry in F3.
 
-Dog1, an adult black Labrador, and Cat1, an adult calico, are placed on safe dry ground near the map centre after generation. Both use the reusable [quadruped rig](client/assets/animals/rig.js). New animals supply the torso height, leg bends, neck and head offsets, and tail lengths, then attach their meshes to the returned joints. The rig supports a standing pose, a diagonal gait, head turns and tail movement.
+Dog1, an adult black Labrador, and Cat1, an adult calico, nap on separate lawn spots in Pocket Parks and walk between reachable parks using the shared route worker. The dog naps for 25–60 running seconds, the cat for 40–90, independently seeded; their first nap is shorter. When only one park is reachable they stroll between two lawn spots; with no usable parks they retain safe dry-ground spawns near the map centre. Both use the reusable [quadruped rig](client/assets/animals/rig.js), including a grounded folded-leg nap pose. They stream like active NPCs, with their own speed and activity labels, but are not human residents and consume no jobs, beds or population slots. They have no owners yet.
 
 ## Home-based residents
 
@@ -92,7 +92,7 @@ workers (including restaurant janitors) depart 10:00–10:30 and finish
 have staggered afternoon/evening shifts. Any active housed resident can choose
 pubs, restaurants, parks, gyms and churches during free time, using their individual preferences.
 
-Up to 1,000 total residents with validated routes, regardless of occupation, execute
+Up to 1,000 total human residents with validated routes, regardless of occupation, execute
 the timetable using
 the authoritative shared clock. They wait at home until an outing is due, walk
 to a reachable assigned workplace or leisure destination and return after the
@@ -274,7 +274,7 @@ Triangles and calls sample the latest rendered frame including extra passes. Fru
 
 As host, release the mouse with Esc and click **Generate**. Edit the seed or choose **Random seed**, adjust the sliders and press **Generate island**. **Defaults** resets the sliders and Per city checkboxes. Cancel or Esc discards edits during play. Reloading keeps the current island.
 
-The current world schema is 74 (distinct from the package version 0.1.0). Generation uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
+The current world schema is 75 (distinct from the package version 0.1.0). Generation uses a 1 km square. The default 2 m grid has 501 × 501 samples and 500,000 terrain triangles. Select 1 m for 2,000,000 triangles and higher memory usage, or 4 m for 125,000 triangles and a smaller download. The server validates the host’s generation parameters using `client/settings.js`.
 
 - **Cities** selects 0–20 settlements. **City diameter** selects a shared size from 1–10: size 1 targets a 96 m single-street town, and size 10 targets 90% of the island diameter (783 m on the default 870 m island). Intermediate sizes interpolate between these endpoints. This targets the diameter across a rounded district, nominally similar in both axes, not a guaranteed footprint or capacity. City count limits the maximum size (one: 10, two: 5, three–four: 4, five–seven: 3, eight–twelve: 2, thirteen–twenty: 1). The generator prefers broad circular/oval districts, reducing diameter to avoid water and other cities rather than squeezing them into long strips. Cities are allocated before rural prisons; there is no reserved spawn area. Roads are 6 m wide with 1.5 m sidewalks. There are no village tiers or preset road/lot quotas.
 - **Regular ↔ Wonky** varies the regular round-edged grid into irregular, rounded districts with offset rows, curved approaches and shorter streets. **Cul-de-sacs** requests 0–10 circular turnarounds per city, where sufficient room and connectivity permit. The smallest cities use a single street. Buildings can face any suitable curve or straight road; terrain and scenery reservations follow actual road, lot and cell envelopes.

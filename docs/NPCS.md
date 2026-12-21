@@ -22,9 +22,9 @@ and roster, not avatar model keys.
 pose. The server starts up to 1,000 total active residents at their own bed feet, except an on-duty shift team starts at
 work at initial dusk generation. The others are published as dormant
 sleepers in `world.spawnNpcs`. Their slots remain occupied even when the client
-does not render them. Dog1 and Cat1 spawn on safe dry ground near the centre; there is no fixed clearing. Active residents
+does not render them. Dog1 and Cat1 start on reachable park lawns if available; maps without usable parks retain their safe dry-ground spawns near the centre. Active residents
 are removed from this static list and their poses appear in shared snapshots;
-`world.npcActive` identifies them. There is no human lineup. Every human receives a seeded daily schedule, but
+`world.npcActive` identifies them; `world.petActive` independently identifies roaming pets, also conveyed in the NPC snapshots. There is no human lineup. Every human receives a seeded daily schedule, but
 only active actors execute it. Each apartment is its own household; multiple
 residents may be active in the same household. See [NPC actions and behaviours](BEHAVIOURS.md).
 
@@ -69,16 +69,28 @@ For scripted behaviour, reusable actions, randomized preferences and adding new 
    for standing and the bed anchor for sleeping. Add residential designs to the
    population catalogue and make sure their sleep slots have valid exits. Extend
    the residential route provider in `navigation.js` for routine activation.
-   `animalSpawns` in npc-roster.js places only the animals on safe dry ground near the centre.
+   `animalSpawns` in npc-roster.js supplies the fallback dry-ground animal spawns. Initial park nap positions are selected by `petParkPlans` in pet-routes.js.
 
 ## Render and validate
 
-`spawnCharacters` bakes the stationary animals into one opaque mesh each.
+`spawnCharacters` bakes fallback stationary animals into one opaque mesh each.
+Active pets are independently owned by `Island.petActors` and updated when the
+world clock runs; they share `walkPoint`, the existing route worker (`petTrip`)
+and the NPC snapshot/filter/delta/interpolation path. They use no home/job,
+furniture reservation, human need, admission, gesture or shift system.
+Park destinations and nap durations are independently seeded. The dog walks
+at about 1.55 m/s and sleeps 25–60 running seconds, the cat about 1.05 m/s
+and 40–90 seconds; their first naps last 5–20 seconds.
+Two authored species-separated lawn spots per park allow a single-park
+stroll. Failed routes try other parks or another lawn spot after a bounded
+delay; dynamically blocked paths wait and retry the waypoint. The animals
+do not teleport. Human/pet ownership, following their eventual owners and
+general animal behavior are future work.
 `homeCharacters` lazily bakes nearby dormant sleeping rigs, up to
 48 within 32 m and roughly the same floor (5 m vertical range). It disposes
 meshes as the player moves away. `roamingCharacter` animates each active actor
-using the common humanoid rig and interpolated server snapshots. The active
-group contains up to 1,000 total reachable housed residents, including all workplace shift teams.
+using the appropriate human or quadruped rig and interpolated server snapshots. The active
+group contains up to 1,000 total reachable housed human residents, including all workplace shift teams, plus the two independent park pets.
 The independent **NPC proximity streaming** Perf checkbox filters live actor
 snapshots per connected player on the server. The entry radius is 120 m on foot
 or 180 m aboard an aircraft (horizontal distance); exit is 20 m farther out.
@@ -87,7 +99,7 @@ The full roster, global active and shift-worker counts, navigation debug actor a
 remote reserved job/temporary-routine slots remain available. Human name tags use the roster
 job title, shift and workplace address plus live temporary status/destination
 and current action from the existing snapshot, with one lazy texture per visible label.
-Dormant resident tags show Sleeping. Animals keep their original labels. Actor routines, beds, job ownership,
+Dormant resident tags show Sleeping. Active animal tags identify their current walk, nap or route wait. Actor routines, beds, job ownership,
 and all other shared state continue unchanged regardless of distance.
 
 By default, [batchNpcBody](../client/assets/people/batch.js) converts each active

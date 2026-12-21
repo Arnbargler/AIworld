@@ -142,7 +142,7 @@ choices, cooldowns and gestures; punctuality varies departure within the authore
 work window. A detached personality profile is available to a future AI controller
 without adding per-tick network fields. Per-step timers, paths and progress stay on individual
 actors rather than in shared definitions or the generated world. The browser
-interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 1,000 total reachable housed residents, including every shift worker,
+interpolates actor snapshots; it does not decide their actions. The current routine provider activates up to 1,000 total reachable housed human residents, including every shift worker,
 with individual deterministic world-clock work/leisure/sleep schedules.
 `client/workplace-shifts.js` (re-exported by the server-facing `workplace-shifts.js`) defines ordered role shifts and their civil-minute
 ranges, physical station indices and optional relief links. Employment slots
@@ -156,6 +156,14 @@ the island and requires no per-resident timers. Worker-planned home/work/leisure
 The human population is generated independently of the avatar catalogue, with
 stable individual IDs and seeded appearance. Real bed-slot ownership resolves dormant sleeping poses at homes; only nearby
 sleepers are baked by the client. Unhoused residents have no spawn pose.
+The two existing animals are separate from the human actor map and cap.
+When a reachable park exists, `petParkPlans` selects species-separated lawn
+starts, publishes `world.petActive` and removes the fallback static spawns.
+`Island.petActors` uses clock-based walk/nap state, the existing background
+`petTrip` route job and shared collision-checked `walkPoint`. Pets share the
+existing NPC snapshot, interest and delta pipeline; no separate networking
+channel, human needs, beds, jobs, or ownership relationship. A single park
+supports a local stroll; absent parks retain the original dry-ground spawns.
 Active human body parts are batched into one vertex-coloured rigid-skinned mesh
 per resident, driven by the existing 13 joint pivots. The Perf checkbox can
 restore the original individual meshes for comparison without changing the
@@ -182,8 +190,7 @@ render option, on by default: actual 3D camera-to-label distance allows names
 within 15 m, an 8° central gaze cone allows names from 15–30 m, and names
 beyond 30 m are hidden. Active labels that fail this gate skip the independent
 frustum/occlusion test; body visibility is unchanged. Lazy canvas textures
-are retained within 35 m and released beyond it or on removal. Static animal
-and dormant resident labels share the policy. The server roster, navigation
+are retained within 35 m and released beyond it or on removal. Animal and dormant resident labels share the policy; moving pets additionally display their current activity. The server roster, navigation
 overlays and furniture labels remain separate. Human tags use one canvas sprite
 with name, smaller role/workplace, an optional live status/destination,
 and the current action (the snapshot state passed through pose interpolation).

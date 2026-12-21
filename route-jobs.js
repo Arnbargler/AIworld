@@ -1,6 +1,7 @@
 // Pure route computations for the worker. No actor, clock, reservation or
 // interaction state is mutated here. Register new serializable jobs here.
 import { inspectionPlanner } from './inspection-routes.js'
+import { petTrip } from './pet-routes.js'
 import { buildingSites } from './addresses.js'
 import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute } from './navigation.js'
 
@@ -11,6 +12,7 @@ export function routeJobs(world,residents) {
   const exits=new Map(),entries=new Map(),connections=new Map(),transfers=new Map()
   return {
     inspectionTour:inspectionPlanner(world,residents),
+    petTrip:data=>petTrip(world,data),
     leisureTrip(data) {
       return leisure(data)
     },
