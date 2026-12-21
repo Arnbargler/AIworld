@@ -1,4 +1,4 @@
-import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
+import { diningRestaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs.js'
 // Server-only route planner. Fine, design-local indoor grids; coarse
 // outdoor search biased toward the generated paths and sidewalks.
@@ -564,7 +564,7 @@ export function parkEntry(site,index=0) {
 // by the simulation on arrival.
 export const mealDestinationProviders=[
   {key:'burgerWorlds',kind:'restaurant',preference:'visitRestaurant',entry:diningEntry},
-  ...restaurantTypes.map(key=>({key,kind:'restaurant',preference:'visitRestaurant',entry:diningEntry})),
+  ...diningRestaurantTypes.map(key=>({key,kind:'restaurant',preference:'visitRestaurant',entry:diningEntry})),
   {key:'pubs',kind:'pub',preference:'visitPub',entry:diningEntry},
   ...parkTypes.map(type=>({key:lowRiseSites[type].key,kind:'park',preference:'visitPark',entry:parkEntry}))
 ]

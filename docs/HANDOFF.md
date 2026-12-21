@@ -26,6 +26,17 @@ Use the [building registration checklist](BUILDINGS.md#adding-a-building-type) t
 
 Keep world data deterministic and JSON-serializable. Terrain collision must sample the rendered triangle diagonals. Doors use stable building and opening IDs. NPC records keep an ID, name, model and species separately. When generating multiple copies of a character model, give each copy its own stable NPC ID.
 
+## 24/7 corner store (v102)
+
+The new Art Deco convenience store is a seeded seventh Restaurants variant;
+both category sliders now allow 50. The two daily shifts each have a Cashier
+and a Stock clerk, sharing physical posts and reusing the normal work rounds
+and relief system. The store doesn't join dining/leisure providers. Four
+forecourt bays, paired driveways, a central footpath and an elevated roadside
+sign use the ordinary lot, collision and rendering systems. Stocked shelves
+and beverage coolers are reusable inspectable modules, not economic stock.
+See [the building guide](BUILDINGS.md#247-corner-store).
+
 ## Gym staffing and cleaning patrols (v101)
 
 Gym: three Trainers and one Custodian. Pocket Park, School, Hospital and

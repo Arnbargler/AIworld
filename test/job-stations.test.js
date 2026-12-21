@@ -214,9 +214,11 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.equal(staff.filter(a=>a.record.job.id.startsWith('hospital:')).length,32)
   assert.equal(staff.filter(a=>a.record.job.id.startsWith('policeStation:')).length,24)
   assert.equal(staff.filter(a=>a.record.job.id.startsWith('prison:')).length,32)
-  assert.equal(staff.length,88)
-  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,44)
-  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,44)
+  const storeStaff=4*island.world.convenienceStore.length
+  assert.equal(staff.filter(a=>a.record.job.id.startsWith('convenienceStore:')).length,storeStaff)
+  assert.equal(staff.length,88+storeStaff)
+  assert.equal(staff.filter(a=>a.record.job.shift==='day').length,44+storeStaff/2)
+  assert.equal(staff.filter(a=>a.record.job.shift==='night').length,44+storeStaff/2)
   assert.equal(actors.length,activeResidentLimit)
   assert.equal(activeResidentLimit,1000)
   const sleepers=island.world.spawnNpcs.filter(n=>n.lying)
@@ -246,7 +248,7 @@ test('busy island reaches exactly 1000 total including hospital, police and pris
   assert.equal(new Set(snapshot.npcs.map(n=>n.id)).size,1000)
   const interest=npcInterest(player), context=npcSnapshotContext(snapshot,island.world)
   const near=interest.snapshot(snapshot,context)
-  assert.deepEqual(near.npcSummary,{total:1000,staff:88,onDuty:44,lunching:0,awayAtLunch:0,
+  assert.deepEqual(near.npcSummary,{total:1000,staff:88+storeStaff,onDuty:44+storeStaff/2,lunching:0,awayAtLunch:0,
     patients:snapshot.npcs.filter(n=>n.override?.kind==='hospital').length,admitted:0})
   assert.ok(near.npcSummary.patients>=1&&near.npcSummary.patients<=4)
   assert.ok(near.npcs.length<1000,'proximity streaming excludes distant active NPCs')

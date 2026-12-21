@@ -36,3 +36,7 @@ export const lowRiseSites = Object.freeze({
     doorZ:6.5,oldRadius:12,entryX:0,footprint:[9.25,7.8,6.75]
   }
 })
+
+// A frontage can have one or multiple independent parking accesses.
+const noDriveways=Object.freeze([])
+export const siteDriveways=site=>site.driveways??(site.driveway?[site.driveway]:noDriveways)

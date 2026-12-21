@@ -3,7 +3,7 @@ import { assembleModules,compilePlan,doorParts } from './kit.js'
 import { components } from './components.js'
 import { furniture } from './furniture.js'
 import { signText } from './restaurant-kit.js'
-import { restaurantSpecs,restaurantTypes,restaurantTables } from './restaurant-specs.js'
+import { restaurantSpecs,diningRestaurantTypes,restaurantTables } from './restaurant-specs.js'
 
 function compileRestaurant(type) {
   const {name,X,Z,H,counterZ,style,family,siding,trim,accent,seat}=restaurantSpecs[type]
@@ -68,4 +68,4 @@ function compileRestaurant(type) {
   signText(model,name.toUpperCase(),0,signY,Z+.46,.072,1,'ivory')
   return {model,plan,door:doorParts(model.doors[0],colors)}
 }
-export const restaurantDesigns=Object.fromEntries(restaurantTypes.map(type=>[type,compileRestaurant(type)]))
+export const restaurantDesigns=Object.fromEntries(diningRestaurantTypes.map(type=>[type,compileRestaurant(type)]))

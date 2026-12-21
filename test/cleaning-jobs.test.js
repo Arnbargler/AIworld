@@ -11,7 +11,7 @@ import { createNpcModel } from '../client/npcs.js'
 import { batchNpcBody } from '../client/assets/people/batch.js'
 import { avatarModels } from '../npc-roster.js'
 import { npcPoseSampler } from '../client/npc-animation-lod.js'
-import { restaurantTypes } from '../client/assets/buildings/restaurant-specs.js'
+import { diningRestaurantTypes as restaurantTypes } from '../client/assets/buildings/restaurant-specs.js'
 import { buildingSites } from '../addresses.js'
 
 test('staffed recreation and cleaning jobs use real collision-checked patrols and shared work actions',t=>{

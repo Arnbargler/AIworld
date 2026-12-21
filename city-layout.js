@@ -2,6 +2,7 @@
 // street graph; every verge is a potential building lot.
 import { roadWidth,sidewalkWidth,workplaceCategory } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
+import { siteDriveways } from './client/assets/buildings/low-rise-sites.js'
 
 const curb=roadWidth/2+sidewalkWidth
 const directions=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -312,7 +313,7 @@ function populate(roads,requests,designs,seed,separation=0,accept=()=>true) {
   const lots=[],nextCandidate=new Map(),placed=new Map(),exhausted=new Set()
   const workplaces=new Map(),desiredSpacing2=separation**2
   for(const request of requests) {
-    const {name,gap}=request,d=designs[name]
+    const {name,gap}=request,d=designs[name],drives=siteDriveways(d)
     if(exhausted.has(name))continue
     let chosen,bestSpacing=-1
     const category=separation?workplaceCategory.get(name):undefined,peers=workplaces.get(category)??[]
@@ -325,7 +326,7 @@ function populate(roads,requests,designs,seed,separation=0,accept=()=>true) {
       // Anchor the door, rather than the building centre, to the actual
       // road chord. This works even on short segments of a rounded bend.
       const t=along+side*(d.entryX??0)
-      if(d.driveway&&Math.abs(t-side*d.driveway.x)>r.length/2-.1) continue
+      if(drives.length&&drives.some(drive=>Math.abs(t-side*drive.x)>r.length/2-.1)) continue
       const x0=r.x+c*t-s*side*request.setback,z0=r.z+s*t+c*side*request.setback
       let spacing=Infinity
       for(const peer of peers) spacing=Math.min(spacing,(peer.x-x0)**2+(peer.z-z0)**2)
@@ -340,7 +341,7 @@ function populate(roads,requests,designs,seed,separation=0,accept=()=>true) {
           return polygon(box(r.x+c*u-s*side*mid,r.z+s*u+c*side*mid,r.angle,width/2,(setback-front-curb)/2))
         }
         const paths=[access(d.entryX??0,d.doorZ??d.front,1.55)]
-        if(d.driveway)paths.push(access(d.driveway.x,d.front,d.driveway.width))
+        for(const drive of drives) paths.push(access(drive.x,d.front,drive.width))
         if(paths.some(p=>pavement.blocked(p)||occupied.blocked(p)))continue
         const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i}
         if(!accept(lot))continue
@@ -520,7 +521,7 @@ export function roundPrunedCorners(cleanup,lots,designs,shape) {
     byRoad.get(lot.roadIndex).push(lot)
     const shift=lot.side*(d.back-d.front)/2
     obstacles.add(polygon(box(lot.x-s*shift,lot.z+c*shift,lot.angle,d.halfWidth,(d.front+d.back)/2)))
-    for(const [entry,front,width] of [[d.entryX??0,d.doorZ??d.front,1.55],...(d.driveway?[[d.driveway.x,d.front,d.driveway.width]]:[])]) {
+    for(const [entry,front,width] of [[d.entryX??0,d.doorZ??d.front,1.55],...siteDriveways(d).map(drive=>[drive.x,d.front,drive.width])]) {
       const length=lot.setback-front-curb,across=-lot.side*(front+length/2),along=-lot.side*entry
       accessPaths.add(polygon(box(lot.x+c*along-s*across,lot.z+s*along+c*across,lot.angle,width/2,length/2)))
     }
@@ -551,7 +552,7 @@ export function roundPrunedCorners(cleanup,lots,designs,shape) {
       for(const lot of lotList) {
         const d=designs[lot.name],t=(lot.x-a[0])*Math.cos(r.angle)+(lot.z-a[1])*Math.sin(r.angle)
         const side=lot.side*(Math.cos(lot.angle-r.angle)>0?1:-1)
-        for(const [entry,width] of [[d.entryX??0,1.55],...(d.driveway?[[d.driveway.x,d.driveway.width]]:[])])
+        for(const [entry,width] of [[d.entryX??0,1.55],...siteDriveways(d).map(drive=>[drive.x,drive.width])])
           if(t-side*entry<length+width/2+.35)return
       }
       const shortened={...r,...segment(point,b,r.street)}

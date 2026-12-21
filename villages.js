@@ -1,7 +1,7 @@
 import { roadStrip } from './client/assets/road-surface.js'
 import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners } from './city-layout.js'
 import { pruneUnusedRoads } from './road-cleanup.js'
-import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
+import { lowRiseSites,siteDriveways } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
 import { categoryKeys, buildingPicker, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
@@ -354,7 +354,7 @@ export function placeVillages(result,heights,levels,config,random,pads) {
     let oldLampCount=0
     for (const lot of plan.lots) {
       const {name,side,setback} = lot
-      const {type,front,back,halfWidth,doorZ=front,entryX=0,driveway} = designs[name]
+      const {type,front,back,halfWidth,doorZ=front,entryX=0} = designs[name]
       const heading = orientation.angle+lot.angle
       const yaw = (side<0 ? 0 : Math.PI)-heading
       const center=rotate(0,side*(back-front)/2,lot.angle)
@@ -370,10 +370,11 @@ export function placeVillages(result,heights,levels,config,random,pads) {
       const entrance = -side*entryX
       paths.push({...frontage(entrance,curb+length/2),length,angle:heading+Math.PI/2})
       const lampSide = entrance<0 ? 1 : -1
-      if (driveway) {
+      const drives=siteDriveways(designs[name])
+      if (drives.length) {
         const access = setback-front-curb
-        paths.push({...frontage(-side*driveway.x,curb+access/2),
-          length:access,width:driveway.width,surface:'asphalt',angle:heading+Math.PI/2})
+        for(const drive of drives) paths.push({...frontage(-side*drive.x,curb+access/2),
+          length:access,width:drive.width,surface:'asphalt',angle:heading+Math.PI/2})
         // Roadside furnishings must not occupy the parking aisle.
         oldLampCount++
       } else {

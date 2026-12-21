@@ -118,8 +118,8 @@ restaurants have four and six round tables (16 and 24 seats) with six jobs
 apiece (including a Janitor). All
 four support rural/urban placement, ordinary workplace occupancy lighting,
 multiplayer interactions, hovertext addresses, and shared instancing.
-Restaurants select from all six designs by seed, max 20 per category
-as before. Explicit model counts remain supported.
+Restaurants select from seven designs by seed (six dining venues plus
+24/7), up to 50 Urban and 50 Rural requests. Explicit model counts remain supported.
 
 The family restaurants' three Server jobs reserve unique work slots
 at the service counter. Each slot contains a rotated table circuit
@@ -129,6 +129,25 @@ independent pathfinding system is required. Add future service rounds
 through `job-stations.js` with optional `roundLabels` and
 `roundApproachOffset` metadata; unchanged hospital rounds retain
 their existing labels. Customers reserve seats only upon arrival.
+
+## 24/7 corner store
+
+A 14 × 9 m Streamline Moderne shop with stepped cream parapet, turquoise
+and coral faceted canopy, display windows, sliding entrance and a two-sided
+roadside 24/7 sign over 8 m tall. Four painted car bays on the paved forecourt
+flank a central pedestrian walk. Urban sites declare two independent driveway
+accesses in `restaurant-specs.js`; `siteDriveways` also supports the existing
+single-driveway police station. Lot fitting, road corner cleanup and paths
+use the same list of driveways. Parking is decorative, not a car allocation.
+
+`retail-kit.js` contains reusable stocked gondolas and drink coolers with
+walking bounds and inspect contacts. The checkout uses the existing counter
+and register. One Cashier and one Stock clerk per day/night shift share
+their respective stations (four ordinary resident jobs per shop). The clerk
+uses standard mobile work rounds along the aisles. It stays lit on the
+24-hour schedule. Although it is in Restaurants for generation, it isn't a
+dining/lunch or leisure venue. Stock is decorative: no purchases, inventory
+transactions or customer shopping behaviour yet.
 
 ## Furniture Store
 

@@ -10,6 +10,9 @@ test('city workplaces prefer separate neighbourhoods without losing requested si
   const options={spacing:4,cities:1,citySize:7,cityShape:85,density:100,culDeSacs:5,
     island:435,coast:0,lakes:0,population:0,smallHouses:60,
     schools:3,hospitals:3,policeStations:3,furnitureStores:3,prisons:3,restaurants:8}
+  const restaurants=buildingCategories.restaurants,models=restaurants.models
+  try {
+    restaurants.models=models.filter(type=>type!=='convenienceStore')
   for(const seed of ['Meadow','Bends','School district']) {
     const world=generate(seed,options)
     assert.equal(world.villages.length,1)
@@ -22,6 +25,16 @@ test('city workplaces prefer separate neighbourhoods without losing requested si
       if(key==='schools')assert.ok(separation(sites)>=85,'schools serve different neighbourhoods')
       if(key==='restaurants')assert.ok(new Set(sites.map(s=>s.type)).size>1,'mixed restaurants share spacing')
     }
+  }
+  } finally {restaurants.models=models}
+  const mixed=generate('Bends',options)
+  assert.ok(mixed.convenienceStore.length>0)
+  for(const [key,category] of Object.entries(buildingCategories)) {
+    if(!category.disperse)continue
+    const sites=category.models.flatMap(model=>mixed[model]).filter(site=>site.village===0)
+    assert.equal(sites.length,options[key],key)
+    assert.ok(separation(sites)>=45,key+' avoids immediate same-category neighbours in the new catalogue')
+    if(key==='schools')assert.ok(separation(sites)>=85,'schools serve different neighbourhoods')
   }
 })
 

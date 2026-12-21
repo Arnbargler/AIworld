@@ -26,7 +26,7 @@ test('new designs stay lightweight and are selected by the existing categories',
   const baseline = triangles('house')
   for (const type of types) assert.ok(Math.abs(triangles(type)-baseline)<baseline*.15)
   assert.deepEqual(buildingCategories.smallHouses.models,['houses','houses2','houses3','houses4','houses5','houses6','houses7','houses8'])
-  assert.deepEqual(buildingCategories.restaurants.models,['burgerWorlds','pubs','fastFood2','fastFood3','familyRestaurant1','familyRestaurant2'])
+  assert.deepEqual(buildingCategories.restaurants.models,['burgerWorlds','pubs','fastFood2','fastFood3','familyRestaurant1','familyRestaurant2','convenienceStore'])
   assert.equal(pickBuilding('smallHouses',()=>.3),'houses3')
   assert.equal(pickBuilding('smallHouses',()=>.45),'houses4')
   assert.equal(pickBuilding('restaurants',()=>.25),'pubs')

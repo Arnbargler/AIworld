@@ -21,7 +21,7 @@ export const buildingCategories = {
   smallHouses:{label:'Small Houses',models:['houses','houses2','houses3','houses4',...smallHouseKeys],max:2000},
   mediumHouses:{label:'Medium Houses',models:['mediumHouses1','bungalows',...mediumHouseKeys],max:200},
   smallApartments:{label:'Small Apartments',models:['apartments1','apartments2',...apartmentVariantTypes],max:50},
-  restaurants:{disperse:true,label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:20},
+  restaurants:{disperse:true,label:'Restaurants',models:['burgerWorlds','pubs',...restaurantTypes],max:50},
   schools:{disperse:true,label:'School',models:['schools']},
   hospitals:{disperse:true,label:'Hospital',models:['hospitals']},
   policeStations:{disperse:true,label:'Police Station',models:['policeStations']},

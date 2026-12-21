@@ -69,7 +69,7 @@ export function attachJobStations(type,objects) {
     standing('register-2/cashRegister','Counter worker',0,null,[1.55,0,-1.9375])
     standing('cooktop-3/cooktop','Cook',0,null,[-2,0,-4.46])
   }
-  if(restaurantSpecs[type]) {
+  if(restaurantSpecs[type]&&!restaurantSpecs[type].retail) {
     const {family,Z,counterZ}=restaurantSpecs[type],kitchenZ=-Z+.75
     for(const [i,x] of [-2,...(family?[2]:[])].entries())
       standing('cooktop-'+(i+1)+'/cooktop','Cook',i,null,[x,0,kitchenZ+.9])
@@ -82,6 +82,13 @@ export function attachJobStations(type,objects) {
           [...tables.slice(offset),...tables.slice(0,offset)],{walk:'Serving tables',stop:'Attending table'},i)
       }
     }
+  }
+  if(type==='convenienceStore') {
+    standing('register/cashRegister','Cashier',0,null,[4.85,0,1.42])
+    objects.push(mobileWork('Stock clerk',0,[
+      [0,0,2.8],[-2.5,0,.45],[-2.5,0,-1.35],[-5.4,0,-2.5],
+      [.5,0,-2.5],[3.45,0,-2.5],[3.45,0,.45],[.5,0,.45]
+    ],{roundLabels:{base:'Stocking shelves',walk:'Checking shelves',stop:'Restocking shelves'}}))
   }
   if(type==='furnitureStore')
     standing('display-receptionCounter/item/receptionCounter','Salesman',0,null,[-8.5,0,6.765])

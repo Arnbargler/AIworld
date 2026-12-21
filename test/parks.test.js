@@ -1,4 +1,4 @@
-import { restaurantTypes } from '../client/assets/buildings/restaurant-specs.js'
+import { diningRestaurantTypes as restaurantTypes } from '../client/assets/buildings/restaurant-specs.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
@@ -139,7 +139,7 @@ test('an ordinary worker takes a real park lunch and returns to its held work ap
   const {beginLunch,runLunch}=await import('../npc-lunch.js')
   const island=new Island(()=>0)
   island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:8,restaurants:4,recreation:6,population:16})
-  const worker=[...island.npcActors.values()].find(a=>a.opportunities[0].bindings.meals?.some(m=>m.kind==='park'))
+  const worker=[...island.npcActors.values()].find(a=>!a.record.job?.shift&&a.opportunities[0].bindings.meals?.some(m=>m.kind==='park'))
   assert.ok(worker)
   const {station,meals}=worker.opportunities[0].bindings,park=meals.find(m=>m.kind==='park')
   const {work,lunch}=worker.record.schedule

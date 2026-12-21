@@ -1,4 +1,4 @@
-import { restaurantTypes,restaurantSpecs } from './restaurant-specs.js'
+import { restaurantTypes,diningRestaurantTypes,restaurantSpecs } from './restaurant-specs.js'
 import { smallHouseTypes,smallHouseSpecs } from './small-house-specs.js'
 import { mediumHouseTypes,mediumHouseSpecs } from './medium-house-specs.js'
 import { assembly } from './kit.js'
@@ -15,7 +15,7 @@ const placements=Object.freeze({
   ...Object.fromEntries(restaurantTypes.map(type=>[type,[1.35,restaurantSpecs[type].Z]])),
   pub:[1.05,4],burgerWorld:[1.35,6],school:[1.45,6.5],furnitureStore:[1.65,9]
 })
-export const ordinaryWorkplaceTypes=Object.freeze(['pub','burgerWorld',...restaurantTypes,'school','furnitureStore'])
+export const ordinaryWorkplaceTypes=Object.freeze(['pub','burgerWorld',...diningRestaurantTypes,'school','furnitureStore'])
 export const switchedBuildingTypes=Object.freeze(Object.keys(placements))
 export function buildingCircuit(site) {
   const type=site.type??'bungalow'

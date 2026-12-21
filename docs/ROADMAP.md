@@ -81,6 +81,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] General absence/relief staffing, prison sentences and other temporary routines.
 - [x] Park lunch and free-time destinations and comfort need (v70).
 - [x] Recreation category with Pocket Park and Deco Fitness gym, reusable workout stations and idle-only exercise visits; medium park removed (v99).
+- [x] Art Deco 24/7 corner store, shared day/night cashier and stock clerk roles, split forecourt parking, and Restaurants capacity 50 (v102).
 - [x] Recreation employees, janitors and reusable slow cleaning patrols with a low-poly broom pose (v101).
 - [x] Stairwell window geometry audit for all apartment designs and seeded per-home/common/workplace curtain colours with 95% closed opacity (v100).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
