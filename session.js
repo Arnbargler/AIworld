@@ -254,6 +254,11 @@ export class Island {
   // Closing a business does not lock people inside; employees can always
   // enter their own workplace to reopen it. Other callers cannot enter.
   canOpenDoor(target,actor) {
+    // Prison permissions follow the NPC's actual assigned facility, not
+    // its current shift, position or temporary command. Human players retain
+    // their sandbox access. All prison door indices share this rule.
+    if(target.site.type==='prison'&&actor?.record)
+      return !!actor.record.job?.id?.startsWith('prison:'+target.site.id+':')
     if(!this.lockedEntrances.has(target.id)) return true
     if(!actor?.p) return false
     const site=target.site,local=localPoint(site,actor.p.x,actor.p.z)
@@ -279,7 +284,7 @@ export class Island {
 
   setDoor(target,opening,actor,rollbackPass=false) {
     const {site,door}=target
-    if(opening&&!rollbackPass&&!this.canOpenDoor(target,actor)) return false
+    if(opening&&(!rollbackPass||site.type==='prison')&&!this.canOpenDoor(target,actor)) return false
     if(this.openDoors.has(target.id)===opening) return true
     for(const {p} of this.actors()) {
       if(!p||p.vehicleId||Math.abs(p.y-site.y-doorElevation(door))>1.3) continue
@@ -361,10 +366,11 @@ export class Island {
     const relief=[...this.npcActors.values()].find(other=>other.record.job?.id===job.id&&
       other.record.job.slot===job.reliefSlot)
     if(!relief?.opportunities.some(option=>option.activity==='workShift')) return false
+    // At shared posts, a successor waiting safely nearby is ready for
+    // handover even though the incumbent still owns the station.
+    if(job.sharedStation&&relief.record.job.station===job.station)
+      return !(relief.action==='doWork'||relief.action==='arriveWork'&&relief.actionState.handoverReady)
     if(relief.action!=='doWork') return true
-    // At a shared station the successor cannot reserve until the incumbent
-    // releases. Arrival at its work step is enough to authorize handover.
-    if(job.sharedStation&&relief.record.job.station===job.station) return false
     return !(relief.work&&!relief.work.away&&relief.actionState.phase)
   }
 

@@ -151,7 +151,10 @@ Police stations (one Receptionist, two Officers per shift) and prisons
 (four Guards per shift) also have day and night teams that share the
 existing physical job stations.
 Their scheduled departures and finishes overlap to allow a real commute and
-handover. Shift schedules and station assignments are defined in
+handover. Incoming staff at shared posts wait at a nearby, seeded standing
+position, facing the incumbent, until the post is released and cleared. NPCs
+can open prison doors and the gate only at their assigned prison (including
+off duty); human player access is unchanged. Shift schedules and station assignments are defined in
 `workplace-shifts.js` for any workplace role; all employees count toward the
 same 1,000-person cap. Gender-constrained clinical posts are assigned before unrestricted jobs; students are assigned after employment.
 At initial dusk generation an on-duty shift team starts at available designated

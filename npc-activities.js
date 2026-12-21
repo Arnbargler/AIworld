@@ -18,7 +18,8 @@ export const npcActivities = {
   workShift:{
     label:'Attend assigned job',completionLabel:'At home',steps:[
       {action:'claimWork',station:'station',until:'untilMinute',label:'Reserving workplace'},
-      {action:'walkRoute',route:'trip',direction:1,label:'Walking to work'},
+      {action:'walkRoute',route:'trip',workArrival:true,direction:1,label:'Walking to work'},
+      {action:'arriveWork',station:'station',until:'untilMinute',label:'Approaching work station'},
       {action:'doWork',station:'station',until:'untilMinute',label:'At assigned workplace'},
       {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
     ]
@@ -63,6 +64,7 @@ export const npcActivities = {
 // outing and sleep activities; the scheduler chooses when each is eligible.
 export function routineOpportunity(plan) {
   return {activity:plan.activity??'goForWalk',scheduled:true,bindings:{trip:plan.route,
+    workArrival:plan.handover?.arrival??plan.route,handover:plan.handover?.approach,
     returnPoint:plan.route.at(-1),bed:plan.bed,homePoint:plan.route[0],light:plan.light,station:plan.station,meals:plan.meals,homeSeats:plan.homeSeats}}
 }
 

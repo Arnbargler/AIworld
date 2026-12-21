@@ -107,6 +107,7 @@ The registered IDs are the vocabulary for trusted server-authored activities.
 | `walkTo` | `point` binding | Walk to a nearby point in the same building and storey, accounting for the current doors and obstacles |
 | `sit` | `seat` binding, optional `seats` list and `until` deadline | With a venue seat list, generate an independent seeded preference order and try reachable available places; without a list, try the specified slot then nearest within 8 m. Shared reservations and bounded retries apply. |
 | `claimWork` | `station`, `until` bindings | Reserve a dedicated job station before commuting; defer claim to arrival for shared shift stations |
+| `arriveWork` | `station`, `until`, prepared handover approach | Wait nearby for an occupied shared post to clear, reserve it and walk to it; ordinary dedicated jobs skip this step |
 | `doWork` | `station`, optional `until` | Adopt the station pose or repeat its door-aware rounds, release at end |
 | `waitUntil` | `until` binding (absolute world minute) | Wait for a shared clock deadline; pauses with the island clock |
 | `wait` | `seconds` (real simulation seconds), optional `countdown:true` | Wait for the requested duration in simulation ticks |
@@ -355,10 +356,24 @@ claims occur before departure; shared desks are claimed only on arrival,
 so a successor can commute while the outgoing worker still owns the desk.
 At the scheduled end `waitForShiftRelief` permits bounded overtime until
 the active successor is working at a distinct station, or arrives at the
-shared station. The outgoing worker releases the shared slot; the incoming
-worker retries at the validated approach. A missing/unreachable/inactive
-successor does not extend duty. A player occupying a station does not
-automatically leave for a shift change. This is not a crowd-avoidance system.
+shared post's waiting position. A seeded 1.05–1.40 m standing offset is
+planned during generation, preferably beside rather than on the departure
+route. Narrow layouts can fall back to a validated approach farther away.
+The waiting employee faces the incumbent and displays Waiting for shift
+relief; they do not claim the work slot until the incumbent releases it and
+physically clears the approach. If their own shift expires while waiting,
+they reverse the arrival route home. A missing/unreachable/inactive
+successor does not extend duty beyond the existing grace period. A player
+occupying a station does not automatically leave for a shift change.
+Hospital employees with separate posts keep their existing overlapping shifts.
+This is not general crowd avoidance; transient overlaps in narrow aisles
+remain possible. The handover uses standing positions, not additional seats.
+
+Prison gate and door opening is enforced by the server for NPCs, including
+command-driven routes and rollback requests. Only a resident employed at
+that particular prison may open its doors, on or off shift; civilians,
+staff of other workplaces and staff of other prisons cannot. Human players
+retain manual access; an already-open door is not an NPC-proof barrier.
 
 Hospital definitions retain separate day/night physical carts and counters
 (one doctor, two nurses and one receptionist per shift) and 120-minute

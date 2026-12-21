@@ -106,11 +106,11 @@ export const npcActions = {
   },
   walkRoute:{
     ready:(step,bindings)=>{
-      const route=bound(bindings,step.route)
+      const route=step.workArrival&&bindings.workArrival||bound(bindings,step.route)
       return Array.isArray(route)&&route.length>=2&&route.every(point)&&[1,-1].includes(step.direction)
     },
     run({island,actor,step,bindings,memory}) {
-      const route=bound(bindings,step.route),direction=memory.retreat?-step.direction:step.direction,p=actor.p
+      const route=step.workArrival&&bindings.workArrival||bound(bindings,step.route),direction=memory.retreat?-step.direction:step.direction,p=actor.p
       if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'failed'
       if(memory.index===undefined) {
         memory.index=direction===1?0:route.length-1
@@ -404,6 +404,48 @@ export const npcActions = {
       if(station.shared) return 'done'
       if(delayed(memory)) return 'running'
       return island.reserveWork(actor,station)?'done':delay(actor,memory,'Work station occupied')
+    }
+  },
+  arriveWork:{
+    ready:(step,bindings)=>slot(bound(bindings,step.station))&&
+      (!bindings.handover||bindings.handover.length>=2&&bindings.handover.every(point)),
+    run(context) {
+      const {island,actor,step,bindings,memory}=context,station=bound(bindings,step.station)
+      if(!station.shared||!bindings.handover)return 'done'
+      if(!actor.work) {
+        // The work deadline still bounds a delayed or blocked handover.
+        // Return from the waiting point, never walk into an occupied post.
+        if(scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)) {
+          bindings.trip=bindings.workArrival
+          return 'done'
+        }
+        // The outgoing worker may have released their seat/claim but still
+        // be standing in the approach. Wait until they physically clear it.
+        // Recheck at 10 Hz while waiting, rather than scanning the whole
+        // population 120 times per second for each waiting worker.
+        if(!(memory.retry>0)) {
+          const blockers=island.actors().filter(other=>other!==actor&&other.p&&!other.p.vehicleId)
+          memory.incumbent=blockers.find(other=>other.work?.target===station.target&&other.work.slot===station.slot||
+            other.seat?.id===station.target&&other.seat.slot===station.slot)
+          memory.blocker=memory.incumbent??blockers.find(other=>Math.abs(other.p.y-station.point.y)<.6&&
+            Math.hypot(other.p.x-station.point.x,other.p.z-station.point.z)<.75)
+          if(!memory.blocker&&island.reserveWork(actor,station)) {
+            memory.handoverReady=true
+          } else memory.retry=Math.ceil(.1/tick)
+        } else memory.retry--
+        if(!actor.work) {
+          memory.handoverReady=true
+          actor.state='Waiting for shift relief';actor.next=null
+          const other=memory.blocker?.p
+          if(other&&Math.abs(other.y-actor.p.y)<.6&&Math.hypot(other.x-actor.p.x,other.z-actor.p.z)<5)
+            actor.p.yaw=Math.atan2(actor.p.x-other.x,actor.p.z-other.z)
+          else actor.p.yaw=Math.atan2(actor.p.x-station.point.x,actor.p.z-station.point.z)
+          actor.p.pitch=0
+          return 'running'
+        }
+      }
+      return npcActions.walkRoute.run({...context,step:{route:'handover',direction:1,label:'Taking over shift'},
+        memory:memory.walk??={}})
     }
   },
   doWork:{

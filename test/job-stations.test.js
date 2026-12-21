@@ -55,7 +55,7 @@ test('every job capacity has a unique clickable station and a collision-tested o
       const station=workplaceStation(site,slot.jobRole,slot.jobIndex)
       assert.ok(station,key)
       assert.equal(station.target,object.id);assert.equal(station.slot,slot.id)
-      const a=createNpcActor({id:'test',preferences:{}},station.entry[0],[],'Meadow')
+      const a=createNpcActor({id:'test',preferences:{},job:{id:site.type+':'+site.id+':'+slot.jobRole}},station.entry[0],[],'Meadow')
       island.npcActors.set(a.id,a);island.openDoors.clear()
       assert.ok(island.reserveWork(a,station))
       walk(island,a,station.entry,1)

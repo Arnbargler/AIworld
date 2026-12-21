@@ -6,6 +6,7 @@ import { ground,edge } from './client/ground.js'
 import { localPoint,siteAt,siteBlocked,walkingHeight,doorId,siteInteractions } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
+import { npcRandom } from './npc-personality.js'
 import { bungalow,bungalowPlan } from './client/assets/buildings/bungalow.js'
 import { apartments2Units,apartments2StairRoutes } from './client/assets/buildings/apartments2.js'
 import { hospitalStairRoutes } from './client/assets/buildings/hospital.js'
@@ -724,6 +725,54 @@ export function mealPlanner(world,providers=mealDestinationProviders) {
     return options
   }
 }
+// Stage incoming shared-shift staff before the occupied post. This is
+// planned with the commute in the generation worker, rather than running
+// pathfinding each simulation tick. A side position keeps the departure aisle
+// clear where the layout permits; narrow posts use the validated approach.
+export function shiftHandover(world,route,station,id) {
+  const gap=1.05+npcRandom(world.seed,id,'shift-wait-distance')*.35
+  const goal=route.at(-1),site=siteAt(world,goal.x,goal.z)
+  if(!site)return
+  let remaining=gap+.15,index=route.length-2,stage
+  for(;index>=0;index--) {
+    const a=route[index],b=route[index+1]
+    const dx=a.x-b.x,dz=a.z-b.z,length=Math.hypot(dx,dz)
+    if(b.door!==undefined||b.stair||a.stair||Math.abs(a.y-b.y)>.2) {
+      index++;stage=route[index];break
+    }
+    if(length>=remaining) {
+      const t=remaining/length
+      stage={x:b.x+dx*t,y:b.y+(a.y-b.y)*t,z:b.z+dz*t};break
+    }
+    remaining-=length
+  }
+  if(!stage||index<0||Math.hypot(stage.x-goal.x,stage.z-goal.z)<.7)return
+  const suffix=[stage,...route.slice(index+1)]
+  const prefix=route.slice(0,index+1)
+  if(prefix.at(-1)!==stage)prefix.push(stage)
+  const center=station.pose==='standing'?goal:{x:station.anchor[0],z:station.anchor[2]}
+  const angle=Math.atan2(stage.z-center.z,stage.x-center.x)
+  const side=npcRandom(world.seed,id,'shift-wait-side')<.5?1:-1
+  const closed=new Set()
+  const direct=(a,b)=>localWalkRoute(world,a,b,closed)?.length===1
+  for(const turn of [60,-60,90,-90,45,-45,120,-120]) {
+    const a=angle+turn*side*Math.PI/180
+    const p={x:center.x+Math.cos(a)*gap,y:goal.y,z:center.z+Math.sin(a)*gap}
+    if(siteAt(world,p.x,p.z)!==site||Math.hypot(p.x-goal.x,p.z-goal.z)<.8)continue
+    const q=localPoint(site,p.x,p.z)
+    p.y=site.y+walkingHeight(site,q.x,q.z,goal.y-site.y)
+    if(!direct(stage,p)||!direct(p,goal))continue
+    // Don't select a position directly in the departure line.
+    if(suffix.slice(1).some((b,i)=>{
+      const a=suffix[i],dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz
+      const t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/l)):0
+      return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz)<.55
+    }))continue
+    return {arrival:[...prefix,p],approach:[p,goal]}
+  }
+  return {arrival:prefix,approach:suffix}
+}
+
 export const activeResidentLimit=1000
 export function planResidentRoutines(world,residents=residentHomes(world)) {
   const plans=[],homes=new Set()
@@ -744,8 +793,12 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     const base=workplaceStation(work,job.role,employment.station??employment.slot),entry=base?.entry
     const station=base&&employment.sharedStation?{...base,shared:true}:base
     const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
-    if(outside) return planInfo(resident,[...exit,...outside.slice(1),...entry.slice(1)],work,'workShift',
-      {role:job.role,station,meals:meals(work,base),...(employment.shift?{shift:employment.shift}:{})})
+    if(outside) {
+      const route=[...exit,...outside.slice(1),...entry.slice(1)]
+      const handover=station.shared?shiftHandover(world,route,station,resident.record.id):null
+      return planInfo(resident,route,work,'workShift',
+        {role:job.role,station,meals:meals(work,base),...(handover?{handover}:{}),...(employment.shift?{shift:employment.shift}:{})})
+    }
   }
   const candidates=[...residents].sort((a,b)=>
     Number(!!b.record.job)-Number(!!a.record.job))

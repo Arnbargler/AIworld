@@ -9,7 +9,7 @@ import { ground } from '../client/ground.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { assembleModules } from '../client/assets/buildings/kit.js'
 import { bungalow } from '../client/assets/buildings/bungalow.js'
-import { prisonLift, tower, prisonPlan, yardModules } from '../client/assets/buildings/prison.js'
+import { prison, prisonLift, tower, prisonPlan, yardModules } from '../client/assets/buildings/prison.js'
 import { doorId, localPoint, siteBlocked, blocksAircraft } from '../client/buildings.js'
 
 test('five prisons have shared rendering batches and dry level lots clear of other structures',()=>{
@@ -144,4 +144,25 @@ test('plain placements combine a bungalow with relocated checkpoint and tower mo
   assert.equal(relocated.elevation(-20,9,0),.0625)
   assert.ok(relocated.elevation(-21,4,0)>0)
   assert.equal(prisonPlan.find(p=>p.name==='guardPost').x,6)
+})
+
+
+test('prison gate and all doors can only be opened by NPCs employed at that prison',()=>{
+  const island=new Island();island.build('Meadow',{spacing:4,bungalows:0,prisons:1})
+  const site=island.world.prisons[0],p={x:site.x,y:site.y,z:site.z}
+  const npc=job=>({p,record:{species:'human',job:job?{id:job}:undefined}})
+  const guard=npc('prison:'+site.id+':Guard'),visitor=npc('policeStation:0:Officer')
+  const otherGuard=npc('prison:'+(site.id+1)+':Guard')
+  for(const [index,door] of prison.doors.entries()) {
+    const target={site,door,id:doorId(site,index)}
+    for(const actor of [npc(),visitor,otherGuard]) {
+      assert.equal(island.canOpenDoor(target,actor),false)
+      assert.equal(island.setDoor(target,true,actor),false)
+      assert.equal(island.setDoor(target,true,actor,true),false,'route rollback cannot bypass prison permission')
+    }
+    assert.ok(island.setDoor(target,true,guard),'even off-shift a guard can open their own prison')
+    assert.ok(island.setDoor(target,false))
+    assert.ok(island.setDoor(target,true,{p}),'human sandbox access is unchanged')
+    assert.ok(island.setDoor(target,false))
+  }
 })
