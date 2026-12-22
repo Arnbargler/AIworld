@@ -268,6 +268,13 @@ preserves both controllers, furniture claims and routes while facing/performing;
 post-command waiting allows dialogue while its original deadline is still in the future; expiry cancels the chat before the return route. A new command, admission, invalid pose, lost observer, failure, island replacement
 or disconnect cancels the pair. One asynchronous server-only HTTP request
 generates the exchange using detached traits, needs, job and activity context.
+The npc-chat-context.js module captures the renderer’s actual day/night/twilight state,
+civil clock, nearby named site, deduplicated local human/pet presence with
+architectural sight checks, and real venues/distances from the shared leisure
+provider catalogue plus retail landmarks. One bounded snapshot at chat start
+reuses the encounter grid; no routing, persistent memory, per-tick perception
+or global population queries are introduced. Venue presence is not opening
+hours, availability or route confirmation.
 Validated 2–6 line alternating text and an optional allowlisted outing
 kind are accepted. The social outing controller rechecks the offer and manages
 paired temporary outings; the socialTrip worker job plans bounded routes to

@@ -209,6 +209,16 @@ a natural head-turn range. Sleeping, exercising, actively working, medically
 admitted, actively commanded and elevator/vehicle occupants are not interrupted.
 Released followers may chat during **Waiting after command**; expiry of the
 original wait or a new order immediately ends the exchange.
+Each new exchange captures the actual simulation clock (including the renderer’s
+night, dawn and dusk lighting), the local named site, and the other awake grounded
+residents visible within 12 m of either speaker on their level. It counts each
+bystander once, names up to five of the closest residents and includes nearby
+people and pets. It lists up to two installed venues per leisure/shop category
+within 85 m, with approximate straight-line distances, not guaranteed routes or
+opening hours. Personal interests, posture and the next known scheduled activity
+provide additional topics. The prompt explicitly disallows invented local
+facilities, weather and claims of present sunshine at night. This is one bounded
+context snapshot per chat, not a new per-tick sensor or pathfinding workload.
 Each exchange requests a seeded random 2–6 alternating lines. Chattiness is a
 permanent 10–90 trait; friendliness controls tone instead of eligibility
 (and residents below 10 friendliness may swear). Most exchanges simply resume

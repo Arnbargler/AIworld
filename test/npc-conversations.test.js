@@ -9,6 +9,10 @@ import * as T from 'three'
 import { LocalInference,parseDialogue,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
 import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
 import { NearbyResidents } from '../npc-nearby.js'
+import { chatTime } from '../npc-chat-context.js'
+import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
+import { assignAddresses } from '../addresses.js'
+import { doorId } from '../client/buildings.js'
 import { createNpcActor,advanceNpc,npcSnapshots } from '../npc-controller.js'
 import { npcMonitor } from '../npc-monitor.js'
 import { npcSpeech,speechLines } from '../client/npc-speech.js'
@@ -111,6 +115,86 @@ test('prompt includes both actual occupations, all traits and outstanding needs 
   assert.deepEqual(data.residents[0].needs,{hunger:88,comfort:25})
   assert.equal(data.residents[1].traits.friendliness,70)
   assert.match(prompt[0].content,/0 satisfied, 100 urgent/)
+})
+
+test('conversation clock names the actual lighting at midnight, sunrise, midday and sunset',()=>{
+  assert.deepEqual(chatTime(daySeconds+300),{day:1,clock:'01:00',period:'late night',lighting:'Dark night; no sunshine'})
+  assert.match(chatTime(daySeconds-1).lighting,/Dusk; fading sunlight/)
+  assert.match(chatTime(daySeconds+1).lighting,/Dusk twilight; sun below horizon/)
+  assert.match(chatTime(cycleSeconds-1).lighting,/Predawn twilight; sun below horizon/)
+  assert.match(chatTime(cycleSeconds).lighting,/Dawn; dim rising sunlight/)
+  assert.equal(chatTime(daySeconds/2).lighting,'Daylight')
+  const {a,b,island}=fixture()
+  const prompt=dialoguePrompt(island,a,b,daySeconds+300)
+  assert.equal(JSON.parse(prompt[1].content).time.lighting,'Dark night; no sunshine')
+  assert.match(prompt[0].content,/Never mention present sunshine at night/)
+})
+
+test('a chat-start snapshot bounds visible names, counts bystanders once, includes pets and actual local venues',()=>{
+  const f=fixture(),{a,b,island,manager}=f
+  const add=(id,x,y,z,state='Walking outside')=>{
+    const actor=createNpcActor({id,name:id,species:'human'},{x,y,z},[],'Meadow')
+    actor.state=state;island.npcActors.set(id,actor);return actor
+  }
+  for(let i=0;i<8;i++)add('Neighbour '+i,3+i,0,0)
+  add('Remote resident',80,0,0)
+  add('Different floor',1,3,1)
+  add('Sleeping resident',1,0,2).p.lying={sleeping:true}
+  island.world.population.npcs.push({id:'unspawned',name:'Unspawned resident',species:'human'})
+  island.members.set(2,{p:{x:1,y:50,z:1,grounded:false}})
+  island.members.set(3,{p:{x:2,y:0,z:2,grounded:true,vehicleId:'gyro'}})
+  island.petActors.set('cat',{record:{name:'Cat1',species:'cat'},p:{x:2,y:0,z:2},state:'Napping in park'})
+  island.petActors.set('dog',{record:{name:'Dog1',species:'dog'},p:{x:90,y:0,z:0},state:'Walking to park'})
+  const site=(type,id,x,z)=>({type,id,x,y:0,z,turn:0,village:0})
+  Object.assign(island.world,{burgerWorlds:[site('burgerWorld',0,28,15)],
+    fastFood2:[site('fastFood2',0,40,16)],fastFood3:[site('fastFood3',0,60,14)],
+    familyRestaurant1:[site('familyRestaurant1',0,160,0)],
+    pocketParks:[site('pocketPark',0,12,12)],
+    churches:[site('church',0,50,22)],gyms:[site('gym',0,25,35)],
+    convenienceStore:[site('convenienceStore',0,32,40)]})
+  assignAddresses(island.world)
+  a.scheduleNext={label:'Attend assigned job',minute:1500}
+  a.record.preferences={visitPark:93,visitChurch:72,visitRestaurant:70}
+  island.nearbyResidents.refresh(island.npcActors.values())
+  manager.advance(island,daySeconds+300,1/60)
+  const data=JSON.parse(f.messages[1].content)
+  assert.equal(data.time.clock,'01:00')
+  assert.equal(data.nearby.otherResidents,8)
+  assert.equal(data.nearby.unnamedPeople,1)
+  assert.equal(data.nearby.totalPeopleIncludingSpeakers,11)
+  assert.equal(data.nearby.nearestResidents.length,5)
+  assert.ok(data.nearby.nearestResidents.every(n=>n.name.startsWith('Neighbour')&&n.activity==='Walking outside'))
+  assert.deepEqual(data.nearby.pets,[{name:'Cat1',species:'cat',activity:'Napping in park'}])
+  assert.equal(data.nearbyVenues.restaurant.length,2)
+  assert.match(data.nearbyVenues.restaurant[0].name,/Burger World/)
+  assert.match(data.nearbyVenues.restaurant[1].name,/Taco Town/)
+  assert.match(data.nearbyVenues.church[0].name,/Church/)
+  assert.match(data.nearbyVenues.park[0].name,/Pocket Park/)
+  assert.match(data.nearbyVenues.shop[0].name,/24\/7/)
+  assert.equal(data.nearbyVenues.pub.length,0)
+  assert.ok(!JSON.stringify(data).includes('Remote resident'))
+  assert.ok(!JSON.stringify(data).includes('Different floor'))
+  assert.ok(!JSON.stringify(data).includes('Unspawned resident'))
+  assert.ok(!JSON.stringify(data).includes('Maple Room'))
+  assert.deepEqual(data.residents[0].nextScheduled,{activity:'Attend assigned job',time:'01:00'})
+  assert.deepEqual(data.residents[0].interests,['Visit park','Visit church'])
+  assert.equal(data.residents[0].posture,'Standing')
+})
+
+test('nearby context does not reveal a person behind a closed front door',()=>{
+  const {a,b,island}=fixture()
+  const house={type:'house',id:0,x:0,y:0,z:0,turn:0,address:'City 1 · House 1 #1'}
+  island.world.houses=[house]
+  Object.assign(a.p,{x:0,z:5})
+  Object.assign(b.p,{x:.45,z:5})
+  const c=createNpcActor({id:'c',name:'Inside resident',species:'human'},{x:0,y:0,z:3},[],'Meadow')
+  island.npcActors.set(c.id,c)
+  island.nearbyResidents.refresh(island.npcActors.values())
+  const data=()=>JSON.parse(dialoguePrompt(island,a,b,0)[1].content)
+  assert.equal(data().nearby.otherResidents,0)
+  island.openDoors.add(doorId(house,0))
+  assert.equal(data().nearby.otherResidents,1)
+  assert.equal(data().nearby.nearestResidents[0].name,'Inside resident')
 })
 
 test('a pair pauses its route and retains its seat, faces before speaking, alternates, then resumes their untouched action',()=>{

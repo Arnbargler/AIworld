@@ -1,6 +1,7 @@
 import { personalityProfile,traitValue,npcRandom } from './npc-personality.js'
 import { siteAt,curtainSightBlocked } from './client/buildings.js'
-import { scheduleClock } from './npc-schedule.js'
+import { chatContext,chatClockText } from './npc-chat-context.js'
+import { npcActivities } from './npc-activities.js'
 import { SocialOutings,socialOffers } from './npc-social-outings.js'
 
 export const chatRadius=2.2,chatObserverRadius=24,chatChattiness=98
@@ -31,12 +32,15 @@ export function dialoguePrompt(island,a,b,seconds,{offers=socialOffers(island,a,
     const job=island.world.population?.jobs?.find(j=>j.id===actor.record.job?.id)
     return {speaker,name:actor.record.name,occupation:job?.role??actor.record.job?.role??actor.record.jobTitle??'Unemployed',
       workplace:job?.address??actor.record.job?.address??null,activity:actor.state,
+      posture:actor.p.seated?'Seated':'Standing',
+      ...(Number.isFinite(actor.scheduleNext?.minute)?{nextScheduled:{activity:actor.scheduleNext.label,time:chatClockText(actor.scheduleNext.minute)}}:{}),
+      interests:Object.entries(actor.record.preferences??{}).filter(([key,value])=>value>=65&&
+        ['visitPub','visitRestaurant','visitPark','visitChurch','visitGym','goForWalk'].includes(key))
+        .sort((a,b)=>b[1]-a[1]).slice(0,2).map(([key])=>npcActivities[key].label),
       traits:personalityProfile(actor.record),needs:Object.fromEntries(Object.entries(actor.needs??{}).map(([k,v])=>[k,Math.round(v)]))}
   }
-  const {local}=scheduleClock(seconds)
-  const place=siteAt(island.world,a.p.x,a.p.z)
-  return [{role:'system',content:'Write a natural, casual short conversation between two residents of a modern town. Use their traits (0 low, 100 high) and needs (0 satisfied, 100 urgent), roles and activities for tone and subject. Chattiness controls willingness to talk, not kindness. Let friendliness shape each individual response: low is terse, cynical or grumpy, high is warm, optimistic or helpful. Below 10 friendliness, a resident may naturally swear; do not mask profanity. Let curiosity, sociability and other traits influence topics. When offered actual shared outings and both residents would genuinely enjoy one, have them agree in dialogue and set outing to its exact kind. Otherwise set outing to null. Never promise an immediate shared trip that was not offered; ordinary discussion of other hobbies is fine. Do not enumerate their scores, invent major life events, claim to be an AI, give stage directions, markup, or mention the simulation. Return only valid JSON: {"lines":[{"speaker":"A","text":"..."},{"speaker":"B","text":"..."}],"outing":null}. Generate exactly the requested number of alternating lines, each at most 100 characters, both speakers must talk.'},
-    {role:'user',content:JSON.stringify({timeMinutes:local,location:place?.address??'Around town',lineCount:length,offeredOutings:offers,residents:[profile(a,'A'),profile(b,'B')]})}]
+  return [{role:'system',content:'Write a natural, casual short conversation between two residents of a modern town. Use their traits (0 low, 100 high) and needs (0 satisfied, 100 urgent), roles and activities for tone and subject. Chattiness controls willingness to talk, not kindness. Let friendliness shape each individual response: low is terse, cynical or grumpy, high is warm, optimistic or helpful. Below 10 friendliness, a resident may naturally swear; do not mask profanity. Let curiosity, sociability and other traits influence topics. Ground dialogue in the supplied situation: the clock and lighting are the actual local conditions at the start of the chat. Never mention present sunshine at night. Use nearby people, their activities, pets, actual venue names, and personal plans when relevant, not as a list. Nearby counts include the two speakers only where explicitly stated. Listed venues are known local places, not necessarily visible, open, or reachable; distances are approximate, not walking distances. Do not invent local businesses, events, weather, opening hours, or facilities. Talk about hobbies or memories naturally without claiming unsupported local facts. When offered actual shared outings and both residents would genuinely enjoy one, have them agree in dialogue and set outing to its exact kind. Otherwise set outing to null. Never promise an immediate shared trip that was not offered; ordinary discussion of other hobbies is fine. Do not enumerate their scores, invent major life events, claim to be an AI, give stage directions, markup, or mention the simulation. Return only valid JSON: {"lines":[{"speaker":"A","text":"..."},{"speaker":"B","text":"..."}],"outing":null}. Generate exactly the requested number of alternating lines, each at most 100 characters, both speakers must talk.'},
+    {role:'user',content:JSON.stringify({...chatContext(island,a,b,seconds),lineCount:length,offeredOutings:offers,residents:[profile(a,'A'),profile(b,'B')]})}]
 }
 
 export function conversationActivity(actor) {

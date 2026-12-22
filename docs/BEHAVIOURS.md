@@ -977,7 +977,19 @@ turn in place at a bounded rate. Both are paused before speech, each line
 is held for reading, and the exact original routine resumes. Needs and the
 world clock continue advancing. Mandatory interruptions take precedence.
 One bounded asynchronous inference slot creates both sides of the dialogue
-from traits, needs, occupation, current activity and place/time. Seeded random
+from traits, needs, occupation, current activity and place/time. At request time
+npc-chat-context.js uses the same dayClock/dayLight functions as the renderer
+to describe actual night/day/twilight. It queries both speakers’ 12 m encounter
+neighbourhoods, checks same-level sight against architectural geometry, and
+deduplicates awake grounded resident bystanders. The prompt includes counts, up
+to five closest resident names/activities, unnamed nearby people, and nearby
+pets. Up to two actual sites per leisure or shop kind within 85 m are listed
+with approximate horizontal distances. These are known places, not promises
+of accessibility, available seats or opening hours. The prompt also includes
+posture, the two strongest relevant interests (if at least 65) and the next
+known scheduled activity. Model text must respect the supplied lighting and
+local facts; compliance remains model-dependent. No extra pathfinding or
+persistent memory. Seeded random
 2–6 alternating lines are requested; replies within that range are accepted.
 There is no persistent relationship or memory yet.
 
