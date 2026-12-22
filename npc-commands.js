@@ -199,6 +199,9 @@ export function advanceNpcCommand(island,actor) {
   }
   if(c.phase==='waiting') {
     if(now<c.until)return true
+    // Post-command waiting can overlap a social encounter, but never
+    // prolong the original wait or carry a bubble into a return route.
+    island.conversations?.interrupt(actor)
     c.phase='returning';c.retryAt=0
   }
   const home=actor.opportunities.find(o=>o.bindings?.homePoint)?.bindings.homePoint

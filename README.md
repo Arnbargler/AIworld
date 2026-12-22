@@ -194,18 +194,20 @@ can briefly pause their current routine to chat. Both must be within 24 m of
 a human player. Standing residents turn to face each other; an ordinary
 seated resident retains the seat and turns their head, if the partner is within
 a natural head-turn range. Sleeping, exercising, actively working, medically
-admitted, commanded and elevator/vehicle occupants are not interrupted.
+admitted, actively commanded and elevator/vehicle occupants are not interrupted.
+Released followers may chat during **Waiting after command**; expiry of the
+original wait or a new order immediately ends the exchange.
 Each completed exchange has 2–4 alternating lines; then both resume their
 own activity, without a new route or teleport. Commands take priority.
 
 Node contacts Colossus's existing local OpenAI-compatible llama.cpp server;
-the browser never contacts the model. The default (not an assertion about
-your installed service) is `http://127.0.0.1:8081/v1/chat/completions`.
-Check your llama server's configured port and model alias, then prefix the
-usual server start command with these settings if different:
+the browser never contacts the model. The defaults match Colossus's discovered llama.cpp router: loopback
+`http://127.0.0.1:8082/v1/chat/completions` and model
+`Dolphin3.0-Llama3.1-8B-Q8_0`. The ordinary start command needs no AI
+environment overrides. Other hosts can override the URL and model alias:
 
 ```sh
-AIWORLD_AI_URL=http://127.0.0.1:8081/v1/chat/completions AIWORLD_AI_MODEL=local npm start
+AIWORLD_AI_URL=http://127.0.0.1:8082/v1/chat/completions AIWORLD_AI_MODEL=Dolphin3.0-Llama3.1-8B-Q8_0 npm start
 ```
 
 Keep your existing HOST/PORT settings for LAN clients. Set

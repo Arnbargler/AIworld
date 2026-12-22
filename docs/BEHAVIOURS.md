@@ -969,8 +969,10 @@ The optional server conversation controller uses the 10 Hz encounter grid,
 not route planning. An awake human pair must have combined friendliness
 at least 150, be within 2.2 m, within 0.6 m vertically, have architectural
 line of sight, and be near an observing player (24 m). Working, medically
-admitted, commanded, sleeping, exercising and elevator/vehicle residents
-are excluded. Seated participants retain their reservation and body/seat
+admitted, actively commanded, sleeping, exercising and elevator/vehicle residents
+are excluded. Released followers in the timed Waiting after command phase
+may chat without extending their existing wait: its expiry or a new order
+ends the encounter immediately. Seated participants retain their reservation and body/seat
 yaw, with a head turn toward a partner within reach. Standing participants
 turn in place at a bounded rate. Both are paused before speech, each line
 is held for reading, and the exact original routine resumes. Needs and the

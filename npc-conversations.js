@@ -10,12 +10,13 @@ const eyeHeight=p=>p.seated?p.seated.height+1:1.65
 const eye=p=>[p.x,p.y+eyeHeight(p),p.z]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const observed=(island,a)=>[...island.members.values()].some(m=>m.p&&distance(m.p,a.p)<=chatObserverRadius)
-const able=a=>a?.record?.species==='human'&&a.p?.grounded&&!a.p.lying&&!a.p.vehicleId&&
-  !a.p.seated?.exercise&&!a.p.workPose&&!a.work&&!a.command&&!a.override&&!a.elevatorTrip&&
+const waiting=a=>a.command?.phase==='waiting'
+const able=(a,seconds)=>a?.record?.species==='human'&&a.p?.grounded&&!a.p.lying&&!a.p.vehicleId&&
+  !a.p.seated?.exercise&&!a.p.workPose&&!a.work&&(!a.command||(waiting(a)&&seconds<a.command.until))&&!a.override&&!a.elevatorTrip&&
   !a.point&&a.activityId!=='sleepAtHome'&&!/^sleeping/i.test(a.state??'')
 const canLook=(a,b)=>!a.p.seated||Math.abs(angleDifference(facing(a,b),a.p.seated.yaw))<=Math.PI*.55
 export function conversationEligible(island,a,b,seconds,existing=false) {
-  if(!able(a)||!able(b)||a===b||(!existing&&(a.conversation||b.conversation||
+  if(!able(a,seconds)||!able(b,seconds)||a===b||(!existing&&(a.conversation||b.conversation||
     seconds<(a.chatAfter??0)||seconds<(b.chatAfter??0)))||
     traitValue(a.record,'friendliness')+traitValue(b.record,'friendliness')<chatFriendliness||
     Math.abs(a.p.y-b.p.y)>.6||distance(a.p,b.p)>chatRadius||distance(a.p,b.p)<minimumRange||
@@ -58,7 +59,7 @@ export class NpcConversations {
       delete a.p.chat
       // Retain the original seat and route. Restore facing only when the
       // actor hasn't already started another higher-priority action.
-      if(!a.command&&!a.override&&!a.p.vehicleId&&!a.p.lying) {
+      if((!a.command||waiting(a))&&!a.override&&!a.p.vehicleId&&!a.p.lying) {
         a.p.yaw=pair.original[i].yaw;a.p.pitch=pair.original[i].pitch
       }
       a.chatAfter=pair.last+60+60*npcRandom(a.seed,a.id,'chat:'+this.started)
@@ -71,7 +72,7 @@ export class NpcConversations {
     for(const pair of this.pairs) {
       pair.last=seconds
       const [a,b]=pair.actors
-      if(!able(a)||!able(b)||['failed','cancelled'].includes(pair.job.state)||
+      if(!able(a,seconds)||!able(b,seconds)||['failed','cancelled'].includes(pair.job.state)||
         seconds-pair.at>53) {this.end(pair);continue}
       if(seconds>=(pair.nextCheck??0)) {
         pair.nextCheck=seconds+.5
@@ -101,7 +102,7 @@ export class NpcConversations {
     if(seconds<this.nextScan||seconds<this.nextStart||this.pairs.size>=maxPairs||!this.inference.ready)return
     this.nextScan=seconds+scanInterval
     for(const a of island.npcActors.values()) {
-      if(!able(a)||a.conversation||seconds<(a.chatAfter??0)||traitValue(a.record,'friendliness')<50||!observed(island,a))continue
+      if(!able(a,seconds)||a.conversation||seconds<(a.chatAfter??0)||traitValue(a.record,'friendliness')<50||!observed(island,a))continue
       const other=island.nearbyResidents.query(a,chatRadius,.6).find(b=>conversationEligible(island,a,b,seconds))
       if(!other)continue
       const job=this.inference.request(dialoguePrompt(island,a,other,seconds))

@@ -1,6 +1,7 @@
 // Server-only, bounded, asynchronous OpenAI-compatible local inference.
 // One in-flight request; no unbounded queue, remote fallback or game actions.
-export const defaultAiUrl='http://127.0.0.1:8081/v1/chat/completions'
+export const defaultAiUrl='http://127.0.0.1:8082/v1/chat/completions'
+export const defaultAiModel='Dolphin3.0-Llama3.1-8B-Q8_0'
 const maxReplyBytes=65536
 const timeoutMs=20000
 
@@ -38,7 +39,7 @@ async function boundedJson(response) {
 }
 
 export class LocalInference {
-  constructor({url=defaultAiUrl,model='local',apiKey,fetcher=fetch,now=()=>performance.now(),timeout=timeoutMs}={}) {
+  constructor({url=defaultAiUrl,model=defaultAiModel,apiKey,fetcher=fetch,now=()=>performance.now(),timeout=timeoutMs}={}) {
     this.url=url==='off'||!url?null:new URL(url)
     if(this.url&&!['http:','https:'].includes(this.url.protocol))throw Error('AIWORLD_AI_URL must be HTTP(S) or off')
     this.model=model;this.apiKey=apiKey;this.fetcher=fetcher;this.now=now;this.timeout=timeout

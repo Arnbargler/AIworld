@@ -265,7 +265,7 @@ Start with one autonomous embodied resident (working name Big Boss), then expand
 The conversation layer scans only the existing nearby-resident index, at most
 twice per running second when the single request slot is available. It
 preserves both controllers, furniture claims and routes while facing/performing;
-a command, admission, invalid pose, lost observer, failure, island replacement
+post-command waiting allows dialogue while its original deadline is still in the future; expiry cancels the chat before the return route. A new command, admission, invalid pose, lost observer, failure, island replacement
 or disconnect cancels the pair. One asynchronous server-only HTTP request
 generates the exchange using detached traits, needs, job and activity context.
 Only validated short alternating text is accepted. Conversation state is an

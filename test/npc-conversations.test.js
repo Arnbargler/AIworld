@@ -6,7 +6,7 @@ import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as T from 'three'
-import { LocalInference,parseDialogue } from '../ai-inference.js'
+import { LocalInference,parseDialogue,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
 import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { createNpcActor,advanceNpc,npcSnapshots } from '../npc-controller.js'
@@ -49,6 +49,52 @@ test('conversation threshold is inclusive; sleepers, pets, obstacles to attentio
   b.p.seated={height:.5,yaw:-Math.PI/2};assert.equal(eligible(),false,'cannot turn head 180 degrees on a bench')
   b.p.seated.yaw=0;assert.equal(eligible(),true,'sideways gaze on bench')
   island.members.get(1).p.x=40;assert.equal(eligible(),false)
+})
+
+test('released followers may chat during their original wait, but never during active commands or after the deadline',()=>{
+  const f=fixture(),{a,b,island,manager}=f
+  let seconds=0
+  island.worldTime=()=>seconds
+  for(const phase of ['following','stopping','returning']) {
+    a.command={phase,until:10}
+    assert.equal(conversationEligible(island,a,b,seconds),false,phase)
+  }
+  a.command={kind:'follow',phase:'waiting',until:10,leader:1}
+  b.command={kind:'follow',phase:'waiting',until:15,leader:1}
+  a.state=b.state='Waiting after command'
+  assert.equal(conversationEligible(island,a,b,0),true)
+  assert.equal(conversationEligible(island,a,b,10),false)
+  manager.advance(island,seconds,1/60)
+  assert.ok(a.conversation&&b.conversation)
+  f.job.state='ready';f.job.result=lines
+  for(let i=1;i<65;i++){
+    seconds=i/60
+    manager.advance(island,seconds,1/60)
+    advanceNpc(island,a);advanceNpc(island,b)
+  }
+  assert.equal(a.p.chat.text,lines[0].text)
+  assert.equal(a.command.until,10)
+  assert.equal(b.command.until,15)
+  seconds=10
+  manager.advance(island,seconds,1/60)
+  assert.equal(manager.pairs.size,0)
+  assert.equal(a.p.chat,undefined);assert.equal(b.p.chat,undefined)
+  assert.equal(b.p.yaw,0)
+  advanceNpc(island,a)
+  assert.equal(a.command,null,'expired wait resumes routine immediately')
+  advanceNpc(island,b)
+  assert.equal(b.command.phase,'waiting')
+  assert.equal(b.command.until,15,'partner wait not reset or extended')
+})
+
+test('default local inference uses the discovered Colossus router and exact Dolphin model alias; overrides remain available',()=>{
+  const service=new LocalInference()
+  assert.equal(defaultAiUrl,'http://127.0.0.1:8082/v1/chat/completions')
+  assert.equal(defaultAiModel,'Dolphin3.0-Llama3.1-8B-Q8_0')
+  assert.equal(String(service.url),defaultAiUrl)
+  assert.equal(service.model,defaultAiModel)
+  const overridden=new LocalInference({url:'http://127.0.0.1:9000/v1/chat/completions',model:'custom'})
+  assert.equal(overridden.url.port,'9000');assert.equal(overridden.model,'custom')
 })
 
 test('prompt includes both actual occupations, all traits and outstanding needs rather than instructions to execute actions',()=>{
