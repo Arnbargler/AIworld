@@ -5,20 +5,25 @@ export const defaultAiModel='Dolphin3.0-Llama3.1-8B-Q8_0'
 const maxReplyBytes=65536
 const timeoutMs=20000
 
-export function parseDialogue(content) {
+export const socialKinds=Object.freeze(['restaurant','church','park','pub','gym'])
+
+export function parseConversation(content) {
   if(typeof content!=='string'||content.length>maxReplyBytes)throw Error('Invalid dialogue')
   const json=content.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'')
   const parsed=JSON.parse(json),lines=parsed?.lines
-  if(!Array.isArray(lines)||lines.length<2||lines.length>4)throw Error('Invalid dialogue')
+  if(!Array.isArray(lines)||lines.length<2||lines.length>6)throw Error('Invalid dialogue')
   let previous
-  return lines.map(line=>{
+  const validated=lines.map(line=>{
     const {speaker,text}=line??{}
     if(!['A','B'].includes(speaker)||speaker===previous||typeof text!=='string'||
       !text.trim()||text.length>120||/[\x00-\x1f\x7f<>]/.test(text))throw Error('Invalid dialogue line')
     previous=speaker
     return {speaker,text:text.trim()}
   })
+  // An unknown or omitted suggestion never invalidates otherwise good speech.
+  return {lines:validated,outing:socialKinds.includes(parsed.outing)?parsed.outing:null}
 }
+export const parseDialogue=content=>parseConversation(content).lines
 async function boundedJson(response) {
   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('HTTP '+response.status)}
   if(!response.body)throw Error('Empty response')
@@ -71,8 +76,8 @@ export class LocalInference {
           this.outputTokens+=usage.completion_tokens;this.usageReplies++
         }
         if(Number.isFinite(usage?.prompt_tokens)&&usage.prompt_tokens>=0)this.promptTokens+=usage.prompt_tokens
-        const lines=parseDialogue(data.choices?.[0]?.message?.content)
-        this.completed++;job.result=lines;job.state='ready';this.status='ready';this.lastError=null
+        const {lines,outing}=parseConversation(data.choices?.[0]?.message?.content)
+        this.completed++;job.result=lines;job.outing=outing;job.state='ready';this.status='ready';this.lastError=null
       } catch(error) {
         if(job.cancelled){this.cancelled++;job.state='cancelled';this.status='ready'}
         else {

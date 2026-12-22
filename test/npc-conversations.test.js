@@ -19,8 +19,8 @@ import { ServerGpuTelemetry } from '../server-gpu.js'
 const lines=[{speaker:'A',text:'Hello there.'},{speaker:'B',text:'Lovely day!'}]
 const reply=()=>({choices:[{message:{content:JSON.stringify({lines})}}],usage:{prompt_tokens:200,completion_tokens:40}})
 function fixture() {
-  const a=createNpcActor({id:'a',name:'William',species:'human',traits:{friendliness:80,curiosity:91},job:{id:'job'}},{x:0,y:0,z:0,yaw:0},[],'Meadow')
-  const b=createNpcActor({id:'b',name:'Susan',species:'human',traits:{friendliness:70}},{x:1,y:0,z:0,yaw:0},[],'Meadow')
+  const a=createNpcActor({id:'a',name:'William',species:'human',traits:{friendliness:80,chattiness:50,curiosity:91},job:{id:'job'}},{x:0,y:0,z:0,yaw:0},[],'Meadow')
+  const b=createNpcActor({id:'b',name:'Susan',species:'human',traits:{friendliness:70,chattiness:49}},{x:1,y:0,z:0,yaw:0},[],'Meadow')
   const actors=new Map([[a.id,a],[b.id,b]])
   const near=new NearbyResidents()
   near.refresh(actors.values())
@@ -34,12 +34,14 @@ function fixture() {
   return {a,b,island,manager,inference,get job(){return job},get messages(){return messages},get cancelled(){return cancelled}}
 }
 
-test('conversation threshold is inclusive; sleepers, pets, obstacles to attention, distant and busy actors cannot join',()=>{
+test('conversation threshold is strictly over 98; sleepers, pets, obstacles to attention, distant and busy actors cannot join',()=>{
   const {a,b,island}=fixture()
   const eligible=()=>conversationEligible(island,a,b,0)
   assert.equal(eligible(),true)
-  b.record.traits.friendliness=69;assert.equal(eligible(),false)
-  b.record.traits.friendliness=70
+  b.record.traits.chattiness=48;assert.equal(eligible(),false)
+  b.record.traits.chattiness=49
+  a.record.traits.friendliness=2;b.record.traits.friendliness=0
+  assert.equal(eligible(),true,'unfriendly but chatty residents can converse')
   for(const [field,value] of [['lying',{sleeping:true}],['vehicleId','gyro'],['grounded',false],
     ['workPose','computer'],['seated',{exercise:'running'}],['x',3],['y',2]]) {
     const old=b.p[field];b.p[field]=value;assert.equal(eligible(),false,field);b.p[field]=old
@@ -105,7 +107,7 @@ test('prompt includes both actual occupations, all traits and outstanding needs 
   assert.equal(data.residents[0].occupation,'Teacher')
   assert.equal(data.residents[0].workplace,'High School')
   assert.equal(data.residents[0].traits.curiosity,91)
-  assert.equal(Object.keys(data.residents[0].traits).length,13)
+  assert.equal(Object.keys(data.residents[0].traits).length,14)
   assert.deepEqual(data.residents[0].needs,{hunger:88,comfort:25})
   assert.equal(data.residents[1].traits.friendliness,70)
   assert.match(prompt[0].content,/0 satisfied, 100 urgent/)
@@ -268,7 +270,7 @@ test('real Island ticks initiate an observed park dialogue at 60 Hz and a human 
   const park=island.unhousedDestinations.parks[0]
   assert.ok(park&&a&&b)
   for(const actor of [a,b]) {
-    actor.record.traits.friendliness=75
+    actor.record.traits.chattiness=75
     if(actor.work)island.releaseWork(actor)
     actor.activity=null;actor.activityId=null;actor.action=null;actor.cooldown=100000
     actor.state='Relaxing in park'

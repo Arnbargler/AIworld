@@ -205,6 +205,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['ms / update · max attempt',fmt(p?.local.msPerUpdate,3)+' / '+fmt(p?.local.peakMs)]
       ])+group('Colossus AI · conversations')+rows([
         ['Inference / active pairs',ai?ai.state+' · '+ai.pairs+(ai.lastError?' · '+ai.lastError:''):'Not configured'],
+        ['Outings · active / completed / cancelled',ai?number(ai.outings??0)+' / '+number(ai.outingsCompleted??0)+' / '+number(ai.outingsCancelled??0):'—'],
         ['AI requests / ok / failed',ai?number(ai.requests)+' / '+number(ai.completed)+' / '+number(ai.failed):'—'],
         ['Inference in flight',aiRates?fmt(aiRates.busy,1)+'%':'—'],
         ['Last / peak reply (ms)',ai?fmt(ai.lastMs,0)+' / '+fmt(ai.peakMs,0):'—'],

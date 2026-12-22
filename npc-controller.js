@@ -222,7 +222,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.elevatorTrip&&!['waiting','complete'].includes(actor.elevatorTrip.phase))return
   clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
-  if(actor.conversation)return
+  if(actor.conversation||island.conversations?.outings?.advanceActor(island,actor))return
   if(actor.unhoused) {advanceUnhoused(island,actor,actions);return}
   if(actor.point&&(actor.point.ticks-=npcStepTicks(island))<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown=Math.max(0,actor.cooldown-npcStepTicks(island));return}

@@ -268,7 +268,12 @@ preserves both controllers, furniture claims and routes while facing/performing;
 post-command waiting allows dialogue while its original deadline is still in the future; expiry cancels the chat before the return route. A new command, admission, invalid pose, lost observer, failure, island replacement
 or disconnect cancels the pair. One asynchronous server-only HTTP request
 generates the exchange using detached traits, needs, job and activity context.
-Only validated short alternating text is accepted. Conversation state is an
+Validated 2–6 line alternating text and an optional allowlisted outing
+kind are accepted. The social outing controller rechecks the offer and manages
+paired temporary outings; the socialTrip worker job plans bounded routes to
+distinct real furniture approaches. Both use normal movement, access and
+interaction checks. Original controllers are paused and restored on return,
+or interrupted by a command. Conversation state is an
 optional NPC delta field; client speech textures are allocated only for
 visible close speakers, updated per line and disposed at the end or on cull.
 No LLM or GPU is required for routine simulation.

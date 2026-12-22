@@ -87,6 +87,7 @@ export function issueNpcCommand(island,issuer,actor,kind) {
   if(p.vehicleId&&!sameRide)return 'Resident is aboard another vehicle'
   island.conversations?.interrupt(actor)
   if(!interrupt(island,actor))return 'Resident cannot safely leave their seat'
+  island.conversations?.outings?.interrupt(island,actor)
   if(actor.command)cancelRoute(island,actor.command)
   const count=actor.commandCount=(actor.commandCount??0)+1
   const draw=key=>npcRandom(actor.seed,actor.id,'command:'+count+':'+key)
@@ -112,7 +113,7 @@ function routeFailure(island,actor,c,goal,now) {
   c.failure={start:pose(actor.p),goal:pose(goal),count,door,open:door!==undefined&&island.openDoors.has(door)}
   c.retryAt=now+Math.min(16,2**Math.min(count,4))
 }
-function routeTo(island,actor,c,goal,now,label,scale=1) {
+export function routeTo(island,actor,c,goal,now,label,scale=1,priority=true) {
   if(c.failure&&(distance(c.failure.start,actor.p)>=.5||distance(c.failure.goal,goal)>=1||
     c.failure.door!==undefined&&island.openDoors.has(c.failure.door)!==c.failure.open)) {
     c.failure=null;c.retryAt=now
@@ -141,7 +142,7 @@ function routeTo(island,actor,c,goal,now,label,scale=1) {
   if(!c.job&&now>=c.retryAt) {
     c.goal=pose(goal)
     c.job=island.pathfinding?.request('commandTrip',{residentId:actor.id,start:pose(actor.p),end:c.goal,
-      openDoors:[...island.openDoors]},{priority:true})
+      openDoors:[...island.openDoors]},{priority})
     c.retryAt=now+2
   }
   clearRouteTrace(actor)

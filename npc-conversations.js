@@ -1,8 +1,9 @@
 import { personalityProfile,traitValue,npcRandom } from './npc-personality.js'
 import { siteAt,curtainSightBlocked } from './client/buildings.js'
 import { scheduleClock } from './npc-schedule.js'
+import { SocialOutings,socialOffers } from './npc-social-outings.js'
 
-export const chatRadius=2.2,chatObserverRadius=24,chatFriendliness=150
+export const chatRadius=2.2,chatObserverRadius=24,chatChattiness=98
 const minimumRange=.35,maxPairs=3,scanInterval=.5,startInterval=5
 const angleDifference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 const facing=(a,b)=>Math.atan2(a.p.x-b.p.x,a.p.z-b.p.z)
@@ -13,19 +14,19 @@ const observed=(island,a)=>[...island.members.values()].some(m=>m.p&&distance(m.
 const waiting=a=>a.command?.phase==='waiting'
 const able=(a,seconds)=>a?.record?.species==='human'&&a.p?.grounded&&!a.p.lying&&!a.p.vehicleId&&
   !a.p.seated?.exercise&&!a.p.workPose&&!a.work&&(!a.command||(waiting(a)&&seconds<a.command.until))&&!a.override&&!a.elevatorTrip&&
-  !a.point&&a.activityId!=='sleepAtHome'&&!/^sleeping/i.test(a.state??'')
+  !a.point&&!a.socialOuting&&a.activityId!=='sleepAtHome'&&!/^sleeping/i.test(a.state??'')
 const canLook=(a,b)=>!a.p.seated||Math.abs(angleDifference(facing(a,b),a.p.seated.yaw))<=Math.PI*.55
 export function conversationEligible(island,a,b,seconds,existing=false) {
   if(!able(a,seconds)||!able(b,seconds)||a===b||(!existing&&(a.conversation||b.conversation||
     seconds<(a.chatAfter??0)||seconds<(b.chatAfter??0)))||
-    traitValue(a.record,'friendliness')+traitValue(b.record,'friendliness')<chatFriendliness||
+    traitValue(a.record,'chattiness')+traitValue(b.record,'chattiness')<=chatChattiness||
     Math.abs(a.p.y-b.p.y)>.6||distance(a.p,b.p)>chatRadius||distance(a.p,b.p)<minimumRange||
     !canLook(a,b)||!canLook(b,a)||!observed(island,a)||!observed(island,b))return false
   const site=siteAt(island.world,a.p.x,a.p.z),other=siteAt(island.world,b.p.x,b.p.z)
   return site===other&&(!site||!curtainSightBlocked(site,eye(a.p),eye(b.p),island.openDoors))
 }
 
-export function dialoguePrompt(island,a,b,seconds) {
+export function dialoguePrompt(island,a,b,seconds,{offers=socialOffers(island,a,b,seconds),length=2+Math.floor(npcRandom(a.seed,a.id,'chat-length:'+seconds)*5)}={}) {
   const profile=(actor,speaker)=>{
     const job=island.world.population?.jobs?.find(j=>j.id===actor.record.job?.id)
     return {speaker,name:actor.record.name,occupation:job?.role??actor.record.job?.role??actor.record.jobTitle??'Unemployed',
@@ -34,8 +35,8 @@ export function dialoguePrompt(island,a,b,seconds) {
   }
   const {local}=scheduleClock(seconds)
   const place=siteAt(island.world,a.p.x,a.p.z)
-  return [{role:'system',content:'Write a natural, casual short conversation between two residents of a modern town. Use their traits (0 low, 100 high) and needs (0 satisfied, 100 urgent), roles and activities for tone and subject. Do not enumerate their scores, invent major life events, claim to be an AI, give stage directions, markup, or mention the simulation. Return only valid JSON: {"lines":[{"speaker":"A","text":"..."},{"speaker":"B","text":"..."}]}. Generate 2 to 4 alternating lines, each at most 100 characters, both speakers must talk.'},
-    {role:'user',content:JSON.stringify({timeMinutes:local,location:place?.address??'Around town',residents:[profile(a,'A'),profile(b,'B')]})}]
+  return [{role:'system',content:'Write a natural, casual short conversation between two residents of a modern town. Use their traits (0 low, 100 high) and needs (0 satisfied, 100 urgent), roles and activities for tone and subject. Chattiness controls willingness to talk, not kindness. Let friendliness shape each individual response: low is terse, cynical or grumpy, high is warm, optimistic or helpful. Below 10 friendliness, a resident may naturally swear; do not mask profanity. Let curiosity, sociability and other traits influence topics. When offered actual shared outings and both residents would genuinely enjoy one, have them agree in dialogue and set outing to its exact kind. Otherwise set outing to null. Never promise an immediate shared trip that was not offered; ordinary discussion of other hobbies is fine. Do not enumerate their scores, invent major life events, claim to be an AI, give stage directions, markup, or mention the simulation. Return only valid JSON: {"lines":[{"speaker":"A","text":"..."},{"speaker":"B","text":"..."}],"outing":null}. Generate exactly the requested number of alternating lines, each at most 100 characters, both speakers must talk.'},
+    {role:'user',content:JSON.stringify({timeMinutes:local,location:place?.address??'Around town',lineCount:length,offeredOutings:offers,residents:[profile(a,'A'),profile(b,'B')]})}]
 }
 
 export function conversationActivity(actor) {
@@ -43,13 +44,14 @@ export function conversationActivity(actor) {
 }
 export class NpcConversations {
   pairs=new Set()
+  outings=new SocialOutings()
   nextScan=0
   nextStart=0
   started=0
   finished=0
   interrupted=0
   constructor(inference){this.inference=inference}
-  stats(){return {...this.inference.stats(),pairs:this.pairs.size,started:this.started,finished:this.finished,interrupted:this.interrupted}}
+  stats(){return {...this.inference.stats(),pairs:this.pairs.size,started:this.started,finished:this.finished,interrupted:this.interrupted,outings:this.outings.groups.size,outingsStarted:this.outings.started,outingsCompleted:this.outings.completed,outingsCancelled:this.outings.cancelled}}
   end(pair,success=false) {
     if(!this.pairs.delete(pair))return
     if(pair.job.state==='pending')pair.job.cancel()
@@ -69,11 +71,12 @@ export class NpcConversations {
   interrupt(actor){if(actor?.conversation)this.end(actor.conversation.pair)}
   stop(){for(const pair of this.pairs)this.end(pair)}
   advance(island,seconds,dt) {
+    this.outings.advance(island,seconds)
     for(const pair of this.pairs) {
       pair.last=seconds
       const [a,b]=pair.actors
       if(!able(a,seconds)||!able(b,seconds)||['failed','cancelled'].includes(pair.job.state)||
-        seconds-pair.at>53) {this.end(pair);continue}
+        seconds-pair.at>70) {this.end(pair);continue}
       if(seconds>=(pair.nextCheck??0)) {
         pair.nextCheck=seconds+.5
         if(!conversationEligible(island,a,b,seconds,true)){this.end(pair);continue}
@@ -90,7 +93,11 @@ export class NpcConversations {
         pair.lines=pair.job.result;pair.line=0;pair.until=seconds
       }
       if(pair.lines&&seconds>=pair.until) {
-        if(pair.line===pair.lines.length){this.end(pair,true);continue}
+        if(pair.line===pair.lines.length){
+          this.end(pair,true)
+          if(pair.offers.includes(pair.job.outing))this.outings.start(island,pair.actors,pair.job.outing,seconds)
+          continue
+        }
         const line=pair.lines[pair.line++]
         // Only the active speaker has text. Both poses keep looking at
         // the partner; ordinary network deltas deliver changed lines.
@@ -102,13 +109,15 @@ export class NpcConversations {
     if(seconds<this.nextScan||seconds<this.nextStart||this.pairs.size>=maxPairs||!this.inference.ready)return
     this.nextScan=seconds+scanInterval
     for(const a of island.npcActors.values()) {
-      if(!able(a,seconds)||a.conversation||seconds<(a.chatAfter??0)||traitValue(a.record,'friendliness')<50||!observed(island,a))continue
+      if(!able(a,seconds)||a.conversation||seconds<(a.chatAfter??0)||!observed(island,a))continue
       const other=island.nearbyResidents.query(a,chatRadius,.6).find(b=>conversationEligible(island,a,b,seconds))
       if(!other)continue
-      const job=this.inference.request(dialoguePrompt(island,a,other,seconds))
+      const offers=this.outings.groups.size<3?socialOffers(island,a,other,seconds):[]
+      const length=2+Math.floor(npcRandom(a.seed,a.id,'chat-length:'+this.started)*5)
+      const job=this.inference.request(dialoguePrompt(island,a,other,seconds,{offers,length}))
       if(!job)return
       const pair={actors:[a,other],original:[a,other].map(actor=>({yaw:actor.p.yaw,pitch:actor.p.pitch})),
-        at:seconds,last:seconds,job}
+        at:seconds,last:seconds,job,offers}
       this.pairs.add(pair);this.started++;this.nextStart=seconds+startInterval
       for(const [actor,b] of [[a,other],[other,a]]) {
         actor.conversation={pair,withName:b.record.name}

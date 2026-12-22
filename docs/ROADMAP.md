@@ -52,7 +52,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [x] Soft local pedestrian avoidance between nearby active human residents without route replanning.
 - [ ] General indoor navigation for all buildings, dynamic replanning and full crowd simulation.
-- [ ] Social encounters between passing NPCs based on combined friendliness greater than 100, with availability and pair cooldown checks.
+- [x] Nearby paired dialogue based on combined chattiness greater than 98, with availability and cooldown checks; friendliness drives dialogue tone.
+- [x] Validated shared outings to restaurants, churches, parks, pubs and gyms, with real navigation and resumed routines.
 
 ## v0.5 — First AI inhabitant
 
@@ -114,7 +115,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
-- [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby high-friendliness pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
+- [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
 - [ ] One character, personality, context, reliable text conversation.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
 - [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route in the current view, independent of normal proximity streaming.

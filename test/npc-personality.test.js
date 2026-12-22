@@ -17,14 +17,14 @@ const record=(name,value)=>({id:'resident',species:'human',traits:{[name]:value}
 const actor=(name,value)=>({...createNpcActor(record(name,value),{x:0,y:0,z:0},[],'Meadow'),leisureChoices:0})
 const time=secondsAtMinute(500)
 
-test('all 13 traits are stable, independent 0-100 integers, JSON safe and available to future AI',()=>{
-  assert.equal(personalityTraits.length,13)
+test('all 14 traits are stable, independent bounded integers, JSON safe and available to future AI',()=>{
+  assert.equal(personalityTraits.length,14)
   const profiles=Array.from({length:1000},(_,i)=>npcTraits('Meadow','resident:'+i))
   assert.equal(new Set(profiles.map(p=>JSON.stringify(p))).size,1000)
   for(const name of personalityTraits) {
     const values=profiles.map(p=>p[name])
-    assert.ok(values.every(v=>Number.isInteger(v)&&v>=0&&v<=100))
-    assert.ok(new Set(values).size>95)
+    assert.ok(values.every(v=>Number.isInteger(v)&&v>=(name==='chattiness'?10:0)&&v<=(name==='chattiness'?90:100)))
+    assert.ok(new Set(values).size>(name==='chattiness'?75:95))
   }
   assert.deepEqual(profiles[0],npcTraits('Meadow','resident:0'))
   assert.notDeepEqual(profiles[0],npcTraits('Elsewhere','resident:0'))

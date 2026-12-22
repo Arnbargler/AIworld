@@ -26,7 +26,7 @@ export function advanceNeeds(actor,minutes) {
   }
   // Basic meals at home are abstracted until we implement kitchens, food
   // inventory and breakfast/dinner activities. Never eat while sleeping.
-  if(!actor.activity&&actor.state==='At home'&&actor.needs.hunger>=70&&!actor.p.lying&&!actor.p.seated)
+  if(!actor.activity&&!actor.socialOuting&&actor.state==='At home'&&actor.needs.hunger>=70&&!actor.p.lying&&!actor.p.seated)
     satisfyNeed(actor,'hunger')
 }
 export function needsSnapshot(actor) {

@@ -189,7 +189,7 @@ the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
 ### NPC conversation experiment
 
 Two awake, active human residents within 2.2 m of one another, on the same
-level with a clear line of sight and combined friendliness **at least 150**,
+level with a clear line of sight and combined chattiness **greater than 98**,
 can briefly pause their current routine to chat. Both must be within 24 m of
 a human player. Standing residents turn to face each other; an ordinary
 seated resident retains the seat and turns their head, if the partner is within
@@ -197,8 +197,18 @@ a natural head-turn range. Sleeping, exercising, actively working, medically
 admitted, actively commanded and elevator/vehicle occupants are not interrupted.
 Released followers may chat during **Waiting after command**; expiry of the
 original wait or a new order immediately ends the exchange.
-Each completed exchange has 2–4 alternating lines; then both resume their
-own activity, without a new route or teleport. Commands take priority.
+Each exchange requests a seeded random 2–6 alternating lines. Chattiness is a
+permanent 10–90 trait; friendliness controls tone instead of eligibility
+(and residents below 10 friendliness may swear). Most exchanges simply resume
+the original activity. A compatible pair with free time may agree to a shared
+visit: hungry residents can eat at a restaurant, comfort-seekers can relax at
+a church or park, sociable residents can visit a pub, and athletic residents
+can exercise together. Compatible park interests can also prompt a park visit.
+Only nearby installed venues may be offered. The model can decline; accepted
+offers are revalidated and routed by the server. Both must arrive before the
+shared visit starts. They return to their original position and resume their
+activity; an original seat is reused only if still free. Shared outings exclude
+active commands, including post-command waits, and scheduled duties. No teleport.
 
 Node contacts Colossus's existing local OpenAI-compatible llama.cpp server;
 the browser never contacts the model. The defaults match Colossus's discovered llama.cpp router: loopback
@@ -221,7 +231,7 @@ a model response. Speaker text is validated, bounded and drawn in a lazy
 depth-tested world speech bubble. No persistent relationship or memory yet.
 
 F3 **Colossus AI · conversations** reports inference state, active pairs,
-requests/valid replies/failures, time in flight (not GPU utilization), latency,
+requests/valid replies/failures, active/completed/cancelled shared outings, time in flight (not GPU utilization), latency,
 and model-reported completion tokens. Best-effort read-only DRM GPU stats
 show actual busy percentage and VRAM where the selected Linux driver exposes
 those files; otherwise explicitly show Not exposed. Defaults to the first

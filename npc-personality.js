@@ -21,11 +21,11 @@ export function npcPreferences(seed,id,catalogue=npcActivities) {
 export const personalityTraits=Object.freeze([
   'cleanliness','sociability','friendliness','curiosity','athleticism',
   'industriousness','punctuality','privacy','restlessness','techAffinity',
-  'adventurousness','frugality','religious'
+  'adventurousness','frugality','religious','chattiness'
 ])
 export function npcTraits(seed,id) {
-  return Object.fromEntries(personalityTraits.map(name=>[name,Math.floor(npcRandom(seed,id,
-    name==='friendliness'?'friendliness':'trait:'+name)*101)]))
+  return Object.fromEntries(personalityTraits.map(name=>[name,(name==='chattiness'?10:0)+Math.floor(npcRandom(seed,id,
+    name==='friendliness'?'friendliness':'trait:'+name)*(name==='chattiness'?81:101))]))
 }
 
 // Records from older saves, synthetic tests and player-controlled actors
@@ -33,7 +33,7 @@ export function npcTraits(seed,id) {
 export function traitValue(record,name) {
   const value=record?.traits?.[name]??(name==='friendliness'?record?.friendliness:
     name==='privacy'&&typeof record?.curtainsClosed==='boolean'?(record.curtainsClosed?100:0):undefined)
-  return Number.isFinite(value)?Math.max(0,Math.min(100,value)):50
+  return Number.isFinite(value)?Math.max(name==='chattiness'?10:0,Math.min(name==='chattiness'?90:100,value)):50
 }
 export function traitRange(record,name,low,high) {
   return low+(high-low)*traitValue(record,name)/100

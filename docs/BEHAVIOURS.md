@@ -69,12 +69,10 @@ passages and occupied exact destinations can still overlap. No route search,
 waypoint changes, worker requests or extra network fields are required.
 
 The reusable `NearbyResidents.query(actor, range, vertical)` API in
-`npc-nearby.js` is also intended for future social encounters. A later activity
-may check whether two passing residents have combined friendliness greater than
-100, can see one another, and are available to chat; use a pair cooldown and
-respect commands and obligations. Do not start conversations from the steering
-code. Chat initiation, pausing/resuming activities and pair cooldowns are not
-implemented in this milestone.
+`npc-nearby.js` is reused for social encounters. The separate conversation
+controller checks combined chattiness, visibility, cooldown and availability.
+Do not start conversations from the steering code. See Nearby resident
+conversations below.
 
 ## Daily timetables
 
@@ -863,7 +861,7 @@ job capacity nor fixed stations; overnight/relief teams still use
 ## Permanent personality traits (v105)
 
 Every generated human, including residents without a home or an active
-actor, has a `record.traits` object with 13 named integer scores (0–100).
+actor, has a `record.traits` object with 14 named integer scores (0–100 except chattiness, 10–90).
 `npcTraits(seed,id)` salts each trait independently; growing the roster or
 adding later traits does not change an existing score. The old standalone
 friendliness and curtainsClosed fields are replaced by the canonical
@@ -876,7 +874,8 @@ state and colour remain independently seeded by the building.
 | --- | --- |
 | cleanliness | Cleaning occupies 5% → 45% of non-hungry household task choices, split evenly between sweeping and straightening; 2 → 8 s cosmetic wiping/straightening stops at work. |
 | sociability | Pub/restaurant weight 0.4 → 1.6, park 0.6 → 1.4, home rest 1.5 → 0.5; first leisure check window 180 → 60 civil minutes and shorter gaps between completed visits. |
-| friendliness | Wave probability 0 → 20% per eligible encounter; recipient cooldown still 12 civil hours. |
+| friendliness | Wave probability 0 → 20% per eligible encounter; recipient cooldown still 12 civil hours. Dialogue tone is grumpy to warm, optional uncensored profanity below 10. |
+| chattiness | Both residents must total more than 98 to chat; each independently seeded from 10–90 inclusive. |
 | curiosity | Inspection cooldown draws from 60–180 → 60–100 civil minutes; shelf inspection dwell 2 → 8 s. |
 | athleticism | Gym weight 0.1 → 1.9, walking activity weight 0.5 → 1.5. |
 | industriousness | Home task cooldown 60–180 → 60–100 civil minutes; home relaxation weight 1.4 → 0.6; shelf-restocking dwell 2 → 8 s. |
@@ -966,8 +965,8 @@ accepts an authoritative NPC issuer for later Big Boss integration.
 ## Nearby resident conversations
 
 The optional server conversation controller uses the 10 Hz encounter grid,
-not route planning. An awake human pair must have combined friendliness
-at least 150, be within 2.2 m, within 0.6 m vertically, have architectural
+not route planning. An awake human pair must have combined chattiness
+greater than 98, be within 2.2 m, within 0.6 m vertically, have architectural
 line of sight, and be near an observing player (24 m). Working, medically
 admitted, actively commanded, sleeping, exercising and elevator/vehicle residents
 are excluded. Released followers in the timed Waiting after command phase
@@ -978,7 +977,26 @@ turn in place at a bounded rate. Both are paused before speech, each line
 is held for reading, and the exact original routine resumes. Needs and the
 world clock continue advancing. Mandatory interruptions take precedence.
 One bounded asynchronous inference slot creates both sides of the dialogue
-from traits, needs, occupation, current activity and place/time; no memory,
-relationship change, command execution or spontaneous travel from model
-output. Failure cancels the encounter and backs off rather than replaying
+from traits, needs, occupation, current activity and place/time. Seeded random
+2–6 alternating lines are requested; replies within that range are accepted.
+There is no persistent relationship or memory yet.
+
+A shared outing proposal is an enum (restaurant, church, park, pub, gym, null),
+never free-form commands. Both hunger ≥55 offers a restaurant; both comfort
+≥55 offers church/park; mutual sociability ≥65 offers a pub, athleticism ≥65
+and nonurgent needs offer a gym, mutual park preference ≥65 offers a park.
+Only real sites within 85 m are offered; time budgets and the worker's
+measured route length further constrain departures. Eligible seated residents
+stand via their real exits after both routes are ready. The worker searches up
+to three nearby venues and three approaches per person per venue, choosing
+distinct nearby slots; occupancy and permissions are checked live, and no
+seats are reserved during travel. Both walk at the slower partner’s pace and arrive before a seeded
+25–45 second visit starts; standard hunger/comfort relief and real gym poses
+apply. They walk back and restore prior state and old seat if available.
+Commands interrupt the recipient and cancel the partner's outing into a
+return trip. A blocked/partial return uses the established asynchronous
+route recovery with retry backoff. Failed plans release both participants.
+At most three outings run at once; they continue outside the player's
+vicinity. No outing during post-command waits, work, sleep, medical admission
+or unsafe transient routines. F3 tracks active, completed and cancelled outings. Failure cancels the encounter and backs off rather than replaying
 or stopping the simulation. See README's local service configuration.
