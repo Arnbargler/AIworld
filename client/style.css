@@ -232,3 +232,18 @@ body.map #npc-route-caption { bottom:58px }
 #npc-command-status { position:fixed; z-index:5; left:50%; top:62px; transform:translateX(-50%);
   background:#11282cef; border:1px solid #476266; border-radius:8px; padding:8px 12px; pointer-events:none }
 #npc-command-status[data-error="true"] { color:#ffb4a4 }
+
+#npc-roster-menu { position:fixed; z-index:10; width:210px; max-width:calc(100vw - 16px);
+  padding:10px; background:#11282cfb; border:1px solid #66868a; border-radius:10px; box-shadow:0 5px 24px #0009 }
+#npc-roster-menu .bar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px }
+#npc-roster-menu > button { display:block; width:100%; text-align:left; margin-top:4px }
+#npc-roster-menu button:disabled { opacity:.5; cursor:default }
+#player-follow-status { position:fixed; bottom:88px; left:50%; transform:translateX(-50%); z-index:4;
+  max-width:calc(100vw - 32px); background:#11282cef; border:1px solid #476266; padding:8px 12px;
+  border-radius:8px; color:#c4f5ac; pointer-events:none; text-align:center }
+#npc-inspector.expanded { width:min(460px,calc(100vw - 64px)) }
+#inspect-full dl { display:grid; grid-template-columns:minmax(100px,36%) 1fr; gap:4px 8px; margin:0 0 10px; font-size:12px }
+#inspect-full dt { color:#a9c2c5 }
+#inspect-full dd { margin:0; overflow-wrap:anywhere }
+
+body.following #hint { display:none }

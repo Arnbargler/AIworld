@@ -401,11 +401,18 @@ continuous shadow refresh is introduced.
 
 ### Resident inspection and water obstacles
 
-The inspector is client-only: the same roster used to construct avatars
-provides immutable traits and assignment IDs; the existing delta-reconstructed
-snapshots provide current needs and activity. Picking occurs on click only
-and uses the rendered camera and opaque architecture index. No inspection
-request or global NPC streaming is required.
+The compact inspector uses the roster for immutable traits and assignment IDs
+and the delta-reconstructed snapshots for current needs and activity. Picking
+occurs on click using the rendered camera and opaque architecture index. The
+expanded roster stats action additionally polls one selected record at one Hz
+via the revision-scoped /npc-monitor endpoint; no global NPC streaming is needed.
+The roster context menu also offers path visualization and player observation.
+The server validates a one-time standing placement and then advances the player's
+follow controller at the player physics cadence using the existing command
+movement/route worker, including local collision, doors and elevator queues.
+Right-click releases the controller; a committed elevator trip finishes safely.
+Observation never issues a command to the target. Building resident hovertext
+is no longer part of the scene or graphics preferences.
 
 Lakes are independent of settlement placement. The generation worker fits
 city envelopes to land, treats inland lakes as fixed obstacles, removes wet

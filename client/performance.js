@@ -59,7 +59,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true}
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
     frameRows=bucket(frameKeys);messageRows=bucket(['decode','apply']);npcMessageRows=bucket(['occupancy','tracks'])
@@ -97,7 +97,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('input',resetSamples)
   byId('graphics').querySelector('button').addEventListener('click',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling','buildingTags'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])

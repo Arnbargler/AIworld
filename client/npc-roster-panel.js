@@ -12,12 +12,40 @@ export function sortedResidents(records) {
 const fallback=(record,active)=>active?'Loading activity…':record.species==='human'?
   (record.home?'Sleeping at home':'Unhoused · inactive'):'Resting'
 
-export function npcRosterPanel(panel,{onSelect,onClear,onRoute,onOpen=()=>{},routeEnabled=()=>true,read=fetch}={}) {
+export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,onOpen=()=>{},routeEnabled=()=>true,read=fetch}={}) {
   const grid=panel.querySelector('#npc-roster-grid'),filter=panel.querySelector('#npc-roster-filter')
   const count=panel.querySelector('#npc-roster-count'),caption=document.querySelector('#npc-route-caption')
   const clear=panel.querySelector('#npc-roster-clear'),close=panel.querySelector('#npc-roster-close')
   const empty=panel.querySelector('#npc-roster-empty')
-  let world,rows=[],selected=null,version=0,inflight=null,lastRoster=-Infinity,lastRoute=-Infinity
+  const menu=panel.querySelector('#npc-roster-menu'),menuName=panel.querySelector('#npc-roster-menu-name')
+  const follow=panel.querySelector('#npc-roster-follow')
+  let world,rows=[],selected=null,actionRow=null,version=0,inflight=null,lastRoster=-Infinity,lastRoute=-Infinity
+  function dismissMenu() {actionRow=null;menu.hidden=true}
+  function showMenu(row,event) {
+    actionRow=row
+    menuName.textContent=row.record.name
+    follow.disabled=!row.spawned
+    follow.title=row.spawned?'Teleport nearby and automatically follow':'No spawned position'
+    menu.hidden=false
+    const rect=row.button.getBoundingClientRect(),size=menu.getBoundingClientRect()
+    const x=event?.clientX||rect.left,y=event?.clientY||rect.bottom
+    menu.style.left=Math.max(8,Math.min(innerWidth-size.width-8,x+8))+'px'
+    menu.style.top=Math.max(8,Math.min(innerHeight-size.height-8,y+8))+'px'
+  }
+  panel.querySelector('#npc-roster-menu-close').onclick=dismissMenu
+  panel.querySelector('#npc-roster-path').onclick=()=>{if(actionRow)select(actionRow)}
+  follow.onclick=()=>{
+    if(!actionRow?.spawned)return
+    const record=actionRow.record;hide();onFollow?.(record)
+  }
+  panel.querySelector('#npc-roster-stats').onclick=()=>{
+    if(!actionRow)return
+    const record=actionRow.record;hide();onStats?.(record)
+  }
+  panel.addEventListener('click',event=>{
+    if(actionRow&&!menu.contains(event.target)&&!event.target.closest?.('.npc-roster-row'))dismissMenu()
+  })
+  panel.addEventListener('contextmenu',event=>event.preventDefault())
   const selectedRow=()=>rows.find(row=>row.record.id===selected)
   function updateCaption(route) {
     const row=selectedRow()
@@ -53,7 +81,7 @@ export function npcRosterPanel(panel,{onSelect,onClear,onRoute,onOpen=()=>{},rou
     selected=row.record.id
     for(const r of rows)r.button.setAttribute('aria-pressed',String(r===row))
     clear.disabled=false
-    panel.hidden=true
+    hide()
     version++;lastRoute=-Infinity
     onRoute(null)
     onSelect(row.record)
@@ -63,6 +91,7 @@ export function npcRosterPanel(panel,{onSelect,onClear,onRoute,onOpen=()=>{},rou
   function clearSelection() {
     selected=null
     for(const row of rows)row.button.setAttribute('aria-pressed','false')
+    dismissMenu()
     clear.disabled=true
     version++;lastRoute=-Infinity
     onRoute(null)
@@ -104,28 +133,31 @@ export function npcRosterPanel(panel,{onSelect,onClear,onRoute,onOpen=()=>{},rou
   }
   function enter(next) {
     inflight?.abort();inflight=null
-    version++;world=next;selected=null;rows=[];lastRoster=lastRoute=-Infinity
+    version++;world=next;selected=null;rows=[];lastRoster=lastRoute=-Infinity;dismissMenu()
     panel.hidden=true;caption.hidden=true;clear.disabled=true;filter.value=''
     const active=new Set([...(next.population?next.npcActive??[]:[]).map(n=>n.id),...(next.petActive??[])])
+    const spawned=new Set([...active,...(next.spawnNpcs??[]).map(n=>n.npcId)])
     const fragment=document.createDocumentFragment()
     for(const {record,index,label} of sortedResidents(next.population?.npcs??[])) {
       const button=document.createElement('button'),name=document.createElement('span'),status=document.createElement('span')
       button.type='button';button.className='npc-roster-row'
       button.dataset.gender=record.gender??'animal'
       button.setAttribute('aria-pressed','false')
+      button.setAttribute('aria-haspopup','true')
       name.className='npc-roster-name';name.textContent=label
       status.className='npc-roster-activity';status.textContent=fallback(record,active.has(record.id))
       button.title=label+' · '+status.textContent
       button.append(name,status)
-      const row={record,index,label,button,status,search:(record.name+' '+label).toLowerCase()}
-      button.onclick=()=>select(row)
+      const row={record,index,label,button,status,spawned:spawned.has(record.id),search:(record.name+' '+label).toLowerCase()}
+      button.onclick=event=>showMenu(row,event)
+      button.oncontextmenu=event=>{event.preventDefault();showMenu(row,event)}
       rows.push(row);fragment.append(button)
     }
     grid.replaceChildren(fragment)
     grid.scrollTop=0
     filterRows()
   }
-  function hide(){panel.hidden=true}
+  function hide(){dismissMenu();panel.hidden=true}
   function show() {
     if(!world)return
     panel.hidden=false;lastRoster=-Infinity
@@ -134,10 +166,10 @@ export function npcRosterPanel(panel,{onSelect,onClear,onRoute,onOpen=()=>{},rou
   }
   close.onclick=hide
   clear.onclick=clearSelection
-  filter.oninput=filterRows
+  filter.oninput=()=>{dismissMenu();filterRows()}
   return {enter,show,hide,toggle:()=>panel.hidden?show():hide(),get open(){return !panel.hidden},
-    get selection(){return selected},poll,
+    get selection(){return selected},get menuOpen(){return !!actionRow},dismissMenu,poll,
     showRoute(enabled){caption.hidden=!enabled||!selected;if(enabled){lastRoute=-Infinity;poll()}else onRoute(null)},
-    offline(){inflight?.abort();inflight=null;version++;world=null;selected=null;panel.hidden=true;caption.hidden=true;onRoute(null)}
+    offline(){inflight?.abort();inflight=null;version++;world=null;selected=null;hide();caption.hidden=true;onRoute(null)}
   }
 }

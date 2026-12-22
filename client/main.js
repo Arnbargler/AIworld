@@ -20,7 +20,7 @@ clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const inspector=npcInspector($('#npc-inspector'))
 const commandMenu=npcCommandMenu($('#npc-command-menu'),message=>send(message),()=>canvas.requestPointerLock())
-let commandSequence,commandStatusTimer
+let commandSequence,commandStatusTimer,followPending=false,followContextUntil=0
 function showCommandStatus(message,ok=false) {
   const status=$('#npc-command-status')
   status.textContent=message;status.dataset.error=String(!ok);status.hidden=false
@@ -46,10 +46,33 @@ const roster=npcRosterPanel($('#npc-navigation-status'),{
     if(!dev.options.nav)$('#nav').click()
     // Route selection does not change camera mode; M remains manual.
   },
+  onFollow(record){
+    inspector.close();commandMenu.close(false)
+    if(overhead)setOverhead(false)
+    reset()
+    if(send({type:'playerFollow',action:'start',target:record.id})) {
+      followPending=true;showFollowStatus('Finding a safe spot near '+record.name)
+    } else showCommandStatus('Disconnected · cannot follow')
+  },
+  onStats(record){inspector.showStats(record.id,activeNpcStates)},
   onClear(){if(dev.options.nav)$('#nav').click()},
   onRoute:selection=>view?.syncRoute(selection),
   routeEnabled:()=>dev?.options.nav===true
 })
+function showFollowStatus(message) {
+  const status=$('#player-follow-status')
+  status.hidden=!message
+  const text=message?message+' · Right-click to stop':''
+  if(status.textContent!==text)status.textContent=text
+  document.body.classList.toggle('following',!!message)
+}
+function stopFollowing() {
+  if(!followPending&&!p?.following)return false
+  if(send?.({type:'playerFollow',action:'stop'})) {
+    followPending=false;keys.clear();showFollowStatus('Stopping follow')
+  }
+  return true
+}
 function setOverhead(value) {
   overhead=value
   document.body.classList.toggle('map',overhead)
@@ -82,7 +105,7 @@ function enter(world,initial) {
   const nextView = landscape(world)
   currentWorld=world
   commandMenu.close(false)
-  commandSequence=undefined
+  commandSequence=undefined;followPending=false;showFollowStatus(null)
   inspector.enter(world)
   roster.enter(world)
   if(dev.options.nav)$('#nav').click()
@@ -120,7 +143,8 @@ function update(snapshot,id) {
   document.body.classList.toggle('together',count>1)
   const label = (host ? 'Host' : seed)+' · '+count+(count===1?' player':' players')
   if ($('#session').textContent!==label) $('#session').textContent = label
-  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,elevator,seated,lying,point,workPose,work,yaw,pitch} = snapshot.players.find(person=>person.id===id)
+  const self=snapshot.players.find(person=>person.id===id)
+  const {x,y,z,grounded,vehicleId,boardAs,door,fixture,elevator,seated,lying,point,workPose,work,yaw,pitch,following,teleport,autoElevator} = self
   motion.remember(p)
   dev.snapshot(snapshot,host)
   view.syncDoors(snapshot.openDoors)
@@ -144,18 +168,21 @@ function update(snapshot,id) {
   worldTime = snapshot.worldTime
   clockReceive = performance.now()
   vehicles = snapshot.vehicles
-  const result=snapshot.players.find(person=>person.id===id)?.commandResult
+  const result=self.commandResult
   if(result&&result.seq!==commandSequence) {
     commandSequence=result.seq
+    if(result.kind==='playerFollow')followPending=false
     showCommandStatus(result.message,result.ok)
   }
   p.id = id
   const changed = vehicleId!==p.vehicleId
   const liftTransfer=!changed&&Math.abs(y-p.y)>2.5
+  const jumped=teleport!==p.teleport&&teleport!==undefined
+  const followChanged=!!p.following!==!!following
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
   const workChanged=!!p.working!==!!work
-  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work})
-  if(work) {p.yaw=yaw;p.pitch=pitch}
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work,following,teleport,autoElevator})
+  if(work||following||autoElevator||jumped) {p.yaw=yaw;p.pitch=pitch}
   if(workChanged) {motion.reset(p);gait=locomotion()}
   if(seatChanged) {
     if(seated||lying) p.yaw=(seated??lying).yaw
@@ -164,7 +191,9 @@ function update(snapshot,id) {
     motion.reset(p)
     gait=locomotion()
   }
-  if(liftTransfer){motion.reset(p);gait=locomotion()}
+  if(liftTransfer||jumped||followChanged){motion.reset(p);gait=locomotion();keys.clear()}
+  if(following)showFollowStatus('Following '+following.name+(following.state&&following.state!=='Following'?' · '+following.state.replace(/^Following · /,''):''))
+  else if(!followPending)showFollowStatus(null)
   p.elevator=elevator
   if (changed) {
     gait = locomotion()
@@ -188,7 +217,7 @@ function offline(full) {
   p = null
   inspector.close()
   commandMenu.close(false)
-  commandSequence=undefined
+  commandSequence=undefined;followPending=false;showFollowStatus(null)
   $('#action-hint').hidden = true
   roster.offline()
   $('#flight').hidden = true
@@ -203,7 +232,7 @@ function offline(full) {
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
 function leftClick(event) {
-  if (p && !overhead && !menu.open && !commandMenu.open && !roster.open) {
+  if (p && !p.following && !followPending && !p.autoElevator && !overhead && !menu.open && !commandMenu.open && !roster.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
@@ -228,6 +257,7 @@ function leftClick(event) {
   }
 }
 function rightClick(event) {
+  if(stopFollowing())return
   if(!p||overhead||menu.open||roster.open)return
   if(commandMenu.open){commandMenu.close();return}
   inspector.close()
@@ -244,6 +274,14 @@ function rightClick(event) {
   const record=currentWorld.population.npcs.find(n=>n.id===state.id)
   if(record?.species==='human')commandMenu.show(record,state,x,y,locked,p.id)
 }
+// Capture right-click before the usual world command menu, including when
+// the mouse is unlocked or a resident/stats panel is open.
+document.addEventListener('mousedown',event=>{
+  if(event.button===2&&stopFollowing()){followContextUntil=performance.now()+1000;event.preventDefault();event.stopPropagation()}
+},true)
+document.addEventListener('contextmenu',event=>{
+  if(followPending||p?.following||performance.now()<(followContextUntil??0))event.preventDefault()
+},true)
 bindWorldMouse(canvas,leftClick,rightClick)
 document.onpointerlockchange = () => {
   reset()
@@ -253,7 +291,7 @@ document.onpointerlockchange = () => {
 document.onpointerlockerror = () => hint.textContent = 'Mouse capture failed · Click again to retry'
 window.onblur = reset
 document.onmousemove = event => {
-  if (!p || !document.pointerLockElement || overhead || p.working) return
+  if (!p || !document.pointerLockElement || overhead || p.working || p.following || followPending || p.autoElevator) return
   p.yaw -= event.movementX*options.sensitivity*.00002
   p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
@@ -262,7 +300,7 @@ document.onkeydown = event => {
   if (!p || menu.open || event.repeat) return
   if(roster.open) {
     if(event.code==='Escape'||event.code==='KeyN'&&event.target!==$('#npc-roster-filter')){
-      event.preventDefault();roster.hide()
+      event.preventDefault();if(roster.menuOpen)roster.dismissMenu();else roster.hide()
     }
     return
   }
@@ -287,7 +325,7 @@ document.onkeydown = event => {
   if (event.code==='KeyM') {
     setOverhead(!overhead)
   }
-  if (!p || !document.pointerLockElement || overhead) return
+  if (!p || !document.pointerLockElement || overhead || followPending || p.following || p.autoElevator) return
   if(p.elevator&&/^Digit[1-9]$/.test(event.code)){send({type:'elevatorFloor',floor:Number(event.code.slice(-1))-1});return}
   if (event.code==='KeyF') {
     send({type:'interact'})
@@ -328,7 +366,7 @@ function frame() {
   avatar.point = p.point
   const prompt=$('#action-hint')
   let actionText=''
-  if(document.pointerLockElement && !overhead && !p.vehicleId) {
+  if(document.pointerLockElement && !overhead && !p.vehicleId && !p.following && !followPending) {
     if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click, F or move to stop'
     else if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
     else if(p.seated) actionText=p.seated.exercise?'Working out · Click or move to stop':'Click or move · Stand up'
@@ -366,7 +404,7 @@ try {
   renderer = createRenderer(canvas)
   dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
-  setInterval(()=>roster.poll(),400)
+  setInterval(()=>{roster.poll();inspector.poll()},400)
   window.onresize = resize
   window.onresize()
   send = session({enter,update,offline,traffic,npcStreaming:()=>dev.options.npcStreaming,npcDelta:()=>dev.options.npcDelta,profiling:dev.profiling,profileMessage:dev.profileMessage})

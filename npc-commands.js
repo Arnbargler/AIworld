@@ -16,7 +16,7 @@ export const commandWaitRange=[30,90] // running-world seconds
 const pose=p=>({x:p.x,y:p.y,z:p.z})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-function clearSight(island,p,q) {
+export function clearSight(island,p,q) {
   const a=siteAt(island.world,p.x,p.z),b=siteAt(island.world,q.x,q.z)
   const from=[p.x,p.y+1.3,p.z],to=[q.x,q.y+1.3,q.z]
   return ![...new Set([a,b])].some(site=>site&&curtainSightBlocked(site,from,to,island.openDoors))
@@ -41,7 +41,7 @@ function clearFollowGap(island,c,p,q,now) {
   c.gapProbe={start:pose(p),end:pose(q),until:now+.1,doors:island.openDoors.size,clear}
   return clear
 }
-function cancelRoute(island,c) {
+export function cancelRoute(island,c) {
   if(c.job) island.pathfinding?.cancel(c.job)
   c.job=null;c.route=null;c.memory={};c.goal=null
 }
@@ -141,7 +141,7 @@ export function routeTo(island,actor,c,goal,now,label,scale=1,priority=true) {
   }
   if(!c.job&&now>=c.retryAt) {
     c.goal=pose(goal)
-    c.job=island.pathfinding?.request('commandTrip',{residentId:actor.id,start:pose(actor.p),end:c.goal,
+    c.job=island.pathfinding?.request('commandTrip',{residentId:c.residentId??actor.id,start:pose(actor.p),end:c.goal,
       openDoors:[...island.openDoors]},{priority})
     c.retryAt=now+2
   }
@@ -149,6 +149,34 @@ export function routeTo(island,actor,c,goal,now,label,scale=1,priority=true) {
   actor.state=c.job?'Calculating route':'Waiting for route'
   actor.next=null
   return false
+}
+// Shared collision-checked trailing movement. Roster observation uses this
+// with a player member and never boards or issues commands to its target.
+export function advanceFollowOnFoot(island,actor,c,q,now,ride) {
+  const p=actor.p
+  const d=horizontal(p,q)
+  if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)&&clearFollowGap(island,c,p,q,now)) {
+    cancelRoute(island,c);c.failure=null;c.retryAt=0;actor.state='Following · Waiting nearby';actor.next=null;return true
+  }
+  // Walk normally near the leader, catch up at a jog if they get ahead.
+  const scale=Math.min(5.5/walkingSpeedFor(actor),1+Math.max(0,d-c.distance-.3)*.9)
+  // Finish a short corner detour rather than restarting at the jamb
+  // every time the leader gets a few metres ahead. Refresh longer trips.
+  if(c.goal&&distance(c.goal,q)>4&&now>=c.retryAt&&
+    (!c.route||horizontal(c.route[0],c.goal)>8))cancelRoute(island,c)
+  if(c.route||c.job) {routeTo(island,actor,c,q,now,'Following',scale);return true}
+  if(q.grounded&&Math.abs(q.y-p.y)<.65&&clearSight(island,p,q)) {
+    // Target the edge of the personal following radius, not the leader's feet.
+    const gap=ride?2.5:c.distance
+    if(d>gap+.05) {
+      const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
+      const result=walkPoint(island,actor,target,scale,{dynamic:true})
+      if(result!=='blocked'){c.failure=null;c.retryAt=0;actor.state='Following';actor.next=target;return true}
+    }
+  }
+  if(q.grounded)routeTo(island,actor,c,q,now,'Following',scale)
+  else actor.state='Waiting for leader'
+  return true
 }
 export function advanceNpcCommand(island,actor) {
   const c=actor.command
@@ -169,29 +197,7 @@ export function advanceNpcCommand(island,actor) {
     if(ride?.passenger&&ride.passenger!==actor.id&&horizontal(p,q)<=5) {
       cancelRoute(island,c);actor.state='Waiting for passenger seat';return true
     }
-    const d=horizontal(p,q)
-    if(!ride&&d<=c.distance+.15&&Math.abs(q.y-p.y)<.6&&clearSight(island,p,q)&&clearFollowGap(island,c,p,q,now)) {
-      cancelRoute(island,c);c.failure=null;c.retryAt=0;actor.state='Following · Waiting nearby';actor.next=null;return true
-    }
-    // Walk normally near the leader, catch up at a jog if they get ahead.
-    const scale=Math.min(5.5/walkingSpeedFor(actor),1+Math.max(0,d-c.distance-.3)*.9)
-    // Finish a short corner detour rather than restarting at the jamb
-    // every time the leader gets a few metres ahead. Refresh longer trips.
-    if(c.goal&&distance(c.goal,q)>4&&now>=c.retryAt&&
-      (!c.route||horizontal(c.route[0],c.goal)>8))cancelRoute(island,c)
-    if(c.route||c.job) {routeTo(island,actor,c,q,now,'Following',scale);return true}
-    if(q.grounded&&Math.abs(q.y-p.y)<.65&&clearSight(island,p,q)) {
-      // Target the edge of the personal following radius, not the leader's feet.
-      const gap=ride?2.5:c.distance
-      if(d>gap+.05) {
-        const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
-        const result=walkPoint(island,actor,target,scale,{dynamic:true})
-        if(result!=='blocked'){c.failure=null;c.retryAt=0;actor.state='Following';actor.next=target;return true}
-      }
-    }
-    if(q.grounded)routeTo(island,actor,c,q,now,'Following',scale)
-    else actor.state='Waiting for leader'
-    return true
+    return advanceFollowOnFoot(island,actor,c,q,now,ride)
   }
   if(c.phase==='stopping') {
     if(p.vehicleId&&!island.fleet.exit(actor.id,actor)){actor.state='Waiting to land · Stop following';return true}

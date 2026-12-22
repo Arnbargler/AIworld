@@ -12,7 +12,6 @@ import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
 import { pickResident } from './npc-picking.js'
 import { npcNameTagView } from './npc-name-tags.js'
-import { buildingTags } from './building-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { gyro } from './assets/vehicles/gyro.js'
@@ -195,8 +194,6 @@ export function landscape(world) {
   let npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0}
   const showroomLabels=showroomTags(world)
   scene.add(showroomLabels.root)
-  const buildingLabels=buildingTags(world)
-  scene.add(buildingLabels.root)
   scene.add(human.root)
   const marker = new T.Mesh(new T.ConeGeometry(12,36,3),new T.MeshBasicMaterial({color:0xff452a}))
   scene.add(marker)
@@ -405,7 +402,6 @@ export function landscape(world) {
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
-      buildingLabels.update(camera,dev.buildingTags===true,overhead)
       npcs.updateTags(tagFilter,overhead,npcCounts,p)
       dormant.updateTags(tagFilter,overhead,npcCounts,p)
       for(const [id,character] of roaming) {
@@ -446,7 +442,6 @@ export function landscape(world) {
     },
     dispose() {
       filter?.dispose()
-      buildingLabels.dispose()
       dormant.dispose()
       streamedActors.dispose()
       navigation.dispose()

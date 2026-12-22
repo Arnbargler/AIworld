@@ -88,7 +88,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
 - [x] Compact Art Deco apartment tower, five two-person homes above a shared lobby.
-- [x] Four more procedural small apartment designs, real residential bed slots and local building resident hovertext (v92).
+- [x] Four more procedural small apartment designs, real residential bed slots (v92); building resident hovertext was later removed.
 - [x] Four compact three-resident medium-house designs and roofline resident labels (v93).
 - [x] Four lightly furnished compact two-resident small houses, including a two-storey design (v94).
 - [x] Four restaurant variants, reusable round tables and dining chairs, and table-service work circuits (v95).
@@ -118,7 +118,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
 - [ ] One character, personality, context, reliable text conversation.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
-- [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route in the current view, independent of normal proximity streaming.
+- [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; click a resident for Show path, Follow (one-time nearby teleport and automatic player-avatar walking until right-click), or expanded Show stats, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
 - [x] Graceful dialogue inference timeouts/offline behavior, cancellation on world replacement and optional disabled state.
 

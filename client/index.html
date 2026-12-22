@@ -25,11 +25,18 @@
     <button id="npc-roster-clear" type="button" disabled>Clear route</button>
     <button id="npc-roster-close" type="button" aria-label="Close resident roster">×</button>
   </div>
-  <div class="npc-roster-note">Last name A–Z · Select a resident to draw their current route in the world</div>
+  <div class="npc-roster-note">Last name A–Z · Select a name for actions</div>
   <div id="npc-roster-grid"></div>
   <small id="npc-roster-empty" hidden>No matching residents</small>
+  <div id="npc-roster-menu" aria-label="Resident actions" hidden>
+    <div class="bar"><strong id="npc-roster-menu-name"></strong><button id="npc-roster-menu-close" aria-label="Close resident actions">×</button></div>
+    <button id="npc-roster-path" type="button">Show path</button>
+    <button id="npc-roster-follow" type="button">Follow</button>
+    <button id="npc-roster-stats" type="button">Show stats</button>
+  </div>
 </aside>
 <aside id="npc-route-caption" hidden aria-live="polite"></aside>
+<aside id="player-follow-status" hidden aria-live="polite"></aside>
 <aside id="npc-inspector" aria-label="Resident inspector" hidden>
   <div class="bar"><strong id="inspect-name"></strong><button id="inspect-close" aria-label="Close resident inspector">×</button></div>
   <div id="inspect-job"></div><div id="inspect-home"></div>
@@ -37,6 +44,12 @@
   <h3>Needs <small>Higher = greater need</small></h3>
   <div id="inspect-needs" class="inspect-bars"></div><small id="inspect-no-needs">No live needs available</small>
   <h3>Personality</h3><div id="inspect-traits" class="inspect-bars"></div>
+  <section id="inspect-full" hidden>
+    <h3>Resident details</h3><dl id="inspect-facts"></dl>
+    <h3>Daily schedule</h3><dl id="inspect-schedule"></dl>
+    <h3>Activity preferences</h3><div id="inspect-preferences" class="inspect-bars"></div>
+    <h3>Current state</h3><dl id="inspect-live"></dl>
+  </section>
   <small>Right-click nearby resident for commands · X to close</small>
 </aside>
 <aside id="npc-command-menu" aria-label="Resident commands" hidden>
@@ -105,7 +118,6 @@
     <label>Building interior / floor visibility <input id="buildingInterior" type="checkbox"></label>
     <label>NPC animation LOD <input id="npcAnimationLod" type="checkbox" checked></label>
     <label>NPC name-tag distance culling <input id="npcNameCulling" type="checkbox" checked></label>
-    <label>Building resident hovertext <input id="buildingTags" type="checkbox" checked></label>
     <label>Scenery LOD <input id="lod" type="checkbox"></label>
     <label>Terrain culling <input id="chunks" type="checkbox"></label>
     <label>Show selected NPC route <input id="nav" type="checkbox"></label>

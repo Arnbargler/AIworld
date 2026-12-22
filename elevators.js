@@ -171,6 +171,11 @@ export class Elevators {
     actor.state=r.phase==='waiting'?waitingLabel(r):'Riding elevator'
     return 'running'
   }
+  cancelWaiting(actor) {
+    if(actor.elevatorTrip?.phase!=='waiting')return
+    for(const c of this.cars.values())if(c.trips.get(actor.id)===actor.elevatorTrip)c.trips.delete(actor.id)
+    delete actor.elevatorTrip
+  }
   advance(island,npcTicks=1) {
     if(!this.cars.size)return
     this.frame++
@@ -183,7 +188,7 @@ export class Elevators {
     const {e,site}=c
     // A cancelled routine may abandon a call, but never an occupied ride.
     for(const [id,r] of c.trips) {
-      if(!island.npcActors.has(id)||r.phase==='waiting'&&this.frame-r.seen>3) {
+      if(!island.npcActors.has(id)&&!island.members.has(id)||r.phase==='waiting'&&this.frame-r.seen>3) {
         c.trips.delete(id)
         if(r.actor.elevatorTrip===r)delete r.actor.elevatorTrip
       }

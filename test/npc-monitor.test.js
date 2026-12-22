@@ -28,6 +28,12 @@ test('monitor covers all roster entries including unstreamed, dormant, pets and 
   assert.equal(petResult.selected.activity,'Napping in park')
   assert.deepEqual(petResult.selected.path,[])
   assert.ok(!('activities' in petResult))
+  const stats=npcMonitor(island,{stats:pet.id})
+  assert.equal(stats.stats.id,pet.id)
+  assert.equal(stats.stats.state,'Napping in park')
+  assert.equal(stats.stats.active,true)
+  assert.ok(!('activities' in stats))
+  assert.deepEqual(npcMonitor(island,{stats:unhoused.id}).stats,{id:unhoused.id,active:false,state:'Unhoused · inactive'})
   assert.equal(npcMonitor(island,{selected:'missing'}).selected,null)
   const sorted=sortedResidents(records)
   assert.ok(sorted.slice(0,-2).every(x=>x.record.species==='human'))
@@ -133,27 +139,29 @@ test('selected NPC has a fixed-pixel map/world locator and a distant 3D beacon w
 // requiring a WebGL browser in the server's Node test environment.
 test('roster UI lists every record in surname order, updates statuses in place and requests only the selected path',async t=>{
   const {npcRosterPanel}=await import('../client/npc-roster-panel.js')
-  const element=()=>({children:[],attrs:{},dataset:{},hidden:true,textContent:'',value:'',
+  const element=()=>({children:[],attrs:{},dataset:{},style:{},hidden:true,textContent:'',value:'',
+    addEventListener(){},contains(){return false},getBoundingClientRect(){return {left:10,bottom:24,width:200,height:100}},
     append(...children){this.children.push(...children)},
     replaceChildren(fragment){this.children=[...fragment.children]},
     setAttribute(key,value){this.attrs[key]=value}
   })
-  const selectors=new Map(['grid','filter','count','clear','close','empty'].map(key=>['#npc-roster-'+key,element()]))
+  const selectors=new Map(['grid','filter','count','clear','close','empty','menu','menu-name','menu-close','path','follow','stats'].map(key=>['#npc-roster-'+key,element()]))
   const caption=element(),panel=element()
   panel.querySelector=id=>selectors.get(id)
   const doc={querySelector:()=>caption,createDocumentFragment:element,createElement:element}
   const previous=globalThis.document
-  globalThis.document=doc;t.after(()=>{globalThis.document=previous})
+  globalThis.document=doc;globalThis.innerWidth=1200;globalThis.innerHeight=800;t.after(()=>{globalThis.document=previous;delete globalThis.innerWidth;delete globalThis.innerHeight})
   const people=[
     {id:'z',species:'human',name:'Abby Zulu',firstName:'Abby',lastName:'Zulu',gender:'female',home:null},
     {id:'a',species:'human',name:'Zed Alpha',firstName:'Zed',lastName:'Alpha',gender:'male',home:{}},
     {id:'dog',species:'dog',name:'Dog1'}
   ]
-  const calls=[],routes=[],selections=[]
+  const calls=[],routes=[],selections=[],followed=[],inspected=[]
   let enabled=false
   const monitor=npcRosterPanel(panel,{
     routeEnabled:()=>enabled,
     onSelect(r){selections.push(r.id);enabled=true},
+    onFollow(r){followed.push(r.id)},onStats(r){inspected.push(r.id)},
     onClear(){enabled=false},
     onRoute(r){routes.push(r)},
     read:async url=>{
@@ -181,6 +189,10 @@ test('roster UI lists every record in surname order, updates statuses in place a
   assert.equal(rows[1].hidden,false)
   filter.value='';filter.oninput()
   rows[0].onclick()
+  assert.equal(monitor.menuOpen,true)
+  assert.equal(panel.hidden,false)
+  assert.equal(calls.length,1)
+  selectors.get('#npc-roster-path').onclick()
   await new Promise(resolve=>setImmediate(resolve))
   assert.deepEqual(selections,['a'])
   assert.equal(panel.hidden,true)
@@ -193,4 +205,15 @@ test('roster UI lists every record in surname order, updates statuses in place a
   assert.equal(caption.hidden,true)
   await monitor.poll()
   assert.equal(calls.length,2)
+  monitor.show(); rows[0].onclick()
+  selectors.get('#npc-roster-follow').onclick()
+  assert.deepEqual(followed,['a'])
+  assert.equal(panel.hidden,true)
+  monitor.show();rows[1].onclick()
+  assert.equal(selectors.get('#npc-roster-follow').disabled,true)
+  selectors.get('#npc-roster-follow').onclick()
+  assert.deepEqual(followed,['a'])
+  selectors.get('#npc-roster-stats').onclick()
+  assert.deepEqual(inspected,['z'])
+  assert.equal(panel.hidden,true)
 })

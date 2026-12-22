@@ -1083,6 +1083,14 @@ export function navigationStep(world,p,target,amount,openDoors) {
 }
 
 
+// One-off sandbox teleport probe: use the same supported surface as normal
+// navigation, rather than guessing a room's floor or spawning inside furniture.
+export function standingPoint(world,x,z,expected,openDoors) {
+  if(![x,z,expected].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(z))>edge-1)return
+  const y=walkableHeight(world,x,z,expected,openDoors)
+  if(y!==null&&Math.abs(y-expected)<=.45)return {x,y,z}
+}
+
 // Shared collision/surface query for movement and the command-only detour.
 function walkableHeight(world,x,z,expected,openDoors) {
   const terrain=ground(world.heights,x,z)

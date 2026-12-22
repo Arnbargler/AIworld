@@ -121,6 +121,28 @@ export class Fleet {
     return false
   }
 
+  // Explicit sandbox observation may leave the aircraft from anywhere.
+  // A departing pilot parks it safely, with its passenger still assigned.
+  detachForTeleport(member,members,npcs) {
+    const v=this.vehicles.find(v=>v.id===member.p.vehicleId)
+    if(!v)return false
+    if(v.pilot===member.id) {
+      if(!v.grounded) {
+        const occupied=[...members.values(),...npcs.values()].map(m=>m.p).filter(Boolean)
+        let safe
+        try {safe=groundSpawn(this.world,{origin:v,clearance:3.6,separation:5,occupied})}
+        catch {return false}
+        Object.assign(v,safe,{grounded:true,vx:0,vy:0,vz:0})
+      }
+      v.pilot=null
+      const passenger=members.get(v.passenger)??npcs.get(v.passenger)
+      if(passenger)this.sync(passenger.p,v)
+    } else if(v.passenger===member.id)v.passenger=null
+    else return false
+    member.p.vehicleId=null
+    return true
+  }
+
   interact(id,member) {
     const {p}=member
     if(p.vehicleId)return this.exit(id,member)

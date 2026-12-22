@@ -1,3 +1,4 @@
+import { startPlayerFollow,stopPlayerFollow,advancePlayerFollow,playerFollowSnapshot } from './player-follow.js'
 import { NpcConversations } from './npc-conversations.js'
 import { initializeUnhoused,unhousedDestinations } from './npc-unhoused.js'
 import { Elevators } from './elevators.js'
@@ -199,6 +200,7 @@ export class Island {
   }
 
   leave(id) {
+    stopPlayerFollow(this,this.members.get(id))
     if (!this.members.delete(id) || this.members.size || this.clockStarted===null) return
     this.conversations?.stop()
     // The final player can leave an NPC passenger behind. Recover the
@@ -240,6 +242,17 @@ export class Island {
       if(id!==this.host||![60,120].includes(msg.hz))return false
       this.npcHz=msg.hz
       return true
+    }
+    if(this.world&&msg.type==='playerFollow') {
+      const result=msg.action==='stop'?(stopPlayerFollow(this,member),null):
+        msg.action==='start'?startPlayerFollow(this,member,msg.target):'Unknown follow action'
+      member.commandResult={seq:(member.commandResult?.seq??0)+1,kind:'playerFollow',message:result??(msg.action==='stop'?'Stopped following':'Following '+member.following.name),ok:!result}
+      return !result
+    }
+    // Ignore ordinary player input while observation drives the avatar
+    // or a cancelled observation finishes an already committed elevator trip.
+    if(member.following||member.elevatorTrip) {
+      if(['input','interact','action','elevatorFloor'].includes(msg.type))return
     }
     if(this.world&&msg.type==='npcCommand') {
       const result=issueNpcCommand(this,member,this.npcActors.get(msg.target),msg.action)
@@ -558,7 +571,9 @@ export class Island {
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
       if(m.point && --m.point.ticks<=0) m.point=null
-      if(m.manualWork) this.advanceManualWork(m)
+      if(m.elevatorTrip&&!m.following) { /* committed elevator ride finishes safely */ }
+      else if(advancePlayerFollow(this,m)) { /* automatic observation walking */ }
+      else if(m.manualWork) this.advanceManualWork(m)
       else if (!m.p.vehicleId && !m.p.seated && !m.p.lying) {
         const {x,z} = m.p
         step(m.p,this.world,m.keys,m.jump,this.openDoors)
@@ -632,7 +647,8 @@ export class Island {
 
   snapshot() {
     const players = []
-    for (const [id,{p,point,work,commandResult}] of this.members) {
+    for (const [id,member] of this.members) {
+      const {p,point,work,commandResult,teleport}=member
       if (!p) continue
       const {x,y,z,yaw,pitch,grounded} = p
       const nearby = !work && !p.vehicleId && !p.seated && !p.lying && this.fleet.nearby(p)
@@ -641,7 +657,7 @@ export class Island {
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const elevator=!work&&!p.seated&&!p.lying?this.elevators?.hint(this.world,p):undefined
       const door = !elevator&&site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
-      players.push({id,...(commandResult?{commandResult}:{}),door,fixture:site?.door.label,...(elevator?{elevator}:{}),x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
+      players.push({id,...(commandResult?{commandResult}:{}),...(teleport?{teleport}:{}),...(member.following?{following:playerFollowSnapshot(member)}:{}),...(member.elevatorTrip?{autoElevator:true}:{}),door,fixture:site?.door.label,...(elevator?{elevator}:{}),x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,
