@@ -1,6 +1,7 @@
 import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
 import { npcDeltaDecoder } from './npc-delta.js'
+import { distantGaitHz,previewGait } from './npc-distant-interpolation.js'
 
 export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true,profiling=()=>false,profileMessage=()=>{}}) {
   let down = 0, up = 0, last = performance.now()
@@ -111,7 +112,7 @@ export function remotePlayers() {
         if (!tracks.has(p.id)) {
           const camera = cameraMotion()
           camera.reset(p)
-          tracks.set(p.id,{camera,gait:locomotion(),current:p,previous:p,elapsed:0,offset:(sequence++%10)/10})
+          tracks.set(p.id,{camera,gait:locomotion(),current:p,previous:p,elapsed:0,gaitElapsed:0,offset:(sequence++%10)/10})
         }
         const track = tracks.get(p.id)
         if(Math.abs(p.y-track.current.y)>2.5) {
@@ -127,27 +128,46 @@ export function remotePlayers() {
         track.current = {...p,yaw:track.current.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))}
       }
     },
-    sample(alpha,dt,fullRate,counts) {
+    sample(alpha,dt,fullRate,counts,distantRate) {
       clock+=dt
       const result = []
-      let sampled=0
+      let sampled=0,distantSampled=0,distantReused=0
       for (const [id,track] of tracks) {
         const {camera,gait,current}=track
         track.elapsed+=dt
+        track.gaitElapsed+=dt
         // Offscreen actors reuse a visual pose between staggered 10 Hz
         // samples; snapshots and membership still update at their normal rate.
         // Test the current camera every frame so a turn never waits for a bucket.
         const bucket=Math.floor(clock*10+track.offset)
-        if(!fullRate||!track.pose||fullRate(current,track.previous,track.pose)||bucket!==track.bucket) {
+        const onscreen=!fullRate||!track.pose||fullRate(current,track.previous,track.pose)
+        if(onscreen||bucket!==track.bucket) {
           const point=camera.sample(current,alpha,track.elapsed,{interpolate:true,smoothing:30})
-          track.pose={id,...gait(point,current.grounded,track.elapsed),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+          const reduced=!!(onscreen&&track.pose&&distantRate?.(current,track.previous,track.pose))
+          const gaitBucket=Math.floor(clock*distantGaitHz+track.offset)
+          // Re-entering full rate or changing mode refreshes immediately.
+          // Keep position, yaw and pitch sampled every frame, preview the
+          // continuous distance-based phase between distant gait samples.
+          let motion
+          if(!reduced||!track.gaitPose||!track.reduced||gaitBucket!==track.gaitBucket) {
+            motion=gait(point,current.grounded,track.gaitElapsed)
+            track.gaitPose=motion
+            track.gaitElapsed=0
+            track.gaitBucket=gaitBucket
+            if(reduced)distantSampled++
+          } else {
+            motion=previewGait(track.gaitPose,point,track.gaitElapsed)
+            distantReused++
+          }
+          track.reduced=reduced
+          track.pose={id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
           track.elapsed=0
           track.bucket=bucket
           sampled++
         }
         result.push(track.pose)
       }
-      if(counts) {counts.sampled=sampled;counts.reused=result.length-sampled}
+      if(counts) {counts.sampled=sampled;counts.reused=result.length-sampled;counts.distantSampled=distantSampled;counts.distantReused=distantReused}
       return result
     }
   }

@@ -419,7 +419,7 @@ function frame() {
   const profile=dev.beginFrame()
   const otherPoses=others.sample(alpha,dt)
   view.draw(renderer,avatar,overhead,options,playerView,otherPoses,vehicles,dt,dev.options,drawnTime,
-    (fullRate,counts)=>npcTracks.sample(alpha,dt,fullRate,counts))
+    (fullRate,counts,distantRate)=>npcTracks.sample(alpha,dt,fullRate,counts,distantRate))
   if (uncapped) renderer.getContext().flush()
   $('#coords').textContent = ['x','y','z'].map(k=>k.toUpperCase()+' '+avatar[k].toFixed(1)).join('   ')+' m'
   if(profile)profile.total=performance.now()-now

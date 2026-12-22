@@ -9,6 +9,9 @@ import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
 import { terrainGeometryLod } from './terrain-geometry-lod.js'
 import { npcGeometryLod,npcLodTriangles } from './npc-geometry-lod.js'
+import { staticMatrixCache } from './static-matrices.js'
+import { gpuBufferWrites } from './gpu-buffer-writes.js'
+import { distantGaitFilter } from './npc-distant-interpolation.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
 import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
@@ -40,6 +43,7 @@ export function landscape(world) {
   const filter=antiAliasPass(FXAAShader)
   let aa='Off',frameCap='Display'
   const scene = new T.Scene()
+  const staticMatrices=staticMatrixCache(),bufferWrites=gpuBufferWrites()
   scene.background = new T.Color(0x9bd5f4)
   const mist = new T.FogExp2(0xd8edee,0.0026)
   const sky = atmosphere(world.seed,scene.background,mist.color)
@@ -74,14 +78,16 @@ export function landscape(world) {
   land.receiveShadow = true
   const water = waterSurface(world)
   scene.add(land,water)
-  if (world.villages.length) scene.add(villageRoads(world.villages))
-  if (world.dirtPaths?.length) scene.add(dirtPathMesh(world.dirtPaths,world.heights))
+  staticMatrices.register(land)
+  if (world.villages.length) scene.add(staticMatrices.register(villageRoads(world.villages)))
+  if (world.dirtPaths?.length) scene.add(staticMatrices.register(dirtPathMesh(world.dirtPaths,world.heights)))
 
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
   scene.add(props)
-  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || smallHouseKeys.some(key=>world[key]?.length) || world.mediumHouses1?.length || mediumHouseKeys.some(key=>world[key]?.length) || restaurantTypes.some(type=>world[type]?.length) || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.highSchools?.length || world.homelessShelters?.length || world.hospitals?.length || world.policeStations?.length || world.furnitureStores?.length || world.pocketParks?.length || world.gyms?.length || world.churches?.length || world.officeBuildings1?.length || world.officeBuildings2?.length || world.officeBuildings3?.length || world.bungalows.length || world.apartments.length || world.apartments2?.length || apartmentVariantTypes.some(type=>world[type]?.length) || world.prisons.length ? buildingScene(world,lampLevel) : null
-  if (homes) scene.add(homes.root)
+  staticMatrices.register(props)
+  const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || smallHouseKeys.some(key=>world[key]?.length) || world.mediumHouses1?.length || mediumHouseKeys.some(key=>world[key]?.length) || restaurantTypes.some(type=>world[type]?.length) || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.highSchools?.length || world.homelessShelters?.length || world.hospitals?.length || world.policeStations?.length || world.furnitureStores?.length || world.pocketParks?.length || world.gyms?.length || world.churches?.length || world.officeBuildings1?.length || world.officeBuildings2?.length || world.officeBuildings3?.length || world.bungalows.length || world.apartments.length || world.apartments2?.length || apartmentVariantTypes.some(type=>world[type]?.length) || world.prisons.length ? buildingScene(world,lampLevel,bufferWrites) : null
+  if (homes){scene.add(homes.root);staticMatrices.register(homes.root)}
   const streetLamps = emitters(streetlight.parts)
   const fixtures = world.props.filter(p=>p.type==='streetlight')
     .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
@@ -157,7 +163,7 @@ export function landscape(world) {
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded
   scene.add(streamedActors.root)
-  const npcLod=npcGeometryLod(residents.size)
+  const npcLod=npcGeometryLod(residents.size,bufferWrites)
   scene.add(npcLod.root)
   const navigation=npcNavigationDebug()
   scene.add(navigation.root)
@@ -198,6 +204,7 @@ export function landscape(world) {
     },
     stress(count) {
       if (load) {
+        staticMatrices.unregister(load)
         scene.remove(load)
         load.traverse(disposeObject)
       }
@@ -206,6 +213,7 @@ export function landscape(world) {
       if (load) {
         lightFixtures.apply(load)
         scene.add(load)
+        staticMatrices.register(load)
       }
       sun.shadow.needsUpdate = true
     },
@@ -237,19 +245,23 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),terrainLod:terrainLod?.stats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),terrainLod:terrainLod?.stats(),staticMatrices:staticMatrices.stats(),bufferWrites:bufferWrites.stats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
+      staticMatrices.setEnabled(dev.staticMatrices===true)
+      bufferWrites.setEnabled(dev.dirtyGpuBuffers===true)
       if (homes?.setSpatial(dev.buildingSpatial===true)) sun.shadow.needsUpdate = true
       if (dev.chunks && !tiles) {
         tiles = terrainTiles(land,world.heights)
         scene.add(tiles)
+        staticMatrices.register(tiles)
       }
       const useTerrainLod=dev.terrainGeometryLod===true&&!overhead
       if(useTerrainLod&&!terrainLod) {
         terrainLod=terrainGeometryLod(land,world.heights)
         scene.add(terrainLod.root)
+        staticMatrices.register(terrainLod.root)
       }
       land.visible = !dev.chunks&&!useTerrainLod
       if (tiles) tiles.visible = dev.chunks&&!useTerrainLod
@@ -366,11 +378,13 @@ export function landscape(world) {
       // conservative offscreen sampling responds immediately to turning.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
       if(profile)measuredAt=performance.now()
-      culling?.begin(camera)
+      culling?.begin(camera,dev.npcVisibilityCache===true)
       const fullRate=dev.npcInterpolationLod!==false&&culling?
         culling.interpolationFilter(dev.nav?navigation.selectedId:undefined):undefined
       const interpolation={}
-      const npcPoses=sampleNpcs(fullRate,interpolation)
+      const distantRate=dev.npcDistantInterpolation===true&&!overhead?
+        distantGaitFilter(camera,p,dev.nav?navigation.selectedId:undefined):undefined
+      const npcPoses=sampleNpcs(fullRate,interpolation,distantRate)
       if(profile){profile.interpolate=performance.now()-measuredAt;measuredAt=performance.now()}
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
@@ -387,7 +401,7 @@ export function landscape(world) {
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0,
-        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0,contactShadows:0,lodFull:0,lodSimple:0,subpixel:0,lodSkipped:0}
+        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,distantSampled:interpolation.distantSampled??0,distantReused:interpolation.distantReused??0,hidden:0,contactShadows:0,lodFull:0,lodSimple:0,subpixel:0,lodSkipped:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=options.npcTags===false?()=>'drop':dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
@@ -418,6 +432,7 @@ export function landscape(world) {
       dormant.root.visible=!overhead&&!hide
       streamedActors.root.visible=!hide
       npcLod.end()
+      npcCounts.visibilityCache=culling?.stats()
       if(hide)npcLod.root.visible=false
       if(hide) {
         npcCounts.hidden=npcCounts.visible
@@ -435,6 +450,7 @@ export function landscape(world) {
       }
     },
     dispose() {
+      staticMatrices.dispose()
       filter.dispose()
       dormant.dispose()
       streamedActors.dispose()

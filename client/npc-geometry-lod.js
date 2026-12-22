@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { focalPixels,distanceTier } from './geometry-lod.js'
 import { residentPalette } from './assets/people/residents.js'
+import { gpuBufferWrites } from './gpu-buffer-writes.js'
 
 export const npcLodTriangles=84
 const parts=7
 // One shared, world-lit draw for all lightweight humans. No joint rig,
 // name-tag texture or separate per-person mesh is created for this tier.
-export function npcGeometryLod(capacity) {
+export function npcGeometryLod(capacity,bufferWrites=gpuBufferWrites()) {
   const root=new T.Group()
   root.name='NPC geometry LOD'
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({flatShading:true}),Math.max(1,capacity*parts))
@@ -16,21 +17,29 @@ export function npcGeometryLod(capacity) {
   const matrix=new T.Matrix4(),parent=new T.Matrix4(),local=new T.Matrix4(),color=new T.Color()
   const pos=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion(),euler=new T.Euler()
   const palettes=new WeakMap()
-  let camera,focal,enabled,selected,observer
+  let camera,focal,enabled,selected,observer,matrices,colors,previousCount=0
+  const tintValues=[0,0,0]
   function box(x,y,z,w,h,d,tint,angle=0) {
     pos.set(x,y,z);scale.set(w,h,d)
     rotation.setFromEuler(euler.set(angle,0,0))
     local.compose(pos,rotation,scale)
     matrix.multiplyMatrices(parent,local)
     const slot=mesh.count++
-    mesh.setMatrixAt(slot,matrix)
-    mesh.setColorAt(slot,color.set(tint))
+    matrices.write(slot,matrix.elements)
+    // Allocate through Three's standard API, before any first render.
+    if(!colors) {
+      if(!mesh.instanceColor)mesh.setColorAt(0,new T.Color(0xffffff))
+      colors=bufferWrites.writer(mesh.instanceColor)
+    }
+    color.set(tint).toArray(tintValues)
+    colors.write(slot,tintValues)
   }
   return {root,mesh,
     begin(view,height,on,selectedId,player) {
       camera=view;enabled=on&&view.isPerspectiveCamera;selected=selectedId;observer=player
       focal=enabled?focalPixels(view,height):0
-      mesh.count=0;root.visible=!!enabled
+      previousCount=mesh.count;mesh.count=0;root.visible=!!enabled
+      matrices=bufferWrites.writer(mesh.instanceMatrix);colors=null
     },
     classify(p,site,previous) {
       if(!enabled||site.id===selected||!p||!camera)return 0
@@ -69,9 +78,11 @@ export function npcGeometryLod(capacity) {
     end() {
       mesh.visible=mesh.count>0&&root.visible
       if(mesh.visible) {
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.instanceColor.needsUpdate=true
-        mesh.boundingSphere=null;mesh.boundingBox=null
+        const moving=matrices.flush()
+        colors.flush()
+        if(moving||previousCount!==mesh.count) {
+          mesh.boundingSphere=null;mesh.boundingBox=null
+        }
       }
     }
   }

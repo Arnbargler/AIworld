@@ -149,6 +149,10 @@
     <label>Scenery LOD <input id="lod" type="checkbox"></label>
     <label title="Reduces near-planar terrain geometry at distance; takes precedence over terrain culling.">Terrain geometry LOD <input id="terrainGeometryLod" type="checkbox"></label>
     <label>Terrain culling <input id="chunks" type="checkbox"></label>
+    <label title="Freeze only immutable building, road, scenery and terrain Object3D transforms; instance poses/lights still update">Static transform cache <input id="staticMatrices" type="checkbox"></label>
+    <label title="Reuse conservative hidden-region proofs until camera, doors or bounds change">NPC visibility cache <input id="npcVisibilityCache" type="checkbox"></label>
+    <label title="15 Hz distant gait velocity sampling; full-rate root position, heading and current actions">Distant NPC interpolation <input id="npcDistantInterpolation" type="checkbox"></label>
+    <label title="Version instance buffers only when their Float32 values actually change">Skip unchanged GPU buffers <input id="dirtyGpuBuffers" type="checkbox"></label>
     <label>Show selected NPC route <input id="nav" type="checkbox"></label>
   </div>
   </div>

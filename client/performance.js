@@ -60,7 +60,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,staticMatrices:false,npcVisibilityCache:false,npcDistantInterpolation:false,dirtyGpuBuffers:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
@@ -98,7 +98,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('graphicschange',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','staticMatrices','npcVisibilityCache','npcDistantInterpolation','dirtyGpuBuffers','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
@@ -257,12 +257,18 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Terrain LOD triangles omitted (world)',number(stats.terrainLod?.skipped??0)],
         ['NPC visible / off / occluded',nc.visible+' / '+nc.offscreen+' / '+nc.occluded+(options.hideNpcModels?' · '+(nc.hidden??0)+' hidden':'')],
         ['NPC interpolation samples / reused',(nc.interpolated??0)+' / '+(nc.interpolationReused??0)],
+        ['Distant gait samples / reused',options.npcDistantInterpolation?(nc.distantSampled??0)+' / '+(nc.distantReused??0):'Off'],
+        ['Visibility queries / exact hits',number(nc.visibilityCache?.queries??0)+' / '+number(nc.visibilityCache?.exact??0)],
+        ['Visibility guard hits / proofs',options.npcVisibilityCache?number(nc.visibilityCache?.guards??0)+' / '+number(nc.visibilityCache?.proofs??0):'Off'],
         ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
         ['NPC geom LOD full / simple / tiny',options.npcGeometryLod?(nc.lodFull??0)+' / '+(nc.lodSimple??0)+' / '+(nc.subpixel??0):'Off'],
         ['NPC LOD triangles omitted',number(nc.lodSkipped??0)],
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
         ['NPC contact shadows (15 m)',number(nc.contactShadows??0)],
         ['Anti-aliasing / render cap',(stats.aa??'—')+' / '+(stats.frameCap??'Display')],
+        ['Static transforms cached / roots',options.staticMatrices?number(stats.staticMatrices?.objects??0)+' / '+number(stats.staticMatrices?.roots??0):'Off'],
+        ['Tracked buffer marks / skipped',options.dirtyGpuBuffers?number(stats.bufferWrites?.marked??0)+' / '+number(stats.bufferWrites?.skipped??0):'Off'],
+        ['Buffer upload avoided (since toggle)',options.dirtyGpuBuffers?fmt((stats.bufferWrites?.avoidedBytes??0)/1048576,2)+' MiB (est.)':'Off'],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
         ['Textures / sun shadows',renderer.info.memory.textures+' / '+(stats.shadowStatus==='active'||!stats.shadowStatus?stats.shadow+' MiB':stats.shadowStatus)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]

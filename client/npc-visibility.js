@@ -165,14 +165,44 @@ export function npcVisibility(boxes=[]) {
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3()
   const right=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3()
   const bodyBox=new T.Box3(),tagBox=new T.Box3(),interpolationBox=new T.Box3(),transform=new T.Matrix4()
-  let occlusion,revision=0
+  let occlusion,revision=0,extended=false
+  let counters={queries:0,exact:0,guards:0,proofs:0}
+  const guardBox=new T.Box3()
   const previousView=new T.Matrix4(),cache=new WeakMap()
   const classify=(box,previous)=>{
+    counters.queries++
     if(!frustum.intersectsBox(box)) return {state:'offscreen',blocker:previous}
     const blocker=occlusion.blocker(eye,box,previous,frustum.planes[5])
     return {state:blocker?'occluded':'visible',blocker}
   }
+  // Cache only hidden results for a larger region when the complete
+  // region is provably outside the frustum or behind one opaque blocker.
+  // Any pose/label can move inside it safely; camera/door revisions revoke
+  // every guard, and uncertain or partially visible results are retested.
+  function classifyGuarded(box,previous,kind) {
+    const blocker=previous?.[kind+'Blocker'],guard=previous?.[kind+'Guard']
+    if(extended&&previous?.revision===revision) {
+      if(previous[kind+'Bounds']?.equals(box)) {
+        counters.exact++
+        return {state:previous.result[kind==='tag'?'label':'body'],blocker,guard}
+      }
+      if(guard?.bounds.containsBox(box)) {
+        counters.guards++
+        return {state:guard.state,blocker,guard}
+      }
+      const state=previous.result[kind==='tag'?'label':'body']
+      if(state==='offscreen'||state==='occluded') {
+        guardBox.copy(box).expandByScalar(.35)
+        counters.proofs++
+        const proven=state==='offscreen'?!frustum.intersectsBox(guardBox):
+          occlusion.stillBlocked(eye,guardBox,blocker,frustum.planes[5])
+        if(proven)return {state,blocker,guard:{state,bounds:guardBox.clone()}}
+      }
+    }
+    return classify(box,blocker)
+  }
   return {
+    stats:()=>counters,
     blocker(camera,target) {
       occlusion??=architectureOcclusion(boxes)
       return occlusion.blocker(camera,target)
@@ -182,7 +212,9 @@ export function npcVisibility(boxes=[]) {
       occlusion.syncDoors(ids)
       revision++
     },
-    begin(camera) {
+    begin(camera,useGuards=false) {
+      extended=useGuards
+      counters={queries:0,exact:0,guards:0,proofs:0}
       occlusion??=architectureOcclusion(boxes)
       camera.updateMatrixWorld(true)
       matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -206,14 +238,18 @@ export function npcVisibility(boxes=[]) {
       }
     },
     classify(p,envelope,label,wantsTag=true) {
-      const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height,exercise=p.seated?.exercise
+      const previous=cache.get(label),yaw=p.lying?.yaw,height=p.lying?.height,seat=p.seated?.height,exercise=p.seated?.exercise,stance=p.seated?.stance
+      const tagKey=wantsTag?[label.position.x,label.position.y,label.position.z,label.scale.x,label.scale.y,label.center.x,label.center.y]:null
       // Exact reuse only while eye/projection, door state and the relevant
       // interpolated pose are unchanged. Never reuse stale occlusion after
       // moving, turning, opening a door or changing posture.
       if(previous?.revision===revision&&previous.x===p.x&&previous.y===p.y&&previous.z===p.z&&
-        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.exercise===exercise&&previous.envelope===envelope&&previous.wantsTag===wantsTag)
+        previous.yaw===yaw&&previous.height===height&&previous.seat===seat&&previous.exercise===exercise&&previous.stance===stance&&
+        previous.envelope===envelope&&previous.wantsTag===wantsTag&&(!wantsTag||tagKey.every((v,i)=>v===previous.tagKey?.[i]))) {
+        counters.exact+=Number(!!envelope)+Number(wantsTag)
         return previous.result
-      const body=envelope?classify(npcBodyBounds(p,envelope,bodyBox,transform),previous?.bodyBlocker):{state:'visible'}
+      }
+      const body=envelope?classifyGuarded(npcBodyBounds(p,envelope,bodyBox,transform),previous,'body'):{state:'visible'}
       // The tag is a depth-tested camera-facing sprite with its origin at
       // the bottom. Test it separately; a visible name must not disappear
       // just because the body is behind a sill or partition.
@@ -227,11 +263,13 @@ export function npcVisibility(boxes=[]) {
           tagBox.expandByPoint(point)
         }
         tagBox.expandByScalar(.015)
-        tag=classify(tagBox,previous?.tagBlocker)
+        tag=classifyGuarded(tagBox,previous,'tag')
       }
       const result={body:body.state,label:tag.state}
-      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,exercise,envelope,wantsTag,
-        result,bodyBlocker:body.blocker,tagBlocker:tag.blocker})
+      cache.set(label,{revision,x:p.x,y:p.y,z:p.z,yaw,height,seat,exercise,stance,envelope,wantsTag,tagKey,
+        result,bodyBlocker:body.blocker,tagBlocker:tag.blocker,
+        bodyBounds:extended&&envelope?(previous?.bodyBounds??new T.Box3()).copy(bodyBox):null,tagBounds:extended&&wantsTag?(previous?.tagBounds??new T.Box3()).copy(tagBox):null,
+        bodyGuard:body.guard,tagGuard:tag.guard})
       return result
     }
   }

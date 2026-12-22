@@ -10,6 +10,7 @@ import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curta
 import { buildingMaterial } from './surface.js'
 import { buildingGeometryLod } from './geometry-lod.js'
 import { buildingComponentBatches } from './component-batching.js'
+import { gpuBufferWrites } from '../../gpu-buffer-writes.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
 import { spatialBuildingBatches } from './spatial.js'
@@ -154,14 +155,17 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   }
   return open=>{
     for (const {mesh,poses,pane} of fixtures) {
+      const writer=lighting.bufferWrites.writer(mesh.instanceMatrix)
       for (const site of sites) poses.forEach(({index,closed,opened},i)=>{
         shell.getMatrixAt(site.id,matrix)
         matrix.multiply(open.has(doorId(site,index)) ? opened : closed)
-        mesh.setMatrixAt(site.id*poses.length+i,matrix)
+        writer.write(site.id*poses.length+i,matrix.elements)
       })
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.boundingSphere = null
-      if (pane) pane.boundingSphere = null
+      if(writer.flush()) {
+        mesh.boundingSphere=null
+        mesh.boundingBox=null
+        if(pane){pane.boundingSphere=null;pane.boundingBox=null}
+      }
     }
   }
 }
@@ -190,11 +194,11 @@ function addResidentialBeds(root,world,lampLevel,sources) {
   }
 }
 
-export function buildingScene(world,lampLevel) {
+export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   const root = new T.Group(), open = new Set(), updates = []
   const living={fridges:new Map(),signs:new Map()}
   let fridgeOpen=new Set(),closedSigns=new Set()
-  const lighting = {living,level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
+  const lighting = {living,bufferWrites,level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
   if (world.apartments.length)
