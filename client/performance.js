@@ -60,7 +60,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
@@ -98,7 +98,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('graphicschange',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
@@ -246,6 +246,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Triangles / calls',number(triangles)+' / '+number(calls)],
         ['Meshes / instances¹',number(stats.meshes)+' / '+number(stats.instances)],
         ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
+        ['Component draws before / after¹',options.buildingComponents?number(stats.components?.before??0)+' / '+number(stats.components?.after??0):'Off'],
+        ['Component draws saved / active pools',number(stats.components?.saved??0)+' / '+number(stats.components?.activePools??0)],
+        ['Matching component batches / pools',options.buildingComponents?number(stats.components?.eligible??0)+' / '+number(stats.components?.pools??0):'Off'],
         ['Interiors hidden / off / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
         ['Interior triangles skipped',number(stats.interiors?.triangles??0)],
         ['Building LOD full / medium / far',options.buildingGeometryLod?[stats.buildingLod?.near??0,stats.buildingLod?.medium??0,stats.buildingLod?.far??0].map(number).join(' / '):'Off'],

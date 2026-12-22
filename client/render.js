@@ -237,7 +237,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),terrainLod:terrainLod?.stats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),terrainLod:terrainLod?.stats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
@@ -381,6 +381,7 @@ export function landscape(world) {
       // Keep complete architecture in any refreshed directional shadow map.
       const pixelHeight=renderer.domElement.height
       homes?.selectGeometry(camera,dev.buildingGeometryLod===true&&!overhead,dev.buildingInterior===true&&!overhead,pixelHeight,sun.castShadow&&sun.shadow.needsUpdate)
+      homes?.selectComponents(camera,dev.buildingComponents===true)
       terrainLod?.select(camera,useTerrainLod,pixelHeight)
       if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
       // Use the actual rendered eye/chase/cockpit camera, not the player's

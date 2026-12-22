@@ -9,6 +9,7 @@ import { sliderParts, barredDoorParts } from './kit.js'
 import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curtainWords,curtainColorWords } from './curtains.js'
 import { buildingMaterial } from './surface.js'
 import { buildingGeometryLod } from './geometry-lod.js'
+import { buildingComponentBatches } from './component-batching.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
 import { spatialBuildingBatches } from './spatial.js'
@@ -104,6 +105,9 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     const first = list[0], kind = kindOf(first), count = sites.length*list.length
     const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door',barred:'barred-door',elevator:'elevator-door'}[kind]
     const mesh = batch(name,kind==='elevator' ? [part('box','brushed-steel',first.width,first.height,.09,first.width/2,first.height/2,0)] : kind==='slider' ? sliderParts(first) : kind==='barred' ? barredDoorParts(first) : leaves[kind],count)
+    // Only opaque, separately animated leaves; patio glass is a distinct
+    // transparent circuit-controlled pass and must never enter these pools.
+    mesh.userData.componentBatch=name
     const poses = list.map(d=>{
       const closed = new T.Matrix4().makeRotationY((d.turn??0)*Math.PI/2).setPosition(d.x,doorElevation(d),d.z)
       const motion = d.slide ? new T.Matrix4().makeTranslation(d.slide,0,0)
@@ -208,10 +212,12 @@ export function buildingScene(world,lampLevel) {
   const spatial=spatialBuildingBatches(root)
   const interior=buildingInteriorVisibility(root,lighting.sources,lighting.siteBoxes,spatial)
   const lod=buildingGeometryLod(root,lighting.sources,spatial)
+  const components=buildingComponentBatches(root,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     geometryLodStats:lod.stats,visitLodGeometries:lod.visitGeometries,
+    selectComponents:components.select,componentStats:components.stats,
     selectGeometry(camera,lodEnabled,interiorEnabled,height,shadowRefresh) {
       // The two alternative shell representations must never suppress one another.
       if(lodEnabled){interior.select(camera,false);lod.select(camera,true,height,shadowRefresh)}

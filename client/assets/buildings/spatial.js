@@ -97,10 +97,12 @@ function sync(batches) {
 // of lamp/door metadata. Only the active variant participates in rendering;
 // Three does its own frustum test for each camera AND for shadow cameras.
 export function spatialBuildingBatches(root) {
-  let group,batches,active=false,lastSelection=-Infinity
+  let group,batches,active=false,lastSelection=-Infinity,representationRevision=0
   const view=new T.Frustum(),projection=new T.Matrix4()
   let suppressed=new Set()
+  const suppressions=new Map(),bySource=new Map()
   function show(batch,local) {
+    if(batch.local!==local)representationRevision++
     batch.local=local
     const hidden=suppressed.has(batch.source)
     batch.source.visible=!hidden&&!local
@@ -113,9 +115,11 @@ export function spatialBuildingBatches(root) {
         group=new T.Group()
         group.name='spatial-building-batches'
         batches=root.children.map(source=>split(source,group)).filter(Boolean)
+        for(const batch of batches)bySource.set(batch.source,batch)
         root.add(group)
       }
       active=enabled
+      representationRevision++
       lastSelection=-Infinity
       if(group) {
         if(enabled) sync(batches)
@@ -125,14 +129,26 @@ export function spatialBuildingBatches(root) {
       return !!batches?.length
     },
     sync() { if(active) sync(batches) },
-    suppress(next) {
-      const changed=new Set([...suppressed,...next].filter(mesh=>suppressed.has(mesh)!==next.has(mesh)))
-      suppressed=next
+    // Several independent alternative representations can be active. A
+    // geometry-LOD/visibility restore must not re-enable pooled components.
+    suppress(next,owner='geometry') {
+      suppressions.set(owner,next)
+      const combined=new Set()
+      for(const set of suppressions.values())for(const source of set)combined.add(source)
+      const changed=new Set([...suppressed,...combined].filter(mesh=>suppressed.has(mesh)!==combined.has(mesh)))
+      suppressed=combined
       for(const source of changed) {
-        const batch=batches?.find(b=>b.source===source)
+        const batch=bySource.get(source)
         if(batch) show(batch,active&&batch.local)
         else source.visible=!suppressed.has(source)
       }
+    },
+    // Current choice ignoring other optimizers' suppression, for exact
+    // camera-frustum comparisons with another equivalent representation.
+    representationRevision:()=>representationRevision,
+    representation(source) {
+      const batch=bySource.get(source)
+      return active&&batch?.local?batch.chunks.map(chunk=>chunk.mesh):[source]
     },
     // Re-evaluate only the representation, never visibility of individual
     // buildings. Broad views can use the original batch rather than issue

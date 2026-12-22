@@ -141,11 +141,11 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     element('npcInterpolationLod').onchange({target:{checked:false}})
     assert.equal(panel.options.npcInterpolationLod,false)
     element('npcInterpolationLod').onchange({target:{checked:true}})
-    for(const key of ['buildingGeometryLod','npcGeometryLod','terrainGeometryLod']) {
+    for(const key of ['buildingGeometryLod','npcGeometryLod','terrainGeometryLod','buildingComponents']) {
       assert.equal(panel.options[key],false)
       element(key).onchange({target:{checked:true}})
       assert.equal(panel.options[key],true)
-      for(const other of ['buildingGeometryLod','npcGeometryLod','terrainGeometryLod'].filter(k=>k!==key))
+      for(const other of ['buildingGeometryLod','npcGeometryLod','terrainGeometryLod','buildingComponents'].filter(k=>k!==key))
         assert.equal(panel.options[other],false)
       element(key).onchange({target:{checked:false}})
     }
@@ -182,6 +182,8 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.match(element('clientStats').innerHTML,/NPC track\/inspector update/)
     assert.match(element('clientStats').innerHTML,/NPC interpolation samples \/ reused/)
     assert.match(element('clientStats').innerHTML,/Building LOD full \/ medium \/ far/)
+    assert.match(element('clientStats').innerHTML,/Component draws before \/ after/)
+    assert.match(element('clientStats').innerHTML,/Component draws saved \/ active pools/)
     assert.match(element('clientStats').innerHTML,/NPC geom LOD full \/ simple \/ tiny/)
     assert.match(element('clientStats').innerHTML,/Terrain LOD full \/ medium \/ far/)
     assert.match(element('clientStats').innerHTML,/6\.00 \/ 6\.00/)

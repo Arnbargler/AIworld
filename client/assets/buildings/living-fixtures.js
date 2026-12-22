@@ -10,7 +10,7 @@ export const signedWorkplaces=new Set(['pub','burgerWorld',...restaurantTypes,'f
 
 function batch(root,name,parts,count,material) {
   const mesh=new T.InstancedMesh(model(name,0,parts),material??new T.MeshStandardMaterial({vertexColors:true,flatShading:true}),count)
-  mesh.name=name;root.add(mesh)
+  mesh.name=name;mesh.userData.componentBatch=name;root.add(mesh)
   return mesh
 }
 
