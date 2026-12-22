@@ -22,6 +22,11 @@ test('browser entry point and its static module dependencies are served', {timeo
   assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/)
   const page=await fetch(base)
   assert.equal(page.status,200)
+  const cookie=page.headers.get('set-cookie')
+  assert.match(cookie,/^aiworld_player=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Strict;/)
+  const again=await fetch(base,{headers:{Cookie:cookie.split(';')[0]}})
+  assert.equal(again.headers.get('set-cookie'),null)
+  await again.arrayBuffer()
   const html=await page.text()
   const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports
   const entry=html.match(/<script type="module" src="([^"]+)"/)[1]

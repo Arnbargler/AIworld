@@ -1034,8 +1034,9 @@ or stopping the simulation. See README's local service configuration.
 
 The Nearby chat window listens to actual spoken events within 8 m on the
 same level with the existing architectural sight test. T releases the
-mouse; the server supplies available residents within 2.2 m. Select a
-resident and Talk to reserve their attention, irrespective of chattiness
+mouse; the server supplies available residents within the 5 m command reach.
+Right-click a resident and choose Chat, or select a resident and Talk in the
+panel to reserve their attention, irrespective of chattiness
 or ambient cooldown. Existing unavailable states (sleep, work, active
 commands, exercise, treatment, elevator/vehicle and shared outings)
 still apply. A resident already in an ambient chat can be interrupted,
@@ -1050,3 +1051,12 @@ releases attention. The previous resident route/seat stays intact;
 a waiting-after-command timeout still takes priority. No prewritten
 responses on inference failure. Nearby people can overhear speech,
 including player messages; only the engaged NPC replies.
+
+Direct conversations use the same relationship memory as ambient ones.
+Every completed turn refreshes the ongoing encounter's recap, last speech
+and resident impression; actual introductions teach the visitor's name.
+The entire chat counts as a single meeting. Recognition, feelings, recaps and
+bounded direct history follow the visitor's anonymous browser identity across
+reconnects, but Generate or Node restart clears the world memory graph.
+The visible listening log is still connection-local. The resident's normal
+contact-memory limits apply equally to player and NPC contacts.

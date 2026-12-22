@@ -10,7 +10,8 @@ import { siteAt,curtainSightBlocked,nearbyDoor } from './client/buildings.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 import { navigationStep } from './navigation.js'
 
-export const commandRange=5
+import { residentCommandRange } from './client/interaction-ranges.js'
+export const commandRange=residentCommandRange
 export const followDistanceRange=[1.5,3.5]
 export const commandWaitRange=[30,90] // running-world seconds
 const pose=p=>({x:p.x,y:p.y,z:p.z})

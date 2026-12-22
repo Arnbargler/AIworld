@@ -4,10 +4,12 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { WebSocket } from 'ws'
 import { NpcConversations } from '../npc-conversations.js'
-import { LocalInference,parsePlayerReply } from '../ai-inference.js'
+import { LocalInference,parsePlayerReply,parsePlayerTurn } from '../ai-inference.js'
 import { createNpcActor,advanceNpc } from '../npc-controller.js'
 import { NearbyResidents } from '../npc-nearby.js'
-import { playerChatEligible,playerHistoryLimit,playerContactLimit,chatLogLimit } from '../player-chat.js'
+import { playerChatEligible,chatLogLimit } from '../player-chat.js'
+import { playerHistoryLimit,playerSocialActor } from '../npc-social-memory.js'
+import { residentCommandRange } from '../client/interaction-ranges.js'
 import { Island } from '../session.js'
 import { connect } from '../network.js'
 import { doorId } from '../client/buildings.js'
@@ -89,9 +91,10 @@ test('the actual player words and each model reply feed bounded multi-turn histo
     {role:'user',content:'Do you remember my name?'}])
   complete()
   for(let i=0;i<10;i++){command(a,'say',{text:'Question '+i});advance();complete()}
-  assert.equal(a.chatSession.history.length,playerHistoryLimit)
+  assert.equal(f.manager.memory.playerHistory(actor,a).length,playerHistoryLimit)
   assert.equal(chat.stats().playerChatTurns,12)
-  assert.equal(a.chatHistories.size,1)
+  assert.equal(f.manager.memory.get(actor.id,playerSocialActor(a).id).conversations,2)
+  assert.equal(f.manager.memory.get(actor.id,playerSocialActor(a).id).recaps.length,2)
   assert.equal(command(a,'say',{text:'x'.repeat(301)}),false)
   assert.equal(command(a,'say',{text:'\u0000'}),false)
 })
@@ -128,7 +131,8 @@ test('inference queue is exclusive, replies never canned on failure, and command
       f.job.state='failed';advance()
       assert.equal(a.chatLog.length,1)
       assert.match(a.chatNotice,/No reply/)
-      assert.equal(a.chatSession.history.length,0)
+      assert.equal(manager.memory.playerHistory(actor,a).length,0)
+      assert.equal(manager.memory.stats().knownPairs,0)
       command(a,'end')
     }
     if(reason==='command')manager.interrupt(actor)
@@ -176,22 +180,57 @@ test('ambient dialogue enters the listening log only when each line is actually 
   assert.equal(b.chatLog.length,2);assert.equal(far.chatLog,undefined)
 })
 
-test('contact transcript LRU is bounded per connection',()=>{
-  const f=fixture(),{a,actor,island,command}=f
-  for(let i=0;i<playerContactLimit+3;i++){
-    const id='npc:extra'+i
-    const NPC=createNpcActor({...actor.record,id},{x:0,y:0,z:0},[],'Meadow')
-    island.npcActors.set(id,NPC)
-    assert.equal(command(a,'start',{target:id}),true)
-    command(a,'end')
-  }
-  assert.equal(a.chatHistories.size,playerContactLimit)
-  assert.equal(a.chatHistories.has('npc:extra0'),false)
+test('player chat uses the shared command reach, not the smaller ambient conversation radius',()=>{
+  const {a,actor,island,command,advance}=fixture()
+  a.p.x=residentCommandRange-.1
+  advance()
+  assert.deepEqual(a.chatTargets,[{id:actor.id,name:actor.record.name}])
+  assert.equal(command(a,'start',{target:actor.id}),true)
+  command(a,'end')
+  a.p.x=residentCommandRange+.01
+  assert.equal(command(a,'start',{target:actor.id}),false)
+})
+
+test('reconnect to a resident remembers actual names, prior dialogue and impressions in the shared graph',()=>{
+  const f=fixture(),{a,b,actor,manager,island,command,advance,complete,requests}=f
+  a.socialId='player:stable'
+  command(a,'start',{target:actor.id})
+  command(a,'say',{text:'My name is Arn. I like fishing.'});advance()
+  f.job.memory='Arn enjoys fishing and introduced himself.'
+  f.job.impression='positive'
+  complete("I'm Susan. I like the park.")
+  command(a,'say',{text:'It is a lovely park.'});advance()
+  f.job.impression='positive';complete('I agree.')
+  const edge=manager.memory.get(actor.id,a.socialId)
+  assert.equal(edge.name,'Arn');assert.equal(edge.knowsName,true)
+  assert.equal(edge.conversations,1);assert.equal(edge.affection,56);assert.equal(edge.trust,54)
+  assert.equal(edge.recaps.length,1)
+  assert.equal(manager.memory.stats().playerPairs,1)
+  command(a,'end');island.members.delete(a.id)
+  const reconnected={...a,id:99,chatLog:[],chatSeq:0,chatSession:undefined}
+  island.members.set(99,reconnected)
+  command(reconnected,'start',{target:actor.id})
+  assert.equal(actor.conversation.withName,'Arn')
+  command(reconnected,'say',{text:'What is my hobby?'});advance()
+  const prompt=requests.at(-1).messages
+  assert.match(prompt[0].content,/"visitorName":"Arn"/)
+  assert.match(prompt[0].content,/"affection":56/)
+  assert.equal(prompt[1].content,'My name is Arn. I like fishing.')
+  f.job.impression='negative';complete('You like fishing. I am in a bad mood.')
+  assert.equal(edge.affection,50);assert.equal(edge.conversations,2)
+  command(reconnected,'end')
+  command(b,'start',{target:actor.id});command(b,'say',{text:'Hello'});advance()
+  assert.ok(!requests.at(-1).messages[0].content.includes('"visitorName":"Arn"'))
+  assert.equal(requests.at(-1).messages.length,2)
 })
 
 test('real inference parser supports plain speech, preserves profanity and rejects invalid content',async()=>{
   assert.equal(parsePlayerReply('  Hello, damn it!\nHow are you? '),'Hello, damn it! How are you?')
   for(const text of ['','<script>','x'.repeat(501)])assert.throws(()=>parsePlayerReply(text))
+  assert.deepEqual(parsePlayerTurn(JSON.stringify({reply:answer,memory:'They talked about the park',impression:'positive'})),
+    {result:answer,memory:'They talked about the park',impression:'positive'})
+  assert.deepEqual(parsePlayerTurn(JSON.stringify({reply:answer,memory:'x'.repeat(181),impression:'made-up'})),{result:answer})
+  assert.throws(()=>parsePlayerTurn('{"reply":'))
   let request
   const service=new LocalInference({fetcher:async(_url,init)=>{
     request=JSON.parse(init.body)
@@ -200,15 +239,15 @@ test('real inference parser supports plain speech, preserves profanity and rejec
   const job=service.request([{role:'user',content:'Hi'}],{kind:'player'})
   await job.promise
   assert.equal(job.state,'ready');assert.equal(job.result,answer)
-  assert.equal(request.max_tokens,180)
+  assert.equal(request.max_tokens,300)
   assert.equal(service.stats().completed,1)
 })
 
 test('real Island and WebSocket clients: nearby chat is connection-local, pauses motion and resumes after reply or disconnect',{timeout:10000},async t=>{
-  let modelRequests=0
-  const service=new LocalInference({fetcher:async()=>{
-    modelRequests++
-    return new Response(JSON.stringify({choices:[{message:{content:answer}}]}))
+  let modelRequests=0,lastPrompt
+  const service=new LocalInference({fetcher:async(_url,init)=>{
+    modelRequests++;lastPrompt=JSON.parse(init.body).messages
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({reply:answer,memory:'The visitor introduced himself as Arn.',impression:'positive'})}}]}))
   }})
   const island=new Island(undefined,undefined,service)
   island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:4,recreation:2,population:2,bungalows:0})
@@ -220,10 +259,11 @@ test('real Island and WebSocket clients: nearby chat is connection-local, pauses
   })
   http.listen(0,'127.0.0.1');await once(http,'listening')
   const base='127.0.0.1:'+http.address().port
-  async function join() {
-    const socket=new WebSocket('ws://'+base+'/play',{origin:'http://'+base}),packets=[]
-    const c={socket,packets,send:msg=>socket.send(JSON.stringify({...msg,revision:island.revision}))}
-    clients.push(c);socket.on('message',data=>packets.push(JSON.parse(data)))
+  async function join(cookie) {
+    const socket=new WebSocket('ws://'+base+'/play',{origin:'http://'+base,...(cookie?{headers:{Cookie:cookie}}:{})}),packets=[]
+    const c={socket,packets,cookie,send:msg=>socket.send(JSON.stringify({...msg,revision:island.revision}))}
+    clients.push(c);socket.on('upgrade',r=>{if(r.headers['set-cookie'])c.cookie=r.headers['set-cookie'][0].split(';')[0]})
+    socket.on('message',data=>packets.push(JSON.parse(data)))
     await once(socket,'message');c.id=packets[0].id;return c
   }
   async function waitFor(c,fn) {
@@ -252,15 +292,32 @@ test('real Island and WebSocket clients: nearby chat is connection-local, pauses
   await waitFor(a,p=>p.localChat?.state?.active?.id===actor.id)
   const oldX=player.p.x
   a.send({type:'input',keys:['KeyW'],yaw:0,pitch:0,jump:true})
-  a.send({type:'playerChat',action:'say',text:'Hello!'})
+  a.send({type:'playerChat',action:'say',text:'My name is Arn.'})
   await waitFor(a,p=>p.localChat?.events?.some(e=>e.text===answer))
   assert.equal(modelRequests,1);assert.equal(player.p.x,oldX)
-  assert.ok(a.packets.some(p=>p.localChat?.events?.some(e=>e.text==='Hello!')))
+  assert.ok(a.packets.some(p=>p.localChat?.events?.some(e=>e.text==='My name is Arn.')))
   assert.ok(!b.packets.some(p=>p.localChat?.events?.length||p.localChat?.state?.active))
   assert.equal(a.packets.flatMap(p=>p.localChat?.events??[]).filter(e=>e.text===answer).length,1)
+  assert.ok(a.cookie);assert.ok(b.cookie);assert.notEqual(a.cookie,b.cookie)
+  assert.ok(!JSON.stringify(a.packets).includes(a.cookie.split('=')[1]))
+  const socialId=player.socialId
   a.socket.terminate()
   await once(a.socket,'close')
   for(let i=0;i<20&&actor.conversation;i++)await once(b.socket,'message')
   assert.equal(actor.conversation,undefined)
   assert.equal(actor.p.chat,undefined)
+  const c=await join(a.cookie),returning=island.members.get(c.id)
+  assert.notEqual(c.id,a.id)
+  assert.equal(returning.socialId,socialId)
+  assert.notEqual(island.members.get(b.id).socialId,socialId)
+  Object.assign(returning.p,park.point,{x:park.point.x-1,grounded:true,vehicleId:null,vy:0})
+  await waitFor(c,p=>p.localChat?.state?.targets.some(n=>n.id===actor.id))
+  c.send({type:'playerChat',action:'start',target:actor.id})
+  await waitFor(c,p=>p.localChat?.state?.active?.id===actor.id)
+  c.send({type:'playerChat',action:'say',text:'Do you remember me?'})
+  await waitFor(c,p=>p.localChat?.events?.some(e=>e.text===answer))
+  assert.equal(modelRequests,2)
+  assert.match(lastPrompt[0].content,/"visitorName":"Arn"/)
+  assert.equal(lastPrompt[1].content,'My name is Arn.')
+  assert.equal(island.conversations.memory.get(actor.id,socialId).conversations,2)
 })

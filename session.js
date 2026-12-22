@@ -119,7 +119,7 @@ export class Island {
     next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
     next.lightingOccupancy=new OccupancyLighting(next,residents)
     next.fleet=new Fleet(world,next.openDoors)
-    for(const id of this.members.keys()) next.spawn(id)
+    for(const [id,member] of this.members) next.spawn(id,member.socialId)
     next.pathfinding=plans.length||pets.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
     const leisureOpportunity=next.pathfinding&&queuedLeisurePlanner(next.pathfinding,world)
@@ -189,13 +189,14 @@ export class Island {
     this.pathfinding?.stop()
   }
 
-  join() {
+  join(socialId) {
     const id = this.nextId++
+    socialId??='player:session:'+id
     if (this.world) {
       if (!this.members.size) this.clockStarted = this.now()
-      this.spawn(id)
+      this.spawn(id,socialId)
     }
-    else this.members.set(id,{})
+    else this.members.set(id,{socialId})
     return id
   }
 
@@ -220,7 +221,7 @@ export class Island {
     this.clockStarted = null
   }
 
-  spawn(id) {
+  spawn(id,socialId='player:session:'+id) {
     const p = player(this.world)
     if(!this.members.size) this.fleet.startPilot(id,p)
     else {
@@ -228,7 +229,7 @@ export class Island {
       occupied.push(...this.fleet.vehicles,...this.world.spawnNpcs.filter(n=>!n.lying),...([...this.npcActors.values(),...this.petActors.values()].map(a=>a.p)))
       Object.assign(p,groundSpawn(this.world,{occupied}))
     }
-    this.members.set(id,{id,p,keys:new Set(),jump:false,age:0})
+    this.members.set(id,{id,socialId,p,keys:new Set(),jump:false,age:0})
   }
 
   command(id,msg) {

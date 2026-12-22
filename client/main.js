@@ -20,7 +20,7 @@ const clockHand = $('#clock-hand')
 clock.style.setProperty('--dusk',clockAngle(daySeconds)+'deg')
 clockHand.style.setProperty('--hand-angle',clockAngle(daySeconds)+'deg')
 const inspector=npcInspector($('#npc-inspector'))
-const commandMenu=npcCommandMenu($('#npc-command-menu'),message=>send(message),()=>canvas.requestPointerLock())
+const commandMenu=npcCommandMenu($('#npc-command-menu'),message=>send(message),()=>canvas.requestPointerLock(),id=>chatPanel.startConversation(id))
 let commandSequence,commandStatusTimer,followPending=false,followContextUntil=0
 function showCommandStatus(message,ok=false) {
   const status=$('#npc-command-status')

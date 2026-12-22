@@ -18,7 +18,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 
 Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. T opens nearby resident chat. In first person, look at a nearby wall switch, seat or bed and left-click to use it; click again or move to stand up or wake up at the foot of the bed. F continues to operate doors and vehicles. Click the landscape again to resume.
 
-Open the same URL in another browser or tab to join the current island as another player. The first connection is host. The first player starts flying at the map centre (Y=130 m, raised if needed for clearance). Later arrivals spawn on safe ground near the map centre, independent of the host’s location. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then the host starts in the aircraft and other players return to safe ground near the centre. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
+Open the same URL in another browser or tab to join the current island as another player. The first connection is host. The first player starts flying at the map centre (Y=130 m, raised if needed for clearance). Later arrivals spawn on safe ground near the map centre, independent of the host’s location. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then the host starts in the aircraft and other players return to safe ground near the centre. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting creates a new connection and spawn, but the same browser identity retains resident relationships in the current island. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
 ## Run on Colossus
 
@@ -272,7 +272,7 @@ or family relationships are inferred from cohabitation.
 The sparse in-memory graph preserves compact contact records, meeting counts,
 last encounter, name recognition and feelings after detailed-memory eviction.
 Each resident keeps at most three 180-character recaps for each of their 32
-most recently contacted residents. Shared recaps are sent just once to the
+most recently contacted people (residents or visitors). Shared recaps are sent just once to the
 model, marked with which participant remembers them. No all-resident scans,
 pathfinding, additional tick work or database. New island generation or server
 restart resets the graph; disconnecting/rejoining the same world does not.
@@ -291,8 +291,10 @@ name recognition, not live Dolphin behavior.
 100 audible lines with their speaker and in-world time, even when not looking
 at the speaker. Hearing is limited to 8 m, the same level and clear
 architectural sight between the listener and speaker; it is not global chat.
-Stand (or sit facing them) within 2.2 m of an awake, available resident, press
-**T** to release mouse capture, choose their name and select **Talk**. Explicit
+Stand (or sit facing them) within 5 m of an awake, available resident and
+right-click them, then choose **Chat**, or press **T** to choose their name
+and select **Talk** in the panel. This shares the existing command reach;
+ambient NPC-to-NPC chat remains within 2.2 m. Explicit
 player chat ignores the ambient chattiness threshold/cooldown and may interrupt
 an ambient pair, but not sleep, assigned work, active commands, treatment,
 exercise, a committed elevator ride or a shared outing. Both participants face
@@ -313,16 +315,29 @@ Only the one selected resident responds. One pending player turn per connection,
 oldest first, gets priority over new ambient inference; an existing request is
 not preempted unless the selected NPC was a member of that pair. The rest of
 the island continues normally. Failures show a UI status, not fabricated NPC
-speech. The last 12 completed role messages (six exchanges) per contact, for up to 32
-recent NPC contacts per player connection are retained in RAM, separate from
-NPC-to-NPC relationship scores. They survive ending/restarting a chat with the
-same resident but not reconnect or Generate, because player identities are not
-persistent. No new database, inference service, route requests or tick rate.
+speech. A first-party browser cookie gives each visitor an anonymous social ID
+independent of the transient connection/player number. The same browser
+profile and server hostname retain that identity across reconnects; another
+profile or clearing the cookie starts a new visitor. This is not authentication.
+
+Completed player turns enter the existing resident relationship graph, including
+the last 12 role messages (six exchanges) per detailed contact, three recent
+conversation recaps and any first name actually introduced by the visitor.
+A conversation counts as one meeting, with its recap and impression updated
+after each completed turn, not once per sentence. Affection and trust use
+the same scores as resident pairs; the model returns an optional NPC
+impression alongside its speech, with neutral/factual fallback. No inferred
+player feelings. A disconnect never discards previously completed turns,
+but unperformed replies do not count. The detailed contact LRU is shared
+with NPC-to-NPC memories; compact recognition survives eviction. Inspect the
+relationship using N → Show stats. Generate or a Node restart resets all
+world-local memories; the on-screen audible log remains connection-local.
+No new database, inference service, route requests or tick rate.
 
 F3 **Colossus AI · conversations** reports inference state, active pairs,
 active player chats / queued player turns / completed player replies,
 requests/valid replies/failures, active/completed/cancelled shared outings,
-known resident pairs, directional learned names and stored recap references, repeat
+known social pairs (including a player-pair count), directional learned names and stored recap references, repeat
 chats and chats recalling at least one stored recap, time in flight (not GPU utilization), latency,
 and model-reported completion tokens. Best-effort read-only DRM GPU stats
 show actual busy percentage and VRAM where the selected Linux driver exposes

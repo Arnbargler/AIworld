@@ -148,7 +148,7 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 
 ## Networking and future persistence
 
-- WebSocket messages carry input, authoritative state and events. Chat is not implemented. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
+- WebSocket messages carry input, authoritative state and events. Local speech events and explicit player-to-resident chat are implemented; private player-to-player chat is not. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
 - Use reliable world initialization, bounded snapshots, interpolation, reconnect handling and version negotiation. Start with a small LAN test (~2–8 players, not a capacity guarantee).
 - Run simulation at a fixed configurable tick rate, separate from browser rendering, and measure before optimizing.
 - Start with server-side state and versioned storage; introduce SQLite when player IDs, world edits and memories actually need durability. Keep initial storage implementation small. Define recovery/restart tests and backup policy.
@@ -278,7 +278,7 @@ learned them. Venue presence is not opening
 hours, availability or route confirmation.
 Validated 2–6 line alternating text, an optional allowlisted outing kind and
 bounded optional recap/impression fields are accepted. The world-local sparse
-SocialMemory graph indexes directed contacts by resident ID: compact identity
+SocialMemory graph indexes directed contacts by resident or stable visitor ID: compact identity
 and score records outlive the 32-contact detailed LRU, which retains three
 180-character recaps per contact. Commit only on completed speech; learn names
 from actual introductions, deduplicate shared recaps in the next prompt. No
@@ -298,17 +298,30 @@ Direct player chat is an exclusive reservation in `player-chat.js`, owned
 by the authoritative member and resident. The normal controller and player
 movement remain paused without modifying any saved route or seat. Both actors
 turn toward one another; pose, same-level sight, range and availability are
-validated on start, message and periodically during the session. A nearby-grid
-query at 2 Hz supplies up to 24 available dropdown targets. Explicit player
+validated on start, message and periodically during the session. Direct chat
+uses the shared 5 m command reach and the right-click Chat shortcut; ambient
+pairs retain their 2.2 m radius. A nearby-grid query at 2 Hz supplies up to 24
+available dropdown targets. Explicit player
 chat ignores ambient chattiness and cooldown but respects unavailable states.
 LocalInference keeps one in-flight job; player turns are bounded to one pending
 message per active member, oldest queued first before the ambient scan. Each
 request uses a single-resident role prompt and bounded actual message history,
-with a fresh perception snapshot and known resident memories; plain text
-only, no actions or canned fallback. History is LRU per member (32 residents,
-12 role messages each); neither durable player identity nor player relationship
-scores are implemented. Idle expiry, cancellation, disconnect and world
-replacement clean up reservations and outstanding inference.
+with a fresh perception snapshot and known resident memories. The model returns
+speech plus optional short recap and NPC impression metadata; ordinary text
+also works. No actions or canned fallback. Direct dialogue retains 12 role
+messages per detailed contact in the resident's existing 32-contact social
+LRU. Each completed turn updates the same encounter's recap, actual introduced
+name and directional impression without increasing the meeting count again.
+Player feelings are not inferred. The stable visitor ID is derived from an
+opaque random first-party HttpOnly SameSite=Strict cookie issued on GET /
+or WebSocket upgrade (one year lifetime). The numeric connection ID and
+spawn are independent. Reconnecting via the same browser and hostname
+retrieves the same visitor's world-local graph edges; tabs in a profile share
+that identity. The cookie is not authentication for this trusted LAN sim.
+Raw cookie tokens are never included in prompts or state packets. Idle expiry,
+cancellation, disconnect and world replacement clean up reservations and
+outstanding inference; completed memories remain until world replacement or
+process restart.
 
 At the moment a line is spoken, all members within the 8 m same-level sight
 test receive one sequence-numbered event in a 100-line ring. The network adds
@@ -316,8 +329,8 @@ only changed player-chat state and unseen events to that connection's
 snapshot, independent of model visibility, camera and NPC streaming.
 The browser merges events received while loading a world and renders text
 without HTML interpretation. The panel releases pointer lock and gates normal
-gameplay input while chatting; server input is also gated. Speech history
-and direct transcripts reset with the player connection or world revision.
+gameplay input while chatting; server input is also gated. The visible speech log resets with the player connection or world revision.
+Completed direct transcripts remain in the world-local graph across reconnects.
 
 F3 AI metrics are opt-in, like existing detailed profiling. Inference
 in-flight time measures the full request, not GPU hardware utilization.

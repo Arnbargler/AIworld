@@ -60,7 +60,7 @@ function nearbyPeople(island,a,b) {
     .sort((x,y)=>distance(x.p)-distance(y.p))
   return {radiusM:chatAwarenessRadius,otherResidents:residents.length,unnamedPeople:others,
     totalPeopleIncludingSpeakers:residents.length+others+2,
-    nearestResidents:residents.slice(0,maxNamedResidents).map(actor=>({...(memory?.knows(a.id,actor.id)&&memory.knows(b.id,actor.id)?{name:actor.record.name}:{person:'Unfamiliar resident'}),
+    nearestResidents:residents.slice(0,maxNamedResidents).map(actor=>({...(memory?.knows(a.socialId??a.id,actor.id)&&memory.knows(b.socialId??b.id,actor.id)?{name:actor.record.name}:{person:'Unfamiliar resident'}),
       activity:actor.conversation?'Chatting':actor.state,distanceM:Math.round(distance(actor.p))})),
     petCount:pets.length,pets:pets.slice(0,3).map(actor=>({name:actor.record.name,species:actor.record.species,activity:actor.state}))}
 }

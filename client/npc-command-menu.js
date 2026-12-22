@@ -1,3 +1,5 @@
+import { residentCommandRange } from './interaction-ranges.js'
+
 // Pointer lock delivers real mouse-button presses to the canvas. Do not
 // use contextmenu to open commands: it can arrive after mouse capture has
 // changed, and may not arrive at all under pointer lock.
@@ -19,14 +21,14 @@ export function bindWorldMouse(canvas,leftClick,rightClick) {
 
 // Command proximity is measured from the authoritative player pose, not
 // the chase camera or the much larger inspection/name-tag picking range.
-export function nearbyCommandResidents(states,player,range=5) {
+export function nearbyCommandResidents(states,player,range=residentCommandRange) {
   return new Map(states.filter(n=>Math.hypot(n.x-player.x,n.y-player.y,n.z-player.z)<=range)
     .map(n=>[n.id,n]))
 }
 
 // The inspector remains read-only; this compact menu is available from
 // the same picking path, including the gyro cockpit and chase camera.
-export function npcCommandMenu(panel,send,restore) {
+export function npcCommandMenu(panel,send,restore,chat) {
   let target,wasLocked=false
   const $=id=>panel.querySelector(id)
   function close(restoreLock=true) {
@@ -38,6 +40,11 @@ export function npcCommandMenu(panel,send,restore) {
   for(const button of panel.querySelectorAll('button[data-command]'))button.onclick=()=>{
     if(target)send({type:'npcCommand',target:target.id,action:button.dataset.command})
     close()
+  }
+  $('#npc-command-chat').onclick=()=>{
+    const id=target?.id
+    close(false) // Chat needs the released mouse for typing.
+    if(id)chat?.(id)
   }
   $('#npc-command-close').onclick=()=>close()
   panel.addEventListener('contextmenu',event=>event.preventDefault())

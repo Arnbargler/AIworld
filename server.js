@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { isIPv4 } from 'node:net'
 import { Island } from './session.js'
 import { npcMonitor } from './npc-monitor.js'
+import { playerIdentity } from './player-identity.js'
 
 const host = process.env.HOST ?? '127.0.0.1'
 if (!isIPv4(host) || !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host))
@@ -15,7 +16,7 @@ const files = new Map()
 files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
   './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
 const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
-for (const file of ['index.html','style.css','main.js','generation.js','shared.js','npc-delta.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','npcs.js','npc-animation-lod.js','npc-name-tags.js','npc-speech.js','player-chat-panel.js','npc-visibility.js','npc-inspector.js','npc-roster-panel.js','npc-command-menu.js','npc-picking.js','world-tags.js','showroom-tags.js','building-tags.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','workplace-shifts.js','job-capacity.js','day-cycle.js','night-lighting.js','light-occlusion.js',
+for (const file of ['index.html','style.css','main.js','generation.js','shared.js','npc-delta.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','npcs.js','npc-animation-lod.js','npc-name-tags.js','npc-speech.js','player-chat-panel.js','npc-visibility.js','npc-inspector.js','npc-roster-panel.js','npc-command-menu.js','interaction-ranges.js','npc-picking.js','world-tags.js','showroom-tags.js','building-tags.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','workplace-shifts.js','job-capacity.js','day-cycle.js','night-lighting.js','light-occlusion.js',
   'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
@@ -39,6 +40,10 @@ const server = createServer((req,res) => {
     asset=['application/json',JSON.stringify(npcMonitor(island,{roster:url.searchParams.get('roster')==='1',selected,stats}))]
   }
   if (!asset) return res.writeHead(404).end()
+  if(url.pathname==='/') {
+    const {cookie}=playerIdentity(req.headers.cookie)
+    if(cookie)res.setHeader('Set-Cookie',cookie)
+  }
   res.writeHead(200, {'Content-Type':asset[0]+'; charset=utf-8','Cache-Control':'no-store'}).end(asset[1])
 })
 connect(server,island)

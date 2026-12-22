@@ -42,7 +42,7 @@
     <div class="chat-row"><select id="chat-target" aria-label="Nearby conversation partner"><option value="">No nearby residents</option></select>
       <button id="chat-start" type="button" disabled>Talk</button><button id="chat-end" type="button" hidden>End chat</button></div>
     <form id="chat-form" class="chat-row"><input id="chat-message" type="text" autocomplete="off" maxlength="300" placeholder="Choose someone to talk to" aria-label="Your message" disabled><button id="chat-send" type="submit" disabled>Send</button></form>
-    <div id="chat-status" role="status">Listen within 8 m · Talk within 2.2 m</div>
+    <div id="chat-status" role="status">Listen within 8 m · Talk within 5 m</div>
   </div>
 </aside>
 <aside id="npc-route-caption" hidden aria-live="polite"></aside>
@@ -67,6 +67,7 @@
 </aside>
 <aside id="npc-command-menu" aria-label="Resident commands" hidden>
   <div class="bar"><strong id="npc-command-name"></strong><button id="npc-command-close" aria-label="Close commands">×</button></div>
+  <button id="npc-command-chat" type="button">Chat</button>
   <button id="npc-command-follow" data-command="follow">Follow me</button>
   <button id="npc-command-stop" data-command="stopFollowing">Stop following</button>
 </aside>

@@ -35,7 +35,7 @@ export function playerChatPanel(panel,{send,focusWorld,releaseWorld,onEngage}={}
     input.placeholder=active?'Say something to '+active.name:'Choose someone to talk to'
     status.textContent=pending==='start'?'Starting conversation…':pending==='end'?'Ending conversation…':
       active?.state==='thinking'?'Waiting for '+active.name+' to reply…':active?.state==='queued'?'Waiting for Colossus AI…':
-      state.notice||(active?'Talking to '+active.name+' · Esc to end':'Listen within 8 m · Talk within 2.2 m')
+      state.notice||(active?'Talking to '+active.name+' · Esc to end':'Listen within 8 m · Talk within 5 m')
   }
   function request(action,fields={}) {
     if(!send({type:'playerChat',action,...fields})){
@@ -60,11 +60,14 @@ export function playerChatPanel(panel,{send,focusWorld,releaseWorld,onEngage}={}
   }
   target.addEventListener('change',render)
   input.addEventListener('input',render)
-  start.addEventListener('click',()=>{
-    if(!target.value)return
+  function startConversation(id) {
+    if(!id||panel.hidden||state.active||pending)return false
     expanded(true);releaseWorld()
-    if(request('start',{target:target.value}))onEngage?.()
-  })
+    if(!request('start',{target:id}))return false
+    onEngage?.()
+    return true
+  }
+  start.addEventListener('click',()=>startConversation(target.value))
   end.addEventListener('click',finish)
   form.addEventListener('submit',event=>{
     event.preventDefault()
@@ -76,7 +79,7 @@ export function playerChatPanel(panel,{send,focusWorld,releaseWorld,onEngage}={}
   return {
     get engaged(){return !!state.active||pending==='start'||pending==='end'},
     contains:element=>panel.contains(element),
-    focus,finish,
+    focus,finish,startConversation,
     enter(){
       state={targets:[]};pending='';lastSeq=0;signature='';sentText='';input.value='';log.replaceChildren()
       panel.hidden=false;expanded(true);render()

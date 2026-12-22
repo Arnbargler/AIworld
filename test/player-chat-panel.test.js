@@ -60,6 +60,13 @@ test('chat panel dropdown, acknowledgement, typed text, one-shot events, busy st
     chat.update({state:{ack:3,targets:[],notice:'Conversation ended'}})
     assert.equal(chat.engaged,false);assert.equal(focused,1);assert.equal(input.disabled,true)
     chat.enter();assert.equal(log.children.length,0)
+    // Right-click does not rely on a fresh dropdown snapshot.
+    assert.equal(chat.startConversation('npc:out-of-date-dropdown'),true)
+    assert.deepEqual(commands[3],{type:'playerChat',action:'start',target:'npc:out-of-date-dropdown'})
+    assert.equal(chat.engaged,true)
+    chat.update({state:{ack:1,targets:[],notice:'Resident is no longer available or close enough'}})
+    assert.equal(chat.engaged,false);assert.equal(input.disabled,true)
+    assert.match(status.textContent,/no longer available/)
   }finally{
     for(const [k,v] of Object.entries(saved))if(v===undefined)delete globalThis[k];else globalThis[k]=v
   }

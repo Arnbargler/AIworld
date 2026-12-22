@@ -28,12 +28,22 @@ export function parseConversation(content) {
   return {lines:validated,outing:socialKinds.includes(parsed.outing)?parsed.outing:null,
     ...(memory?{memory}:{}),...(Object.keys(impressions).length?{impressions}:{})}
 }
-// Direct player dialogue is ordinary model text, not a staged two-speaker script.
+// Direct speech is one resident's text, not a staged two-speaker script.
 export function parsePlayerReply(content) {
   if(typeof content!=='string'||content.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f<>]/.test(content))throw Error('Invalid reply')
   const text=content.trim().replace(/\s+/g,' ')
   if(!text)throw Error('Empty reply')
   return text
+}
+// Metadata is optional and never spoken. Old/plain-text model replies
+// remain usable, with a factual speech recap and neutral impression fallback.
+export function parsePlayerTurn(content) {
+  if(typeof content!=='string')throw Error('Invalid reply')
+  const json=content.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'')
+  if(!json.startsWith('{')&&!json.startsWith('['))return {result:parsePlayerReply(content)}
+  const parsed=JSON.parse(json)
+  const memory=validRecap(parsed?.memory),impression=['positive','neutral','negative'].includes(parsed?.impression)?parsed.impression:undefined
+  return {result:parsePlayerReply(parsed?.reply),...(memory?{memory}:{}),...(impression?{impression}:{})}
 }
 export const parseDialogue=content=>parseConversation(content).lines
 async function boundedJson(response) {
@@ -79,7 +89,7 @@ export class LocalInference {
         const response=await this.fetcher(this.url,{
           method:'POST',redirect:'error',signal:controller.signal,
           headers:{'Content-Type':'application/json',...(this.apiKey?{Authorization:'Bearer '+this.apiKey}:{})},
-          body:JSON.stringify({model:this.model,messages,temperature:.7,max_tokens:kind==='player'?180:768,stream:false})
+          body:JSON.stringify({model:this.model,messages,temperature:.7,max_tokens:kind==='player'?300:768,stream:false})
         })
         const data=await boundedJson(response)
         if(job.cancelled||controller.signal.aborted)throw Error('Aborted')
@@ -89,7 +99,7 @@ export class LocalInference {
         }
         if(Number.isFinite(usage?.prompt_tokens)&&usage.prompt_tokens>=0)this.promptTokens+=usage.prompt_tokens
         const content=data.choices?.[0]?.message?.content
-        if(kind==='player')job.result=parsePlayerReply(content)
+        if(kind==='player')Object.assign(job,parsePlayerTurn(content))
         else {
           const {lines,...metadata}=parseConversation(content)
           Object.assign(job,{result:lines,...metadata})

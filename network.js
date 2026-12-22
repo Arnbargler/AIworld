@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws'
 import { npcInterest, npcSnapshotContext } from './npc-interest.js'
 import { npcDeltaEncoder, npcDeltaContext } from './npc-delta.js'
+import { playerIdentity } from './player-identity.js'
 import { tick } from './client/movement.js'
 import { serverTiming } from './server-timing.js'
 import { serverProfile,profileSampleStride } from './server-profile.js'
@@ -49,9 +50,17 @@ export function connect(server,island) {
       if(measure)measure.encode+=performance.now()-encoded
     }
   }
-  sockets.on('connection',socket=>{
+  // Browsers normally receive the cookie on GET /. Also issue it when
+  // upgrading a fresh connection that did not load the page first.
+  const identities=new WeakMap()
+  sockets.on('headers',(headers,req)=>{
+    const identity=playerIdentity(req.headers.cookie)
+    identities.set(req,identity.id)
+    if(identity.cookie)headers.push('Set-Cookie: '+identity.cookie)
+  })
+  sockets.on('connection',(socket,req)=>{
     if (island.members.size>=8) return socket.close(1013,'Island full')
-    const id = island.join()
+    const id = island.join(identities.get(req)??playerIdentity(req.headers.cookie).id)
     const stream = npcInterest(id)
     const delta=npcDeltaEncoder()
     streams.set(socket,{id,stream,delta})

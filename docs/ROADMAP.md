@@ -120,7 +120,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Ground pair dialogue at chat start in actual day/night/twilight, nearby visible residents/pets and counts, real leisure/retail venues and individual interests/next scheduled activity.
 - [x] One-on-one player dialogue as the selected embodied resident with personality, actual local observations and bounded conversational history.
 - [ ] Autonomous Big Boss with goals and validated action selection.
-- [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
+- [x] Right-click active human resident commands: Follow me / Stop following / Chat, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
 - [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; click a resident for Show path, Follow (one-time nearby teleport and automatic player-avatar walking until right-click), or expanded Show stats, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
 - [x] Graceful dialogue inference timeouts/offline behavior, cancellation on world replacement and optional disabled state.
@@ -129,6 +129,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 
 - [ ] Multiple AI characters, human/AI group interactions and persistent memories.
 - [x] Sparse world-local social memory: recognition, introduced names, three recent recaps across 32 detailed contacts per resident, directional familiarity/affection/trust, N inspection and F3 counters.
+- [x] Visitor identity across same-browser reconnects and shared NPC-to-player relationship/name/recap and recent transcript memory; right-click Chat within existing command reach. Disk persistence remains future work.
 - [ ] Goal selection, family/household relationships, persistent world storage and bounded background activity.
 - [ ] Optional spoken interaction (Whisper.cpp and Piper), subject to secure browser microphone access.
 - [ ] Further map features only as needed.

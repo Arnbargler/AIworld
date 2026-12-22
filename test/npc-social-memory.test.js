@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SocialMemory,protectIntroductions,contactMemoryLimit,recapsPerContact } from '../npc-social-memory.js'
+import { SocialMemory,protectIntroductions,contactMemoryLimit,recapsPerContact,playerHistoryLimit,playerIntroduction } from '../npc-social-memory.js'
 
 const actor=(id,name)=>({id,record:{name,firstName:name.split(' ')[0]}})
 const a=actor('a','Karen Carter'),b=actor('b','Susan Mitchell')
@@ -62,4 +62,29 @@ test('only spoken self-introductions teach names and first meetings cannot use u
   book.remember(a,b,result.lines,{at:2})
   assert.equal(book.knows(a.id,b.id),true)
   assert.deepEqual(protectIntroductions(later,a,b,book),{lines:later,corrected:false})
+})
+
+test('player memories share the resident LRU, retain compact name/feelings after eviction, and do not count sentences as meetings',()=>{
+  const book=new SocialMemory(),member={id:1,socialId:'player:cookie'},encounter={}
+  assert.equal(playerIntroduction("I'm tired."),undefined)
+  assert.equal(playerIntroduction("my name is arn."),'arn')
+  assert.equal(playerIntroduction("I'm Arn."),'Arn')
+  for(let i=0;i<10;i++)book.rememberPlayerTurn(a,member,i===0?'My name is Arn.':'Question '+i,'Reply '+i,
+    {at:i,encounter,memory:'Meeting '+i,impression:i===9?'negative':'positive'})
+  const edge=book.get(a.id,member.socialId)
+  assert.equal(edge.conversations,1);assert.equal(edge.familiarity,10)
+  assert.equal(edge.affection,44);assert.equal(edge.trust,46)
+  assert.equal(edge.name,'Arn');assert.equal(edge.recaps.length,1)
+  assert.equal(edge.recaps[0].summary,'Meeting 9')
+  assert.equal(book.stats().knownPairs,1);assert.equal(book.stats().repeatChats,0);assert.equal(book.stats().storedRecaps,2)
+  assert.equal(book.playerHistory(a,member).length,playerHistoryLimit)
+  assert.equal(book.inspect(a.id).contacts[0].dialogue,undefined,'full transcript not exposed to inspector')
+  for(let i=0;i<contactMemoryLimit;i++)book.remember(a,actor('c'+i,'Other Resident'),lines,{at:20+i})
+  assert.equal(book.playerHistory(a,member).length,0,'transcript evicted with detailed recap')
+  assert.equal(book.playerContext(a,{id:2,socialId:member.socialId}).visitorName,'Arn')
+  assert.equal(book.playerContext(a,member).A.affection,44)
+  assert.equal(book.playerContext(a,member).memories.length,0,'no recalling the other direction’s evicted details')
+  book.rememberPlayerTurn(a,{id:2,socialId:member.socialId},'Hi','Hello Arn',{at:100,encounter:{},impression:'positive'})
+  assert.equal(edge.conversations,2);assert.equal(edge.affection,50);assert.equal(edge.recaps.length,1)
+  assert.equal(book.playerHistory(a,member).length,2)
 })
