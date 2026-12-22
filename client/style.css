@@ -253,3 +253,32 @@ body.map #npc-route-caption { bottom:58px }
 #inspect-full dd { margin:0; overflow-wrap:anywhere }
 
 body.following #hint { display:none }
+
+/* A compact, always-on local listening window, independent of model culling. */
+#nearby-chat { position:fixed; left:16px; bottom:62px; z-index:1; width:min(360px,calc(100vw - 32px));
+  box-sizing:border-box; background:#11282ce8; border:1px solid #416064; border-radius:12px;
+  padding:9px 10px; font-size:12px; box-shadow:0 3px 14px #132d3324 }
+#nearby-chat[hidden],#nearby-chat [hidden] { display:none!important }
+#nearby-chat .chat-head,#nearby-chat .chat-row { display:flex; gap:6px; align-items:center }
+#nearby-chat .chat-head strong { font-size:14px; margin-right:auto }
+#nearby-chat .chat-head span,#chat-status { color:#bcd4d5; font-size:11px }
+#nearby-chat button { font-size:12px; flex:none; padding:5px 8px }
+#nearby-chat button:disabled { opacity:.45; cursor:default }
+#chat-log { height:clamp(76px,17vh,180px); margin:6px 0 8px; overflow:auto; overflow-wrap:anywhere;
+  scrollbar-color:#56787b #11282c; scrollbar-width:thin; line-height:1.4; background:#081d2273;
+  border-radius:6px; padding:5px 7px; box-sizing:border-box }
+#chat-log:empty::before { content:"Nearby speech appears here."; color:#9bb7ba }
+#chat-log .chat-line { margin-bottom:4px }
+#chat-log time { color:#8cabad; font-size:10px; margin-right:5px }
+#chat-log b { color:#c4f5ac }
+#chat-log .own b { color:#a9d5fa }
+#chat-target,#chat-message { min-width:0; flex:1; width:auto; margin:0; font:inherit; box-sizing:border-box;
+  border:1px solid #496970; background:#203b40; color:#fff; padding:5px 7px; border-radius:6px }
+#chat-target:disabled,#chat-message:disabled { opacity:.62 }
+#chat-form { margin-top:6px }
+#chat-status { min-height:15px; margin-top:5px; overflow-wrap:anywhere }
+#nearby-chat.engaged { border-color:#a7d98e; background:#11282cf5 }
+#nearby-chat.collapsed #chat-log,#nearby-chat.collapsed #chat-controls { display:none }
+body.chatting #hint,body.chatting #flight { display:none }
+body.chatting #nearby-chat { z-index:3 }
+@media(max-width:800px) { #nearby-chat { bottom:72px; width:min(320px,calc(100vw - 32px)) } }

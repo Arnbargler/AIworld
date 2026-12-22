@@ -25,7 +25,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 
 ## v0.3 — Chat and persistence
 
-- [ ] Text chat, identity and basic session/permission handling.
+- [x] Local speech history and direct player-to-NPC text chat.
+- [ ] Player-to-player private chat, persistent identity and basic session/permission handling.
 - [ ] SQLite persistence for world definition, player state and durable changes.
 - [ ] Restart recovery, backup strategy and deliberate chat retention policy.
 - [x] Shared day/night time, analog clock, and visible sun and moon.
@@ -117,7 +118,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
 - [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
 - [x] Ground pair dialogue at chat start in actual day/night/twilight, nearby visible residents/pets and counts, real leisure/retail venues and individual interests/next scheduled activity.
-- [ ] One character, personality, context, reliable text conversation.
+- [x] One-on-one player dialogue as the selected embodied resident with personality, actual local observations and bounded conversational history.
+- [ ] Autonomous Big Boss with goals and validated action selection.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
 - [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; click a resident for Show path, Follow (one-time nearby teleport and automatic player-avatar walking until right-click), or expanded Show stats, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.

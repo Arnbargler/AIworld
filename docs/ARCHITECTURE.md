@@ -18,7 +18,7 @@
 | Deployment | Native Node service eventually managed by systemd, Nginx if useful |
 | Network scope | LAN only initially; no public exposure |
 
-The implemented stack is Node.js (22 LTS tested), Three.js 0.180.0 and ws 8.23.3. Persistence, player chat and independent AI agents are still design directions. Optional short two-resident dialogue uses asynchronous local inference. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
+The implemented stack is Node.js (22 LTS tested), Three.js 0.180.0 and ws 8.23.3. Persistence, private player-to-player chat and independent AI agents are still design directions. Optional short two-resident dialogue and direct player-to-resident chat use asynchronous local inference. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
 
 ## Boundaries
 
@@ -293,6 +293,31 @@ or interrupted by a command. Conversation state is an
 optional NPC delta field; client speech textures are allocated only for
 visible close speakers, updated per line and disposed at the end or on cull.
 No LLM or GPU is required for routine simulation.
+
+Direct player chat is an exclusive reservation in `player-chat.js`, owned
+by the authoritative member and resident. The normal controller and player
+movement remain paused without modifying any saved route or seat. Both actors
+turn toward one another; pose, same-level sight, range and availability are
+validated on start, message and periodically during the session. A nearby-grid
+query at 2 Hz supplies up to 24 available dropdown targets. Explicit player
+chat ignores ambient chattiness and cooldown but respects unavailable states.
+LocalInference keeps one in-flight job; player turns are bounded to one pending
+message per active member, oldest queued first before the ambient scan. Each
+request uses a single-resident role prompt and bounded actual message history,
+with a fresh perception snapshot and known resident memories; plain text
+only, no actions or canned fallback. History is LRU per member (32 residents,
+12 role messages each); neither durable player identity nor player relationship
+scores are implemented. Idle expiry, cancellation, disconnect and world
+replacement clean up reservations and outstanding inference.
+
+At the moment a line is spoken, all members within the 8 m same-level sight
+test receive one sequence-numbered event in a 100-line ring. The network adds
+only changed player-chat state and unseen events to that connection's
+snapshot, independent of model visibility, camera and NPC streaming.
+The browser merges events received while loading a world and renders text
+without HTML interpretation. The panel releases pointer lock and gates normal
+gameplay input while chatting; server input is also gated. Speech history
+and direct transcripts reset with the player connection or world revision.
 
 F3 AI metrics are opt-in, like existing detailed profiling. Inference
 in-flight time measures the full request, not GPU hardware utilization.

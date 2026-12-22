@@ -28,6 +28,13 @@ export function parseConversation(content) {
   return {lines:validated,outing:socialKinds.includes(parsed.outing)?parsed.outing:null,
     ...(memory?{memory}:{}),...(Object.keys(impressions).length?{impressions}:{})}
 }
+// Direct player dialogue is ordinary model text, not a staged two-speaker script.
+export function parsePlayerReply(content) {
+  if(typeof content!=='string'||content.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f<>]/.test(content))throw Error('Invalid reply')
+  const text=content.trim().replace(/\s+/g,' ')
+  if(!text)throw Error('Empty reply')
+  return text
+}
 export const parseDialogue=content=>parseConversation(content).lines
 async function boundedJson(response) {
   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('HTTP '+response.status)}
@@ -58,7 +65,7 @@ export class LocalInference {
     this.status=this.url?'untested':'disabled';this.lastError=null
   }
   get ready(){return !!this.url&&!this.active&&this.now()>=this.retryAt}
-  request(messages) {
+  request(messages,{kind='ambient'}={}) {
     if(!this.ready)return null
     const controller=new AbortController(),started=this.now()
     const job={started,state:'pending',cancel:()=>{
@@ -72,7 +79,7 @@ export class LocalInference {
         const response=await this.fetcher(this.url,{
           method:'POST',redirect:'error',signal:controller.signal,
           headers:{'Content-Type':'application/json',...(this.apiKey?{Authorization:'Bearer '+this.apiKey}:{})},
-          body:JSON.stringify({model:this.model,messages,temperature:.7,max_tokens:768,stream:false})
+          body:JSON.stringify({model:this.model,messages,temperature:.7,max_tokens:kind==='player'?180:768,stream:false})
         })
         const data=await boundedJson(response)
         if(job.cancelled||controller.signal.aborted)throw Error('Aborted')
@@ -81,8 +88,13 @@ export class LocalInference {
           this.outputTokens+=usage.completion_tokens;this.usageReplies++
         }
         if(Number.isFinite(usage?.prompt_tokens)&&usage.prompt_tokens>=0)this.promptTokens+=usage.prompt_tokens
-        const {lines,outing,memory,impressions}=parseConversation(data.choices?.[0]?.message?.content)
-        this.completed++;job.result=lines;job.outing=outing;job.memory=memory;job.impressions=impressions;job.state='ready';this.status='ready';this.lastError=null
+        const content=data.choices?.[0]?.message?.content
+        if(kind==='player')job.result=parsePlayerReply(content)
+        else {
+          const {lines,...metadata}=parseConversation(content)
+          Object.assign(job,{result:lines,...metadata})
+        }
+        this.completed++;job.state='ready';this.status='ready';this.lastError=null
       } catch(error) {
         if(job.cancelled){this.cancelled++;job.state='cancelled';this.status='ready'}
         else {

@@ -35,6 +35,16 @@
     <button id="npc-roster-stats" type="button">Show stats</button>
   </div>
 </aside>
+<aside id="nearby-chat" aria-label="Nearby conversations" hidden>
+  <div class="chat-head"><strong>Nearby chat</strong><span>T · Talk</span><button id="chat-collapse" type="button" aria-label="Collapse chat history" aria-expanded="true">−</button></div>
+  <div id="chat-log" role="log" aria-label="Overheard and direct conversation history" tabindex="0"></div>
+  <div id="chat-controls">
+    <div class="chat-row"><select id="chat-target" aria-label="Nearby conversation partner"><option value="">No nearby residents</option></select>
+      <button id="chat-start" type="button" disabled>Talk</button><button id="chat-end" type="button" hidden>End chat</button></div>
+    <form id="chat-form" class="chat-row"><input id="chat-message" type="text" autocomplete="off" maxlength="300" placeholder="Choose someone to talk to" aria-label="Your message" disabled><button id="chat-send" type="submit" disabled>Send</button></form>
+    <div id="chat-status" role="status">Listen within 8 m · Talk within 2.2 m</div>
+  </div>
+</aside>
 <aside id="npc-route-caption" hidden aria-live="polite"></aside>
 <aside id="player-follow-status" hidden aria-live="polite"></aside>
 <aside id="npc-inspector" aria-label="Resident inspector" hidden>
@@ -163,7 +173,7 @@
 <div id="hint" role="status">Connecting…</div>
 <div id="flight" hidden></div>
 <div id="action-hint" hidden></div>
-<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
+<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 T &nbsp; Talk　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <script type="module" src="/main.js"></script>
 </html>

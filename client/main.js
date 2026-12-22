@@ -7,6 +7,7 @@ import { graphics, frameMeter } from './graphics.js'
 import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
+import { playerChatPanel } from './player-chat-panel.js'
 import { npcInspector } from './npc-inspector.js'
 import { npcRosterPanel } from './npc-roster-panel.js'
 import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
@@ -88,8 +89,13 @@ function resize() {
   canvas.style.height = innerHeight+'px'
 }
 const keys = new Set()
+const chatPanel=playerChatPanel($('#nearby-chat'),{
+  send:message=>send?.(message),releaseWorld(){document.exitPointerLock();reset()},
+  focusWorld(){document.activeElement?.blur();reset();instructions()},
+  onEngage(){inspector.close();commandMenu.close(false);roster.hide();if(overhead)setOverhead(false);reset();walkingView=0}
+})
 function transmit(jump=false) {
-  if (p) send({type:'input',keys:[...keys],jump,yaw:p.yaw,pitch:p.pitch})
+  if (p&&!chatPanel.engaged) send({type:'input',keys:[...keys],jump,yaw:p.yaw,pitch:p.pitch})
 }
 function reset() {
   last = 0
@@ -108,6 +114,7 @@ function enter(world,initial) {
   commandSequence=undefined;followPending=false;showFollowStatus(null)
   inspector.enter(world)
   roster.enter(world)
+  chatPanel.enter()
   if(dev.options.nav)$('#nav').click()
   dormantOccupied=new Set((world.spawnNpcs??[]).filter(n=>n.lying).map(n=>n.lying.target+"/"+n.lying.slot))
   openDoors=new Set()
@@ -147,6 +154,7 @@ function update(snapshot,id) {
   const {x,y,z,grounded,vehicleId,boardAs,door,fixture,elevator,seated,lying,point,workPose,work,yaw,pitch,following,teleport,autoElevator} = self
   motion.remember(p)
   dev.snapshot(snapshot,host)
+  chatPanel.update(snapshot.localChat)
   view.syncDoors(snapshot.openDoors)
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
@@ -182,7 +190,7 @@ function update(snapshot,id) {
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
   const workChanged=!!p.working!==!!work
   Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work,following,teleport,autoElevator})
-  if(work||following||autoElevator||jumped) {p.yaw=yaw;p.pitch=pitch}
+  if(work||following||autoElevator||jumped||self.chatting) {p.yaw=yaw;p.pitch=pitch}
   if(workChanged) {motion.reset(p);gait=locomotion()}
   if(seatChanged) {
     if(seated||lying) p.yaw=(seated??lying).yaw
@@ -216,6 +224,7 @@ function update(snapshot,id) {
 function offline(full) {
   p = null
   inspector.close()
+  chatPanel.offline()
   commandMenu.close(false)
   commandSequence=undefined;followPending=false;showFollowStatus(null)
   $('#action-hint').hidden = true
@@ -232,6 +241,7 @@ function offline(full) {
   hint.textContent = full ? 'Island full · Retrying…' : 'Reconnecting…'
 }
 function leftClick(event) {
+  if(chatPanel.engaged)return
   if (p && !p.following && !followPending && !p.autoElevator && !overhead && !menu.open && !commandMenu.open && !roster.open) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
@@ -257,6 +267,7 @@ function leftClick(event) {
   }
 }
 function rightClick(event) {
+  if(chatPanel.engaged)return
   if(stopFollowing())return
   if(!p||overhead||menu.open||roster.open)return
   if(commandMenu.open){commandMenu.close();return}
@@ -291,11 +302,23 @@ document.onpointerlockchange = () => {
 document.onpointerlockerror = () => hint.textContent = 'Mouse capture failed · Click again to retry'
 window.onblur = reset
 document.onmousemove = event => {
-  if (!p || !document.pointerLockElement || overhead || p.working || p.following || followPending || p.autoElevator) return
+  if (!p || !document.pointerLockElement || overhead || chatPanel.engaged || p.working || p.following || followPending || p.autoElevator) return
   p.yaw -= event.movementX*options.sensitivity*.00002
   p.pitch = Math.min(1.54,Math.max(-1.54,p.pitch-event.movementY*options.sensitivity*.00002))
 }
 document.onkeydown = event => {
+  if(chatPanel.engaged) {
+    if(event.code==='Escape'){event.preventDefault();chatPanel.finish()}
+    else if(event.code==='F3'){event.preventDefault();dev.toggle()}
+    return
+  }
+  if(chatPanel.contains(event.target)){
+    if(event.code==='Escape'){event.target.blur();reset()}
+    return
+  }
+  if(p&&!menu.open&&!roster.open&&!commandMenu.open&&!overhead&&event.code==='KeyT'){
+    event.preventDefault();chatPanel.focus();return
+  }
   if(commandMenu.open){if(event.code==='Escape'){event.preventDefault();commandMenu.close()}return}
   if (!p || menu.open || event.repeat) return
   if(roster.open) {
@@ -366,7 +389,7 @@ function frame() {
   avatar.point = p.point
   const prompt=$('#action-hint')
   let actionText=''
-  if(document.pointerLockElement && !overhead && !p.vehicleId && !p.following && !followPending) {
+  if(document.pointerLockElement && !chatPanel.engaged && !overhead && !p.vehicleId && !p.following && !followPending) {
     if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click, F or move to stop'
     else if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
     else if(p.seated) actionText=p.seated.exercise?'Working out · Click or move to stop':'Click or move · Stand up'

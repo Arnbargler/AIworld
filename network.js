@@ -35,6 +35,9 @@ export function connect(server,island) {
       const start=measure?performance.now():0
       const data=delta.snapshot(stream.snapshot(snapshot,context),fields)
       const packet=curtainPacket(data,peer)
+      if(peer.chatRevision!==snapshot.revision){peer.chatRevision=snapshot.revision;peer.chatSeq=0;peer.chatState=undefined}
+      const localChat=island.conversations?.playerChats.packet(island.members.get(peer.id),peer)
+      if(localChat)packet.localChat=localChat
       const encoded=measure?performance.now():0
       if(measure)measure.interest+=encoded-start
       if(profilers.has(socket)) {
@@ -51,7 +54,7 @@ export function connect(server,island) {
     const id = island.join()
     const stream = npcInterest(id)
     const delta=npcDeltaEncoder()
-    streams.set(socket,{stream,delta})
+    streams.set(socket,{id,stream,delta})
     socket.alive = true
     socket.on('pong',()=>{socket.alive=true})
     socket.on('error',()=>socket.terminate())

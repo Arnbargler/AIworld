@@ -200,6 +200,7 @@ export class Island {
   }
 
   leave(id) {
+    this.conversations?.playerChats.end(this.members.get(id))
     stopPlayerFollow(this,this.members.get(id))
     if (!this.members.delete(id) || this.members.size || this.clockStarted===null) return
     this.conversations?.stop()
@@ -243,6 +244,12 @@ export class Island {
       this.npcHz=msg.hz
       return true
     }
+    if(this.world&&msg.type==='playerChat') {
+      member.chatAck=(member.chatAck??0)+1
+      return this.conversations?.playerChats.command(this,member,msg)
+    }
+    // A direct conversation owns both avatars until explicitly ended or interrupted.
+    if(member.chatSession)return false
     if(this.world&&msg.type==='playerFollow') {
       const result=msg.action==='stop'?(stopPlayerFollow(this,member),null):
         msg.action==='start'?startPlayerFollow(this,member,msg.target):'Unknown follow action'
@@ -571,7 +578,8 @@ export class Island {
     for (const m of this.members.values()) {
       if (++m.age>60) m.keys.clear()
       if(m.point && --m.point.ticks<=0) m.point=null
-      if(m.elevatorTrip&&!m.following) { /* committed elevator ride finishes safely */ }
+      if(m.chatSession) { m.keys.clear() }
+      else if(m.elevatorTrip&&!m.following) { /* committed elevator ride finishes safely */ }
       else if(advancePlayerFollow(this,m)) { /* automatic observation walking */ }
       else if(m.manualWork) this.advanceManualWork(m)
       else if (!m.p.vehicleId && !m.p.seated && !m.p.lying) {
@@ -657,7 +665,7 @@ export class Island {
       const site = work || p.seated || p.lying ? undefined : nearbyDoor(this.world,p)
       const elevator=!work&&!p.seated&&!p.lying?this.elevators?.hint(this.world,p):undefined
       const door = !elevator&&site && (this.openDoors.has(site.id) ? 'Close' : this.canOpenDoor(site,{p})?'Open':'Locked')
-      players.push({id,...(commandResult?{commandResult}:{}),...(teleport?{teleport}:{}),...(member.following?{following:playerFollowSnapshot(member)}:{}),...(member.elevatorTrip?{autoElevator:true}:{}),door,fixture:site?.door.label,...(elevator?{elevator}:{}),x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
+      players.push({id,...(member.chatSession?{chatting:true}:{}),...(commandResult?{commandResult}:{}),...(teleport?{teleport}:{}),...(member.following?{following:playerFollowSnapshot(member)}:{}),...(member.elevatorTrip?{autoElevator:true}:{}),door,fixture:site?.door.label,...(elevator?{elevator}:{}),x,y,z,yaw,pitch,grounded,vehicleId:p.vehicleId??null,boardAs,
         ...(work?{work}:{}),...(p.workPose?{workPose:p.workPose}:{}),...(p.seated?{seated:p.seated}:{}),...(p.lying?{lying:p.lying}:{}),...(point?{point:{target:point.target,weight:Math.min(1,(84-point.ticks)/12,point.ticks/18)}}:{})})
     }
     return {revision:this.revision,host:this.host,players,

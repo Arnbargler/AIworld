@@ -208,6 +208,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Outings · active / completed / cancelled',ai?number(ai.outings??0)+' / '+number(ai.outingsCompleted??0)+' / '+number(ai.outingsCancelled??0):'—'],
         ['Known pairs / names learned / recaps',ai?number(ai.knownPairs??0)+' / '+number(ai.knownNames??0)+' / '+number(ai.storedRecaps??0):'—'],
         ['Repeat chats / memory recalls',ai?number(ai.repeatChats??0)+' / '+number(ai.recallChats??0):'—'],
+        ['Player chats · active / queued / replies',ai?number(ai.playerChats??0)+' / '+number(ai.playerChatQueued??0)+' / '+number(ai.playerChatTurns??0):'—'],
         ['AI requests / ok / failed',ai?number(ai.requests)+' / '+number(ai.completed)+' / '+number(ai.failed):'—'],
         ['Inference in flight',aiRates?fmt(aiRates.busy,1)+'%':'—'],
         ['Last / peak reply (ms)',ai?fmt(ai.lastMs,0)+' / '+fmt(ai.peakMs,0):'—'],

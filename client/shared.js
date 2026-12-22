@@ -4,7 +4,7 @@ import { npcDeltaDecoder } from './npc-delta.js'
 
 export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true,profiling=()=>false,profileMessage=()=>{}}) {
   let down = 0, up = 0, last = performance.now()
-  let socket, id, revision, requested, latest
+  let socket, id, revision, requested, latest, loadingChat
   async function load(version,connection,curtains,fixtures) {
     requested = version
     try {
@@ -14,7 +14,8 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       if (socket!==connection || requested!==version || world.revision!==version) return
       enter(world,latest.players.find(p=>p.id===id))
       revision = version
-      update({...latest,curtains,...fixtures},id)
+      update({...latest,curtains,...fixtures,localChat:loadingChat},id)
+      loadingChat=undefined
     } catch (error) {
       console.error(error)
       connection.close()
@@ -44,7 +45,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
         return
       }
       const decodedAt=measure?performance.now():0
-      if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map();fixtures={}}
+      if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map();fixtures={};loadingChat=undefined}
       for(const [key,mask] of latest.curtains??[]) curtains.set(key,mask)
       if(latest.openFridges!==undefined)Object.assign(fixtures,{openFridges:latest.openFridges,lockedEntrances:latest.lockedEntrances})
       if (latest.id) {
@@ -69,11 +70,16 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       }
       if (latest.revision===0) revision = 0
       if (revision===latest.revision) update(latest,id)
-      else if (requested!==latest.revision) load(latest.revision,connection,curtains,fixtures)
+      else {
+        if(latest.localChat)loadingChat={state:latest.localChat.state??loadingChat?.state,
+          events:[...(loadingChat?.events??[]),...(latest.localChat.events??[])].slice(-100)}
+        if(requested!==latest.revision)load(latest.revision,connection,curtains,fixtures)
+      }
       if(measure)profileMessage(decodedAt-decodeStart,performance.now()-decodedAt)
     }
     connection.onclose = event=>{
       socket = id = revision = requested = null
+      loadingChat=undefined
       offline(event.code===1013)
       setTimeout(open,2000)
     }

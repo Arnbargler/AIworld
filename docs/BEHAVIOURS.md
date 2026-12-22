@@ -1029,3 +1029,24 @@ At most three outings run at once; they continue outside the player's
 vicinity. No outing during post-command waits, work, sleep, medical admission
 or unsafe transient routines. F3 tracks active, completed and cancelled outings. Failure cancels the encounter and backs off rather than replaying
 or stopping the simulation. See README's local service configuration.
+
+### Direct player-to-resident chat
+
+The Nearby chat window listens to actual spoken events within 8 m on the
+same level with the existing architectural sight test. T releases the
+mouse; the server supplies available residents within 2.2 m. Select a
+resident and Talk to reserve their attention, irrespective of chattiness
+or ambient cooldown. Existing unavailable states (sleep, work, active
+commands, exercise, treatment, elevator/vehicle and shared outings)
+still apply. A resident already in an ambient chat can be interrupted,
+but only one player may engage a resident. The two avatars face each
+other, pause their original activity/controls, and talk one turn at a
+time. The AI speaks as the resident, never as a narrator or assistant.
+It receives refreshed actual game-world context, traits, needs, known
+social contacts and the recent completed direct transcript. No generated
+text grants an action or changes the world. End chat/Esc, interrupted
+availability, disconnect, regeneration or 120 seconds of inactivity
+releases attention. The previous resident route/seat stays intact;
+a waiting-after-command timeout still takes priority. No prewritten
+responses on inference failure. Nearby people can overhear speech,
+including player messages; only the engaged NPC replies.

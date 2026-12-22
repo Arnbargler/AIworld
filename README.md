@@ -10,13 +10,13 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 - Fixed, finite 1 × 1 km world, with a seeded heightmap rather than voxels.
 - Low-poly visual style, with contemporary rural and urban environments.
 - Node.js server on Colossus; browser clients on the local network.
-- Server-authoritative multiplayer now; persistent world state and text chat are future milestones.
+- Server-authoritative multiplayer and local resident text chat; persistent world state and player-to-player private chat remain future milestones.
 - Local llama.cpp inference for optional two-resident dialogue; independent intelligent inhabitants remain a future milestone.
 - Minimal dependencies. Prefer modular, comprehensible code over frameworks and abstractions introduced before they are needed.
 
 ## Shared terrain explorer
 
-Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. In first person, look at a nearby wall switch, seat or bed and left-click to use it; click again or move to stand up or wake up at the foot of the bed. F continues to operate doors and vehicles. Click the landscape again to resume.
+Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture the mouse. Look with the mouse, move with WASD, hold Shift to sprint and press Space to jump. Esc releases the mouse and pauses movement. M toggles a north-up map with a red position and heading marker. T opens nearby resident chat. In first person, look at a nearby wall switch, seat or bed and left-click to use it; click again or move to stand up or wake up at the foot of the bed. F continues to operate doors and vehicles. Click the landscape again to resume.
 
 Open the same URL in another browser or tab to join the current island as another player. The first connection is host. The first player starts flying at the map centre (Y=130 m, raised if needed for clearance). Later arrivals spawn on safe ground near the map centre, independent of the host’s location. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then the host starts in the aircraft and other players return to safe ground near the centre. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting joins as a new player. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
@@ -48,7 +48,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Players and scripted NPCs share validated doors, switches, seating, sleeping, work, exercise, curtains and refrigerator interactions. Some catalogue actions describe future mechanics; see the interaction and behaviour guides for executable actions.
 
-Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in F3. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, player text chat or autonomous LLM-controlled residents yet. Nearby NPCs can have short LLM-generated conversations.
+Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in F3. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions or autonomous LLM-controlled residents yet. Nearby NPCs have short LLM-generated conversations and can talk directly to players.
 
 ## Game clock and lighting
 
@@ -287,7 +287,40 @@ outing rules. The model may still ignore conversational instructions or produce
 an imperfect summary; automated tests exercise validated metadata and spoken
 name recognition, not live Dolphin behavior.
 
+**Talk to residents:** The bottom-left Nearby chat window retains the last
+100 audible lines with their speaker and in-world time, even when not looking
+at the speaker. Hearing is limited to 8 m, the same level and clear
+architectural sight between the listener and speaker; it is not global chat.
+Stand (or sit facing them) within 2.2 m of an awake, available resident, press
+**T** to release mouse capture, choose their name and select **Talk**. Explicit
+player chat ignores the ambient chattiness threshold/cooldown and may interrupt
+an ambient pair, but not sleep, assigned work, active commands, treatment,
+exercise, a committed elevator ride or a shared outing. Both participants face
+one another and remain engaged until **End chat** or **Esc**, departure,
+interruption, regeneration, or two running minutes of inactivity. Click the
+landscape again to resume exploration.
+
+Type a message (up to 300 characters) and press Enter or Send. Each turn is a
+new asynchronous model request for natural first-person speech, not an
+alternating script, preset answer or executable action. The role prompt treats
+the interlocutor as another actual person in the resident's physical world,
+with the resident's identity, home, job, traits, needs, local conditions,
+available social memories and previous actual words. The model may break
+character; there is no guarantee of perfect role adherence. Replies appear in
+the log and (short excerpt for long replies) the NPC's speech bubble. Other
+players within hearing range can hear the words too; this is not private chat.
+Only the one selected resident responds. One pending player turn per connection,
+oldest first, gets priority over new ambient inference; an existing request is
+not preempted unless the selected NPC was a member of that pair. The rest of
+the island continues normally. Failures show a UI status, not fabricated NPC
+speech. The last 12 completed role messages (six exchanges) per contact, for up to 32
+recent NPC contacts per player connection are retained in RAM, separate from
+NPC-to-NPC relationship scores. They survive ending/restarting a chat with the
+same resident but not reconnect or Generate, because player identities are not
+persistent. No new database, inference service, route requests or tick rate.
+
 F3 **Colossus AI · conversations** reports inference state, active pairs,
+active player chats / queued player turns / completed player replies,
 requests/valid replies/failures, active/completed/cancelled shared outings,
 known resident pairs, directional learned names and stored recap references, repeat
 chats and chats recalling at least one stored recap, time in flight (not GPU utilization), latency,
