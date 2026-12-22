@@ -5,8 +5,10 @@ import { PathfindingQueue } from '../pathfinding.js'
 import { createNpcActor } from '../npc-controller.js'
 import { npcActions } from '../npc-actions.js'
 import { recoverWalk,recoveryStats,beginRecoveryTick,endRecoveryTick,protectedEdge } from '../npc-route-recovery.js'
-import { worldPoint,recoveryRoute } from '../navigation.js'
+import { worldPoint,recoveryRoute,standingPoint,outdoorRoute,navigationStep } from '../navigation.js'
 import { siteBlocked,localPoint,doorId } from '../client/buildings.js'
+import { ground } from '../client/ground.js'
+import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { tick } from '../client/movement.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -40,7 +42,7 @@ test('a blocked Lantern server walks around the real table and chairs, rejoins e
   assert.ok(blocked&&planning&&detoured&&done)
   assert.ok(dist(actor.p,end)<1e-6)
   assert.equal(JSON.stringify(route),original)
-  assert.deepEqual(island.routeRecoveryStats.snapshot(),{stuck:0,pending:0,recovered:1,failed:0})
+  assert.deepEqual(island.routeRecoveryStats.snapshot(),{stuck:0,pending:0,recovered:1,failed:0,fan:0,grid:1,bridge:0,outdoor:0,escapes:0})
   assert.equal(island.pathfinding.stats(true).kinds.recoverRoute.searches,1)
 })
 
@@ -54,6 +56,7 @@ test('recovery respects closed and open-but-protected doorways, and avoids snaps
   const vehicle=worldPoint(site,0,0,9.5)
   const detour=recoveryRoute(island.world,{start:a,targets:[{index:1,next:b}],vehicles:[vehicle]})
   assert.ok(detour?.route.length>2,'detour around the vehicle')
+  assert.equal(detour.kind,'fan')
   for(let i=1;i<detour.route.length;i++) {
     const from=detour.route[i-1],to=detour.route[i]
     for(let j=0;j<=20;j++)assert.ok(dist({x:from.x+(to.x-from.x)*j/20,z:from.z+(to.z-from.z)*j/20},vehicle)>=1.3)
@@ -67,7 +70,7 @@ function stalledFixture() {
       cancel(job){if(job.state==='pending')job.state='cancelled'}}}
   return {island,stats,requests}
 }
-test('recovery escalates at 0.5/2/5/10 seconds at both NPC rates and never skips protected edges',()=>{
+test('recovery escalates at 0.5/0.75/5/10 seconds at both NPC rates and never skips protected edges',()=>{
   for(const dt of [1,2]) {
     const {island,stats,requests}=stalledFixture();island.npcStepTicks=dt
     const route=[p(0),p(2),p(4),{...p(6),door:'gate'},p(8),{...p(10),stair:true},p(12)]
@@ -78,7 +81,7 @@ test('recovery escalates at 0.5/2/5/10 seconds at both NPC rates and never skips
       recoverWalk(island,actor,route,0,1,route.length-1,memory,move)
       if(at===60)assert.equal(stats.snapshot().stuck,1)
       for(const job of requests)if(job.state==='pending')job.state='ready'
-      if(at===240)assert.equal(requests.length,1)
+      if(at===90)assert.equal(requests.length,1)
       if(at===600)assert.equal(requests.length,2)
       if(at===1200)assert.equal(requests.length,3)
     }
@@ -143,4 +146,80 @@ test('a transient blockage is counted recovered only when the actual waypoint is
   assert.equal(stats.snapshot().recovered,0)
   recoverWalk(island,actor,route,0,1,1,memory,goal=> {Object.assign(actor.p,goal);return 'reached'})
   assert.equal(stats.snapshot().recovered,1)
+})
+
+test('outdoor recovery bridges the real wall-clearance gap without teleporting',t=>{
+  const island=new Island(()=>0)
+  island.build('Meadow',{spacing:4,lakes:0,bungalows:0,population:0,familyRestaurant2:1})
+  t.after(()=>island.close())
+  const world=island.world,site=world.familyRestaurant2[0],half=lowRiseDesigns[site.type].plan.width/2
+  const terrain=(x,z)=>{
+    const p=worldPoint(site,x,0,z)
+    return standingPoint(world,p.x,p.z,ground(world.heights,p.x,p.z),island.openDoors)
+  }
+  const start=terrain(half+.47,0),end=terrain(half+24,0)
+  assert.ok(start&&end)
+  assert.equal(outdoorRoute(world,start,end,false),undefined,'strict search rejects a legal wall-hugging start')
+  const result=recoveryRoute(world,{start,targets:[{index:1,next:end}],long:true})
+  assert.equal(result?.kind,'bridge')
+  assert.deepEqual(result.route[0],start)
+  assert.equal(result.index,1)
+  const actor={...start}
+  for(const goal of result.route.slice(1)) {
+    let reached=false
+    for(let n=0;n<3000;n++) {
+      const before={...actor}
+      reached=navigationStep(world,actor,goal,.025,island.openDoors)
+      assert.ok(dist(before,actor)<=.025001,'no teleport')
+      assert.ok(reached||dist(actor,before)>0,'every walking step is collision-valid')
+      if(reached)break
+    }
+    assert.ok(reached)
+  }
+  assert.ok(dist(actor,end)<1e-6)
+})
+
+test('a temporary escape is collision checked and avoids recently visited positions',t=>{
+  const island=new Island(()=>0)
+  island.build('Meadow',{spacing:4,lakes:0,bungalows:0,population:0,familyRestaurant2:1})
+  t.after(()=>island.close())
+  const site=island.world.familyRestaurant2[0],start=worldPoint(site,-3,0,9.5),vehicle=worldPoint(site,0,0,9.5)
+  const query={start,targets:[{index:1,next:vehicle}],vehicles:[vehicle],allowEscape:true}
+  const first=recoveryRoute(island.world,query)
+  assert.equal(first?.kind,'escape')
+  const goal=first.route.at(-1)
+  assert.equal(first.index,undefined)
+  for(let i=0;i<=50;i++)assert.ok(dist({x:start.x+(goal.x-start.x)*i/50,z:start.z+(goal.z-start.z)*i/50},vehicle)>=1.3)
+  const second=recoveryRoute(island.world,{...query,visited:[goal,start]})
+  assert.equal(second?.kind,'escape')
+  assert.ok(dist(second.route.at(-1),goal)>.75)
+  assert.equal(recoveryRoute(island.world,{...query,allowEscape:false}),undefined)
+})
+
+test('walking an escape preserves the original route and only counts a genuine rejoin',()=>{
+  const {island,stats,requests}=stalledFixture(),route=[p(0),p(2)],actor=human('walker',route[0]),memory={}
+  for(let n=0;n<610;n++) {
+    recoverWalk(island,actor,route,0,1,1,memory,()=> 'blocked')
+    if(requests.length<3&&requests.at(-1))requests.at(-1).state='ready'
+  }
+  const job=requests[2]
+  assert.ok(job.data.allowEscape)
+  job.result={route:[p(0),p(-1,1)],kind:'escape'};job.state='ready'
+  const walk=goal=>{Object.assign(actor.p,goal);return 'reached'}
+  const moved=recoverWalk(island,actor,route,0,1,1,memory,walk)
+  assert.equal(moved.result,'recovering')
+  assert.equal(moved.index,1)
+  assert.equal(stats.snapshot().escapes,1)
+  assert.equal(stats.snapshot().recovered,0)
+  assert.equal(stats.snapshot().stuck,1)
+  recoverWalk(island,actor,route,0,1,1,memory,()=> assert.fail('do not walk back into the obstruction while replanning'))
+  const rejoin=requests[3]
+  assert.deepEqual(rejoin.data.start,p(-1,1))
+  assert.deepEqual(rejoin.data.visited,[p(0),p(-1,1)])
+  rejoin.result={route:[p(-1,1),p(2)],index:1,kind:'fan'};rejoin.state='ready'
+  const done=recoverWalk(island,actor,route,0,1,1,memory,walk)
+  assert.equal(done.result,'reached')
+  assert.equal(stats.snapshot().recovered,1)
+  assert.equal(stats.snapshot().fan,1)
+  assert.equal(stats.snapshot().stuck,0)
 })

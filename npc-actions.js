@@ -85,8 +85,7 @@ function walkDetour(island,actor,detour,direct=false) {
 }
 
 function doorNear(island,actor,id) {
-  const near=nearbyDoor(island.world,actor.p)
-  return near?.id===id?near:undefined
+  return nearbyDoor(island.world,actor.p,id)
 }
 function delay(actor,memory,state) {
   clearRouteTrace(actor)

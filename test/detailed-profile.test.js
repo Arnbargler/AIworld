@@ -165,7 +165,7 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})
     assert.deepEqual(rates,[120])
-    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:120,recovery:{stuck:2,pending:1,recovered:3,failed:4},pathfinding:{state:'idle',queued:0,kinds:{recoverRoute:{searches:5,ms:10}}}},true)
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:120,recovery:{stuck:2,pending:1,recovered:3,failed:4,fan:5,grid:6,outdoor:7,bridge:8,escapes:9},pathfinding:{state:'idle',queued:0,kinds:{recoverRoute:{searches:5,ms:10}}}},true)
     assert.equal(element('npcHz').value,'120')
     panel.profileMessage(.3,.4)
     panel.profileNpcSnapshot(.1,.2)
@@ -178,6 +178,9 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     assert.match(element('workerStats').innerHTML,/Busy during window/)
     assert.match(element('workerStats').innerHTML,/Currently stuck \/ pending searches<span>2 \/ 1/)
     assert.match(element('workerStats').innerHTML,/Recovered \/ exhausted attempts<span>3 \/ 4/)
+    assert.match(element('workerStats').innerHTML,/Fan \/ grid rejoins<span>5 \/ 6/)
+    assert.match(element('workerStats').innerHTML,/Outdoor \/ clearance bridge rejoins<span>7 \/ 8/)
+    assert.match(element('workerStats').innerHTML,/Temporary escape moves<span>9/)
     assert.match(element('workerStats').innerHTML,/Average recovery search \(ms\)<span>2.00/)
     assert.match(element('clientStats').innerHTML,/NPC track\/inspector update/)
     assert.match(element('clientStats').innerHTML,/NPC interpolation samples \/ reused/)

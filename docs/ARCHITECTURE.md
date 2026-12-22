@@ -447,17 +447,26 @@ on regeneration, and the world clock is started after generation completes.
 Human walking actions now share a stall-recovery layer (`npc-route-recovery.js`)
 on the main thread. A 0.5 s base-tick progress watchdog suppresses soft
 pedestrian steering, then the existing worker accepts bounded recovery jobs
-at 2/5/10 s to reconnect the next point, nearby later ordinary points, or
+at 0.75/5/10 s to reconnect the next point, nearby later ordinary points, or
 the farthest safe anchor before a protected door/stair/elevator edge.
-Same-floor searches use the movement radius, current/closed door poses and
-captured vehicles; longer outdoor replans reuse the outdoor planner.
+The worker sweeps a bounded 1/2/3 m fan (forward, sideways and backward)
+before a fine-grid search. Same-floor searches use the movement radius,
+current/closed door poses and captured vehicles; longer outdoor replans
+reuse the outdoor planner, bridging a valid near-wall start to an exact
+strict-clearance anchor when necessary. On final-stage failure a bounded
+escape probe favors a point with multiple clear exits and excludes recent
+positions. The resident walks there and holds while the worker replans;
+an escape is not a waypoint arrival. Up to three escapes per retry cycle,
+with the last eight positions retained across retries, limit oscillation.
+Door lookup requests the exact annotated door instead of the closest one;
+the existing reach and access rules still apply.
 Each returned proposal is checked against the actor's current start and
 walked through the normal live collision checks, without mutating route
 geometry, reserving extra slots or advancing across protected edges.
 Four accepted recovery tickets at most coexist across the island; rejected
 requests back off, failed cycles remain visible and periodically retry, and
 interruptions cancel stale work. F3-only counters reset on regeneration;
-recovery search time is attributed to its own worker job kind. Planned
+recovery search time is attributed to its own worker job kind. F3 separately counts physically completed fan/grid/outdoor/bridge rejoins and temporary escapes. Planned
 seat/local point detours use the same follower and retain their existing
 goal/occupancy fallback. Normal player and pet movement is unchanged.
 

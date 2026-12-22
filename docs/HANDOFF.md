@@ -2,7 +2,38 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: traversal, opaque sort, sleeping cache, mixed geometry
+## Latest milestone: directional NPC detours and escape/replan
+
+Global ordinary human route recovery responds at 0.75 seconds after
+the existing 0.5-second stall detection, with later escalation at 5/10
+seconds. The existing worker tries collision-swept 1/2/3 m fan probes
+in eight directions, then the fine grid. A legal position close to a
+wall/prop can fail the stricter outdoor search start clearance; a
+physically walked bridge to a valid anchor precedes a long replan.
+When no complete rejoin is available, an escape into open space may
+backtrack or sidestep; at most three escapes per retry cycle, eight
+recent positions remembered across retry cycles, and no advancement
+of the original waypoint or reservation release until a real rejoin.
+Hold at the escape point during replanning. Four concurrent recovery
+jobs maximum, no new main-thread searches or changes to simulation
+frequency, rendering, lighting, or player/pet movement. Protected
+door/stair/elevator edges remain authoritative. Door interaction
+selects the exact annotated door within the existing reach rather
+than the nearest unrelated one. No teleport or bypass of access rules.
+
+F3 → Routes & network → NPC route recovery adds Fan / grid rejoins,
+Outdoor / clearance bridge rejoins and Temporary escape moves
+(cumulative completed movements since generation). The existing
+stuck/pending, recovered/exhausted and worker timing rows remain.
+Regression fixtures reproduce the Lantern table/chairs, a parked
+vehicle, a legal wall-hugging start rejected by outdoor A*, and a
+temporary escape retaining its route and rejecting repeat positions.
+Validation: 495/495 native Node tests passed (131.9 s), including the
+three new wall-bridge and temporary-escape regressions. Colossus deployment
+and a long-running 1,002-resident live comparison remain user-side;
+genuinely inaccessible destinations can still block.
+
+## Previous milestone: traversal, opaque sort, sleeping cache, mixed geometry
 
 Four independent default-off session-local switches in F3 → Graphics settings. **Static subtree traversal** extends the earlier static transform cache to skip recursive matrix updates at immutable group roots; selecting it also enables freezing, so isolate its gain with Static transform cache already on. Newly attached/removed variants are evaluated/thawed immediately and changed parent transforms fall back. Normal camera/shadow traversal remains. **Opaque material sort cache** validates the previous opaque list permutation using the actual Three r180 comparator and stable tie order (fallback to stock sort); does not patch Three source or affect transparent/transmissive lists. **Sleeping NPC cache** reuses exact settled lying root tracks, full rig joints and simple-body Float32 matrices/colors; defers unused stationary gait damping until wake or toggle. Visibility, metadata/labels/interaction state, network ticks, geometry and lights remain live. **Building mixed geometry batching (phase 2)** uses compatible differently shaped opaque component batches (doors, signs, fridges) with original materials, vertex colors/surface data and shadow flags; bake affine positions into bounded extra buffers, selectively rewrite changed slots, respect spatial choice and let phase 1 handle remaining sources. Glass, curtains, shell/other circuit attributes and emitters unaffected. The 32 MiB world budget includes position/color/surface arrays and matrix copies, and each pool is bounded at 150,000 vertices. Disabling releases merged buffers. No scene regeneration.
 

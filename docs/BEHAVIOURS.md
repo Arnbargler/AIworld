@@ -78,18 +78,25 @@ conversations below.
 
 Ordinary human `walkRoute` legs and planned seat/point detours monitor
 meaningful progress in canonical 120 Hz ticks, independent of the chosen
-NPC cadence. At 0.5 s stalled, suspend local avoidance; at 2/5/10 s try
+NPC cadence. At 0.5 s stalled, suspend local avoidance; at 0.75/5/10 s try
 a local exact waypoint, nearby ordinary rejoin point and the farthest
 ordinary anchor before an annotated edge respectively. Long segments
 can rejoin along their centreline; longer outdoor searches use the existing
-outdoor planner. The worker returns only a proposal: the same collision
+outdoor planner. Probe a swept 1–3 m fan in eight directions before
+fine-grid search. A resident inside the outdoor planner's stricter
+clearance margin may walk to a valid navigation anchor. If a full route
+still fails, a bounded temporary escape step can move sideways or
+backwards toward free space and then hold while replanning. Recent
+positions are excluded and temporary escapes are limited to three per
+cycle. They do not complete a waypoint or release a reservation.
+The worker returns only a proposal: the same collision
 executor must physically reach the rejoin point before the index advances
 in either direction. Route bindings and interaction/reservation semantics
 remain unchanged. Protected door, stair and elevator edges are never
 bypassed. If the obstacle persists, the actor remains visibly blocked
 and retries with backoff; no teleport or pretend completion. Existing
 higher-level command/seat/unhoused fallbacks still apply on exhausted
-attempts. F3 shows global active/pending recoveries, outcomes and worker cost.
+attempts. F3 shows global active/pending recoveries, outcomes, fan/grid/outdoor/bridge rejoins, escape moves and worker cost.
 
 ## Daily timetables
 

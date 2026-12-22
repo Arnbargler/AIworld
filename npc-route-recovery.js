@@ -11,10 +11,11 @@ const progressDistance=.06
 const retryDelay=2*hz
 const retryJitter=actor=>[...String(actor.id)].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,0)%hz
 const maxJobs=4
+const maxEscapes=3
 
 export function recoveryStats() {
-  return {active:new Set(),pending:new Set(),recovered:0,failed:0,
-    snapshot(){return {stuck:this.active.size,pending:this.pending.size,recovered:this.recovered,failed:this.failed}}}
+  return {active:new Set(),pending:new Set(),recovered:0,failed:0,fan:0,grid:0,bridge:0,outdoor:0,escapes:0,
+    snapshot(){return {stuck:this.active.size,pending:this.pending.size,recovered:this.recovered,failed:this.failed,fan:this.fan,grid:this.grid,bridge:this.bridge,outdoor:this.outdoor,escapes:this.escapes}}}
 }
 
 function counts(island) {return island.routeRecoveryStats??=recoveryStats()}
@@ -32,7 +33,7 @@ export function clearRecovery(island,actor,success=false) {
   stats.active.delete(r)
   if(success)stats.recovered++
   actor.routeRecovery=null
-  r.active=false;r.detour=null;r.still=0;r.elapsed=0;r.stage=0;r.retry=0;r.failed=false
+  r.active=false;r.detour=null;r.holdForReplan=false;r.still=0;r.elapsed=0;r.stage=0;r.retry=0;r.failed=false
 }
 // Paused/interrupted actions must not retain pending worker jobs or inflate
 // the stuck counter. An interrupted detour is never applied to its successor.
@@ -90,13 +91,14 @@ function request(island,actor,r,route,index,direction,limit) {
   if(stats.pending.size>=maxJobs||!island.pathfinding||island.pathfinding.closed)return false
   const targets=targetsFor(route,index,direction,limit,actor.p,r.stage)
   const job=island.pathfinding.request('recoverRoute',{start:pose(actor.p),targets,
-    openDoors:[...island.openDoors],vehicles:(island.fleet.vehicles??[]).map(pose),long:r.stage===2})
+    openDoors:[...island.openDoors],vehicles:(island.fleet.vehicles??[]).map(pose),long:r.stage===2,
+    allowEscape:r.stage===2&&(r.escapes??0)<maxEscapes,visited:r.visited??[],side:retryJitter(actor)%2?1:-1})
   if(!job)return false
   r.job=job;r.jobStart=pose(actor.p);r.jobWait=0;stats.pending.add(r)
   return true
 }
 
-const thresholds=[2*hz,5*hz,10*hz]
+const thresholds=[.75*hz,5*hz,10*hz]
 
 // The normal hot path only tracks best distance and elapsed simulation
 // ticks. A stall activates recovery after half a second (including tiny
@@ -120,7 +122,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       // Worker results are proposals. Ignore stale starts and retain the
       // normal movement/vehicle collision checks for every detour step.
       if(result?.route?.length>1&&near(p,r.jobStart)) {
-        r.detour={route:result.route,index:1,rejoin:result.index,still:0,best:distance(p,result.route[1])}
+        r.detour={route:result.route,index:1,rejoin:result.index,kind:result.kind,still:0,best:distance(p,result.route[1])}
       } else r.stage=Math.min(3,r.stage+1)
     }
     if(r.detour) {
@@ -130,7 +132,18 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       const result=move(goal,true)
       if(result==='reached') {
         if(++d.index===d.route.length) {
+          if(d.kind==='escape') {
+            // This move did not reach the original route. Keep the action,
+            // reservations and true next index intact, and plan anew.
+            counts(island).escapes++
+            r.escapes=(r.escapes??0)+1
+            r.visited=[...(r.visited??[]),r.jobStart,pose(p)].slice(-8)
+            r.detour=null;r.stage=0;r.elapsed=thresholds[0];r.retry=0;r.holdForReplan=true
+            r.best=distance(p,target)
+            return {result:'recovering',index:next}
+          }
           const rejoin=d.rejoin
+          if(['fan','grid','bridge','outdoor'].includes(d.kind))counts(island)[d.kind]++
           clearRecovery(island,actor,true)
           // A synthetic mid-edge anchor does not complete the waypoint.
           memory.routeProgress=null
@@ -140,6 +153,10 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       } else if(distance(p,goal)<d.best-progressDistance) {
         d.best=distance(p,goal);d.still=0
       } else if((d.still+=dt)>=hz) {
+        if(d.kind==='escape') {
+          r.escapes=(r.escapes??0)+1
+          r.visited=[...(r.visited??[]),r.jobStart,pose(p),goal].slice(-8)
+        }
         r.detour=null;r.stage=Math.min(3,r.stage+1)
       }
       return {result:'recovering',index:next}
@@ -159,7 +176,14 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       if(!r.failed){counts(island).failed++;r.failed=true}
       // Keep the mandatory route and reservations intact. Periodically
       // retry geometry rather than abandon the actor at a mid-route point.
-      if(!protectedMove&&r.elapsed>=20*hz) {r.stage=0;r.elapsed=0;r.failed=false;r.retry=retryDelay+retryJitter(actor)}
+      if(!protectedMove&&r.elapsed>=20*hz) {r.stage=0;r.elapsed=0;r.failed=false;r.escapes=0;r.holdForReplan=false;r.retry=retryDelay+retryJitter(actor)}
+    }
+    // An escape is useful only if the next search starts from its new
+    // position. Do not immediately walk back toward the blocked point
+    // while awaiting that search; release the hold on exhaustion/backoff.
+    if(r.holdForReplan) {
+      if(r.stage<3&&!r.failed&&island.pathfinding&&!island.pathfinding.closed)return {result:'recovering',index:next}
+      r.holdForReplan=false
     }
   }
 

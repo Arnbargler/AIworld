@@ -966,6 +966,44 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
   return route.length?route:[end]
 }
 
+// Recovery probes use the actual resident radius, but treat all doors as
+// closed: the annotated route executor alone may authorize a crossing.
+function recoveryClear(world,x,z,expected,doors,vehicles) {
+  if(Math.max(Math.abs(x),Math.abs(z))>edge-1)return null
+  const y=walkableHeight(world,x,z,expected,doors)
+  if(y===null||Math.abs(y-expected)>.45)return null
+  const site=siteAt(world,x,z)
+  if(site) {
+    const q=localPoint(site,x,z)
+    if(siteBlocked(site,q.x,q.z,expected-site.y,undefined,radius))return null
+  }
+  if(vehicles.some(v=>Math.abs(v.y-y)<2&&Math.hypot(v.x-x,v.z-z)<1.3))return null
+  return y
+}
+
+// Unlike a point-only test, sweep the entire proposed leg. Keep the same
+// .06m spacing and slope test as the existing grid planner.
+function recoveryLeg(world,a,b,doors,vehicles) {
+  const dx=b.x-a.x,dz=b.z-a.z,length2=dx*dx+dz*dz
+  const ay=recoveryClear(world,a.x,a.z,a.y,doors,vehicles),by=recoveryClear(world,b.x,b.z,b.y,doors,vehicles)
+  if(ay===null||by===null||Math.abs(ay-a.y)>.2||Math.abs(by-b.y)>.2)return false
+  return segment(xz(a),xz(b),([x,z])=>{
+    const t=length2?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/length2)):0
+    return recoveryClear(world,x,z,a.y+(b.y-a.y)*t,doors,vehicles)
+  })
+}
+function recoveryFan(world,start,target,doors,vehicles,side=1) {
+  const heading=Math.atan2(target.z-start.z,target.x-start.x),points=[]
+  for(const length of [1,2,3])for(const offset of [0,45,-45,90,-90,135,-135,180]) {
+    const angle=heading+side*offset*Math.PI/180,x=start.x+length*Math.cos(angle),z=start.z+length*Math.sin(angle)
+    const y=recoveryClear(world,x,z,start.y,doors,vehicles)
+    if(y===null)continue
+    const next={x,y,z}
+    if(recoveryLeg(world,start,next,doors,vehicles))points.push(next)
+  }
+  return points
+}
+const routeLength=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // A following NPC can stop against a jamb or on the grass beside a park
 // bench. Unlike authored routines it has no prevalidated clearance margin
 // or path-only start/end anchor. Search a small fine grid using exactly the
@@ -1018,19 +1056,54 @@ function commandLocalRoute(world,start,end,openDoors,site,recoveryVehicles=null)
 // Bounded, worker-only recovery between ordinary route waypoints. Use the
 // actual movement radius for residents already near a wall; never create a
 // door, stair or elevator action. Vehicles are a captured obstacle snapshot.
-export function recoveryRoute(world,{start,targets,openDoors=[],vehicles=[],long=false}) {
+export function recoveryRoute(world,{start,targets,openDoors=[],vehicles=[],long=false,allowEscape=false,visited=[],side=1}) {
   const doors=new Set(openDoors),a=siteAt(world,start.x,start.z)
   const onGround=p=>Math.abs(p.y-ground(world.heights,p.x,p.z))<.3&&
     outdoorQueries(world).check([p.x,p.z])!==null
+  // Generate the bounded fan lazily, once for this request. Different
+  // residents try opposing sides first, reducing identical escape choices.
+  let fan
+  const probes=()=>fan??=recoveryFan(world,start,targets[0]?.next??start,doors,vehicles,side)
+  let outdoorAttempts=0
   for(const {index,next} of targets.slice(0,5)) {
-    let route=commandLocalRoute(world,start,next,doors,a===siteAt(world,next.x,next.z)?a:undefined,vehicles)
-    if(!route&&long&&onGround(start)&&onGround(next)&&
-        !vehicles.some(v=>Math.abs(v.y-start.y)<2&&Math.hypot(v.x-start.x,v.z-start.z)<4)) {
-      // Long outdoor replans preserve the outdoor planner's building and
-      // slope checks. Live vehicle checks still apply during execution.
-      route=outdoorRoute(world,start,next,false)
+    if(routeLength(start,next)<=18&&Math.abs(start.y-next.y)<=.65) {
+      if(recoveryLeg(world,start,next,doors,vehicles))return {route:[start,next],index,kind:'fan'}
+      const candidates=probes().slice().sort((p,q)=>routeLength(start,p)+routeLength(p,next)-routeLength(start,q)-routeLength(q,next))
+      for(const p of candidates)if(recoveryLeg(world,p,next,doors,vehicles))return {route:[start,p,next],index,kind:'fan'}
     }
-    if(route?.length>1)return {route,index}
+    const local=commandLocalRoute(world,start,next,doors,a===siteAt(world,next.x,next.z)?a:undefined,vehicles)
+    if(local?.length>1)return {route:local,index,kind:'grid'}
+    if(long&&onGround(next)&&Math.abs(start.y-ground(world.heights,start.x,start.z))<.3&&outdoorAttempts<2) {
+      // A legal walking position can be inside the outdoor A* clearance
+      // margin. Physically walk to a stricter anchor before using the
+      // long-distance planner; never snap the resident to that point.
+      const anchors=(onGround(start)?[start]:probes().filter(onGround))
+        .filter(p=>!vehicles.some(v=>Math.abs(v.y-p.y)<2&&routeLength(v,p)<4))
+        .sort((p,q)=>routeLength(start,p)+routeLength(p,next)-routeLength(start,q)-routeLength(q,next))
+      for(const anchor of anchors) {
+        if(outdoorAttempts++>=2)break
+        const route=outdoorRoute(world,anchor,next,false)
+        if(route?.length>1)return {route:anchor===start?route:[start,...route],index,kind:anchor===start?'outdoor':'bridge'}
+      }
+    }
+  }
+  // If no full detour is possible, try an actual temporary step into free
+  // space, even sideways or backwards. The caller preserves the original
+  // waypoint and limits repeated escapes. Avoid returning to recent origins.
+  if(allowEscape) {
+    const target=targets[0]?.next??start
+    const candidates=probes().filter(p=>visited.every(q=>routeLength(p,q)>.75))
+    const scored=candidates.map(p=>{
+      // Prefer room to keep walking, not another dead-end against a wall.
+      let exits=0
+      for(let i=0;i<8;i++) {
+        const angle=i*Math.PI/4,x=p.x+Math.cos(angle),z=p.z+Math.sin(angle)
+        const y=recoveryClear(world,x,z,p.y,doors,vehicles)
+        if(y!==null&&recoveryLeg(world,p,{x,y,z},doors,vehicles))exits++
+      }
+      return {p,exits,score:exits*2-routeLength(p,target)*.25}
+    }).filter(v=>v.exits>=2).sort((a,b)=>b.score-a.score)
+    if(scored.length)return {route:[start,scored[0].p],kind:'escape'}
   }
 }
 

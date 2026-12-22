@@ -205,6 +205,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         group('NPC route recovery · since generation')+rows([
         ['Currently stuck / pending searches',recovery?number(recovery.stuck)+' / '+number(recovery.pending):'—'],
         ['Recovered / exhausted attempts',recovery?number(recovery.recovered)+' / '+number(recovery.failed):'—'],
+        ['Fan / grid rejoins',recovery?number(recovery.fan??0)+' / '+number(recovery.grid??0):'—'],
+        ['Outdoor / clearance bridge rejoins',recovery?number(recovery.outdoor??0)+' / '+number(recovery.bridge??0):'—'],
+        ['Temporary escape moves',recovery?number(recovery.escapes??0):'—'],
         ['Searches / total worker ms',recoveryJobs?number(recoveryJobs.searches)+' / '+fmt(recoveryJobs.ms,1):'0 / 0'],
         ['Average recovery search (ms)',recoveryJobs?.searches?fmt(recoveryJobs.ms/recoveryJobs.searches,2):'—']
       ])+group('Synchronous local planning (subset of routine)')+rows([

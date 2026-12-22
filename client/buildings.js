@@ -168,7 +168,7 @@ export function siteBlocked(site,x,z,y,open,radius=.3) {
     doorHit(x,z,open?.has(doorId(site,i)),radius,d))
 }
 
-export function nearbyDoor(world,p) {
+export function nearbyDoor(world,p,wantedId) {
   if (p.vehicleId) return
   const site = siteAt(world,p.x,p.z)
   if (!site) return
@@ -177,6 +177,7 @@ export function nearbyDoor(world,p) {
     (site.type==='prison' ? prison.doors : site.type==='apartments1' ? apartmentDoors : [entry])
   let nearest, range = 2.6
   doors.forEach((door,index)=>{
+    if(wantedId!==undefined&&wantedId!==doorId(site,index))return
     const point = localPoint(door,x,z)
     const dx = Math.abs(point.x-door.width/2)
     const distance = Math.hypot(door.slide ? Math.max(0,dx-door.width/2) : dx,point.z)
