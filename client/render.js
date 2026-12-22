@@ -7,6 +7,8 @@ import { dirtPathMesh } from './assets/dirt-paths.js'
 import { atmosphere } from './assets/atmosphere.js'
 import { buildingScene } from './assets/buildings/render.js'
 import { terrainTiles, sceneryDetail } from './detail.js'
+import { terrainGeometryLod } from './terrain-geometry-lod.js'
+import { npcGeometryLod,npcLodTriangles } from './npc-geometry-lod.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
 import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
@@ -85,7 +87,7 @@ export function landscape(world) {
     .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
   const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel,homes?.occluders)
   const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel,sky)
-  let tiles, detail, load, stressDetail, activeCamera
+  let tiles, terrainLod, detail, load, stressDetail, activeCamera
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
   const models = {gyro}
@@ -155,6 +157,8 @@ export function landscape(world) {
   const streamedActors=streamedCharacters(residents,root=>lightFixtures.apply(root))
   const roaming=streamedActors.loaded
   scene.add(streamedActors.root)
+  const npcLod=npcGeometryLod(residents.size)
+  scene.add(npcLod.root)
   const navigation=npcNavigationDebug()
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
@@ -223,6 +227,8 @@ export function landscape(world) {
         count(obj.instanceColor)
       }
       scene.traverse(geometryBytes)
+      terrainLod?.visitGeometries(geometry=>geometryBytes({geometry}))
+      homes?.visitLodGeometries(geometry=>geometryBytes({geometry}))
       for(const character of roaming.values()) character.visitDetached(geometryBytes)
       scene.traverseVisible(obj=>{
         if (!obj.isMesh || (obj.frustumCulled && !frustum.intersectsObject(obj))) return
@@ -231,7 +237,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),terrainLod:terrainLod?.stats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
@@ -240,8 +246,13 @@ export function landscape(world) {
         tiles = terrainTiles(land,world.heights)
         scene.add(tiles)
       }
-      land.visible = !dev.chunks
-      if (tiles) tiles.visible = dev.chunks
+      const useTerrainLod=dev.terrainGeometryLod===true&&!overhead
+      if(useTerrainLod&&!terrainLod) {
+        terrainLod=terrainGeometryLod(land,world.heights)
+        scene.add(terrainLod.root)
+      }
+      land.visible = !dev.chunks&&!useTerrainLod
+      if (tiles) tiles.visible = dev.chunks&&!useTerrainLod
       if (dev.lod) {
         detail ??= sceneryDetail(props)
         if (load) stressDetail ??= sceneryDetail(load)
@@ -368,25 +379,36 @@ export function landscape(world) {
       if(profile){profile.npcSync=performance.now()-measuredAt;measuredAt=performance.now()}
       homes?.selectSpatial(camera)
       // Keep complete architecture in any refreshed directional shadow map.
-      homes?.selectInterior(camera,dev.buildingInterior===true&&!overhead,sun.castShadow&&sun.shadow.needsUpdate)
+      const pixelHeight=renderer.domElement.height
+      homes?.selectGeometry(camera,dev.buildingGeometryLod===true&&!overhead,dev.buildingInterior===true&&!overhead,pixelHeight,sun.castShadow&&sun.shadow.needsUpdate)
+      terrainLod?.select(camera,useTerrainLod,pixelHeight)
       if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0,
-        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0,contactShadows:0}
+        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0,contactShadows:0,lodFull:0,lodSimple:0,subpixel:0,lodSkipped:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=options.npcTags===false?()=>'drop':dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
       const contactShadows=options.contactShadows!==false
+      npcLod.begin(camera,pixelHeight,dev.npcGeometryLod===true&&!overhead,dev.nav?navigation.selectedId:undefined,p)
       npcs.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
       dormant.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
       for(const [id,character] of roaming) {
         const rider=states.find(v=>v.passenger===id)
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p,contactShadows)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p,contactShadows,npcLod)
         npcCounts[state]++
         character.countTags(npcCounts)
         if(character.contactShadowVisible)npcCounts.contactShadows++
-        if(state==='visible') npcCounts[character.poseUpdated?'updated':'reused']++
+        if(state==='visible') {
+          if(character.geometryTier===1) {
+            npcCounts.lodSimple++
+            npcCounts.lodSkipped+=Math.max(0,character.bodyTriangles-npcLodTriangles)
+          } else {
+            npcCounts.lodFull++
+            npcCounts[character.poseUpdated?'updated':'reused']++
+          }
+        } else if(state==='subpixel')npcCounts.lodSkipped+=character.bodyTriangles
         character.hidePassengerModel(hide)
       }
       // Diagnostic only: keep normal interpolation, rig/label updates and
@@ -394,6 +416,8 @@ export function landscape(world) {
       npcs.root.visible=!hide
       dormant.root.visible=!overhead&&!hide
       streamedActors.root.visible=!hide
+      npcLod.end()
+      if(hide)npcLod.root.visible=false
       if(hide) {
         npcCounts.hidden=npcCounts.visible
         npcCounts.visible=0
@@ -416,6 +440,8 @@ export function landscape(world) {
       navigation.dispose()
       const disposed=new Set()
       scene.traverse(obj=>disposeObject(obj,disposed))
+      terrainLod?.visitGeometries(geometry=>disposeObject({geometry},disposed))
+      homes?.visitLodGeometries(geometry=>disposeObject({geometry},disposed))
       lightFixtures.dispose()
       sun.shadow.dispose()
     }

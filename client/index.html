@@ -140,10 +140,13 @@
     <label>NPC proximity streaming <input id="npcStreaming" type="checkbox" checked></label>
     <label>NPC network deltas <input id="npcDelta" type="checkbox" checked></label>
     <label>Spatial building batching <input id="buildingSpatial" type="checkbox"></label>
-    <label>Building interior / floor visibility <input id="buildingInterior" type="checkbox"></label>
+    <label title="Alternative to building geometry LOD; geometry LOD takes precedence">Building interior / floor visibility <input id="buildingInterior" type="checkbox"></label>
+    <label title="Distance-based opaque shell/furnishing detail. Keeps light circuits, windows and doors.">Building geometry LOD <input id="buildingGeometryLod" type="checkbox"></label>
+    <label title="Shared lightweight distant human meshes; nearby and selected rigs unaffected.">NPC geometry LOD <input id="npcGeometryLod" type="checkbox"></label>
     <label>NPC animation LOD <input id="npcAnimationLod" type="checkbox" checked></label>
     <label>NPC name-tag distance culling <input id="npcNameCulling" type="checkbox" checked></label>
     <label>Scenery LOD <input id="lod" type="checkbox"></label>
+    <label title="Reduces near-planar terrain geometry at distance; takes precedence over terrain culling.">Terrain geometry LOD <input id="terrainGeometryLod" type="checkbox"></label>
     <label>Terrain culling <input id="chunks" type="checkbox"></label>
     <label>Show selected NPC route <input id="nav" type="checkbox"></label>
   </div>

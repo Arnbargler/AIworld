@@ -439,6 +439,12 @@ function limbs(body,chest,s,design) {
   return {s,hip,knee,foot,shoulder,elbow}
 }
 
+// The distant shared mesh uses the same authored skin and garment palette.
+export function residentPalette(model,appearance={}) {
+  const fallback=model==='female1'?{skin:0xedb08d,top:0x286168,pants:0x9b8159,hair:0x9b492b,hipHeight:.89,shoulderWidth:.17}:
+    {skin:0xb96b46,top:0x197c80,pants:0x354358,hair:0x32252a,hipHeight:.92,shoulderWidth:.25}
+  return {...(designs[model]??fallback),...appearance}
+}
 export function resident(model,appearance={},detail=true) {
   const detailedFace=detail&&hasDetailedAvatar(model)
   const design = {...designs[model],highDetail:detailedFace&&model==='male11'}

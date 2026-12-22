@@ -114,6 +114,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Post-placement road pruning, connected occupied frontage clusters, and removal of the road-to-buildings control (v87).
 - [x] Whole-city tapered and shifted footprints, 0–10 cul-de-sacs per city, curved frontage priority and shape-aware terrain/scenery reservations (v82).
 - [x] Conservative building interior/floor visibility and integrated two-column graphics/performance panel with independent A/B toggle (v73).
+- [x] Independent screen-space building, streamed human and terrain geometry LOD experiments, shared distant NPC batch, unchanged light circuits/emitters, F3 tier/triangle and baseline diagnostics.
 - [x] Client low-power quality presets, true AA Off/2×/4×/FXAA, fractional rendering scales, shorter view distance, low/off sunlight, local lighting/water/effects controls, FPS limit and remembered browser settings.
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).

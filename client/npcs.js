@@ -153,7 +153,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true,detail=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label,speech=npcSpeech()
-  let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false
+  let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false,tier=0,bodyTriangles=0
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   const detailCapable=hasDetailedAvatar(site.model)
   detail=detailCapable&&detail
@@ -165,6 +165,8 @@ export function roamingCharacter(site,batched=true,detail=true) {
     if(!envelopes.has(key)) envelopes.set(key,npcEnvelope(model))
     envelope=envelopes.get(key)
     if(batched) batchNpcBody(model)
+    bodyTriangles=0
+    model.root.traverse(o=>{if(o.isMesh&&o!==model.shadow)bodyTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3})
     root.add(model.root)
   }
   function disposeModel() {
@@ -192,17 +194,18 @@ export function roamingCharacter(site,batched=true,detail=true) {
     return {id:site.id,body:(model.root.parent===root||riding)&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:!riding&&envelope?npcBodyBounds(pose,envelope):null}
   },setBatching(enabled,apply) {configure(enabled,detail,apply)},
   setDetail(enabled,apply) {configure(batched,enabled,apply)},
-  configure,get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  configure,get geometryTier(){return tier},get bodyTriangles(){return bodyTriangles},get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
   get contactShadowVisible(){return model.root.visible&&model.shadow.visible&&!riding&&model.root.parent===root&&root.visible},
   // Passenger rigs are parented to the vehicle rather than streamedActors.root.
   // Their visibility must follow the diagnostic switch independently.
   hidePassengerModel(hidden) {if(riding)model.root.visible=!hidden},
-  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer,contactShadows=true) {
+  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer,contactShadows=true,geometryLod) {
     poseUpdated=false
     pose=p
     root.visible=!!p&&!overhead
-    if(!root.visible) {model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);speech.clear();return 'absent'}
+    if(!root.visible) {tier=0;model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);speech.clear();return 'absent'}
     if(seat) {
+      tier=0
       speech.clear()
       riding=true
       if(model.root.parent!==seat)seat.add(model.root)
@@ -224,9 +227,11 @@ export function roamingCharacter(site,batched=true,detail=true) {
     const mode=tagFilter?.(label.position)??'all'
     const eligible=mode==='all'||mode==='show'
     const state=visibility?.classify(p,envelope,label,eligible)??{body:'visible',label:'visible'}
-    model.root.visible=state.body==='visible'
+    tier=state.body==='visible'?(geometryLod?.classify(p,site,tier)??0):0
+    if(tier===1&&!geometryLod.add(p,site))tier=0
+    model.root.visible=state.body==='visible'&&tier===0
     tag.apply(mode,state.label==='visible')
-    speech.update(root,p,label,model.root.visible,observer)
+    speech.update(root,p,label,state.body==='visible'&&tier!==2,observer)
     root.visible=model.root.visible||label.visible||speech.visible
     if(model.root.visible) {
       if(model.root.parent!==root) {
@@ -252,7 +257,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
       model.root.removeFromParent()
       sampler.reset()
     }
-    return state.body
+    return tier===2?'subpixel':state.body
   },visitDetached(visitor) {
     // Detached rigs still retain their buffers; include them in memory stats.
     if(!model.root.parent) model.root.traverse(visitor)

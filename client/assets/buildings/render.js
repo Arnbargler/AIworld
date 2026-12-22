@@ -8,6 +8,7 @@ import { part } from '../shapes.js'
 import { sliderParts, barredDoorParts } from './kit.js'
 import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curtainWords,curtainColorWords } from './curtains.js'
 import { buildingMaterial } from './surface.js'
+import { buildingGeometryLod } from './geometry-lod.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
 import { spatialBuildingBatches } from './spatial.js'
@@ -42,7 +43,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const parts=shellParts(design,type).map(p=>porch&&p.lamp?.kind==='porch'?{...p,circuitUnit:1}:p)
   const shell = batch(name,parts,sites.length,!!sw||apartments,apartments,porch)
   const plan=lighting.plans?.[type]
-  lighting.sources.push({source:shell,sites:sites.slice().sort((a,b)=>a.id-b.id),plan:plan?.partCount===parts.length?plan:interiorPlan(parts,type)})
+  lighting.sources.push({source:shell,parts,sites:sites.slice().sort((a,b)=>a.id-b.id),plan:plan?.partCount===parts.length?plan:interiorPlan(parts,type)})
   const glass = design.panes.length ? batch('windows',design.panes,sites.length,!!sw||apartments,apartments,false,hasCurtains(type)) : null
   if(glass&&hasCurtains(type)) {
     const indices=new Float32Array(glass.geometry.attributes.position.count)
@@ -206,9 +207,16 @@ export function buildingScene(world,lampLevel) {
   for (const update of updates) update(open)
   const spatial=spatialBuildingBatches(root)
   const interior=buildingInteriorVisibility(root,lighting.sources,lighting.siteBoxes,spatial)
+  const lod=buildingGeometryLod(root,lighting.sources,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
+    geometryLodStats:lod.stats,visitLodGeometries:lod.visitGeometries,
+    selectGeometry(camera,lodEnabled,interiorEnabled,height,shadowRefresh) {
+      // The two alternative shell representations must never suppress one another.
+      if(lodEnabled){interior.select(camera,false);lod.select(camera,true,height,shadowRefresh)}
+      else {lod.select(camera,false,height);interior.select(camera,interiorEnabled,shadowRefresh)}
+    },
     syncLiving(fridges=[],signs=[]) {
       fridgeOpen=syncLivingFixtures(living,fridgeOpen,fridges,'fridges')
       closedSigns=syncLivingFixtures(living,closedSigns,signs,'signs')

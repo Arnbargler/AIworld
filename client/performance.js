@@ -60,7 +60,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
@@ -98,7 +98,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('graphicschange',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
@@ -248,9 +248,15 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Building tris / batches¹',number(stats.buildings?.triangles??0)+' / '+(stats.buildings?.visible??0)+' of '+(stats.buildings?.batches??0)],
         ['Interiors hidden / off / total',number(stats.interiors?.hidden??0)+' / '+number(stats.interiors?.offscreen??0)+' / '+number(stats.interiors?.eligible??0)],
         ['Interior triangles skipped',number(stats.interiors?.triangles??0)],
+        ['Building LOD full / medium / far',options.buildingGeometryLod?[stats.buildingLod?.near??0,stats.buildingLod?.medium??0,stats.buildingLod?.far??0].map(number).join(' / '):'Off'],
+        ['Building LOD triangles omitted (world)',number(stats.buildingLod?.skipped??0)],
+        ['Terrain LOD full / medium / far',options.terrainGeometryLod?[stats.terrainLod?.near??0,stats.terrainLod?.medium??0,stats.terrainLod?.far??0].join(' / '):'Off'],
+        ['Terrain LOD triangles omitted (world)',number(stats.terrainLod?.skipped??0)],
         ['NPC visible / off / occluded',nc.visible+' / '+nc.offscreen+' / '+nc.occluded+(options.hideNpcModels?' · '+(nc.hidden??0)+' hidden':'')],
         ['NPC interpolation samples / reused',(nc.interpolated??0)+' / '+(nc.interpolationReused??0)],
         ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
+        ['NPC geom LOD full / simple / tiny',options.npcGeometryLod?(nc.lodFull??0)+' / '+(nc.lodSimple??0)+' / '+(nc.subpixel??0):'Off'],
+        ['NPC LOD triangles omitted',number(nc.lodSkipped??0)],
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
         ['NPC contact shadows (15 m)',number(nc.contactShadows??0)],
         ['Anti-aliasing / render cap',(stats.aa??'—')+' / '+(stats.frameCap??'Display')],
@@ -258,7 +264,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Textures / sun shadows',renderer.info.memory.textures+' / '+(stats.shadowStatus==='active'||!stats.shadowStatus?stats.shadow+' MiB':stats.shadowStatus)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
       ])
-      if(baseline)byId('comparison').textContent='Baseline '+baseline.spacing+' m · '+fmt(baseline.avg,1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+fmt(avg-baseline.avg,1)+' ms'
+      if(baseline)byId('comparison').textContent='Baseline '+baseline.spacing+' m · '+fmt(baseline.avg,1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+fmt(avg-baseline.avg,1)+' ms · Δ '+number(triangles-baseline.triangles)+' tris · Δ '+number(calls-baseline.calls)+' calls'
       const h=canvas.height,w=canvas.width
       ctx.clearRect(0,0,w,h)
       const scale=h/Math.max(h,...history)
