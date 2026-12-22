@@ -153,6 +153,8 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 #comparison { font-size:12px; color:#c4f5ac; margin-top:4px }
 #perf-controls { display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start }
 #graphics { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+#graphics .quality-presets { grid-column:1 / -1 }
+.quality-buttons { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:5px }
 #graphics>div,#bench { padding:8px; border:1px solid #345158; border-radius:8px; min-width:0 }
 #graphics strong,#bench strong { display:block; font-size:14px; margin:3px 0 8px }
 #graphics output { width:28px; flex:none }

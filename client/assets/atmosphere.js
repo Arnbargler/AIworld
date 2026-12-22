@@ -120,14 +120,16 @@ export function atmosphere(seed,skyTint,horizonTint) {
   const cloudDay = new T.Color(0xf4f6f5), cloudNight = new T.Color(0x445477), cloudDusk = new T.Color(0xd99478)
   root.name = 'Atmosphere'
   root.add(dome,clouds.mesh)
-  return {root,update(seconds,{daylight,twilight,night,celestialVisibility},direction) {
+  return {root,setClouds(enabled){clouds.mesh.visible=enabled},update(seconds,{daylight,twilight,night,celestialVisibility},direction) {
     const uniforms = dome.material.uniforms
     uniforms.zenithTint.value.copy(zenithNight).lerp(zenithDay,daylight)
     uniforms.direction.value.copy(direction)
     uniforms.visibility.value = celestialVisibility
     uniforms.warm.value = twilight
     uniforms.night.value = night
-    clouds.mesh.material.color.copy(cloudNight).lerp(cloudDay,daylight).lerp(cloudDusk,twilight*.43)
-    clouds.move(seconds)
+    if(clouds.mesh.visible) {
+      clouds.mesh.material.color.copy(cloudNight).lerp(cloudDay,daylight).lerp(cloudDusk,twilight*.43)
+      clouds.move(seconds)
+    }
   }}
 }

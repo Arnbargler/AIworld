@@ -18,6 +18,7 @@ import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
 import * as T from 'three'
 import { FXAAShader } from './FXAAShader.js'
+import { antiAliasPass } from './render-quality.js'
 import { scenery } from './assets/models.js'
 import { waterSurface } from './water.js'
 import { terrainBuffers, edge, ground } from './ground.js'
@@ -25,7 +26,7 @@ import streetlight from './assets/structures/streetlight.js'
 import { configureSunShadows, daylightRig, emitters, nightLighting, placeEmitters } from './night-lighting.js'
 
 export function createRenderer(canvas) {
-  const renderer = new T.WebGLRenderer({canvas, antialias:true})
+  const renderer = new T.WebGLRenderer({canvas, antialias:false})
   renderer.info.autoReset = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -33,43 +34,9 @@ export function createRenderer(canvas) {
   return renderer
 }
 
-// Render FXAA from a single-sample target. The default path draws straight
-// to the multisampled canvas and needs no extra full-resolution buffer.
-function fxaaPass() {
-  const target = new T.WebGLRenderTarget(1,1)
-  const material = new T.ShaderMaterial({
-    ...FXAAShader,
-    uniforms:T.UniformsUtils.clone(FXAAShader.uniforms),
-    fragmentShader:FXAAShader.fragmentShader.replace('void main()', 'void filterImage()')+`
-      void main() {
-        filterImage();
-        #include <colorspace_fragment>
-      }`
-  })
-  material.uniforms.tDiffuse.value = target.texture
-  const quad = new T.Mesh(new T.PlaneGeometry(2,2),material)
-  const camera = new T.OrthographicCamera(-1,1,1,-1,0,2)
-  camera.position.z = 1
-  return {
-    draw(renderer,scene,view) {
-      const {width,height} = renderer.domElement
-      target.setSize(width,height)
-      material.uniforms.resolution.value.set(1/width,1/height)
-      renderer.setRenderTarget(target)
-      renderer.render(scene,view)
-      renderer.setRenderTarget(null)
-      renderer.render(quad,camera)
-    },
-    dispose() {
-      target.dispose()
-      material.dispose()
-      quad.geometry.dispose()
-    }
-  }
-}
-
 export function landscape(world) {
-  let filter
+  const filter=antiAliasPass(FXAAShader)
+  let aa='Off',frameCap='Display'
   const scene = new T.Scene()
   scene.background = new T.Color(0x9bd5f4)
   const mist = new T.FogExp2(0xd8edee,0.0026)
@@ -264,7 +231,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
@@ -286,6 +253,10 @@ export function landscape(world) {
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
       sky.root.visible = !overhead
+      sky.setClouds(options.clouds!==false&&!overhead)
+      lightFixtures.setQuality(options.lighting??2)
+      water.material.uniforms.detailedWater.value=options.waterQuality!==0
+      frameCap=dev.uncapped?'Uncapped':options.frameCap?options.frameCap+' FPS':'Display'
       marker.visible = overhead
       npcs.labels.visible = !overhead
       const profile=dev.frameProfile
@@ -305,6 +276,10 @@ export function landscape(world) {
       const shadowAnchor=p.vehicleId?{x:p.x,y:terrain(p.x,p.z),z:p.z}:p
       shadowStatus=lightSky(worldTime,p,!overhead && options.shadows>0,shadowAnchor)
       if(overhead)shadowStatus='map view'
+      if(options.shadows===0&&sun.shadow.map) {
+        sun.shadow.map.dispose()
+        sun.shadow.map=null
+      }
       if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
         sun.shadow.map?.dispose()
         sun.shadow.map = null
@@ -401,12 +376,13 @@ export function landscape(world) {
         interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,hidden:0,contactShadows:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
-      const tagFilter=dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
-      npcs.updateTags(tagFilter,overhead,npcCounts,p)
-      dormant.updateTags(tagFilter,overhead,npcCounts,p)
+      const tagFilter=options.npcTags===false?()=>'drop':dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
+      const contactShadows=options.contactShadows!==false
+      npcs.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
+      dormant.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
       for(const [id,character] of roaming) {
         const rider=states.find(v=>v.passenger===id)
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p,contactShadows)
         npcCounts[state]++
         character.countTags(npcCounts)
         if(character.contactShadowVisible)npcCounts.contactShadows++
@@ -427,21 +403,14 @@ export function landscape(world) {
       if(profile){profile.npcPose=performance.now()-measuredAt;measuredAt=performance.now()}
       const timing = dev.gpu?.begin(performance.now())
       try {
-        if (options.aa==='FXAA') {
-          filter ??= fxaaPass()
-          filter.draw(renderer,scene,camera)
-        } else {
-          filter?.dispose()
-          filter = null
-          renderer.render(scene,camera)
-        }
+        aa=filter.draw(renderer,scene,camera,options.aa)
       } finally {
         if (timing) dev.gpu.end()
         if(profile)profile.submit=performance.now()-measuredAt
       }
     },
     dispose() {
-      filter?.dispose()
+      filter.dispose()
       dormant.dispose()
       streamedActors.dispose()
       navigation.dispose()

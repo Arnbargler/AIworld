@@ -142,6 +142,26 @@ worker or inference work is required.
 
 Initially use ground-height interpolation, a finite boundary, and simple static collision volumes for solid props. No realistic rigid body simulation until required; evaluate a dedicated physics library later if justified. Design road and building geometry with eventual pathfinding in mind. Do not treat visuals or client collision as authoritative in multiplayer.
 
+### Local rendering quality
+
+Graphics settings are per-browser, not world configuration. The canvas is
+created with antialias false, so Off has no secondary target or fullscreen
+AA work. MSAA 2/4 selects supported sample count on a disposable
+multisampled Three.js target; FXAA uses a single-sample target and the
+existing shader. The resolve/presentation shader converts linear output to
+display colour. Changing modes disposes old buffers and retains camera,
+simulation and connection. F3 reports the chosen/effective sample mode
+and local render cap. A deadline-based render limiter gates per-frame work
+at 30/60/120 FPS (uncapped benchmark overrides), not snapshot/input timers.
+Low resolution, shorter frustum/fog, a 512 shadow map or no map, and
+separate light quality (full occlusion/simple without blockers/off), static
+water and cloud/label/contact-disc toggles trade visual detail for client
+GPU/CPU work. Off lighting preserves emissive fixtures and the shared clock;
+Simple may bleed through walls. Presets use existing local terrain/scenery
+and NPC optimizations. Browser localStorage retains quality fields and those
+optimization toggles only, with safe defaults if storage is unavailable.
+No extra dependency, simulation LOD, pathfinding or server involvement.
+
 ## Assets
 
 Begin with primitive/generated low-poly assets (including irregular boulders rather than cubes). Add curated, stylistically consistent glTF/GLB models when the geometry and asset conventions are established. Record origin and license for every imported asset. Use a semantic asset catalogue with dimensions, pivot, orientation, collider representation, variations, and connection points. Do not purchase or import asset packs automatically.

@@ -100,18 +100,29 @@
   </div>
   <div id="perf-controls" hidden>
   <div id="graphics">
+    <div class="quality-presets"><strong>Quality presets</strong>
+      <div class="quality-buttons"><button id="graphics-low" type="button">Low power</button><button id="graphics-minimum" type="button">Very low</button><button id="graphics-reset" type="button">Reset graphics</button></div>
+      <small>Local to this browser · applies immediately</small>
+    </div>
     <div><strong>Camera</strong>
     <label>Interpolate position (I) <input id="interpolate" type="checkbox" checked></label>
     <label>Look smoothing <select id="smoothing"><option value="0">Off</option><option value="15">15 ms</option><option value="30">30 ms</option></select></label>
     <label>Mouse speed (%) <input id="sensitivity" type="range" min="25" max="200" step="5" value="100"><output></output></label>
     <label>Vertical FOV (°) <input id="fov" type="range" min="50" max="100" value="72"><output></output></label>
     </div><div><strong>Rendering</strong>
-    <label>Render scale <select id="scale"><option value="100">100% · Native</option><option value="75">75%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label>
-    <label>Anti-aliasing <select id="aa"><option>MSAA</option><option>FXAA</option></select></label>
-    <label>Shadows <select id="shadows"><option value="2048">High</option><option value="1024">Medium</option><option value="0">Off</option></select></label>
-    <label>View distance <select id="distance"><option value="1800">1,800 m</option><option value="900">900 m</option><option value="500">500 m</option></select></label>
+    <label>Render scale <select id="scale"><option value="100">100% · Native</option><option value="35">35%</option><option value="50">50%</option><option value="75">75%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label>
+    <label>Anti-aliasing <select id="aa"><option value="MSAA">MSAA 4×</option><option value="MSAA2">MSAA 2×</option><option value="FXAA">FXAA</option><option value="Off">Off</option></select></label>
+    <label>Sun shadows <select id="shadows"><option value="2048">High</option><option value="1024">Medium</option><option value="512">Low</option><option value="0">Off</option></select></label>
+    <label>View distance <select id="distance"><option value="1800">1,800 m</option><option value="900">900 m</option><option value="500">500 m</option><option value="250">250 m</option><option value="125">125 m</option></select></label>
+    <label title="Local render limit; uncapped benchmark mode overrides this">Frame-rate cap <select id="frameCap"><option value="0">Display refresh</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>
     <label>Frame graph (G) <input id="graph" type="checkbox"></label>
-    <button type="button">Reset graphics</button></div>
+    </div><div><strong>Lighting &amp; effects</strong>
+    <label title="Simple disables lamp occlusion, so light may bleed through walls. Off removes local surface lighting, but keeps the day/night cycle.">Local lighting <select id="lighting"><option value="2">Full</option><option value="1">Simple</option><option value="0">Off</option></select></label>
+    <label>Water quality <select id="waterQuality"><option value="1">Animated</option><option value="0">Simple</option></select></label>
+    <label>Clouds <input id="clouds" type="checkbox" checked></label>
+    <label>NPC contact shadows <input id="contactShadows" type="checkbox" checked></label>
+    <label>NPC name tags <input id="npcTags" type="checkbox" checked></label>
+    </div>
   </div>
   <div id="bench">
     <strong>Optimization tests</strong>

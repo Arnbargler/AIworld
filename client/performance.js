@@ -1,4 +1,5 @@
 import { gpuTimer } from './gpu-timer.js'
+import { presetOptimizationKeys } from './graphics.js'
 
 const byId=id=>document.getElementById(id)
 const number=n=>Math.round(n).toLocaleString()
@@ -60,6 +61,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
   const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true}
+  for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
     frameRows=bucket(frameKeys);messageRows=bucket(['decode','apply']);npcMessageRows=bucket(['occupancy','tracks'])
@@ -95,8 +97,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('closePerf').onclick=togglePanel
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
-  byId('graphics').addEventListener('input',resetSamples)
-  byId('graphics').querySelector('button').addEventListener('click',resetSamples)
+  byId('graphics').addEventListener('graphicschange',resetSamples)
   for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingInterior','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
@@ -246,6 +247,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['NPC pose updates / reused',nc.updated+' / '+nc.reused],
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
         ['NPC contact shadows (15 m)',number(nc.contactShadows??0)],
+        ['Anti-aliasing / render cap',(stats.aa??'—')+' / '+(stats.frameCap??'Display')],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
         ['Textures / sun shadows',renderer.info.memory.textures+' / '+(stats.shadowStatus==='active'||!stats.shadowStatus?stats.shadow+' MiB':stats.shadowStatus)],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]

@@ -90,6 +90,7 @@ function dataTable(count,channels,format) {
 const lightingShader = `
   varying vec3 vLampWorldPosition;
   uniform float worldLampLevel;
+  uniform int worldLampQuality;
   uniform ivec3 lightGridOrigin, lightGridSize;
   uniform highp sampler2D lightCells, lightLists, lightFixtures, blockerLists, lightBlockers;
 
@@ -128,6 +129,7 @@ const lightingShader = `
   }
 
   vec3 worldLampIrradiance(vec3 point, vec3 viewNormal) {
+    if (worldLampQuality == 0) return vec3(0.0);
     ivec3 cell = ivec3(floor(point / ${lightCellWidth.toFixed(1)})) - lightGridOrigin;
     if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, lightGridSize))) return vec3(0.0);
     int cellIndex = (cell.y * lightGridSize.z + cell.z) * lightGridSize.x + cell.x;
@@ -153,7 +155,7 @@ const lightingShader = `
       vec4 light = texelFetch(lightFixtures, lightAddress(fixture + 2), 0);
       float cone = smoothstep(light.w, aim.w, dot(-direction, aim.xyz));
       if (cone <= 0.0 || max(light.r,max(light.g,light.b)) <= 0.0) continue;
-      if (entry.z > 0 && shadowBlocked(point + normal * ${shadowBias}, positionRange.xyz,
+      if (worldLampQuality == 2 && entry.z > 0 && shadowBlocked(point + normal * ${shadowBias}, positionRange.xyz,
           sqrt(distanceSquared), entry.yz)) continue;
       float edge = 1.0 - relativeSquared * relativeSquared;
       float enabled = positionRange.w < 0.0 ? 1.0 : worldLampLevel;
@@ -164,7 +166,7 @@ const lightingShader = `
 `
 
 export function nightLighting(fixtures,level,boxes=[]) {
-  if (!fixtures.length) return {apply(){},syncLights(){},syncFridges(){},syncDoors(){},dispose(){}}
+  if (!fixtures.length) return {apply(){},syncLights(){},syncFridges(){},syncDoors(){},setQuality(){},dispose(){}}
 
   const {origin,size,cells} = lightGrid(fixtures)
   const entries = cells.reduce((count,list)=>count+list.length,0)
@@ -206,6 +208,7 @@ export function nightLighting(fixtures,level,boxes=[]) {
   }
   const uniforms = {
     worldLampLevel:level,
+    worldLampQuality:{value:2},
     lightGridOrigin:{value:origin},
     lightGridSize:{value:size},
     lightCells:{value:cellTable.texture},
@@ -241,6 +244,7 @@ export function nightLighting(fixtures,level,boxes=[]) {
   }
   let previouslyOff=new Set(),previouslyOpen=new Set(),previouslyFridges=new Set()
   return {
+    setQuality(quality){uniforms.worldLampQuality.value=quality},
     syncDoors(ids) {
       const open=new Set(ids)
       let changed=false

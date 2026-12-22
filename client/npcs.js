@@ -87,11 +87,11 @@ export function spawnCharacters(sites,terrain,detail=true) {
       entries.push({id:site.npcId,figure,tag,shadowVisible})
     }
   }
-  return {root,labels,*pickTargets() {for(const {id,figure,tag} of entries)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},updateTags(filter,overhead,stats,observer) {
+  return {root,labels,*pickTargets() {for(const {id,figure,tag} of entries)yield {id,body:figure,shadow:figure.children[1],tag:tag.label}},updateTags(filter,overhead,stats,observer,contactShadows=true) {
     for(const {figure,tag,shadowVisible} of entries) {
       tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
       tag.count(stats)
-      if(limitContactShadow(figure.children[1],shadowVisible,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
+      if(limitContactShadow(figure.children[1],shadowVisible&&contactShadows,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
         stats.contactShadows++
     }
   }}
@@ -135,11 +135,11 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
       root.add(figure,tag.label)
       loaded.set(site.npcId,{figure,tag,shadowVisible,model:site.model})
     }
-  },updateTags(filter,overhead,stats,observer) {
+  },updateTags(filter,overhead,stats,observer,contactShadows=true) {
     for(const {figure,tag,shadowVisible} of loaded.values()) {
       tag.apply(overhead?'hold':filter?.(tag.label.position),!overhead)
       tag.count(stats)
-      if(limitContactShadow(figure.children[1],shadowVisible,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
+      if(limitContactShadow(figure.children[1],shadowVisible&&contactShadows,figure.position,observer,overhead)&&stats.contactShadows!==undefined)
         stats.contactShadows++
     }
   },dispose() {
@@ -197,7 +197,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
   // Passenger rigs are parented to the vehicle rather than streamedActors.root.
   // Their visibility must follow the diagnostic switch independently.
   hidePassengerModel(hidden) {if(riding)model.root.visible=!hidden},
-  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer) {
+  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer,contactShadows=true) {
     poseUpdated=false
     pose=p
     root.visible=!!p&&!overhead
@@ -247,7 +247,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
       // Recheck distance even when a joint pose is reused; the player's
       // movement must restore nearby shadows without waiting for pose LOD.
       // Keep the rig's own seated/lying shadow suppression intact.
-      limitContactShadow(model.shadow,poseShadowVisible,p,observer)
+      limitContactShadow(model.shadow,poseShadowVisible&&contactShadows,p,observer)
     } else {
       model.root.removeFromParent()
       sampler.reset()

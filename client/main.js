@@ -3,7 +3,7 @@ import { performancePanel } from './performance.js'
 import { locomotion } from './avatar.js'
 import { session, remotePlayers } from './shared.js'
 import { cameraMotion } from './camera.js'
-import { graphics, frameMeter } from './graphics.js'
+import { graphics, frameMeter, frameLimiter } from './graphics.js'
 import { generationMenu } from './generation.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
@@ -367,12 +367,14 @@ document.onkeyup = event => {
 // Schedule one frame at a time. Benchmark mode submits renders independently
 // of display refresh, but lets input, network and browser tasks run between them.
 const frames = new MessageChannel()
+const renderDue=frameLimiter()
 frames.port1.onmessage = frame
 function frame() {
   const uncapped = dev.options.uncapped && p && !document.hidden
   if (uncapped) frames.port2.postMessage(null)
   else requestAnimationFrame(frame)
   const now = performance.now()
+  if(!renderDue(now,options.frameCap,uncapped))return
   const ms = last ? now-last : 0
   last = now
   if (!p) return

@@ -110,6 +110,13 @@ test('closed doors occlude, open doors move their blocker, and only door texture
   const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <common>\n#include <opaque_fragment>'}
   mesh.material.onBeforeCompile(shader)
   assert.match(shader.fragmentShader,/shadowBlocked\(point \+ normal/)
+  const quality=shader.uniforms.worldLampQuality
+  assert.equal(quality.value,2)
+  lighting.setQuality(1);assert.equal(quality.value,1)
+  lighting.setQuality(0);assert.equal(quality.value,0)
+  assert.match(shader.fragmentShader,/worldLampQuality == 0\) return vec3\(0.0\)/)
+  assert.match(shader.fragmentShader,/worldLampQuality == 2 && entry.z > 0/)
+  lighting.setQuality(2);assert.equal(quality.value,2)
   const texture=shader.uniforms.lightBlockers.value,closed=texture.image.data.slice(),version=texture.version
   lighting.syncDoors(['door-0'])
   assert.notDeepEqual(texture.image.data,closed)
