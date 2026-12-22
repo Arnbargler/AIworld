@@ -1,3 +1,4 @@
+import { shadowNormals } from '../shadow-normals.js'
 import { finish, patterns } from './buildings/finishes.js'
 import { buildingMaterial } from './buildings/surface.js'
 import * as T from 'three'
@@ -82,7 +83,7 @@ export function model(type,variant,parts=catalogue[type].parts) {
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   if (surface) geometry.setAttribute('surface',new T.Float32BufferAttribute(surface,3))
   if(circuitUnits) geometry.setAttribute('circuitUnit',new T.Float32BufferAttribute(circuitUnits,1))
-  return geometry
+  return shadowNormals(geometry)
 }
 
 export function scenery(props,lampLevel) {

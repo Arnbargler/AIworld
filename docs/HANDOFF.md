@@ -2,7 +2,51 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: directional NPC detours and escape/replan
+## Latest milestone: sunlight shadows and aerial flicker
+
+The user reported never seeing building sun shadows and buildings
+flickering from the helicopter only when shadows were enabled. The baked
+flat-shaded model/ground/road/dirt/static-NPC geometries omitted normals,
+but Three r180's shadow vertex shader uses vertex normals for normalBias.
+Supply normalized signed-byte normals (3 bytes per vertex, no extra
+triangles; flat shading and UV/material data unchanged). Shared LOD,
+interior, terrain and phase-1 batching buffers retain the normals.
+Mixed geometry pools transform and re-pack shadow normals and update
+them with door poses; still bounded at 32 MiB. Synthetic mixed fixture
+keeps 216 → 154 → 125 draw calls at the same 1,638,476 triangles,
+with 8,999,360 extra pooled bytes (previously 8,172,080).
+
+A second issue was forcing full architecture in the displayed frame on
+every directional shadow refresh, then switching straight back to LOD.
+Use original full opaque building casters within a separate cached depth
+refresh via a discarded 1x1 offscreen color pass, restore visibility in
+finally, and retain eye geometry/lighting optimizations throughout.
+Sun camera coverage remains 130 m on foot; flight uses 130/260/520/1040 m
+light-space footprints following the view toward terrain, altitude
+hysteresis, texel snapping and scaled depth range. High/Medium/Low/Off
+map sizes remain unchanged, with broader aerial coverage trading off
+texel detail and possibly refresh cost. F3 reports sun coverage/texel
+and refresh count/last CPU submission time. No changes to occupancy
+lighting, windows, individual fixtures, detail geometry, NPC contact
+shadows, world generation or server simulation.
+
+Focused CPU regressions verify normals on generated surfaces, rotated
+and dirty mixed normals, full shadow-only visibility and restoration,
+aerial projection, coverage hysteresis and cached depth-map refresh
+logic. Full suite initially 498/499 passed (127.8 s); the served-module
+graph caught the missing new JS allowlist entries in server.js. Corrected
+and reran 35 focused tests (35/35, including the previously failing
+module-graph test); full suite was not repeated after that allowlist-only
+fix. Actual daylight pixels/flicker/FPS need Colossus browser tests:
+the available Chromium wrapper still lacks its executable. User's
+latest pathfinding capture: 26 currently stuck/0 pending, 722 recovered
+vs 685 exhausted attempts (~51% of those outcomes), 30 fan rejoins,
+1 outdoor rejoin, 0 grid/bridge/escape moves, 2,117 searches at
+1.21 ms average. Previous capture 19 stuck, 179/238 outcomes (~43%),
+2.38 ms average; not a controlled benchmark (370 vs 219 moving).
+Pathfinding changes are not part of this shadow milestone.
+
+## Previous milestone: directional NPC detours and escape/replan
 
 Global ordinary human route recovery responds at 0.75 seconds after
 the existing 0.5-second stall detection, with later escalation at 5/10

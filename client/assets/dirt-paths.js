@@ -1,3 +1,4 @@
+import { shadowNormals } from '../shadow-normals.js'
 import * as T from 'three'
 import { edge, grid, ground } from '../ground.js'
 import { dirtPathWidth } from '../settings.js'
@@ -60,6 +61,7 @@ export function dirtPathMesh(paths,heights) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setIndex(indices)
+  shadowNormals(geometry)
   const mesh = new T.Mesh(geometry,new T.MeshStandardMaterial({
     color:0x967956,roughness:1,flatShading:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
   }))

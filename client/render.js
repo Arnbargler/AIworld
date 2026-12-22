@@ -1,3 +1,5 @@
+import { shadowNormals } from './shadow-normals.js'
+import { cachedSunPass,flightShadowRegion } from './sun-shadow.js'
 import { restaurantTypes } from './assets/buildings/restaurant-specs.js'
 import { smallHouseKeys } from './assets/buildings/small-house-specs.js'
 import { mediumHouseKeys } from './assets/buildings/medium-house-specs.js'
@@ -57,6 +59,7 @@ export function landscape(world) {
   sun.position.set(65,110,45)
   // Static scenery only needs a new shadow map when leaving the central patch.
   configureSunShadows(sun)
+  const sunPass=cachedSunPass()
   const fill = new T.HemisphereLight(0xe4f4ff,0xffdfba,1.65)
   scene.add(sun,sun.target,fill)
 
@@ -75,6 +78,7 @@ export function landscape(world) {
     color.toArray(colors,3*i)
   })
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  shadowNormals(geometry)
   const land = new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}))
   land.receiveShadow = true
   const water = waterSurface(world)
@@ -246,7 +250,7 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),mixedBuildings:homes?.mixedStats(),staticTraversal:staticMatrices.traversalStats(),opaqueSort:opaqueSort.stats(),terrainLod:terrainLod?.stats(),staticMatrices:staticMatrices.stats(),bufferWrites:bufferWrites.stats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,shadowCoverage:sun.shadow.camera.right-sun.shadow.camera.left,shadowTexel:(sun.shadow.camera.right-sun.shadow.camera.left)/size.x,shadowPasses:sunPass.stats(),aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),mixedBuildings:homes?.mixedStats(),staticTraversal:staticMatrices.traversalStats(),opaqueSort:opaqueSort.stats(),terrainLod:terrainLod?.stats(),staticMatrices:staticMatrices.stats(),bufferWrites:bufferWrites.stats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
@@ -295,21 +299,6 @@ export function landscape(world) {
       const firstPerson = playerView===0
       const seat = posePlayer(human,p,states,firstPerson,overhead)
       const eyeHeight=p.lying?p.lying.height+.26:p.seated?p.seated.height+(p.seated.stance==='standing'?1.7:.86):1.7
-      // The local sun shadow footprint belongs on the island, not at the
-      // aircraft's altitude. Keep the same shadow map size/update cadence.
-      const shadowAnchor=p.vehicleId?{x:p.x,y:terrain(p.x,p.z),z:p.z}:p
-      shadowStatus=lightSky(worldTime,p,!overhead && options.shadows>0,shadowAnchor)
-      if(overhead)shadowStatus='map view'
-      if(options.shadows===0&&sun.shadow.map) {
-        sun.shadow.map.dispose()
-        sun.shadow.map=null
-      }
-      if (sun.castShadow && sun.shadow.mapSize.x!==options.shadows) {
-        sun.shadow.map?.dispose()
-        sun.shadow.map = null
-        sun.shadow.mapSize.setScalar(options.shadows)
-        sun.shadow.needsUpdate = true
-      }
       if (overhead) {
         map.top = 520*Math.max(innerHeight/Math.max(100,innerHeight-164),1/aspect)
         map.right = map.top*aspect
@@ -375,6 +364,19 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      const region=p.vehicleId&&!overhead?flightShadowRegion(camera,p,terrain,sun.shadow.camera.right-sun.shadow.camera.left):{anchor:p,width:130}
+      shadowStatus=lightSky(worldTime,p,!overhead&&options.shadows>0,region.anchor,region.width,options.shadows)
+      if(overhead)shadowStatus='map view'
+      if(options.shadows===0&&sun.shadow.map) {
+        sun.shadow.map.dispose()
+        sun.shadow.map=null
+      }
+      if(sun.castShadow&&sun.shadow.mapSize.x!==options.shadows) {
+        sun.shadow.map?.dispose()
+        sun.shadow.map=null
+        sun.shadow.mapSize.setScalar(options.shadows)
+        sun.shadow.needsUpdate=true
+      }
       // Set the real eye/chase/cockpit camera before interpolation so
       // conservative offscreen sampling responds immediately to turning.
       const culling=dev.npcCulling!==false&&!overhead?visibility:undefined
@@ -393,9 +395,10 @@ export function landscape(world) {
       navigation.update(dev.nav,overhead,streamed,p)
       if(profile){profile.npcSync=performance.now()-measuredAt;measuredAt=performance.now()}
       homes?.selectSpatial(camera)
-      // Keep complete architecture in any refreshed directional shadow map.
+      // The separate cached depth pass uses original full casters. Keep
+      // the displayed geometry stable even during a shadow refresh.
       const pixelHeight=renderer.domElement.height
-      homes?.selectGeometry(camera,dev.buildingGeometryLod===true&&!overhead,dev.buildingInterior===true&&!overhead,pixelHeight,sun.castShadow&&sun.shadow.needsUpdate)
+      homes?.selectGeometry(camera,dev.buildingGeometryLod===true&&!overhead,dev.buildingInterior===true&&!overhead,pixelHeight,false)
       homes?.selectComponents(camera,dev.buildingComponents===true,dev.buildingMixed===true)
       terrainLod?.select(camera,useTerrainLod,pixelHeight)
       if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
@@ -447,6 +450,7 @@ export function landscape(world) {
       opaqueSort.begin(renderer,scene,dev.opaqueSortCache===true)
       const timing = dev.gpu?.begin(performance.now())
       try {
+        sunPass.refresh(renderer,scene,camera,sun,homes?.withShadowCasters)
         aa=filter.draw(renderer,scene,camera,options.aa)
       } finally {
         if (timing) dev.gpu.end()
@@ -466,6 +470,7 @@ export function landscape(world) {
       terrainLod?.visitGeometries(geometry=>disposeObject({geometry},disposed))
       homes?.visitLodGeometries(geometry=>disposeObject({geometry},disposed))
       lightFixtures.dispose()
+      sunPass.dispose()
       sun.shadow.dispose()
     }
   }

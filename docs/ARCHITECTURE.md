@@ -135,7 +135,7 @@ at most 96 new opaque proofs are sought per frame. The client uses a
 1,024-triangle-per-extra-draw heuristic to retain the unsplit source when
 the split is unlikely to help. Spatial batching is suppressed only for
 sources replaced by the alternative batches and restored when not using
-them. Shadow refreshes and overhead views always use full geometry.
+them. Shadow refreshes use the original full casters in an isolated depth-map refresh pass, while the visible eye representation remains unchanged. Overhead views still use full geometry.
 NPC render visibility, authoritative simulation, collisions, interaction
 points, and lighting metadata remain independent. No extra runtime server
 worker or inference work is required.
@@ -164,11 +164,11 @@ The independent **Static subtree traversal** option extends the immutable matrix
 
 ### Mixed opaque component geometry (phase 2)
 
-`mixed-batching.js` is a separate F3 experiment layered over spatial selection and phase 1. Explicitly marked opaque components are grouped by compatible native render state, material shader key and exact Float32 vertex attribute layout; only nonindexed position/color/surface geometry with flat shading (or unlit basic) and no per-instance circuit/color/morph attributes is eligible. A group must contain different geometry, cost at most 150,000 vertices, and fit a 32 MiB world budget for extra expanded buffers and matrix copies. Bake the original Float32 affine instance matrices into positions without changing any triangular topology, surface coordinates, colors, original material reference, shadow flags or emitters. Source meshes remain authoritative. Track instance-matrix versions and per-slot values; update the affected position ranges and bounds only when state changes. Adaptive selection requires all pool source triangles to be selected by the eye frustum and at least two source submissions. This avoids extra eye geometry and preserves all geometry for whatever shadow camera is active; transparent, per-circuit shell, and other unsupported surfaces remain outside the merger. Merged sources use an independent spatial suppression owner; phase 1 skips pools intersecting a selected mixed group and otherwise runs normally. Disabling disposes the merged vertex buffers and restores original selection. No changes to collisions, network state, lamps, switches or light blockers. CPU-baked positions have Float32 world precision; extra memory/CPU costs and driver FPS require live testing. F3 distinguishes source-draw savings from actual total calls and reports retained buffer bytes and changed vertices.
+`mixed-batching.js` is a separate F3 experiment layered over spatial selection and phase 1. Explicitly marked opaque components are grouped by compatible native render state, material shader key and exact Float32 vertex attribute layout; only nonindexed position/color/surface geometry (plus normalized signed-byte shadow normals) with flat shading (or unlit basic) and no per-instance circuit/color/morph attributes is eligible. A group must contain different geometry, cost at most 150,000 vertices, and fit a 32 MiB world budget for extra expanded buffers and matrix copies. Bake the original Float32 affine instance matrices into positions and transform the packed shadow normals with the inverse-transpose normal matrix without changing any triangular topology, surface coordinates, colors, original material reference, shadow flags or emitters. Source meshes remain authoritative. Track instance-matrix versions and per-slot values; update the affected position/normal ranges and bounds only when state changes. Adaptive selection requires all pool source triangles to be selected by the eye frustum and at least two source submissions. This avoids extra eye geometry and preserves all geometry for whatever shadow camera is active; transparent, per-circuit shell, and other unsupported surfaces remain outside the merger. Merged sources use an independent spatial suppression owner; phase 1 skips pools intersecting a selected mixed group and otherwise runs normally. Disabling disposes the merged vertex buffers and restores original selection. No changes to collisions, network state, lamps, switches or light blockers. CPU-baked positions have Float32 world precision; extra memory/CPU costs and driver FPS require live testing. F3 distinguishes source-draw savings from actual total calls and reports retained buffer bytes and changed vertices.
 
 ### Independent geometry LOD experiments
 
-Three session-local F3 switches default off. [Building geometry LOD](../client/assets/buildings/geometry-lod.js) uses the actual camera focal pixel height and distance to each site's transformed bounding sphere, with hysteresis and a 25 m full-detail guard band. Full, medium and far instanced representations share baked attributes/materials; compacted transforms and circuit attributes copy by source version. Medium removes nonstructural interior furnishings, far also omits tiny trim or retains only the broad faces of thin nonstructural boxes. Lamp/emissive and light-blocking parts are protected; glazing, curtains, door animation and living fixtures stay in their existing batches. Authoritative lamp lists, light blockers, switches and collision remain exactly unchanged. Building geometry LOD takes precedence over the alternative occlusion-based interior representation; spatial batching still handles unaffected sources. For refreshes of the directional shadow map, restore the full source representation. The overhead map also uses full geometry.
+Three session-local F3 switches default off. [Building geometry LOD](../client/assets/buildings/geometry-lod.js) uses the actual camera focal pixel height and distance to each site's transformed bounding sphere, with hysteresis and a 25 m full-detail guard band. Full, medium and far instanced representations share baked attributes/materials; compacted transforms and circuit attributes copy by source version. Medium removes nonstructural interior furnishings, far also omits tiny trim or retains only the broad faces of thin nonstructural boxes. Lamp/emissive and light-blocking parts are protected; glazing, curtains, door animation and living fixtures stay in their existing batches. Authoritative lamp lists, light blockers, switches and collision remain exactly unchanged. Building geometry LOD takes precedence over the alternative occlusion-based interior representation; spatial batching still handles unaffected sources. The independent depth-map refresh uses full source casters without changing the main camera selection. The overhead map uses full geometry.
 
 [NPC geometry LOD](../client/npc-geometry-lod.js) uses screen-space size with a 35 m camera/player guard band, and preserves full selected and passenger rigs. Visible distant humans share one world-lit instanced box mesh (84 triangles each), with authored palette and approximate gait/seated/lying stance. The original rig is detached and joint sampling skipped; on return it immediately poses at the current snapshot. Tiny humans/pets may be hidden; pets otherwise keep their full model. This is subsequent to existing visibility classification, independent of animation/interpolation, and does not modify streaming, simulation or contact shadows.
 
@@ -524,14 +524,24 @@ without drawing a seated, sleeping or passenger disc. Static/dormant
 residents use the same range rule; the player avatar is unchanged.
 The F3 counter counts enabled discs before camera-frustum culling.
 
-Explicitly refresh the sun shadow camera projection after setting its
-declared ±65 m bounds (Three.js also refreshes this during shadow map
-allocation). Retain the original 130 m patch and map sizes, re-centre on
-terrain below the aircraft rather than its altitude, and refresh when
-re-enabled. F3 distinguishes inactive map/night/off modes from estimated
-active shadow-map bytes. The ground-centred patch may expose additional
-casters during daylight flight; no new shadow light, night pass or
-continuous shadow refresh is introduced.
+Directional shadow projection is explicit and updated when coverage
+changes. Flat-shaded baked model, ground, road, dirt-path and static NPC
+geometries carry normalized signed-byte vertex normals (3 bytes/vertex)
+for Three's shadow-map normal bias; visible lighting still uses
+flat-shaded face derivatives. Terrain tiles and geometry variants
+share the normal buffers, and mixed component pools transform normals
+with the normal matrix, including changed door transforms. A cached
+depth refresh uses the original full opaque building representations
+through a discarded 1x1 offscreen color pass, restores all visibility
+in finally, and leaves eye LOD and interior culling unchanged. It does
+not run on ordinary frames, at night, or in the overhead map. Ground
+coverage stays 130 m; flight uses stepped 130/260/520/1040 m coverage
+with altitude hysteresis, terrain-centred view-directed anchor and
+light-plane texel alignment. The same 512/1024/2048 maps are retained.
+Wider footprints trade distant shadow resolution and refresh cost
+for coverage. F3 reports active map memory, status, light-space span,
+texel size, cumulative refreshes and last CPU submission ms. No
+artificial lamp or simulation change, and no new permanent shadow lights.
 
 ### Resident inspection and water obstacles
 

@@ -1,3 +1,4 @@
+import { shadowNormals } from './shadow-normals.js'
 import { npcSpeech } from './npc-speech.js'
 import * as T from 'three'
 import { npcNameTag } from './npc-name-tags.js'
@@ -59,6 +60,7 @@ function standingCharacter(site,terrain,material,detail=true) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  shadowNormals(geometry)
   geometry.computeBoundingBox()
   const body = new T.Mesh(geometry,material)
   body.receiveShadow = true

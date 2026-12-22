@@ -176,7 +176,7 @@ function triangles(root) {
   const all=[],matrix=new T.Matrix4(),point=new T.Vector3()
   root.traverseVisible(m=>{
     if(!m.userData.componentBatch&&!m.userData.componentPool&&!m.userData.mixedBuildingBatch)return
-    const g=m.geometry,attrs=Object.keys(g.attributes).sort(),mat=m.material.toJSON();delete mat.uuid
+    const g=m.geometry,attrs=Object.keys(g.attributes).filter(k=>k!=='normal').sort(),mat=m.material.toJSON();delete mat.uuid
     const key=JSON.stringify([m.material.customProgramCacheKey(),mat,m.castShadow,m.receiveShadow,m.renderOrder,m.layers.mask])
     for(let i=0;i<(m.isInstancedMesh?m.count:1);i++) {
       if(m.isInstancedMesh)m.getMatrixAt(i,matrix)

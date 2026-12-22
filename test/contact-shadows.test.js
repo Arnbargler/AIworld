@@ -106,7 +106,7 @@ test('daylight shadows anchor to ground under aircraft, refresh on re-enable and
   const noon=daySeconds/2
   assert.equal(update(noon,plane,true,ground),'active')
   assert.equal(sun.castShadow,true)
-  assert.deepEqual(sun.target.position.toArray(),[40,12,30])
+  assert.ok(sun.target.position.distanceTo(new T.Vector3(40,12,30))<.05)
   assert.ok(sun.position.distanceTo(sun.target.position)>139)
   sun.shadow.needsUpdate=false
   assert.equal(update(noon,plane,true,ground),'active')
@@ -118,5 +118,5 @@ test('daylight shadows anchor to ground under aircraft, refresh on re-enable and
   assert.equal(update(daySeconds+150,plane,true,ground),'night/twilight')
   assert.equal(sun.castShadow,false)
   assert.equal(update(noon,observer(80,12,30),true),'active')
-  assert.deepEqual(sun.target.position.toArray(),[80,12,30])
+  assert.ok(sun.target.position.distanceTo(new T.Vector3(80,12,30))<.05)
 })

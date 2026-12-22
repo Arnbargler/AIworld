@@ -5,8 +5,8 @@ import { sameGeometry } from './component-batching.js'
 // Phase 2: small differently shaped opaque components with exactly compatible
 // shaders and render state. Bake the original instance transforms into one
 // nonindexed vertex buffer per group. Keep original per-design authorities,
-// and copy ONLY positions for changed instances. The surface UV/style and
-// vertex colors are unmodified; transparent/circuit attributes never enter.
+// and copy positions and shadow normals for changed instances. The surface
+// UV/style and vertex colors are unmodified; transparent/circuit attributes never enter.
 export const mixedBufferBudget=32*1024*1024
 const maxPoolVertices=150000
 const empty=()=>({before:0,after:0,saved:0,pools:0,bytes:0,changed:0,vertices:0})
@@ -17,8 +17,8 @@ function eligible(mesh) {
     (m.isMeshBasicMaterial||(m.isMeshStandardMaterial&&m.flatShading))&&m.vertexColors&&
     !mesh.instanceColor&&!g.index&&!g.groups.length&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
     Object.keys(g.morphAttributes).length===0&&
-    Object.entries(g.attributes).every(([key,a])=>['position','color','surface'].includes(key)&&
-      a.array instanceof Float32Array&&a.itemSize===3&&!a.normalized&&!a.isInstancedBufferAttribute&&!a.isInterleavedBufferAttribute)&&
+    Object.entries(g.attributes).every(([key,a])=>a.itemSize===3&&!a.isInstancedBufferAttribute&&!a.isInterleavedBufferAttribute&&
+      (key==='normal'?a.array instanceof Int8Array&&a.normalized:['position','color','surface'].includes(key)&&a.array instanceof Float32Array&&!a.normalized))&&
     mesh.position.lengthSq()===0&&mesh.quaternion.x===0&&mesh.quaternion.y===0&&mesh.quaternion.z===0&&mesh.quaternion.w===1&&
     mesh.scale.x===1&&mesh.scale.y===1&&mesh.scale.z===1
 }
@@ -38,7 +38,7 @@ function discover(sources) {
     let pool=[],vertices=0
     function finish() {
       if(pool.length>=2&&pool.some(s=>!sameGeometry(s.geometry,pool[0].geometry))) {
-        const cost=vertices*attrs.length*12+pool.reduce((n,s)=>n+s.count*64,0)
+        const cost=vertices*attrs.reduce((n,key)=>n+(key==='normal'?3:12),0)+pool.reduce((n,s)=>n+s.count*64,0)
         if(bytes+cost<=mixedBufferBudget) {
           result.push({sources:pool,vertices,attrs,bytes:cost,triangles:vertices/3})
           bytes+=cost
@@ -58,7 +58,9 @@ function discover(sources) {
 }
 function build(pool,parent) {
   const first=pool.sources[0],geometry=new T.BufferGeometry()
-  for(const name of pool.attrs)geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(pool.vertices*3),3))
+  for(const name of pool.attrs)geometry.setAttribute(name,name==='normal'?
+    new T.BufferAttribute(new Int8Array(pool.vertices*3),3,true):new T.BufferAttribute(new Float32Array(pool.vertices*3),3))
+  geometry.attributes.normal?.setUsage(T.DynamicDrawUsage)
   geometry.attributes.position.setUsage(T.DynamicDrawUsage)
   const mesh=new T.Mesh(geometry,first.material)
   mesh.name='mixed opaque building components'
@@ -71,7 +73,7 @@ function build(pool,parent) {
     const n=source.geometry.attributes.position.count
     const slot={source,start:offset,n,version:-1,matrices:new Float32Array(source.count*16)}
     for(let i=0;i<source.count;i++) {
-      for(const name of pool.attrs)if(name!=='position')
+      for(const name of pool.attrs)if(name!=='position'&&name!=='normal')
         geometry.attributes[name].array.set(source.geometry.attributes[name].array,offset*3)
       offset+=n
     }
@@ -81,11 +83,12 @@ function build(pool,parent) {
 }
 function sync(pool) {
   let changed=0,vertices=0
-  const position=pool.mesh.geometry.attributes.position,output=position.array
+  const {position,normal}=pool.mesh.geometry.attributes,output=position.array
+  const transform=new T.Matrix4(),normalMatrix=new T.Matrix3(),vector=new T.Vector3()
   for(const slot of pool.slots) {
     const {source,n,start,matrices}=slot,attr=source.instanceMatrix
     if(slot.version===attr.version)continue
-    const input=source.geometry.attributes.position.array
+    const input=source.geometry.attributes.position.array,sourceNormal=source.geometry.attributes.normal
     for(let i=0;i<source.count;i++) {
       const m=i*16
       let dirty=slot.version<0
@@ -99,13 +102,25 @@ function sync(pool) {
         output[k+1]=a[m+1]*x+a[m+5]*y+a[m+9]*z+a[m+13]
         output[k+2]=a[m+2]*x+a[m+6]*y+a[m+10]*z+a[m+14]
       }
-      if(slot.version>=0)position.addUpdateRange(j0,n*3)
+      if(normal) {
+        normalMatrix.getNormalMatrix(transform.fromArray(a,m))
+        for(let j=0;j<n;j++) {
+          vector.fromBufferAttribute(sourceNormal,j).applyNormalMatrix(normalMatrix)
+          if(vector.lengthSq()<.5)vector.set(0,1,0)
+          normal.setXYZ(start+i*n+j,vector.x,vector.y,vector.z)
+        }
+      }
+      if(slot.version>=0) {
+        position.addUpdateRange(j0,n*3)
+        normal?.addUpdateRange(j0,n*3)
+      }
       changed++;vertices+=n
     }
     slot.version=attr.version
   }
   if(changed) {
     position.needsUpdate=true
+    if(normal)normal.needsUpdate=true
     pool.mesh.geometry.boundingSphere=null;pool.mesh.geometry.boundingBox=null
   }
   return {changed,vertices}

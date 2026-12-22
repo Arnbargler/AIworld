@@ -214,12 +214,19 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   }
   addResidentialBeds(root,world,lampLevel,lighting.sources)
   for (const update of updates) update(open)
+  const originalCasters=new Set(root.children.filter(mesh=>mesh.castShadow))
   const spatial=spatialBuildingBatches(root)
   const interior=buildingInteriorVisibility(root,lighting.sources,lighting.siteBoxes,spatial)
   const lod=buildingGeometryLod(root,lighting.sources,spatial)
   const components=buildingComponentBatches(root,spatial),mixed=mixedBuildingBatches(root,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
+    withShadowCasters(draw) {
+      const visibility=root.children.map(mesh=>[mesh,mesh.visible])
+      for(const [mesh] of visibility)mesh.visible=originalCasters.has(mesh)
+      try {return draw()}
+      finally {for(const [mesh,visible] of visibility)mesh.visible=visible}
+    },
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     geometryLodStats:lod.stats,visitLodGeometries:lod.visitGeometries,
     selectComponents(camera,enabled,mixedEnabled=false) {

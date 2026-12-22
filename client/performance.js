@@ -281,6 +281,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Buffer upload avoided (since toggle)',options.dirtyGpuBuffers?fmt((stats.bufferWrites?.avoidedBytes??0)/1048576,2)+' MiB (est.)':'Off'],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
         ['Textures / sun shadows',renderer.info.memory.textures+' / '+(stats.shadowStatus==='active'||!stats.shadowStatus?stats.shadow+' MiB':stats.shadowStatus)],
+        ['Sun coverage / texel',stats.shadowStatus==='active'?number(stats.shadowCoverage)+' m / '+fmt(stats.shadowTexel,3)+' m':'—'],
+        ['Sun refreshes / last CPU ms',stats.shadowPasses?number(stats.shadowPasses.refreshes)+' / '+fmt(stats.shadowPasses.lastMs,2):'—'],
         ['Grid / pixels',world.config.spacing+' m · '+renderer.domElement.width+' × '+renderer.domElement.height]
       ])
       if(baseline)byId('comparison').textContent='Baseline '+baseline.spacing+' m · '+fmt(baseline.avg,1)+' ms · '+number(baseline.triangles)+' tris · '+baseline.calls+' calls · Δ '+fmt(avg-baseline.avg,1)+' ms · Δ '+number(triangles-baseline.triangles)+' tris · Δ '+number(calls-baseline.calls)+' calls'

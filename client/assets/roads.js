@@ -1,3 +1,4 @@
+import { shadowNormals } from '../shadow-normals.js'
 import * as T from 'three'
 import { roadWidth, sidewalkWidth } from '../settings.js'
 import { roadStrip } from './road-surface.js'
@@ -92,6 +93,7 @@ export function villageRoads(villages) {
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
+  shadowNormals(geometry)
   const mesh = new T.Mesh(geometry,new T.MeshStandardMaterial({
     vertexColors:true,flatShading:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
   }))

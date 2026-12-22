@@ -314,9 +314,11 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
   const darkGround = new T.Color(0x3d4d6c), lightGround = new T.Color(0xffdfba)
   const orange = new T.Color(0xffad70), daylightColor = new T.Color(0xffebca)
   const moon = new T.Color(0xabcaff)
-  const direction = new T.Vector3(), sunlight = new T.Vector3()
+  const direction = new T.Vector3(), sunlight = new T.Vector3(), anchor=new T.Vector3(), right=new T.Vector3(), up=new T.Vector3()
+  let width=130,shadowSize=2048
   let last = -Infinity, shadowAngle = -1, shadowEligible = false
-  return (seconds,p,shadows,shadowAnchor=p)=>{
+  return (seconds,p,shadows,shadowAnchor=p,coverage=130,mapSize=2048)=>{
+    let rotated=false
     if (Math.abs(seconds-last)>=.075) {
       last = seconds
       const state = dayLight(seconds)
@@ -342,20 +344,41 @@ export function daylightRig(scene,mist,sun,fill,water,lampLevel,sky) {
       const angle = Math.floor(progress*142)+(night?200:0)
       if (angle!==shadowAngle) {
         shadowAngle = angle
+        rotated=true
         sunlight.copy(direction)
         sunlight.y = Math.max(.12,sunlight.y)
-        sunlight.normalize().multiplyScalar(140)
-        sun.position.copy(sun.target.position).add(sunlight)
+        sunlight.normalize()
+        sun.position.copy(sun.target.position).addScaledVector(sunlight,Math.max(140,width))
         sun.shadow.needsUpdate = true
       }
     }
     const active=shadows&&shadowEligible
-    if(active&&!sun.castShadow)sun.shadow.needsUpdate=true
+    const enabled=active&&!sun.castShadow
+    if(enabled)sun.shadow.needsUpdate=true
     sun.castShadow=active
-    if (sun.target.position.distanceTo(shadowAnchor)>15) {
-      sun.target.position.set(shadowAnchor.x,shadowAnchor.y,shadowAnchor.z)
-      sun.position.copy(sun.target.position).add(sunlight)
-      sun.shadow.needsUpdate = true
+    const changed=coverage!==width||mapSize!==shadowSize
+    if(changed) {
+      width=coverage;shadowSize=mapSize
+      Object.assign(sun.shadow.camera,{left:-width/2,right:width/2,top:width/2,bottom:-width/2,far:Math.max(300,width*2+100)})
+      sun.shadow.camera.updateProjectionMatrix()
+      sun.shadow.needsUpdate=true
+    }
+    const recenter=changed||enabled||sun.target.position.distanceTo(shadowAnchor)>width*15/130
+    if(active&&(recenter||rotated)) {
+      // Align the cached orthographic footprint to shadow texels in the
+      // light plane; only move it after a meaningful displacement.
+      if(recenter)anchor.set(shadowAnchor.x,shadowAnchor.y,shadowAnchor.z)
+      else anchor.copy(sun.target.position)
+      right.crossVectors(vertical,sunlight).normalize()
+      up.crossVectors(sunlight,right).normalize()
+      const texel=width/Math.max(1,mapSize)
+      for(const axis of [right,up]) {
+        const d=anchor.dot(axis)
+        anchor.addScaledVector(axis,Math.round(d/texel)*texel-d)
+      }
+      sun.target.position.copy(anchor)
+      sun.position.copy(anchor).addScaledVector(sunlight,Math.max(140,width))
+      sun.shadow.needsUpdate=true
     }
     return active?'active':shadows?'night/twilight':'off'
   }
