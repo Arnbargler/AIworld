@@ -1,5 +1,6 @@
 // Static records plus live snapshots; expanded roster inspection can fetch
 // just the selected actor even outside the ordinary proximity stream.
+import { clockText } from './day-cycle.js'
 const labels={techAffinity:'Tech affinity',visitPub:'Visit pub',visitRestaurant:'Visit restaurant',visitPark:'Visit park',
   visitChurch:'Visit church',visitGym:'Work out',goForWalk:'Go for a walk',workShift:'Attend assigned job',
   sleepAtHome:'Sleep at home',homeTask:'Household activity',inspectSurroundings:'Inspect surroundings',stayHome:'Relax at home'}
@@ -18,7 +19,7 @@ export function residentDetails(record,job,home,state,previous,active) {
     activity:value?.state??(active?'Unknown':record.home?'Resting at home':'Inactive'),routine:value?.activityLabel,
     destination:value?.leisureAddress,override:value?.override?.status,
     traits:Object.entries(record.traits??{}),needs:Object.entries(value?.needs??{}),
-    preferences:Object.entries(record.preferences??{}),
+    preferences:Object.entries(record.preferences??{}),social:value?.social,
     facts:[['Resident ID',record.id],['Species',record.species],['Gender',record.gender],['Avatar',record.model],
       ['Walking speed',record.walkingSpeedPercent!==undefined?record.walkingSpeedPercent.toFixed(1)+'% of normal':undefined],
       ['Actual walking speed',Number.isFinite(value?.walkingSpeed)?value.walkingSpeed.toFixed(2)+' m/s':undefined],
@@ -42,10 +43,10 @@ export function residentDetails(record,job,home,state,previous,active) {
 }
 export function npcInspector(panel,{read=fetch}={}) {
   let roster=new Map(),jobs=new Map(),homes=new Map(),active=new Set(),states=[],world
-  let selected,previous,rendered,traitSignature,needSignature,full=false,remote,inflight,version=0,lastPoll=-Infinity
+  let selected,previous,rendered,traitSignature,needSignature,socialSignature,full=false,remote,inflight,version=0,lastPoll=-Infinity
   const $=id=>panel.querySelector(id)
   const text=(id,value)=>{$(id).textContent=value??''}
-  function close(){version++;inflight?.abort();inflight=null;selected=previous=rendered=traitSignature=needSignature=remote=undefined;full=false;lastPoll=-Infinity;panel.hidden=true}
+  function close(){version++;inflight?.abort();inflight=null;selected=previous=rendered=traitSignature=needSignature=socialSignature=remote=undefined;full=false;lastPoll=-Infinity;panel.hidden=true}
   function bars(element,values) {
     element.replaceChildren(...values.map(([key,n])=>{
       const row=document.createElement('div'),name=document.createElement('span')
@@ -64,6 +65,35 @@ export function npcInspector(panel,{read=fetch}={}) {
     }
     if(!nodes.length){const dt=document.createElement('dt');dt.textContent='Not available';nodes.push(dt)}
     element.replaceChildren(...nodes)
+  }
+  function socialMemory(social) {
+    const signature=JSON.stringify(social)
+    if(signature===socialSignature)return
+    socialSignature=signature
+    const section=$('#inspect-social'),list=$('#inspect-contacts')
+    section.hidden=!social
+    if(!social)return
+    text('#inspect-social-count',social.totalContacts?
+      social.totalContacts+' contacts · '+social.knownNames+' names learned'+
+      (social.totalContacts>social.detailedContacts?' · '+social.detailedContacts+' recent shown':''):
+      'No conversations remembered yet')
+    const openIds=new Set([...list.querySelectorAll('details[open]')].map(node=>node.dataset.id))
+    list.replaceChildren(...social.contacts.map((contact,index)=>{
+      const card=document.createElement('details'),head=document.createElement('summary')
+      card.dataset.id=contact.id;card.open=openIds.has(contact.id)||(!openIds.size&&index===0)
+      head.textContent=contact.name+' · '+contact.relationship+(contact.connection?' / '+contact.connection:'')+' · '+contact.conversations+' chats'
+      const recognition=document.createElement('small')
+      recognition.textContent=(contact.knowsName?'Knows their name':'Name not learned')+' · Last met '+clockText(contact.lastEncounter)
+      const scores=document.createElement('div');scores.className='inspect-contact-scores'
+      scores.textContent='Familiarity '+contact.familiarity+' · Affection '+contact.affection+' · Trust '+contact.trust
+      const recaps=document.createElement('ul')
+      for(const recap of contact.recaps) {
+        const item=document.createElement('li'),time=document.createElement('small')
+        time.textContent=clockText(recap.at)+' · '
+        item.append(time,document.createTextNode(recap.summary));recaps.append(item)
+      }
+      card.append(head,recognition,scores,recaps);return card
+    }))
   }
   function render() {
     if(!selected)return
@@ -84,6 +114,7 @@ export function npcInspector(panel,{read=fetch}={}) {
     if(needs!==needSignature){bars($('#inspect-needs'),details.needs);needSignature=needs}
     $('#inspect-no-needs').hidden=details.needs.length>0
     if(full) {
+      socialMemory(details.social)
       facts($('#inspect-facts'),details.facts)
       facts($('#inspect-schedule'),details.schedule)
       bars($('#inspect-preferences'),details.preferences)
@@ -109,7 +140,7 @@ export function npcInspector(panel,{read=fetch}={}) {
     close()
     states=poses;selected=id;full=expanded
     panel.classList.toggle('expanded',full);$('#inspect-full').hidden=!full
-    panel.hidden=false;render()
+    panel.hidden=false;$('#inspect-social').hidden=true;render()
     if(full)poll()
     return true
   }

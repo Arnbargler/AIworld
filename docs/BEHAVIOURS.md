@@ -982,16 +982,33 @@ npc-chat-context.js uses the same dayClock/dayLight functions as the renderer
 to describe actual night/day/twilight. It queries both speakers’ 12 m encounter
 neighbourhoods, checks same-level sight against architectural geometry, and
 deduplicates awake grounded resident bystanders. The prompt includes counts, up
-to five closest resident names/activities, unnamed nearby people, and nearby
+to five closest resident activities (names only when known by both), unnamed nearby people, and nearby
 pets. Up to two actual sites per leisure or shop kind within 85 m are listed
 with approximate horizontal distances. These are known places, not promises
 of accessibility, available seats or opening hours. The prompt also includes
 posture, the two strongest relevant interests (if at least 65) and the next
 known scheduled activity. Model text must respect the supplied lighting and
 local facts; compliance remains model-dependent. No extra pathfinding or
-persistent memory. Seeded random
+per-frame perception. Seeded random
 2–6 alternating lines are requested; replies within that range are accepted.
-There is no persistent relationship or memory yet.
+
+SocialMemory maintains world-local directional contacts by stable ID. No name
+knowledge from proximity or a model claim: an actual self-introduction in a
+completed chat teaches the listener. Unknown-name vocatives are corrected
+before speech and stranger names hidden from shared bystander context. Optional
+recap (180 characters) and directional impression enums accompany the normal
+reply, with a spoken-text fallback for missing/invalid/corrected recaps. Only
+completed exchanges commit a contact, increment familiarity by 10, and adjust
+affection/trust by ±6/±4 for each positive or negative impression, clamped to
+0–100 from neutral 50. Three meetings and affection ≥65/trust ≥60 qualify
+a directional friendship. Housemates, same-building neighbours and coworkers
+are descriptive associations, not inferred family. Each person retains 32
+recent detailed contacts × three recaps; compact recognition and feelings
+survive eviction. Recalled shared entries are deduplicated and labeled by
+remembering speaker. The graph is ephemeral to this generated world; no
+extra AI call/routing/tick, no database yet. F3 reports known pairs/name
+knowledge/recap references and repeat/recall requests. The expanded inspector
+reads only selected recent memories, independent of streaming.
 
 A shared outing proposal is an enum (restaurant, church, park, pub, gym, null),
 never free-form commands. Both hunger ≥55 offers a restaurant; both comfort

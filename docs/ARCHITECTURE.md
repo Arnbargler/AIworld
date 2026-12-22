@@ -272,11 +272,20 @@ The npc-chat-context.js module captures the renderer’s actual day/night/twilig
 civil clock, nearby named site, deduplicated local human/pet presence with
 architectural sight checks, and real venues/distances from the shared leisure
 provider catalogue plus retail landmarks. One bounded snapshot at chat start
-reuses the encounter grid; no routing, persistent memory, per-tick perception
-or global population queries are introduced. Venue presence is not opening
+reuses the encounter grid; no routing, per-tick perception or global population
+queries are introduced. Bystander names are shared only when both speakers have
+learned them. Venue presence is not opening
 hours, availability or route confirmation.
-Validated 2–6 line alternating text and an optional allowlisted outing
-kind are accepted. The social outing controller rechecks the offer and manages
+Validated 2–6 line alternating text, an optional allowlisted outing kind and
+bounded optional recap/impression fields are accepted. The world-local sparse
+SocialMemory graph indexes directed contacts by resident ID: compact identity
+and score records outlive the 32-contact detailed LRU, which retains three
+180-character recaps per contact. Commit only on completed speech; learn names
+from actual introductions, deduplicate shared recaps in the next prompt. No
+second inference call, relationship tick or database. Counters update on writes
+and selected resident inspection alone reads recent contact details; ordinary
+NPC deltas remain unchanged. The graph is replaced on generation, remains
+through reconnects, and is not persisted to disk. The social outing controller rechecks the offer and manages
 paired temporary outings; the socialTrip worker job plans bounded routes to
 distinct real furniture approaches. Both use normal movement, access and
 interaction checks. Original controllers are paused and restored on return,

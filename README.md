@@ -212,7 +212,8 @@ original wait or a new order immediately ends the exchange.
 Each new exchange captures the actual simulation clock (including the renderer’s
 night, dawn and dusk lighting), the local named site, and the other awake grounded
 residents visible within 12 m of either speaker on their level. It counts each
-bystander once, names up to five of the closest residents and includes nearby
+bystander once, describes up to five of the closest residents (names only
+when both speakers know them from previous completed chats) and includes nearby
 people and pets. It lists up to two installed venues per leisure/shop category
 within 85 m, with approximate straight-line distances, not guaranteed routes or
 opening hours. Personal interests, posture and the next known scheduled activity
@@ -250,10 +251,46 @@ at most three concurrent performing pairs, and a seeded 60–120-second
 per-person cooldown. Timeout after 20 seconds; failure retries no sooner than
 30 seconds and releases the pair rather than freezing the game or fabricating
 a model response. Speaker text is validated, bounded and drawn in a lazy
-depth-tested world speech bubble. No persistent relationship or memory yet.
+depth-tested world speech bubble.
+
+**Social memory:** Residents remember previously completed conversations by
+stable resident ID. Recognition is separate from learning a name: each speaker
+may introduce themselves, and an observed self-introduction teaches the other
+speaker's first name only after the entire exchange finishes. Strangers are not
+to address one another by name; obvious slips are corrected before speech.
+Interrupted or failed exchanges do not commit memory. One optional short
+model-generated recap and each speaker's positive/neutral/negative impression
+arrive with the same dialogue response. Malformed/missing recaps fall back to
+the actual spoken words; no additional AI request. Each new conversation adds
+10 familiarity points; positive/negative impressions change that speaker's
+affection by ±6 and trust by ±4 from neutral 50 (clamped 0–100). At least three
+conversations, affection ≥65 and trust ≥60 classify a directional friendship.
+Other completed contacts are acquaintances; existing housemate, same apartment
+building neighbour or coworker associations are noted separately. No marriages
+or family relationships are inferred from cohabitation.
+
+The sparse in-memory graph preserves compact contact records, meeting counts,
+last encounter, name recognition and feelings after detailed-memory eviction.
+Each resident keeps at most three 180-character recaps for each of their 32
+most recently contacted residents. Shared recaps are sent just once to the
+model, marked with which participant remembers them. No all-resident scans,
+pathfinding, additional tick work or database. New island generation or server
+restart resets the graph; disconnecting/rejoining the same world does not.
+Future persistence and family relationships can use stable IDs.
+
+**N → Show stats → Relationships & memories** displays the selected resident's
+contact and learned-name totals, recent contact names/types, counts, last
+encounter, familiarity/affection/trust and stored recaps; earlier contacts
+remain compactly remembered. The one-resident monitor endpoint supplies these
+on demand, not normal NPC wire snapshots. No change to pair eligibility or
+outing rules. The model may still ignore conversational instructions or produce
+an imperfect summary; automated tests exercise validated metadata and spoken
+name recognition, not live Dolphin behavior.
 
 F3 **Colossus AI · conversations** reports inference state, active pairs,
-requests/valid replies/failures, active/completed/cancelled shared outings, time in flight (not GPU utilization), latency,
+requests/valid replies/failures, active/completed/cancelled shared outings,
+known resident pairs, directional learned names and stored recap references, repeat
+chats and chats recalling at least one stored recap, time in flight (not GPU utilization), latency,
 and model-reported completion tokens. Best-effort read-only DRM GPU stats
 show actual busy percentage and VRAM where the selected Linux driver exposes
 those files; otherwise explicitly show Not exposed. Defaults to the first

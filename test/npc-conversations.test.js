@@ -6,7 +6,7 @@ import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as T from 'three'
-import { LocalInference,parseDialogue,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
+import { LocalInference,parseDialogue,parseConversation,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
 import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { chatTime } from '../npc-chat-context.js'
@@ -163,7 +163,7 @@ test('a chat-start snapshot bounds visible names, counts bystanders once, includ
   assert.equal(data.nearby.unnamedPeople,1)
   assert.equal(data.nearby.totalPeopleIncludingSpeakers,11)
   assert.equal(data.nearby.nearestResidents.length,5)
-  assert.ok(data.nearby.nearestResidents.every(n=>n.name.startsWith('Neighbour')&&n.activity==='Walking outside'))
+  assert.ok(data.nearby.nearestResidents.every(n=>n.person==='Unfamiliar resident'&&!n.name&&n.activity==='Walking outside'))
   assert.deepEqual(data.nearby.pets,[{name:'Cat1',species:'cat',activity:'Napping in park'}])
   assert.equal(data.nearbyVenues.restaurant.length,2)
   assert.match(data.nearbyVenues.restaurant[0].name,/Burger World/)
@@ -194,6 +194,12 @@ test('nearby context does not reveal a person behind a closed front door',()=>{
   assert.equal(data().nearby.otherResidents,0)
   island.openDoors.add(doorId(house,0))
   assert.equal(data().nearby.otherResidents,1)
+  assert.equal(data().nearby.nearestResidents[0].person,'Unfamiliar resident')
+  const {memory}=island.conversations
+  const intro=[{speaker:'A',text:'Hello.'},{speaker:'B',text:"I'm Inside."}]
+  memory.remember(a,c,intro,{at:1})
+  assert.equal(data().nearby.nearestResidents[0].person,'Unfamiliar resident','name hidden from the shared prompt until both know it')
+  memory.remember(b,c,intro,{at:2})
   assert.equal(data().nearby.nearestResidents[0].name,'Inside resident')
 })
 
@@ -232,6 +238,58 @@ test('a pair pauses its route and retains its seat, faces before speaking, alter
   assert.equal(a.p.yaw,0);assert.equal(b.p.yaw,0)
   assert.ok(a.chatAfter>60&&b.chatAfter>60)
   advanceNpc(island,a,{},actions);assert.equal(advanced,1)
+})
+
+test('completed introductions and recaps inform repeat chats; interrupted reply creates no memory',()=>{
+  const f=fixture(),{a,b,island,manager,inference}=f
+  const memory=manager.memory
+  manager.advance(island,0,1/60)
+  let context=JSON.parse(f.messages[1].content).relationship
+  assert.equal(context.previousConversations,0)
+  assert.equal(context.A.knowsPartnerName,false)
+  f.job.state='ready'
+  f.job.result=[{speaker:'A',text:"Hello Susan! I'm William."},{speaker:'B',text:"Hi William! I'm Susan."}]
+  f.job.memory='They introduced themselves by name.'
+  f.job.impressions={A:'positive',B:'negative'}
+  for(let i=1;i<65;i++)manager.advance(island,i/60,1/60)
+  assert.equal(a.p.chat.text,"Hello there! I'm William.")
+  assert.equal(memory.stats().knownPairs,0,'speech not finished')
+  for(let i=65;i<900;i++)manager.advance(island,i/60,1/60)
+  assert.equal(memory.get(a.id,b.id).knowsName,true)
+  assert.equal(memory.get(b.id,a.id).knowsName,true)
+  assert.equal(memory.get(a.id,b.id).affection,56)
+  assert.equal(memory.get(b.id,a.id).affection,44)
+  assert.equal(memory.stats().knownPairs,1)
+  assert.equal(memory.stats().knownNames,2)
+  assert.equal(memory.stats().storedRecaps,2)
+  const stats=npcMonitor(island,{stats:a.id}).stats.social
+  assert.equal(stats.totalContacts,1)
+  assert.equal(stats.contacts[0].name,'Susan')
+  assert.match(stats.contacts[0].recaps[0].summary,/Hello there/)
+  inference.ready=true
+  a.chatAfter=b.chatAfter=0
+  manager.advance(island,150,1/60)
+  context=JSON.parse(f.messages[1].content).relationship
+  assert.equal(context.previousConversations,1)
+  assert.equal(context.A.knowsPartnerName,true)
+  assert.equal(context.memories.length,1,'shared recap sent only once')
+  assert.deepEqual(context.memories[0].rememberedBy,['A','B'])
+  assert.equal(manager.stats().repeatChats,1)
+  assert.equal(manager.stats().recallChats,1)
+  f.job.state='ready';f.job.result=[{speaker:'A',text:'Hi Susan!'}, {speaker:'B',text:'Hi William!'}]
+  f.job.memory='They made plans to meet next week.'
+  for(let i=1;i<65;i++)manager.advance(island,150+i/60,1/60)
+  assert.equal(a.p.chat.text,'Hi Susan!')
+  manager.interrupt(a)
+  assert.equal(memory.get(a.id,b.id).conversations,1)
+  assert.equal(memory.get(a.id,b.id).recaps.length,1)
+})
+
+test('optional model memory metadata is bounded and invalid metadata does not reject dialogue',()=>{
+  const data=parseConversation(JSON.stringify({lines,memory:'They chatted about the park.',impressions:{A:'positive',B:'negative'},outing:null}))
+  assert.equal(data.memory,'They chatted about the park.')
+  assert.deepEqual(data.impressions,{A:'positive',B:'negative'})
+  assert.deepEqual(parseConversation(JSON.stringify({lines,memory:'x'.repeat(181),impressions:{A:'invented'}})),{lines,outing:null})
 })
 
 test('commands, leaving observers, failure and world shutdown release both participants and abort pending inference',()=>{

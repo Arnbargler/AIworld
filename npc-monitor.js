@@ -30,6 +30,8 @@ export function npcMonitor(island,{roster=false,selected,stats}={}) {
       ...(actor.unhoused?{unhousedPhase:actor.unhoused.phase}:{}),active:true}:
       record?{id:stats,active:false,state:inactive(record),...(spawn?{x:spawn.x,y:spawn.y,z:spawn.z,lying:spawn.lying}:{} )}:null
   }
+  if(stats&&response.stats&&island.conversations&&records.find(n=>n.id===stats)?.species==='human')
+    response.stats.social=island.conversations.memory.inspect(stats)
   if(selected) {
     const record=records.find(n=>n.id===selected)
     if(!record)return {...response,selected:null}

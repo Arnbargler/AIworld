@@ -1,5 +1,7 @@
 // Server-only, bounded, asynchronous OpenAI-compatible local inference.
 // One in-flight request; no unbounded queue, remote fallback or game actions.
+import { validRecap } from './npc-social-memory.js'
+
 export const defaultAiUrl='http://127.0.0.1:8082/v1/chat/completions'
 export const defaultAiModel='Dolphin3.0-Llama3.1-8B-Q8_0'
 const maxReplyBytes=65536
@@ -21,7 +23,10 @@ export function parseConversation(content) {
     return {speaker,text:text.trim()}
   })
   // An unknown or omitted suggestion never invalidates otherwise good speech.
-  return {lines:validated,outing:socialKinds.includes(parsed.outing)?parsed.outing:null}
+  const memory=validRecap(parsed.memory)
+  const impressions=Object.fromEntries(['A','B'].filter(k=>['positive','neutral','negative'].includes(parsed.impressions?.[k])).map(k=>[k,parsed.impressions[k]]))
+  return {lines:validated,outing:socialKinds.includes(parsed.outing)?parsed.outing:null,
+    ...(memory?{memory}:{}),...(Object.keys(impressions).length?{impressions}:{})}
 }
 export const parseDialogue=content=>parseConversation(content).lines
 async function boundedJson(response) {
@@ -76,8 +81,8 @@ export class LocalInference {
           this.outputTokens+=usage.completion_tokens;this.usageReplies++
         }
         if(Number.isFinite(usage?.prompt_tokens)&&usage.prompt_tokens>=0)this.promptTokens+=usage.prompt_tokens
-        const {lines,outing}=parseConversation(data.choices?.[0]?.message?.content)
-        this.completed++;job.result=lines;job.outing=outing;job.state='ready';this.status='ready';this.lastError=null
+        const {lines,outing,memory,impressions}=parseConversation(data.choices?.[0]?.message?.content)
+        this.completed++;job.result=lines;job.outing=outing;job.memory=memory;job.impressions=impressions;job.state='ready';this.status='ready';this.lastError=null
       } catch(error) {
         if(job.cancelled){this.cancelled++;job.state='cancelled';this.status='ready'}
         else {

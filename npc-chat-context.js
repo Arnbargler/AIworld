@@ -32,6 +32,7 @@ function nearbyPeople(island,a,b) {
   const pair=[a,b],inSight=(p,height)=>pair.some(actor=>visible(island,actor.p,p,height))
   const distance=p=>Math.min(...pair.map(actor=>horizontal(actor.p,p)))
   const candidates=new Set(pair.flatMap(actor=>island.nearbyResidents.query(actor,chatAwarenessRadius,.6)))
+  const memory=island.conversations?.memory
   const residents=[...candidates].filter(actor=>actor!==a&&actor!==b&&inSight(actor.p))
     .sort((x,y)=>distance(x.p)-distance(y.p))
   const others=[...island.members.values()].filter(m=>m.p&&m.p.grounded!==false&&!m.p.vehicleId&&inSight(m.p)).length
@@ -39,7 +40,7 @@ function nearbyPeople(island,a,b) {
     .sort((x,y)=>distance(x.p)-distance(y.p))
   return {radiusM:chatAwarenessRadius,otherResidents:residents.length,unnamedPeople:others,
     totalPeopleIncludingSpeakers:residents.length+others+2,
-    nearestResidents:residents.slice(0,maxNamedResidents).map(actor=>({name:actor.record.name,
+    nearestResidents:residents.slice(0,maxNamedResidents).map(actor=>({...(memory?.knows(a.id,actor.id)&&memory.knows(b.id,actor.id)?{name:actor.record.name}:{person:'Unfamiliar resident'}),
       activity:actor.conversation?'Chatting':actor.state,distanceM:Math.round(distance(actor.p))})),
     petCount:pets.length,pets:pets.slice(0,3).map(actor=>({name:actor.record.name,species:actor.record.species,activity:actor.state}))}
 }

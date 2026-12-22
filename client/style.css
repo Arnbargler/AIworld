@@ -242,6 +242,12 @@ body.map #npc-route-caption { bottom:58px }
   max-width:calc(100vw - 32px); background:#11282cef; border:1px solid #476266; padding:8px 12px;
   border-radius:8px; color:#c4f5ac; pointer-events:none; text-align:center }
 #npc-inspector.expanded { width:min(460px,calc(100vw - 64px)) }
+#inspect-contacts details { border:1px solid #476266; border-radius:6px; padding:6px 8px; margin:5px 0; font-size:12px }
+#inspect-contacts summary { cursor:pointer; font-weight:bold; color:#c4f5ac }
+#inspect-contacts small { display:inline; }
+.inspect-contact-scores { margin:3px 0; color:#d3e2df }
+#inspect-contacts ul { margin:3px 0 0; padding-left:16px; overflow-wrap:anywhere }
+#inspect-contacts li { margin-bottom:3px }
 #inspect-full dl { display:grid; grid-template-columns:minmax(100px,36%) 1fr; gap:4px 8px; margin:0 0 10px; font-size:12px }
 #inspect-full dt { color:#a9c2c5 }
 #inspect-full dd { margin:0; overflow-wrap:anywhere }

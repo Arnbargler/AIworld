@@ -126,7 +126,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.6+ — Living world
 
 - [ ] Multiple AI characters, human/AI group interactions and persistent memories.
-- [ ] Goal selection, relationships and bounded background activity.
+- [x] Sparse world-local social memory: recognition, introduced names, three recent recaps across 32 detailed contacts per resident, directional familiarity/affection/trust, N inspection and F3 counters.
+- [ ] Goal selection, family/household relationships, persistent world storage and bounded background activity.
 - [ ] Optional spoken interaction (Whisper.cpp and Piper), subject to secure browser microphone access.
 - [ ] Further map features only as needed.
 

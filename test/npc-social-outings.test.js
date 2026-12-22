@@ -19,7 +19,7 @@ test('a model-agreed restaurant visit uses real worker routes, separate seats, m
   const requests=[]
   const inference=new LocalInference({fetcher:async(_url,options)=>{
     requests.push(JSON.parse(options.body))
-    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({outing:'restaurant',lines:[
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({outing:'restaurant',memory:'They agreed to eat at Burger World.',impressions:{A:'positive',B:'neutral'},lines:[
       {speaker:'A',text:'Hungry? Burger World?'},{speaker:'B',text:'Sounds good. Let us go.'}]})}}]}))
   }})
   const island=new Island(()=>clock,undefined,inference)
@@ -55,6 +55,9 @@ test('a model-agreed restaurant visit uses real worker routes, separate seats, m
   await inference.active.promise
   advance(1400)
   assert.equal(requests.length,1)
+  assert.equal(manager.memory.inspect(a.id).contacts[0].recaps[0].summary,'They agreed to eat at Burger World.')
+  assert.equal(manager.memory.get(a.id,b.id).affection,56)
+  assert.equal(manager.memory.get(b.id,a.id).affection,50)
   const group=[...manager.outings.groups][0]
   assert.ok(group,'finished chat should queue a real social route')
   await group.job.done
