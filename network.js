@@ -37,7 +37,11 @@ export function connect(server,island) {
       const packet=curtainPacket(data,peer)
       const encoded=measure?performance.now():0
       if(measure)measure.interest+=encoded-start
-      if(profile&&profilers.has(socket))packet.profile=profile
+      if(profilers.has(socket)) {
+        if(profile)packet.profile=profile
+        if(island.conversations)packet.ai=island.conversations.stats()
+        if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
+      }
       socket.send(JSON.stringify(id===undefined?packet:{id,...packet}))
       if(measure)measure.encode+=performance.now()-encoded
     }
@@ -93,6 +97,7 @@ export function connect(server,island) {
     if(running&&profilers.size) {
       if(!profiling||changed||profileNpcHz!==island.npcHz){profiling=serverProfile(now);profileTick=0;profileNpcHz=island.npcHz}
     } else profiling=null
+    if(profilers.size)island.gpuTelemetry?.sample()
     const profile=profiling?.take(now)
     const local=profiling?{ms:0,calls:0,peak:0}:null
     const measure=profiling?{ticks:0,snapshot:0,interest:0,encode:0}:null

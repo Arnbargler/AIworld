@@ -85,6 +85,7 @@ export function issueNpcCommand(island,issuer,actor,kind) {
   if(kind!=='follow')return 'Unknown command'
   if(actor===issuer)return 'Cannot follow yourself'
   if(p.vehicleId&&!sameRide)return 'Resident is aboard another vehicle'
+  island.conversations?.interrupt(actor)
   if(!interrupt(island,actor))return 'Resident cannot safely leave their seat'
   if(actor.command)cancelRoute(island,actor.command)
   const count=actor.commandCount=(actor.commandCount??0)+1

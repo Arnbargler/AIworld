@@ -45,10 +45,18 @@ export function workerBreakdown(previous,current) {
   }).filter(k=>k.ms>0||k.searches>0||k.rejected>0).sort((a,b)=>b.ms-a.ms||b.rejected-a.rejected)
 }
 
+// Inference duty is HTTP time in flight, not accelerator utilization.
+export function inferenceRates(previous,current) {
+  if(!previous||!current||current.ageMs<=previous.ageMs||current.requests<previous.requests)return null
+  const ms=current.ageMs-previous.ageMs
+  return {busy:Math.min(100,Math.max(0,(current.busyMs-previous.busyMs)*100/ms)),
+    tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
+}
+
 export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
-  let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,refreshCost
+  let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
   const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingInterior:false,npcAnimationLod:true,npcNameCulling:true,buildingTags:true}
@@ -74,7 +82,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   function togglePanel() {
     panel.hidden=!panel.hidden
     settings(false)
-    serverProfile=null;previousPath=null
+    serverProfile=null;previousPath=null;previousAi=null
     byId('rate').textContent='Sampling…'
     byId('serverRate').textContent='Sampling…'
     byId('populationRate').textContent='—'
@@ -115,15 +123,15 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     },
     toggle:()=>toggle.click(),
     enter(w) {
-      world=w;toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null
+      world=w;toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       byId('extraTrees').value='0'
       resetSamples()
     },
-    offline(){panel.hidden=toggle.hidden=true;serverProfile=null;previousPath=null;resetSamples()},
+    offline(){panel.hidden=toggle.hidden=true;serverProfile=null;previousPath=null;previousAi=null;resetSamples()},
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz) {
-        serverProfile=null;previousPath=null
+        serverProfile=null;previousPath=null;previousAi=null
         resetSamples()
       }
       info=s
@@ -151,6 +159,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const cache=rates&&path.cache&&previousPath.cache?
         [path.cache.hits-previousPath.cache.hits,path.cache.misses-previousPath.cache.misses,path.cache.noRouteHits-previousPath.cache.noRouteHits]:null
       previousPath=path
+      const ai=info.ai,gpu=info.serverGpu,aiRates=inferenceRates(previousAi,ai)
+      previousAi=ai
       const nc=stats.npcCounts
       latest={avg,triangles,calls,spacing:world.config.spacing}
       byId('baseline').disabled=false
@@ -193,6 +203,13 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         group('Synchronous local planning (subset of routine)')+rows([
         ['Attempts / sec',fmt(p?.local.callsPerSecond,1)],
         ['ms / update · max attempt',fmt(p?.local.msPerUpdate,3)+' / '+fmt(p?.local.peakMs)]
+      ])+group('Colossus AI · conversations')+rows([
+        ['Inference / active pairs',ai?ai.state+' · '+ai.pairs+(ai.lastError?' · '+ai.lastError:''):'Not configured'],
+        ['AI requests / ok / failed',ai?number(ai.requests)+' / '+number(ai.completed)+' / '+number(ai.failed):'—'],
+        ['Inference in flight',aiRates?fmt(aiRates.busy,1)+'%':'—'],
+        ['Last / peak reply (ms)',ai?fmt(ai.lastMs,0)+' / '+fmt(ai.peakMs,0):'—'],
+        ['Tokens in / out · out/s',ai?.usageReplies?number(ai.promptTokens)+' / '+number(ai.outputTokens)+' · '+fmt(aiRates?.tokens,1):'—'],
+        ['GPU busy / VRAM MiB',gpu?.state==='available'?(gpu.busy===null?'—':fmt(gpu.busy,0)+'%')+' / '+(gpu.used===null?'—':fmt(gpu.used/1048576,0)+(gpu.total?'/'+fmt(gpu.total/1048576,0):'')):'Not exposed']
       ])+group('Transport & generation')+rows([
         ['WS ↓ / ↑ KiB/s',fmt(traffic.down,1)+' / '+fmt(traffic.up,1)],
         ['NPC wire records',info.npcWire?.delta&&!info.npcWire.keyframe?info.npcWire.records+' Δ · '+info.npcWire.removed+' left':(info.npcWire?.records??0)+' full'],

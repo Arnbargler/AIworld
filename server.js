@@ -1,3 +1,5 @@
+import { ServerGpuTelemetry } from './server-gpu.js'
+import { LocalInference } from './ai-inference.js'
 import { connect } from './network.js'
 import { createServer } from 'node:http'
 import { readFile, readdir } from 'node:fs/promises'
@@ -13,14 +15,16 @@ const files = new Map()
 files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
   './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
 const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
-for (const file of ['index.html','style.css','main.js','generation.js','shared.js','npc-delta.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','npcs.js','npc-animation-lod.js','npc-name-tags.js','npc-visibility.js','npc-inspector.js','npc-roster-panel.js','npc-command-menu.js','npc-picking.js','world-tags.js','showroom-tags.js','building-tags.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','workplace-shifts.js','job-capacity.js','day-cycle.js','night-lighting.js','light-occlusion.js',
+for (const file of ['index.html','style.css','main.js','generation.js','shared.js','npc-delta.js','avatar.js','camera.js','graphics.js','performance.js','gpu-timer.js','stress.js','npcs.js','npc-animation-lod.js','npc-name-tags.js','npc-speech.js','npc-visibility.js','npc-inspector.js','npc-roster-panel.js','npc-command-menu.js','npc-picking.js','world-tags.js','showroom-tags.js','building-tags.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','workplace-shifts.js','job-capacity.js','day-cycle.js','night-lighting.js','light-occlusion.js',
   'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
   files.set(file==='index.html'?'/':'/'+file, ['text/'+mime, await readFile(new URL('./'+dir+'/'+file,import.meta.url))])
 }
 
-const island = new Island()
+const inference=new LocalInference({url:process.env.AIWORLD_AI_URL,model:process.env.AIWORLD_AI_MODEL,apiKey:process.env.AIWORLD_AI_KEY})
+const island = new Island(undefined,undefined,inference)
+island.gpuTelemetry=new ServerGpuTelemetry()
 const server = createServer((req,res) => {
   let url
   try { url = new URL(req.url,'http://localhost') }

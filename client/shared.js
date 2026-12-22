@@ -134,7 +134,7 @@ export function remotePlayers() {
         const bucket=Math.floor(clock*10+track.offset)
         if(!fullRate||!track.pose||fullRate(current,track.previous,track.pose)||bucket!==track.bucket) {
           const point=camera.sample(current,alpha,track.elapsed,{interpolate:true,smoothing:30})
-          track.pose={id,...gait(point,current.grounded,track.elapsed),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+          track.pose={id,...gait(point,current.grounded,track.elapsed),seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
           track.elapsed=0
           track.bucket=bucket
           sampled++

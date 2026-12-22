@@ -1,6 +1,7 @@
+import { conversationActivity } from './npc-conversations.js'
 import { gestures } from './npc-idle-gestures.js'
 
-const activity=actor=>actor.p.gesture?gestures[actor.p.gesture]?.label??actor.state:actor.state
+const activity=actor=>conversationActivity(actor)??(actor.p.gesture?gestures[actor.p.gesture]?.label??actor.state:actor.state)
 const inactive=record=>record.species==='human'?(record.home?'Sleeping at home':'Unhoused · inactive'):'Resting'
 const actorFor=(island,id)=>island.npcActors.get(id)??island.petActors.get(id)
 const coords=p=>[p.x,p.y,p.z].map(n=>Math.round(n*100)/100)

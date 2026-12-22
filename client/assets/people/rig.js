@@ -19,7 +19,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     root.position.set(p.x,p.y,p.z)
     root.rotation.y=p.seated.yaw
     head.visible=!firstPerson
-    head.rotation.set((p.pitch??0)*.35,Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*.7,0)
+    head.rotation.set((p.pitch??0)*(p.chat?1:.35),Math.atan2(Math.sin(p.yaw-p.seated.yaw),Math.cos(p.yaw-p.seated.yaw))*(p.chat?1:.7),0)
     shadow.visible=false
     body.rotation.set(0,0,0)
     body.position.y=p.seated.height+.06
@@ -167,7 +167,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     root.position.set(p.x,p.y,p.z)
     root.rotation.y = p.yaw
     head.visible = !firstPerson
-    head.rotation.set(pitch*.47,0,0)
+    head.rotation.set(pitch*(p.chat?1:.47),0,0)
     projectShadow(terrain)
     chest.rotation.y = .11*weight*swing
     chest.rotation.z = 0

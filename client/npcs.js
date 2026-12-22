@@ -1,3 +1,4 @@
+import { npcSpeech } from './npc-speech.js'
 import * as T from 'three'
 import { npcNameTag } from './npc-name-tags.js'
 import { explorer } from './assets/people/explorer.js'
@@ -151,7 +152,7 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 // remain baked and cheap; this actor uses the same humanoid gait and seats.
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true,detail=true) {
-  const root=new T.Group(),tag=npcNameTag(site),label=tag.label
+  const root=new T.Group(),tag=npcNameTag(site),label=tag.label,speech=npcSpeech()
   let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   const detailCapable=hasDetailedAvatar(site.model)
@@ -200,8 +201,9 @@ export function roamingCharacter(site,batched=true,detail=true) {
     poseUpdated=false
     pose=p
     root.visible=!!p&&!overhead
-    if(!root.visible) {model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);return 'absent'}
+    if(!root.visible) {model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);speech.clear();return 'absent'}
     if(seat) {
+      speech.clear()
       riding=true
       if(model.root.parent!==seat)seat.add(model.root)
       model.root.visible=true
@@ -224,7 +226,8 @@ export function roamingCharacter(site,batched=true,detail=true) {
     const state=visibility?.classify(p,envelope,label,eligible)??{body:'visible',label:'visible'}
     model.root.visible=state.body==='visible'
     tag.apply(mode,state.label==='visible')
-    root.visible=model.root.visible||label.visible
+    speech.update(root,p,label,model.root.visible,observer)
+    root.visible=model.root.visible||label.visible||speech.visible
     if(model.root.visible) {
       if(model.root.parent!==root) {
         root.add(model.root)
@@ -255,6 +258,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
     if(!model.root.parent) model.root.traverse(visitor)
   },dispose() {
     disposeModel()
+    speech.clear()
     tag.dispose()
     root.removeFromParent()
   }}

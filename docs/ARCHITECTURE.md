@@ -18,7 +18,7 @@
 | Deployment | Native Node service eventually managed by systemd, Nginx if useful |
 | Network scope | LAN only initially; no public exposure |
 
-The implemented stack is Node.js (22 LTS tested), Three.js 0.180.0 and ws 8.23.3. Persistence, chat and inference are still design directions. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
+The implemented stack is Node.js (22 LTS tested), Three.js 0.180.0 and ws 8.23.3. Persistence, player chat and independent AI agents are still design directions. Optional short two-resident dialogue uses asynchronous local inference. Do not add a UI framework, physics engine, ORM, ECS, database, bundled asset collections, or AI orchestration framework merely for future-proofing.
 
 ## Boundaries
 
@@ -30,7 +30,7 @@ Colossus: Node.js server
         +-- Island generation / pathfinding worker (one per active island)
         +-- Replacement island worker (only while Generate is running)
         +-- SQLite (later: persistence)
-        +-- Local llama.cpp API (later: character intelligence)
+        +-- Local llama.cpp API (optional NPC dialogue; later character intelligence)
 ```
 
 The server owns the live world, connection-scoped player identities and positions, NPCs, time, shared objects and changes. Durable identities and saves are not yet implemented. Clients load the game from the server and render their own viewpoints. Do not run graphics on Colossus or stream rendered video.
@@ -260,7 +260,25 @@ reports the latest wire record count and received payload rate.
 
 ## AI inhabitants (later)
 
-Start with one autonomous embodied resident (working name Big Boss), then expand only if requested. The intended character initially believes they are an ordinary inhabitant, follows a sleep schedule and may later discover the nature of the world. Scripted residents remain inexpensive; the validated server-side command interface in `npc-commands.js` now supports human-issued Follow me and Stop following; it accepts an authoritative issuer actor so Big Boss can reuse it when inference is added. No current model inference integration exists. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
+Start with one autonomous embodied resident (working name Big Boss), then expand only if requested. The intended character initially believes they are an ordinary inhabitant, follows a sleep schedule and may later discover the nature of the world. Scripted residents remain inexpensive; the validated server-side command interface in `npc-commands.js` now supports human-issued Follow me and Stop following; it accepts an authoritative issuer actor so Big Boss can reuse it when inference is added. The first inference integration, `ai-inference.js` and `npc-conversations.js`, supplies bounded optional two-resident dialogue, not independent AI agents. Separate character identities, goals, personalities, relationships, world knowledge and memories. Share Colossus's loaded model through a configurable endpoint. Only the server contacts the inference service; requests are asynchronous, rate-limited and queued. AI receives a compact world view and can propose structured allowed actions such as speak, move to a known location or interact with an available object. The game validates all actions; model output cannot execute arbitrary code.
+
+The conversation layer scans only the existing nearby-resident index, at most
+twice per running second when the single request slot is available. It
+preserves both controllers, furniture claims and routes while facing/performing;
+a command, admission, invalid pose, lost observer, failure, island replacement
+or disconnect cancels the pair. One asynchronous server-only HTTP request
+generates the exchange using detached traits, needs, job and activity context.
+Only validated short alternating text is accepted. Conversation state is an
+optional NPC delta field; client speech textures are allocated only for
+visible close speakers, updated per line and disposed at the end or on cull.
+No LLM or GPU is required for routine simulation.
+
+F3 AI metrics are opt-in, like existing detailed profiling. Inference
+in-flight time measures the full request, not GPU hardware utilization.
+`server-gpu.js` samples available read-only DRM counters asynchronously
+every five seconds, selecting the Intel card by default or an explicit
+`AIWORLD_GPU_CARD`; unavailable counters are labelled as such. Never assume
+an Intel/xe driver exposes generic busy or VRAM sysfs attributes.
 
 Godot is not part of this project. AI decisions will not control animation or each simulation tick. Failure or outage must not freeze the game. Text chat first, optional voice later using the existing Whisper.cpp/Piper approach. Do not add a separate AI framework or vector database until justified.
 

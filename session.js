@@ -1,3 +1,4 @@
+import { NpcConversations } from './npc-conversations.js'
 import { initializeUnhoused,unhousedDestinations } from './npc-unhoused.js'
 import { Elevators } from './elevators.js'
 import { createPetActor,advancePet } from './npc-pets.js'
@@ -58,9 +59,11 @@ export class Island {
   npcPendingTicks = 0
   npcProfile = null
 
-  constructor(now=()=>performance.now(),workplaceRoles) {
+  constructor(now=()=>performance.now(),workplaceRoles,inference=null) {
     this.now = now
     this.workplaceRoles = workplaceRoles
+    this.inference=inference
+    this.conversations=inference?new NpcConversations(inference):null
   }
 
   worldTime() {
@@ -81,7 +84,7 @@ export class Island {
   install({world,residents,plans,pets=[],revision,json},worker) {
     // Stage a complete replacement before touching the old island or worker.
     // The live membership may have changed while generation was running.
-    const next=new Island(this.now,this.workplaceRoles)
+    const next=new Island(this.now,this.workplaceRoles,this.inference)
     next.npcHz=this.npcHz
     next.world=world
     next.elevators=new Elevators(world)
@@ -121,6 +124,7 @@ export class Island {
     const leisureOpportunity=next.pathfinding&&queuedLeisurePlanner(next.pathfinding,world)
     for(const actor of next.npcActors.values()) actor.leisureOpportunity=leisureOpportunity
     next.clockStarted=next.members.size?this.now():null
+    this.conversations?.stop()
     this.pathfinding?.stop()
     Object.assign(this,next)
   }
@@ -179,6 +183,7 @@ export class Island {
   cancelGeneration() { this.generationJob?.cancel() }
 
   close() {
+    this.conversations?.stop()
     this.cancelGeneration()
     this.pathfinding?.stop()
   }
@@ -195,6 +200,7 @@ export class Island {
 
   leave(id) {
     if (!this.members.delete(id) || this.members.size || this.clockStarted===null) return
+    this.conversations?.stop()
     // The final player can leave an NPC passenger behind. Recover the
     // pilotless gyro before the island pauses, then let the command layer
     // safely disembark it (or retain its seat until an exit becomes clear).
@@ -593,6 +599,9 @@ export class Island {
           Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0})
           this.npcProfile=profile
         }
+        const socialStarted=profile?performance.now():0
+        this.conversations?.advance(this,seconds,npcTicks/120)
+        if(profile)profile.controller+=performance.now()-socialStarted
         for(const actor of this.npcActors.values()) {
           const {x,y,z}=actor.p
           let t=profile?performance.now():0

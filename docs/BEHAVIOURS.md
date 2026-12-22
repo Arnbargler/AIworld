@@ -960,5 +960,23 @@ accepts an authoritative NPC issuer for later Big Boss integration.
   follower become the pilot. Server snapshots carry the command phase and
   vehicle ID, and the client uses the existing seated avatar rig attached
   to the actual passenger seat.
-- No dormant actor activation, AI inference, relationship-based rejection,
+- No dormant actor activation, AI-issued commands, relationship-based rejection,
   arrest command, additional vehicles or full crowd simulation yet.
+
+## Nearby resident conversations
+
+The optional server conversation controller uses the 10 Hz encounter grid,
+not route planning. An awake human pair must have combined friendliness
+at least 150, be within 2.2 m, within 0.6 m vertically, have architectural
+line of sight, and be near an observing player (24 m). Working, medically
+admitted, commanded, sleeping, exercising and elevator/vehicle residents
+are excluded. Seated participants retain their reservation and body/seat
+yaw, with a head turn toward a partner within reach. Standing participants
+turn in place at a bounded rate. Both are paused before speech, each line
+is held for reading, and the exact original routine resumes. Needs and the
+world clock continue advancing. Mandatory interruptions take precedence.
+One bounded asynchronous inference slot creates both sides of the dialogue
+from traits, needs, occupation, current activity and place/time; no memory,
+relationship change, command execution or spontaneous travel from model
+output. Failure cancels the encounter and backs off rather than replaying
+or stopping the simulation. See README's local service configuration.

@@ -11,7 +11,7 @@ AIworld is a fresh project inspired by the initial Aworld Godot terrain experime
 - Low-poly visual style, with contemporary rural and urban environments.
 - Node.js server on Colossus; browser clients on the local network.
 - Server-authoritative multiplayer now; persistent world state and text chat are future milestones.
-- Local llama.cpp inference for eventual interactive AI inhabitants.
+- Local llama.cpp inference for optional two-resident dialogue; independent intelligent inhabitants remain a future milestone.
 - Minimal dependencies. Prefer modular, comprehensible code over frameworks and abstractions introduced before they are needed.
 
 ## Shared terrain explorer
@@ -48,7 +48,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Players and scripted NPCs share validated doors, switches, seating, sleeping, work, exercise, curtains and refrigerator interactions. Some catalogue actions describe future mechanics; see the interaction and behaviour guides for executable actions.
 
-Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in F3. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, chat or AI.
+Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in F3. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions, player text chat or autonomous LLM-controlled residents yet. Nearby NPCs can have short LLM-generated conversations.
 
 ## Game clock and lighting
 
@@ -185,6 +185,47 @@ preference, turning corridor and exact doorway/stair/interaction endpoints.
 Same-storey indoor connectors already shortcut clear straight segments. The route provider supports
 all residential designs, supported dining venues, parks, gyms, churches and job stations, including hospital stairs and ward doors and all office storeys, including virtual elevator links. Worker-planned leisure redirects, admissions and household tasks are implemented; lightweight local pedestrian avoidance steers active human residents around nearby peers without modifying their routes. General arbitrary-goal indoor navigation, continuous dynamic replanning, and full crowd simulation remain future work. See [NPC actions and behaviours](docs/BEHAVIOURS.md) for extending
 the reusable routines and [Adding NPCs](docs/NPCS.md) for population and beds.
+
+### NPC conversation experiment
+
+Two awake, active human residents within 2.2 m of one another, on the same
+level with a clear line of sight and combined friendliness **at least 150**,
+can briefly pause their current routine to chat. Both must be within 24 m of
+a human player. Standing residents turn to face each other; an ordinary
+seated resident retains the seat and turns their head, if the partner is within
+a natural head-turn range. Sleeping, exercising, actively working, medically
+admitted, commanded and elevator/vehicle occupants are not interrupted.
+Each completed exchange has 2–4 alternating lines; then both resume their
+own activity, without a new route or teleport. Commands take priority.
+
+Node contacts Colossus's existing local OpenAI-compatible llama.cpp server;
+the browser never contacts the model. The default (not an assertion about
+your installed service) is `http://127.0.0.1:8081/v1/chat/completions`.
+Check your llama server's configured port and model alias, then prefix the
+usual server start command with these settings if different:
+
+```sh
+AIWORLD_AI_URL=http://127.0.0.1:8081/v1/chat/completions AIWORLD_AI_MODEL=local npm start
+```
+
+Keep your existing HOST/PORT settings for LAN clients. Set
+`AIWORLD_AI_URL=off` to disable inference; optionally supply a local
+`AIWORLD_AI_KEY` in the process environment, never in source or the browser.
+One request at a time, at least five running seconds between new chat starts,
+at most three concurrent performing pairs, and a seeded 60–120-second
+per-person cooldown. Timeout after 20 seconds; failure retries no sooner than
+30 seconds and releases the pair rather than freezing the game or fabricating
+a model response. Speaker text is validated, bounded and drawn in a lazy
+depth-tested world speech bubble. No persistent relationship or memory yet.
+
+F3 **Colossus AI · conversations** reports inference state, active pairs,
+requests/valid replies/failures, time in flight (not GPU utilization), latency,
+and model-reported completion tokens. Best-effort read-only DRM GPU stats
+show actual busy percentage and VRAM where the selected Linux driver exposes
+those files; otherwise explicitly show Not exposed. Defaults to the first
+Intel DRM card; `AIWORLD_GPU_CARD=cardN` selects another. No monitoring
+package, privileged process or service changes required. Hardware telemetry
+is only sampled every five seconds while F3 profiling is active.
 
 ### NPC commands
 

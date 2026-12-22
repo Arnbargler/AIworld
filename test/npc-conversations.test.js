@@ -1,0 +1,246 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import * as T from 'three'
+import { LocalInference,parseDialogue } from '../ai-inference.js'
+import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
+import { NearbyResidents } from '../npc-nearby.js'
+import { createNpcActor,advanceNpc,npcSnapshots } from '../npc-controller.js'
+import { npcMonitor } from '../npc-monitor.js'
+import { npcSpeech,speechLines } from '../client/npc-speech.js'
+import { createNpcModel } from '../client/npcs.js'
+import { inferenceRates } from '../client/performance.js'
+import { ServerGpuTelemetry } from '../server-gpu.js'
+
+const lines=[{speaker:'A',text:'Hello there.'},{speaker:'B',text:'Lovely day!'}]
+const reply=()=>({choices:[{message:{content:JSON.stringify({lines})}}],usage:{prompt_tokens:200,completion_tokens:40}})
+function fixture() {
+  const a=createNpcActor({id:'a',name:'William',species:'human',traits:{friendliness:80,curiosity:91},job:{id:'job'}},{x:0,y:0,z:0,yaw:0},[],'Meadow')
+  const b=createNpcActor({id:'b',name:'Susan',species:'human',traits:{friendliness:70}},{x:1,y:0,z:0,yaw:0},[],'Meadow')
+  const actors=new Map([[a.id,a],[b.id,b]])
+  const near=new NearbyResidents()
+  near.refresh(actors.values())
+  let job,messages,cancelled=0
+  const inference={ready:true,request(p){messages=p;this.ready=false
+    return job={state:'pending',cancel(){cancelled++;this.state='cancelled'}}},stats(){return {}}}
+  const manager=new NpcConversations(inference)
+  const island={world:{population:{jobs:[{id:'job',role:'Teacher',address:'High School'}],npcs:[a.record,b.record]}},
+    members:new Map([[1,{p:{x:2,y:0,z:1}}]]),npcActors:actors,petActors:new Map(),nearbyResidents:near,
+    openDoors:new Set(),conversations:manager,worldTime:()=>0}
+  return {a,b,island,manager,inference,get job(){return job},get messages(){return messages},get cancelled(){return cancelled}}
+}
+
+test('conversation threshold is inclusive; sleepers, pets, obstacles to attention, distant and busy actors cannot join',()=>{
+  const {a,b,island}=fixture()
+  const eligible=()=>conversationEligible(island,a,b,0)
+  assert.equal(eligible(),true)
+  b.record.traits.friendliness=69;assert.equal(eligible(),false)
+  b.record.traits.friendliness=70
+  for(const [field,value] of [['lying',{sleeping:true}],['vehicleId','gyro'],['grounded',false],
+    ['workPose','computer'],['seated',{exercise:'running'}],['x',3],['y',2]]) {
+    const old=b.p[field];b.p[field]=value;assert.equal(eligible(),false,field);b.p[field]=old
+  }
+  for(const field of ['command','override','work','elevatorTrip']){b[field]={};assert.equal(eligible(),false,field);delete b[field]}
+  b.record.species='cat';assert.equal(eligible(),false);b.record.species='human'
+  b.p.seated={height:.5,yaw:-Math.PI/2};assert.equal(eligible(),false,'cannot turn head 180 degrees on a bench')
+  b.p.seated.yaw=0;assert.equal(eligible(),true,'sideways gaze on bench')
+  island.members.get(1).p.x=40;assert.equal(eligible(),false)
+})
+
+test('prompt includes both actual occupations, all traits and outstanding needs rather than instructions to execute actions',()=>{
+  const {a,b,island}=fixture()
+  a.needs.hunger=88;a.needs.comfort=25
+  const prompt=dialoguePrompt(island,a,b,1200)
+  const data=JSON.parse(prompt[1].content)
+  assert.equal(data.residents[0].occupation,'Teacher')
+  assert.equal(data.residents[0].workplace,'High School')
+  assert.equal(data.residents[0].traits.curiosity,91)
+  assert.equal(Object.keys(data.residents[0].traits).length,13)
+  assert.deepEqual(data.residents[0].needs,{hunger:88,comfort:25})
+  assert.equal(data.residents[1].traits.friendliness,70)
+  assert.match(prompt[0].content,/0 satisfied, 100 urgent/)
+})
+
+test('a pair pauses its route and retains its seat, faces before speaking, alternates, then resumes their untouched action',()=>{
+  const f=fixture(),{a,b,island,manager}=f
+  a.activity={activity:{steps:[{action:'walkRoute'}]},bindings:{}}
+  a.activityId='walk';a.action='walkRoute';a.actionState={index:4};a.state='Walking to work'
+  b.p.seated={height:.5,yaw:0};const seat=b.p.seated
+  const before=[a.p.x,a.p.y,a.p.z,b.p.x,b.p.y,b.p.z]
+  manager.advance(island,0,1/60)
+  assert.equal(manager.pairs.size,1);assert.ok(a.conversation&&b.conversation)
+  assert.equal(a.p.chat.text,'')
+  assert.equal(f.messages.length,2)
+  let advanced=0
+  const actions={walkRoute:{run(){advanced++;return 'running'}}}
+  advanceNpc(island,a,{},actions);assert.equal(advanced,0)
+  assert.deepEqual(a.actionState,{index:4})
+  f.job.state='ready';f.job.result=lines
+  manager.advance(island,.1,1/60)
+  assert.equal(a.p.chat.text,'','must not speak until physically facing')
+  for(let i=2;i<65;i++)manager.advance(island,i/60,1/60)
+  assert.ok(Math.abs(a.p.yaw+Math.PI/2)<.02)
+  assert.ok(Math.abs(b.p.yaw-Math.PI/2)<.02)
+  assert.equal(a.p.chat.text,lines[0].text);assert.equal(b.p.chat.text,'')
+  const snapshot=npcSnapshots(island.npcActors)
+  assert.equal(snapshot[0].chat.text,lines[0].text)
+  assert.equal(snapshot[0].state,'Chatting with Susan')
+  assert.equal(npcMonitor(island,{roster:true}).activities[0],'Chatting with Susan')
+  for(let i=65;i<300;i++)manager.advance(island,i/60,1/60)
+  assert.equal(b.p.chat.text,lines[1].text);assert.equal(a.p.chat.text,'')
+  for(let i=300;i<600;i++)manager.advance(island,i/60,1/60)
+  assert.equal(manager.finished,1);assert.equal(manager.pairs.size,0)
+  assert.equal(a.p.chat,undefined);assert.equal(b.p.chat,undefined)
+  assert.equal(b.p.seated,seat)
+  assert.deepEqual([a.p.x,a.p.y,a.p.z,b.p.x,b.p.y,b.p.z],before)
+  assert.equal(a.p.yaw,0);assert.equal(b.p.yaw,0)
+  assert.ok(a.chatAfter>60&&b.chatAfter>60)
+  advanceNpc(island,a,{},actions);assert.equal(advanced,1)
+})
+
+test('commands, leaving observers, failure and world shutdown release both participants and abort pending inference',()=>{
+  for(const reason of ['command','observer','failed','shutdown']) {
+    const f=fixture(),{a,b,island,manager}=f
+    manager.advance(island,0,1/60)
+    if(reason==='command')manager.interrupt(a)
+    if(reason==='observer'){island.members.clear();manager.advance(island,1,1/60)}
+    if(reason==='failed'){f.job.state='failed';manager.advance(island,1,1/60)}
+    if(reason==='shutdown')manager.stop()
+    assert.equal(manager.pairs.size,0,reason)
+    assert.equal(a.conversation,undefined);assert.equal(b.conversation,undefined)
+    assert.equal(a.p.chat,undefined);assert.equal(b.p.chat,undefined)
+    assert.equal(f.cancelled,reason==='failed'?0:1)
+  }
+})
+
+test('dialogue parser rejects unexpected speakers, nonalternating lines, markup and oversized replies',()=>{
+  assert.deepEqual(parseDialogue(JSON.stringify({lines})),lines)
+  for(const invalid of [{lines:[lines[0],lines[0]]},{lines:[lines[0],{speaker:'C',text:'Hi'}]},
+    {lines:[lines[0],{speaker:'B',text:'<script>'}]},{lines:[lines[0],{speaker:'B',text:'x'.repeat(121)}]}])
+    assert.throws(()=>parseDialogue(JSON.stringify(invalid)))
+  assert.throws(()=>parseDialogue('not JSON'))
+})
+
+test('real loopback model API handles one nonblocking request, model/token metrics and backoff',async t=>{
+  let request,fail=false
+  const server=createServer(async(req,res)=>{
+    const chunks=[];for await(const c of req)chunks.push(c)
+    request=JSON.parse(Buffer.concat(chunks))
+    if(fail){res.writeHead(503).end();return}
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply()))
+  })
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  t.after(()=>new Promise(resolve=>server.close(resolve)))
+  let clock=0
+  const service=new LocalInference({url:'http://127.0.0.1:'+server.address().port+'/v1/chat/completions',model:'test-model',now:()=>clock})
+  const pending=service.request([{role:'user',content:'test'}])
+  assert.equal(pending.state,'pending');assert.equal(service.request([]),null)
+  clock=50;assert.equal(service.stats().busyMs,50)
+  await pending.promise
+  assert.deepEqual(pending.result,lines);assert.equal(request.model,'test-model');assert.equal(request.stream,false)
+  assert.equal(service.stats().outputTokens,40)
+  assert.equal(service.stats().promptTokens,200)
+  fail=true
+  const bad=service.request([]);await bad.promise
+  assert.equal(service.stats().failed,1);assert.equal(service.ready,false)
+  clock+=30001;assert.equal(service.ready,true)
+  assert.equal(new LocalInference({url:'off'}).request([]),null)
+})
+
+test('inference timeout and cancellation do not hang the simulation or leave service busy',async()=>{
+  const fetcher=(_url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('abort')),{once:true}))
+  const service=new LocalInference({fetcher,timeout:10})
+  const pending=service.request([])
+  // Keep a ref'd timer alive so the intentionally unref'd inference timeout can fire.
+  await Promise.all([pending.promise,new Promise(resolve=>setTimeout(resolve,30))])
+  assert.equal(pending.state,'failed');assert.equal(service.stats().failed,1)
+  const other=new LocalInference({fetcher})
+  const cancelled=other.request([]);cancelled.cancel();await cancelled.promise
+  assert.equal(cancelled.state,'cancelled');assert.equal(other.stats().cancelled,1);assert.equal(other.ready,true)
+})
+
+test('speech texture wraps long words, appears only for a nearby visible speaker and is disposed when finished',()=>{
+  assert.deepEqual(speechLines('a longword',s=>s.length,4),['a','long','word'])
+  const old=globalThis.document
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({measureText:s=>({width:s.length*14}),
+    beginPath(){},roundRect(){},fill(){},stroke(){},fillText(){},moveTo(){},lineTo(){},closePath(){}})})}
+  try {
+    const root=new T.Group(),label=new T.Object3D(),speech=npcSpeech()
+    label.position.set(0,2,0);label.scale.set(2,1,1)
+    const p={x:0,y:0,z:0,chat:{with:'b',text:'Good morning'}}
+    speech.update(root,p,label,true,p)
+    assert.equal(root.children.length,1)
+    const sprite=root.children[0],map=sprite.material.map
+    assert.ok(sprite.position.y>2);assert.equal(sprite.material.depthTest,true)
+    speech.update(root,p,label,true,p);assert.equal(sprite.material.map,map)
+    let disposed=false;map.addEventListener('dispose',()=>disposed=true)
+    speech.update(root,p,label,false,p)
+    assert.equal(disposed,true);assert.equal(root.children.length,0)
+    speech.update(root,p,label,true,{x:40,y:0,z:0});assert.equal(root.children.length,0)
+    speech.update(root,{...p,chat:{with:'b',text:''}},label,true,p);assert.equal(root.children.length,0)
+  } finally {globalThis.document=old}
+})
+
+test('seated humanoid turns its head toward a partner without rotating the seat/body',()=>{
+  const npc=createNpcModel('male1')
+  npc.pose({x:0,y:0,z:0,yaw:Math.PI/2,pitch:.2,seated:{yaw:0,height:.45},chat:{with:'a',text:''}},false,()=>0,0)
+  assert.equal(npc.root.rotation.y,0)
+  const head=npc.root.getObjectByName('head')
+  assert.ok(Math.abs(head.rotation.y-Math.PI/2)<.001)
+  assert.ok(Math.abs(head.rotation.x-.2)<.001)
+})
+
+test('AI F3 reports inference time separately from optional read-only hardware utilization',async t=>{
+  assert.deepEqual(inferenceRates({ageMs:1000,busyMs:100,outputTokens:5,requests:1},
+    {ageMs:2000,busyMs:500,outputTokens:15,requests:2}),{busy:40,tokens:10})
+  const root=await mkdtemp(join(tmpdir(),'aiworld-gpu-'));t.after(()=>rm(root,{recursive:true,force:true}))
+  const device=join(root,'card1','device');await mkdir(device,{recursive:true})
+  await writeFile(join(device,'vendor'),'0x8086\n')
+  await writeFile(join(device,'gpu_busy_percent'),'37\n')
+  await writeFile(join(device,'mem_info_vram_used'),'1048576\n')
+  const gpu=new ServerGpuTelemetry({root})
+  await gpu.sample()
+  assert.deepEqual(gpu.last,{state:'available',card:'card1',busy:37,used:1048576,total:null})
+  const missing=new ServerGpuTelemetry({root,card:'card9'})
+  await missing.sample();assert.equal(missing.last.state,'unavailable')
+})
+
+test('real Island ticks initiate an observed park dialogue at 60 Hz and a human command interrupts the pair',async t=>{
+  const {Island}=await import('../session.js')
+  const {joinGround}=await import('../fixtures/players.js')
+  let clock=0
+  const inference=new LocalInference({fetcher:async()=>new Response(JSON.stringify(reply()),{status:200})})
+  const island=new Island(()=>clock,undefined,inference)
+  t.after(()=>island.close())
+  island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,smallHouses:4,recreation:2,population:2,bungalows:0})
+  const id=joinGround(island)
+  const [a,b]=island.npcActors.values()
+  const park=island.unhousedDestinations.parks[0]
+  assert.ok(park&&a&&b)
+  for(const actor of [a,b]) {
+    actor.record.traits.friendliness=75
+    if(actor.work)island.releaseWork(actor)
+    actor.activity=null;actor.activityId=null;actor.action=null;actor.cooldown=100000
+    actor.state='Relaxing in park'
+    Object.assign(actor.p,park.point,{grounded:true,yaw:0,seated:null,lying:null})
+  }
+  b.p.x+=1.2
+  Object.assign(island.members.get(id).p,park.point,{x:park.point.x-1,yaw:0,grounded:true})
+  const advance=n=>{for(let i=0;i<n;i++){clock+=1000/120;island.advance()}}
+  advance(4)
+  assert.equal(island.conversations.pairs.size,1)
+  await inference.active.promise
+  advance(160)
+  const snaps=island.snapshot().npcs.filter(n=>[a.id,b.id].includes(n.id))
+  assert.equal(snaps.filter(n=>n.chat?.text).length,1)
+  assert.ok(snaps.every(n=>n.state.startsWith('Chatting with')))
+  assert.equal(inference.stats().completed,1)
+  assert.ok(island.command(id,{type:'npcCommand',revision:island.revision,target:a.id,action:'follow'}))
+  assert.equal(island.conversations.pairs.size,0)
+  assert.equal(a.p.chat,undefined);assert.equal(b.p.chat,undefined)
+  assert.equal(a.command.phase,'following')
+})

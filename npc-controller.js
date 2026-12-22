@@ -1,3 +1,4 @@
+import { conversationActivity } from './npc-conversations.js'
 import { advanceUnhoused } from './npc-unhoused.js'
 import { clearRouteTrace } from './npc-route-trace.js'
 import { advanceNpcCommand,commandSnapshot } from './npc-commands.js'
@@ -221,6 +222,7 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.elevatorTrip&&!['waiting','complete'].includes(actor.elevatorTrip.phase))return
   clearRouteTrace(actor)
   if(advanceNpcCommand(island,actor)) return
+  if(actor.conversation)return
   if(actor.unhoused) {advanceUnhoused(island,actor,actions);return}
   if(actor.point&&(actor.point.ticks-=npcStepTicks(island))<=0) actor.point=null
   if(actor.cooldown>0) {actor.cooldown=Math.max(0,actor.cooldown-npcStepTicks(island));return}
@@ -248,9 +250,9 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
 
 export function npcSnapshots(actors) {
   return [...actors.values()].map(actor=>{
-    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose,gesture}=actor.p
-    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(gesture?{gesture}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
-      index:actor.index,direction:actor.direction,state:gesture?gestures[gesture]?.label??actor.state:actor.state,cycles:actor.cycles,
+    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose,gesture,chat}=actor.p
+    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(gesture?{gesture}:{}),...(chat?{chat}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
+      index:actor.index,direction:actor.direction,state:conversationActivity(actor)??(gesture?gestures[gesture]?.label??actor.state:actor.state),cycles:actor.cycles,
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),
       ...(actor.scheduleNext?{scheduleNext:actor.scheduleNext}:{}),

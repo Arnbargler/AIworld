@@ -114,12 +114,12 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
-- [ ] Local inference integration (llama.cpp, configurable endpoint).
+- [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby high-friendliness pair conversations, facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
 - [ ] One character, personality, context, reliable text conversation.
 - [x] Right-click active human resident commands: Follow me / Stop following, safe routine interruption, random following distance and post-command wait, shared gyro passenger boarding and landing-only exit.
 - [x] N opens a compact, searchable all-resident roster sorted by surname, colour-coded by gender; select a resident to see their actual remaining route in the current view, independent of normal proximity streaming.
 - [ ] Additional validated commands, general arbitrary destinations and expanded AI action integration.
-- [ ] Graceful inference timeouts/offline behavior.
+- [x] Graceful dialogue inference timeouts/offline behavior, cancellation on world replacement and optional disabled state.
 
 ## v0.6+ — Living world
 
