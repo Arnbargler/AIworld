@@ -153,12 +153,12 @@ export function homeCharacters(sites,terrain,apply=()=>{}) {
 const envelopes=new Map()
 export function roamingCharacter(site,batched=true,detail=true) {
   const root=new T.Group(),tag=npcNameTag(site),label=tag.label,speech=npcSpeech()
-  let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false,tier=0,bodyTriangles=0
+  let model,envelope,poseUpdated=false,pose,riding=false,poseShadowVisible=false,tier=0,bodyTriangles=0,restPose,sleepPoseReused=false
   const sampler=npcPoseSampler(site.id??site.npcId??site.name)
   const detailCapable=hasDetailedAvatar(site.model)
   detail=detailCapable&&detail
   function create() {
-    sampler.reset()
+    sampler.reset();restPose=undefined
     model=createNpcModel(site.model,site.appearance,detail)
     poseShadowVisible=false
     const key=site.model+(detail?'@detail':'')
@@ -194,18 +194,18 @@ export function roamingCharacter(site,batched=true,detail=true) {
     return {id:site.id,body:(model.root.parent===root||riding)&&model.root.visible?model.root:null,shadow:model.shadow,tag:label,bounds:!riding&&envelope?npcBodyBounds(pose,envelope):null}
   },setBatching(enabled,apply) {configure(enabled,detail,apply)},
   setDetail(enabled,apply) {configure(batched,enabled,apply)},
-  configure,get geometryTier(){return tier},get bodyTriangles(){return bodyTriangles},get poseUpdated() {return poseUpdated},countTags:stats=>tag.count(stats),
+  configure,get geometryTier(){return tier},get bodyTriangles(){return bodyTriangles},get poseUpdated() {return poseUpdated},get sleepPoseReused(){return sleepPoseReused},countTags:stats=>tag.count(stats),
   get contactShadowVisible(){return model.root.visible&&model.shadow.visible&&!riding&&model.root.parent===root&&root.visible},
   // Passenger rigs are parented to the vehicle rather than streamedActors.root.
   // Their visibility must follow the diagnostic switch independently.
   hidePassengerModel(hidden) {if(riding)model.root.visible=!hidden},
-  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer,contactShadows=true,geometryLod) {
-    poseUpdated=false
+  update(p,overhead,time,visibility,animationEye,tagFilter,seat,observer,contactShadows=true,geometryLod,sleepCache=false) {
+    poseUpdated=false;sleepPoseReused=false
     pose=p
     root.visible=!!p&&!overhead
-    if(!root.visible) {tier=0;model.root.removeFromParent();riding=false;sampler.reset();tag.apply('hold',false);speech.clear();return 'absent'}
+    if(!root.visible) {tier=0;model.root.removeFromParent();riding=false;sampler.reset();restPose=undefined;tag.apply('hold',false);speech.clear();return 'absent'}
     if(seat) {
-      tier=0
+      tier=0;restPose=undefined
       speech.clear()
       riding=true
       if(model.root.parent!==seat)seat.add(model.root)
@@ -218,7 +218,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
       poseUpdated=true
       return 'visible'
     }
-    if(riding) {riding=false;model.root.removeFromParent();sampler.reset()}
+    if(riding) {riding=false;model.root.removeFromParent();sampler.reset();restPose=undefined}
 
     const petHeight=site.species==='dog'?(p.gesture==='petNap'?.52:.90):site.species==='cat'?(p.gesture==='petNap'?.35:.57):null
     label.position.set(p.x,p.y+(petHeight??(p.lying?p.lying.height+.55:p.seated?p.seated.height+(p.seated.stance==='standing'?2.05:1.35):2.05)),p.z)
@@ -236,9 +236,20 @@ export function roamingCharacter(site,batched=true,detail=true) {
     if(model.root.visible) {
       if(model.root.parent!==root) {
         root.add(model.root)
-        sampler.reset()
+        sampler.reset();restPose=undefined
       }
-      if(sampler.due(p,animationEye,time)) {
+      const resting=sleepCache&&site.species!=='dog'&&site.species!=='cat'&&p.lying&&!p.gesture&&!p.chat&&!p.point&&!p.workPose
+      const same=resting&&restPose&&p.x===restPose.x&&p.y===restPose.y&&p.z===restPose.z&&
+        p.lying.height===restPose.height&&p.lying.yaw===restPose.yaw
+      if(same) {
+        // All joint transforms and the lying body orientation are identical.
+        // Visibility, tag/speech, tier and contact shadow were still checked.
+        sleepPoseReused=true
+      } else if(restPose||resting||sampler.due(p,animationEye,time)) {
+        // Force one evaluation on both entry and exit, even between animation
+        // LOD buckets. Reset when hidden, rebuilt, boarded or switched off.
+        if(restPose||resting)sampler.reset()
+        restPose=resting?{x:p.x,y:p.y,z:p.z,height:p.lying.height,yaw:p.lying.yaw}:undefined
         model.pose(p,false,()=>p.y,time)
         poseShadowVisible=model.shadow.visible
         poseUpdated=true
@@ -255,7 +266,7 @@ export function roamingCharacter(site,batched=true,detail=true) {
       limitContactShadow(model.shadow,poseShadowVisible&&contactShadows,p,observer)
     } else {
       model.root.removeFromParent()
-      sampler.reset()
+      sampler.reset();restPose=undefined
     }
     return tier===2?'subpixel':state.body
   },visitDetached(visitor) {

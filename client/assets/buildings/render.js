@@ -10,6 +10,7 @@ import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curta
 import { buildingMaterial } from './surface.js'
 import { buildingGeometryLod } from './geometry-lod.js'
 import { buildingComponentBatches } from './component-batching.js'
+import { mixedBuildingBatches } from './mixed-batching.js'
 import { gpuBufferWrites } from '../../gpu-buffer-writes.js'
 import { buildingInteriorVisibility } from './interior-visibility.js'
 import { interiorPlan,shellParts } from './interior-plan.js'
@@ -216,12 +217,15 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   const spatial=spatialBuildingBatches(root)
   const interior=buildingInteriorVisibility(root,lighting.sources,lighting.siteBoxes,spatial)
   const lod=buildingGeometryLod(root,lighting.sources,spatial)
-  const components=buildingComponentBatches(root,spatial)
+  const components=buildingComponentBatches(root,spatial),mixed=mixedBuildingBatches(root,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
     setSpatial:spatial.setEnabled,selectSpatial:spatial.select,stats:spatial.stats,selectInterior:interior.select,interiorStats:interior.stats,
     geometryLodStats:lod.stats,visitLodGeometries:lod.visitGeometries,
-    selectComponents:components.select,componentStats:components.stats,
+    selectComponents(camera,enabled,mixedEnabled=false) {
+      const excluded=mixed.select(camera,mixedEnabled)
+      components.select(camera,enabled,excluded)
+    },componentStats:components.stats,mixedStats:mixed.stats,disposeMixed:mixed.dispose,
     selectGeometry(camera,lodEnabled,interiorEnabled,height,shadowRefresh) {
       // The two alternative shell representations must never suppress one another.
       if(lodEnabled){interior.select(camera,false);lod.select(camera,true,height,shadowRefresh)}

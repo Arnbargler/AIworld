@@ -10,6 +10,7 @@ import { terrainTiles, sceneryDetail } from './detail.js'
 import { terrainGeometryLod } from './terrain-geometry-lod.js'
 import { npcGeometryLod,npcLodTriangles } from './npc-geometry-lod.js'
 import { staticMatrixCache } from './static-matrices.js'
+import { opaqueSortCache } from './opaque-sort-cache.js'
 import { gpuBufferWrites } from './gpu-buffer-writes.js'
 import { distantGaitFilter } from './npc-distant-interpolation.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
@@ -43,7 +44,7 @@ export function landscape(world) {
   const filter=antiAliasPass(FXAAShader)
   let aa='Off',frameCap='Display'
   const scene = new T.Scene()
-  const staticMatrices=staticMatrixCache(),bufferWrites=gpuBufferWrites()
+  const staticMatrices=staticMatrixCache(),bufferWrites=gpuBufferWrites(),opaqueSort=opaqueSortCache()
   scene.background = new T.Color(0x9bd5f4)
   const mist = new T.FogExp2(0xd8edee,0.0026)
   const sky = atmosphere(world.seed,scene.background,mist.color)
@@ -79,8 +80,8 @@ export function landscape(world) {
   const water = waterSurface(world)
   scene.add(land,water)
   staticMatrices.register(land)
-  if (world.villages.length) scene.add(staticMatrices.register(villageRoads(world.villages)))
-  if (world.dirtPaths?.length) scene.add(staticMatrices.register(dirtPathMesh(world.dirtPaths,world.heights)))
+  if (world.villages.length) {const roads=villageRoads(world.villages);scene.add(roads);staticMatrices.register(roads)}
+  if (world.dirtPaths?.length) {const paths=dirtPathMesh(world.dirtPaths,world.heights);scene.add(paths);staticMatrices.register(paths)}
 
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
@@ -245,11 +246,11 @@ export function landscape(world) {
       })
       const size = sun.shadow.mapSize
       const shadow = sun.castShadow ? Math.round(size.x*size.y*8/1048576) : 0
-      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),terrainLod:terrainLod?.stats(),staticMatrices:staticMatrices.stats(),bufferWrites:bufferWrites.stats()}
+      return {meshes,instances,bytes,shadow,shadowStatus,aa,frameCap,npcCounts,buildings:homes?.stats(frustum),interiors:homes?.interiorStats(),buildingLod:homes?.geometryLodStats(),components:homes?.componentStats(),mixedBuildings:homes?.mixedStats(),staticTraversal:staticMatrices.traversalStats(),opaqueSort:opaqueSort.stats(),terrainLod:terrainLod?.stats(),staticMatrices:staticMatrices.stats(),bufferWrites:bufferWrites.stats()}
     },
     draw(renderer,p,overhead,options,playerView,poses,states,dt,dev,worldTime=0,sampleNpcs=()=>[]) {
       renderer.info.reset()
-      staticMatrices.setEnabled(dev.staticMatrices===true)
+      staticMatrices.begin(dev.staticMatrices===true,dev.staticTraversal===true)
       bufferWrites.setEnabled(dev.dirtyGpuBuffers===true)
       if (homes?.setSpatial(dev.buildingSpatial===true)) sun.shadow.needsUpdate = true
       if (dev.chunks && !tiles) {
@@ -384,7 +385,7 @@ export function landscape(world) {
       const interpolation={}
       const distantRate=dev.npcDistantInterpolation===true&&!overhead?
         distantGaitFilter(camera,p,dev.nav?navigation.selectedId:undefined):undefined
-      const npcPoses=sampleNpcs(fullRate,interpolation,distantRate)
+      const npcPoses=sampleNpcs(fullRate,interpolation,distantRate,dev.sleepingNpcCache===true)
       if(profile){profile.interpolate=performance.now()-measuredAt;measuredAt=performance.now()}
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
@@ -395,24 +396,25 @@ export function landscape(world) {
       // Keep complete architecture in any refreshed directional shadow map.
       const pixelHeight=renderer.domElement.height
       homes?.selectGeometry(camera,dev.buildingGeometryLod===true&&!overhead,dev.buildingInterior===true&&!overhead,pixelHeight,sun.castShadow&&sun.shadow.needsUpdate)
-      homes?.selectComponents(camera,dev.buildingComponents===true)
+      homes?.selectComponents(camera,dev.buildingComponents===true,dev.buildingMixed===true)
       terrainLod?.select(camera,useTerrainLod,pixelHeight)
       if(profile){profile.buildingCull=performance.now()-measuredAt;measuredAt=performance.now()}
       // Use the actual rendered eye/chase/cockpit camera, not the player's
       // feet, and classify current interpolated poses before updating rigs.
       npcCounts={visible:0,offscreen:0,occluded:0,absent:0,updated:0,reused:0,tagsVisible:0,tagTextures:0,
-        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,distantSampled:interpolation.distantSampled??0,distantReused:interpolation.distantReused??0,hidden:0,contactShadows:0,lodFull:0,lodSimple:0,subpixel:0,lodSkipped:0}
+        interpolated:interpolation.sampled??0,interpolationReused:interpolation.reused??0,distantSampled:interpolation.distantSampled??0,distantReused:interpolation.distantReused??0,sleepTrackReused:interpolation.sleepReused??0,sleepPoseReused:0,hidden:0,contactShadows:0,lodFull:0,lodSimple:0,subpixel:0,lodSkipped:0}
       const poseTime=performance.now()/1000
       const animationEye=dev.npcAnimationLod!==false?camera.position:null
       const tagFilter=options.npcTags===false?()=>'drop':dev.npcNameCulling!==false&&!overhead?npcNameTagView(camera):undefined
       const contactShadows=options.contactShadows!==false
-      npcLod.begin(camera,pixelHeight,dev.npcGeometryLod===true&&!overhead,dev.nav?navigation.selectedId:undefined,p)
+      npcLod.begin(camera,pixelHeight,dev.npcGeometryLod===true&&!overhead,dev.nav?navigation.selectedId:undefined,p,dev.sleepingNpcCache===true)
       npcs.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
       dormant.updateTags(tagFilter,overhead,npcCounts,p,contactShadows)
       for(const [id,character] of roaming) {
         const rider=states.find(v=>v.passenger===id)
-        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p,contactShadows,npcLod)
+        const state=character.update(streamed.get(id),overhead,poseTime,culling,animationEye,tagFilter,rider?vehicles.get(rider.id)?.seats.passenger:undefined,p,contactShadows,npcLod,dev.sleepingNpcCache===true)
         npcCounts[state]++
+        if(character.sleepPoseReused)npcCounts.sleepPoseReused++
         character.countTags(npcCounts)
         if(character.contactShadowVisible)npcCounts.contactShadows++
         if(state==='visible') {
@@ -432,6 +434,7 @@ export function landscape(world) {
       dormant.root.visible=!overhead&&!hide
       streamedActors.root.visible=!hide
       npcLod.end()
+      npcCounts.sleepLodReused=npcLod.sleepReused()
       npcCounts.visibilityCache=culling?.stats()
       if(hide)npcLod.root.visible=false
       if(hide) {
@@ -441,6 +444,7 @@ export function landscape(world) {
         npcCounts.contactShadows=0
       }
       if(profile){profile.npcPose=performance.now()-measuredAt;measuredAt=performance.now()}
+      opaqueSort.begin(renderer,scene,dev.opaqueSortCache===true)
       const timing = dev.gpu?.begin(performance.now())
       try {
         aa=filter.draw(renderer,scene,camera,options.aa)
@@ -451,6 +455,8 @@ export function landscape(world) {
     },
     dispose() {
       staticMatrices.dispose()
+      opaqueSort.dispose()
+      homes?.disposeMixed()
       filter.dispose()
       dormant.dispose()
       streamedActors.dispose()

@@ -50,7 +50,7 @@ test('browser entry point and its static module dependencies are served', {timeo
   assert.ok(seen.has(base+'/showroom-tags.js'))
   assert.ok(seen.has(base+'/world-tags.js'))
   assert.ok(seen.has(base+'/npc-animation-lod.js'))
-  for(const file of ['npc-geometry-lod.js','static-matrices.js','gpu-buffer-writes.js','npc-distant-interpolation.js','geometry-lod.js','terrain-geometry-lod.js','assets/buildings/geometry-lod.js','assets/buildings/component-batching.js'])
+  for(const file of ['npc-geometry-lod.js','static-matrices.js','opaque-sort-cache.js','gpu-buffer-writes.js','npc-distant-interpolation.js','geometry-lod.js','terrain-geometry-lod.js','assets/buildings/geometry-lod.js','assets/buildings/component-batching.js','assets/buildings/mixed-batching.js'])
     assert.ok(seen.has(base+'/'+file))
   assert.ok(seen.has(base+'/three.core.js'))
 

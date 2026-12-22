@@ -17,7 +17,7 @@ function sameAttribute(a,b) {
     a.array.constructor===b.array.constructor&&a.array.length===b.array.length&&
     a.array.every((value,i)=>value===b.array[i])))
 }
-function sameGeometry(a,b) {
+export function sameGeometry(a,b) {
   const keys=Object.keys(a.attributes)
   return keys.length===Object.keys(b.attributes).length&&
     keys.every(key=>sameAttribute(a.attributes[key],b.attributes[key]))&&
@@ -94,7 +94,7 @@ const empty=()=>({eligible:0,pools:0,activePools:0,before:0,after:0,saved:0})
 export function buildingComponentBatches(root,spatial) {
   const sources=root.children.filter(mesh=>mesh.userData.componentBatch)
   const view=new T.Frustum(),projection=new T.Matrix4(),lastView=new T.Matrix4()
-  let lastSpatial=-1,matched=[],versions=[]
+  let lastSpatial=-1,matched=[],versions=[],lastExcluded=new Set()
   let parent,pools,active=false,result=empty()
   function restore() {
     if(!active)return
@@ -104,7 +104,7 @@ export function buildingComponentBatches(root,spatial) {
     result=empty()
   }
   return {
-    select(camera,enabled) {
+    select(camera,enabled,excluded=new Set()) {
       if(!enabled){restore();return}
       if(!pools) {
         pools=findPools(sources)
@@ -116,18 +116,25 @@ export function buildingComponentBatches(root,spatial) {
       camera.updateMatrixWorld(true)
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       const spatialRevision=spatial.representationRevision()
-      if(active&&spatialRevision===lastSpatial&&projection.equals(lastView)&&
+      if(active&&spatialRevision===lastSpatial&&projection.equals(lastView)&&excluded.size===lastExcluded.size&&[...excluded].every(s=>lastExcluded.has(s))&&
         matched.every((source,i)=>source.instanceMatrix.version===versions[i]))return
       active=true
       parent.visible=true
       lastView.copy(projection)
       lastSpatial=spatialRevision
+      lastExcluded=excluded
       versions=matched.map(source=>source.instanceMatrix.version)
       view.setFromProjectionMatrix(projection)
       const suppressed=new Set()
       result=empty()
       result.pools=pools.length
       for(const pool of pools) {
+        // Mixed pools take precedence over these identical-component pools.
+        // If any member is merged, keep the remaining sources authoritative.
+        if(pool.sources.some(source=>excluded.has(source))) {
+          if(pool.mesh)pool.mesh.visible=false
+          continue
+        }
         result.eligible+=pool.sources.length
         let calls=0,triangles=0
         for(const source of pool.sources)for(const mesh of spatial.representation(source)) {

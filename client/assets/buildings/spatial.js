@@ -6,7 +6,7 @@ import * as T from 'three'
 export const buildingCellWidth=128
 export const minBatchTriangles=8192
 export function batchTriangles(mesh) {
-  return (mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3*mesh.count
+  return (mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3*(mesh.isInstancedMesh?mesh.count:1)
 }
 
 // Copies only the per-instance values. Vertex/index buffers and the original
@@ -171,7 +171,7 @@ export function spatialBuildingBatches(root) {
     stats(frustum) {
       let triangles=0,batches=0,visible=0,total=0
       root.traverseVisible(mesh=>{
-        if(!mesh.isInstancedMesh) return
+        if(!mesh.isInstancedMesh&&!mesh.userData.mixedBuildingBatch) return
         batches++
         total+=batchTriangles(mesh)
         if(mesh.frustumCulled&&!frustum.intersectsObject(mesh)) return

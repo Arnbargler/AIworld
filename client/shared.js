@@ -97,6 +97,20 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
   }
 }
 
+// Lying humanoids use a time-independent pose, not gait velocity. Reuse
+// only exact stationary root coordinates/angles after the normal sampler
+// has settled; snapshot metadata continues to refresh.
+function sameRest(a,b) {
+  return !!(a?.lying&&b?.lying&&a.x===b.x&&a.y===b.y&&a.z===b.z&&a.yaw===b.yaw&&a.pitch===b.pitch&&
+    a.lying.yaw===b.lying.yaw&&a.lying.height===b.lying.height&&a.lying.target===b.lying.target&&a.lying.slot===b.lying.slot)
+}
+function resting(p) {
+  return p.lying&&p.grounded&&!p.vehicleId&&!p.seated&&!p.gesture&&!p.chat&&!p.point&&!p.workPose
+}
+function visualPose(id,motion,current) {
+  return {id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+}
+
 export function remotePlayers() {
   const tracks = new Map()
   let clock=0,sequence=0
@@ -128,19 +142,38 @@ export function remotePlayers() {
         track.current = {...p,yaw:track.current.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))}
       }
     },
-    sample(alpha,dt,fullRate,counts,distantRate) {
+    sample(alpha,dt,fullRate,counts,distantRate,sleepCache=false) {
       clock+=dt
       const result = []
-      let sampled=0,distantSampled=0,distantReused=0
+      let sampled=0,distantSampled=0,distantReused=0,sleepReused=0
       for (const [id,track] of tracks) {
         const {camera,gait,current}=track
+        const settled=sleepCache&&!track.reduced&&track.gaitElapsed===0&&track.elapsed===0&&
+          resting(current)&&resting(track.previous)&&sameRest(current,track.previous)&&sameRest(current,track.pose)
+        if(settled) {
+          // Defer only the invisible exponential damping of gait velocity.
+          // The last actual gait sample remains the stationary root. A wake,
+          // relocation, or toggle flushes damping before sampling new motion.
+          track.sleepElapsed=(track.sleepElapsed??0)+dt
+          if(track.sleepSnapshot!==current) {
+            track.pose=visualPose(id,track.gaitPose,current)
+            track.sleepSnapshot=current
+          }
+          result.push(track.pose);sleepReused++
+          continue
+        }
+        const waking=!!track.sleepElapsed
+        if(waking) {
+          track.gaitPose=gait(track.gaitPose,true,track.sleepElapsed)
+          track.sleepElapsed=0;track.sleepSnapshot=undefined
+        }
         track.elapsed+=dt
         track.gaitElapsed+=dt
         // Offscreen actors reuse a visual pose between staggered 10 Hz
         // samples; snapshots and membership still update at their normal rate.
         // Test the current camera every frame so a turn never waits for a bucket.
         const bucket=Math.floor(clock*10+track.offset)
-        const onscreen=!fullRate||!track.pose||fullRate(current,track.previous,track.pose)
+        const onscreen=waking||!fullRate||!track.pose||fullRate(current,track.previous,track.pose)
         if(onscreen||bucket!==track.bucket) {
           const point=camera.sample(current,alpha,track.elapsed,{interpolate:true,smoothing:30})
           const reduced=!!(onscreen&&track.pose&&distantRate?.(current,track.previous,track.pose))
@@ -160,14 +193,14 @@ export function remotePlayers() {
             distantReused++
           }
           track.reduced=reduced
-          track.pose={id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+          track.pose=visualPose(id,motion,current)
           track.elapsed=0
           track.bucket=bucket
           sampled++
         }
         result.push(track.pose)
       }
-      if(counts) {counts.sampled=sampled;counts.reused=result.length-sampled;counts.distantSampled=distantSampled;counts.distantReused=distantReused}
+      if(counts) {counts.sampled=sampled;counts.reused=result.length-sampled;counts.distantSampled=distantSampled;counts.distantReused=distantReused;counts.sleepReused=sleepReused}
       return result
     }
   }

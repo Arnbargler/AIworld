@@ -85,7 +85,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Adaptive spatial building batches with shared geometry/materials and independent live performance toggle.
 - [x] Global exact opaque component instancing across building designs (doors, signs, refrigerators and their lamp meshes), frustum-adaptive selection and independent F3 A/B diagnostics; no geometry/lighting reductions.
 - [x] Independently switchable static matrix caching, conservative moving-hidden NPC visibility reuse, distant gait sampling and unchanged instance-buffer suppression with F3 work counters; preserve geometry, root transforms and lighting.
-- [ ] Consider mixed-geometry opaque batching and transparent-window/curtain batching separately after measuring component pooling.
+- [x] Independent static subtree matrix-traversal pruning, validated native opaque order reuse, exact sleeping track/joint/simple-body reuse, and bounded mixed opaque component geometry batching (phase 2) with F3 work/draw/memory counters.
+- [ ] Consider additional mixed-geometry categories and transparent-window/curtain batching separately after measuring phase 2; preserve independent circuits and transparent depth ordering.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
 - [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; F3 hide-models and interpolation A/B controls, no server tick changes.
 - [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz F3 selector, independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.

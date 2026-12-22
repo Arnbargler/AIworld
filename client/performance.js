@@ -60,7 +60,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
-  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,staticMatrices:false,npcVisibilityCache:false,npcDistantInterpolation:false,dirtyGpuBuffers:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
+  const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,staticMatrices:false,npcVisibilityCache:false,npcDistantInterpolation:false,dirtyGpuBuffers:false,staticTraversal:false,opaqueSortCache:false,sleepingNpcCache:false,buildingMixed:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
@@ -98,7 +98,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('graphicschange',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','staticMatrices','npcVisibilityCache','npcDistantInterpolation','dirtyGpuBuffers','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
+  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','staticMatrices','npcVisibilityCache','npcDistantInterpolation','dirtyGpuBuffers','staticTraversal','opaqueSortCache','sleepingNpcCache','buildingMixed','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
@@ -266,7 +266,14 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['NPC tags / textures',nc.tagsVisible+' / '+nc.tagTextures],
         ['NPC contact shadows (15 m)',number(nc.contactShadows??0)],
         ['Anti-aliasing / render cap',(stats.aa??'—')+' / '+(stats.frameCap??'Display')],
-        ['Static transforms cached / roots',options.staticMatrices?number(stats.staticMatrices?.objects??0)+' / '+number(stats.staticMatrices?.roots??0):'Off'],
+        ['Static matrix visits skipped / roots',options.staticTraversal?number(stats.staticTraversal?.nodes??0)+' / '+number(stats.staticTraversal?.roots??0):'Off'],
+        ['Opaque sort reuses / sorts / items',options.opaqueSortCache?[stats.opaqueSort?.hits??0,stats.opaqueSort?.sorts??0,stats.opaqueSort?.items??0].map(number).join(' / '):'Off'],
+        ['Sleeping tracks / joint poses reused',options.sleepingNpcCache?number(nc.sleepTrackReused??0)+' / '+number(nc.sleepPoseReused??0):'Off'],
+        ['Sleeping LOD bodies reused',options.sleepingNpcCache?number(nc.sleepLodReused??0):'Off'],
+        ['Mixed component draws before / after',options.buildingMixed?number(stats.mixedBuildings?.before??0)+' / '+number(stats.mixedBuildings?.after??0):'Off'],
+        ['Mixed component draws saved / pools',options.buildingMixed?number(stats.mixedBuildings?.saved??0)+' / '+number(stats.mixedBuildings?.pools??0):'Off'],
+        ['Mixed extra buffers / vertices updated',options.buildingMixed?fmt((stats.mixedBuildings?.bytes??0)/1048576,2)+' MiB / '+number(stats.mixedBuildings?.vertices??0):'Off'],
+        ['Static transforms cached / roots',(options.staticMatrices||options.staticTraversal)?number(stats.staticMatrices?.objects??0)+' / '+number(stats.staticMatrices?.roots??0):'Off'],
         ['Tracked buffer marks / skipped',options.dirtyGpuBuffers?number(stats.bufferWrites?.marked??0)+' / '+number(stats.bufferWrites?.skipped??0):'Off'],
         ['Buffer upload avoided (since toggle)',options.dirtyGpuBuffers?fmt((stats.bufferWrites?.avoidedBytes??0)/1048576,2)+' MiB (est.)':'Off'],
         ['Geometry buffers',fmt(stats.bytes/1048576,1)+' MiB'],
