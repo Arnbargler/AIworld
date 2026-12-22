@@ -93,7 +93,10 @@ function decision(island,actor,target,state,path) {
 // moving residents. The original route target remains authoritative.
 export function pedestrianSteering(island,actor,target,{from,direct=false,dynamic=false}={}) {
   const grid=island.nearbyResidents,p=actor.p
-  if(!grid?.revision||actor.record?.species!=='human'||direct||horizontal(p,target)<=arrivalSpace) {
+  // A previously steered actor must finish returning to its validated
+  // centreline even when it gets close to the waypoint.
+  const resuming=!dynamic&&samePoint(actor.pedestrian?.target,target)
+  if(!grid?.revision||actor.record?.species!=='human'||direct||!resuming&&horizontal(p,target)<=arrivalSpace) {
     actor.pedestrian=null
     return null
   }

@@ -2,7 +2,32 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: graphics quality and low-power profiles
+## Latest milestone: global NPC walking recovery
+
+Human NPC route followers (commutes, work rounds, outings, commands, planned
+seat/interaction detours) detect no meaningful progress over 0.5 running
+seconds, suspend pedestrian steering and escalate at 2/5/10 seconds to a
+local waypoint detour, nearby safe waypoint and remaining ordinary span
+replan. The existing bounded route worker does the heavy search; at most
+four recovery jobs are accepted concurrently per island and normal queue
+reserve/backpressure policies apply. Worker replies are checked against the
+actor's current position, every move respects actual collision/vehicle
+checks and exact anchors, and protected doors/stairs/elevators are never
+skipped. Immutable authored routes and reservations remain in place;
+exhausted cycles stay visibly blocked and retry with backoff. Active
+recovery tickets are cancelled on interruption; new islands reset counters.
+F3 NPC route recovery shows currently stuck, pending, recovered, failed,
+search count and cumulative/average worker ms (F3 subscribers only).
+Tests reproduce a server blocked by the central table in The Lantern,
+then physically walk a worker-planned detour; cover reverse/protected
+edges, vehicles, cadence, bounded jobs/cancellation and F3 display.
+Validation: all 464 existing native Node tests passed (128.9 s); after the
+final outcome-counter refinement, all 59 focused tests passed, including
+six new recovery regressions (13.8 s).
+Colossus and browser playtesting remain user-side; no host service was
+changed.
+
+## Previous milestone: graphics quality and low-power profiles
 
 Graphics & Perf → Graphics settings includes independent Off/FXAA/MSAA 2×/4×, 35–200% render scale, 125–1800 m view distance, 512/1024/2048/off sunlight shadow map, display/30/60/120 FPS cap, full/simple/off local light quality, simple/animated water, clouds, NPC name tags and NPC contact shadows. Off AA renders directly into the single-sample WebGL canvas (no target/quad). MSAA uses a multisampled target limited by device capabilities; FXAA remains a separate shader pass. Both dispose resources on switches. This changes the default high-quality MSAA path to an explicit resolve/presentation pass; compare on real GPUs. Sun shadows Off releases the map. Full local lighting uses architectural blockers; Simple can leak through walls and Off darkens interiors/night without changing the clock or emissive fixtures. Simple water skips waves/reflections but keeps depth/shore colour and day/night haze. Uncapped benchmarking explicitly overrides the local FPS cap.
 

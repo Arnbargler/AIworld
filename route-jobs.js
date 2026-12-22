@@ -5,7 +5,7 @@ import { groundSpawn } from './ground-spawn.js'
 import { inspectionPlanner } from './inspection-routes.js'
 import { petTrip } from './pet-routes.js'
 import { buildingSites } from './addresses.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
@@ -13,6 +13,7 @@ export function routeJobs(world,residents) {
   const leisure=leisurePlanner(world,residents)
   const exits=new Map(),entries=new Map(),transfers=new Map()
   return {
+    recoverRoute:data=>recoveryRoute(world,data),
     socialTrip:data=>socialTrip(world,people,data),
     inspectionTour:inspectionPlanner(world,residents),
     petTrip:data=>petTrip(world,data),

@@ -970,7 +970,7 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
 // bench. Unlike authored routines it has no prevalidated clearance margin
 // or path-only start/end anchor. Search a small fine grid using exactly the
 // actual movement collision radius and current door poses.
-function commandLocalRoute(world,start,end,openDoors,site) {
+function commandLocalRoute(world,start,end,openDoors,site,recoveryVehicles=null) {
   if(Math.hypot(start.x-end.x,start.z-end.z)>18||Math.abs(start.y-end.y)>.65)return
   // Align the grid with narrow doorways even in rotated buildings.
   const local=p=>site?localPoint(site,p.x,p.z):p
@@ -982,8 +982,20 @@ function commandLocalRoute(world,start,end,openDoors,site) {
     const {x,z}=position(point)
     if(Math.max(Math.abs(x),Math.abs(z))>edge-1)return null
     const t=length2?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dz)/length2)):0
-    const y=walkableHeight(world,x,z,start.y+(end.y-start.y)*t,openDoors)
-    return y===null||y<minY||y>maxY?null:y
+    const expected=start.y+(end.y-start.y)*t
+    const y=walkableHeight(world,x,z,expected,openDoors)
+    if(y===null||y<minY||y>maxY)return null
+    if(recoveryVehicles) {
+      // Recovery may not invent door crossings, even through a currently
+      // open door. Authoritative route edges retain door permissions.
+      const nearby=siteAt(world,x,z)
+      if(nearby) {
+        const q=localPoint(nearby,x,z)
+        if(siteBlocked(nearby,q.x,q.z,expected-nearby.y,undefined,radius))return null
+      }
+      if(recoveryVehicles.some(v=>Math.abs(v.y-y)<2&&Math.hypot(v.x-x,v.z-z)<1.4))return null
+    }
+    return y
   }
   const ay=check(a),by=check(b)
   if(ay===null||by===null||Math.abs(ay-start.y)>.2||Math.abs(by-end.y)>.2)return
@@ -1001,6 +1013,25 @@ function commandLocalRoute(world,start,end,openDoors,site) {
   // Preserve exact endpoints instead of introducing rounding at a wall.
   route[route.length-1]={...end,y:by}
   return route
+}
+
+// Bounded, worker-only recovery between ordinary route waypoints. Use the
+// actual movement radius for residents already near a wall; never create a
+// door, stair or elevator action. Vehicles are a captured obstacle snapshot.
+export function recoveryRoute(world,{start,targets,openDoors=[],vehicles=[],long=false}) {
+  const doors=new Set(openDoors),a=siteAt(world,start.x,start.z)
+  const onGround=p=>Math.abs(p.y-ground(world.heights,p.x,p.z))<.3&&
+    outdoorQueries(world).check([p.x,p.z])!==null
+  for(const {index,next} of targets.slice(0,5)) {
+    let route=commandLocalRoute(world,start,next,doors,a===siteAt(world,next.x,next.z)?a:undefined,vehicles)
+    if(!route&&long&&onGround(start)&&onGround(next)&&
+        !vehicles.some(v=>Math.abs(v.y-start.y)<2&&Math.hypot(v.x-start.x,v.z-start.z)<4)) {
+      // Long outdoor replans preserve the outdoor planner's building and
+      // slope checks. Live vehicle checks still apply during execution.
+      route=outdoorRoute(world,start,next,false)
+    }
+    if(route?.length>1)return {route,index}
+  }
 }
 
 // A commanded resident can begin anywhere, rather than only at their bed.

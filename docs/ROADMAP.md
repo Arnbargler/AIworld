@@ -52,6 +52,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [x] Soft local pedestrian avoidance between nearby active human residents without route replanning.
+- [x] Bounded global walking-route stall recovery via the shared worker, protected edge preservation and F3 outcomes/costs.
 - [ ] General indoor navigation for all buildings, dynamic replanning and full crowd simulation.
 - [x] Nearby paired dialogue based on combined chattiness greater than 98, with availability and cooldown checks; friendliness drives dialogue tone.
 - [x] Validated shared outings to restaurants, churches, parks, pubs and gyms, with real navigation and resumed routines.

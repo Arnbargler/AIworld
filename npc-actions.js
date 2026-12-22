@@ -1,3 +1,4 @@
+import { recoverWalk,clearRecovery } from './npc-route-recovery.js'
 import { clearRouteTrace,traceRoute,tracePoint } from './npc-route-trace.js'
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
 import { runInspection } from './npc-inspection.js'
@@ -58,6 +59,29 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
         (p.x!==old.x||p.z!==old.z))return 'moving'
   }
   return move(target,steering?.scale??1)
+}
+
+// Dynamic seat/point detours use the same follower and recovery logic as
+// authored commutes and rounds. Their own destination/occupancy retry is
+// still available once recovery exhausts the route.
+function walkDetour(island,actor,detour,direct=false) {
+  const p=actor.p,route=detour.fullRoute??=[{x:p.x,y:p.y,z:p.z},...detour.route]
+  const target=route[detour.index+1]
+  actor.next=target
+  traceRoute(actor,route,detour.index+1)
+  const recovery=recoverWalk(island,actor,route,detour.index,1,route.length-1,detour,
+    (goal,forceDirect)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect}),direct)
+  if(recovery.result==='recovering') {actor.state='Recovering route';return 'running'}
+  if(recovery.result==='blocked') {
+    if(actor.record?.species==='human'&&!actor.routeRecovery?.failed)return 'running'
+    clearRecovery(island,actor)
+    return 'blocked'
+  }
+  if(recovery.result==='reached') {
+    detour.index=recovery.index
+    if(detour.index===route.length-1)return 'done'
+  }
+  return 'running'
 }
 
 function doorNear(island,actor,id) {
@@ -141,7 +165,7 @@ export const npcActions = {
     },
     run({island,actor,step,bindings,memory}) {
       const route=step.workArrival&&bindings.workArrival||bound(bindings,step.route),direction=memory.retreat?-step.direction:step.direction,p=actor.p
-      if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'failed'
+      if(p.seated||p.lying||p.vehicleId||!p.grounded) {clearRecovery(island,actor);return 'failed'}
       if(memory.index===undefined) {
         memory.index=direction===1?0:route.length-1
         if(!close(p,route[memory.index])) return 'failed'
@@ -154,6 +178,7 @@ export const npcActions = {
       actor.next=target
       traceRoute(actor,route,next,direction,memory.retreat?memory.retreatTo:direction===1?route.length-1:0)
       if(target.elevator&&target.elevator===route[memory.index].elevator&&Math.abs(target.y-route[memory.index].y)>1) {
+        clearRecovery(island,actor)
         const result=island.elevators?.ride(actor,route[memory.index],target,memory)
         if(result==='failed'||!result)return 'failed'
         if(result!=='reached')return 'running'
@@ -180,18 +205,23 @@ export const npcActions = {
           memory.opened=near
         }
       }
-      const result=walkPoint(island,actor,target,step.speedScale??1,{from:route[memory.index],
-        direct:step.direct||door!==undefined||target.stair||route[memory.index].stair||!!target.elevator||!!route[memory.index].elevator})
+      const direct=step.direct||door!==undefined||target.stair||route[memory.index].stair||!!target.elevator||!!route[memory.index].elevator
+      const recovery=recoverWalk(island,actor,route,memory.index,direction,
+        memory.retreat?memory.retreatTo:direction===1?route.length-1:0,memory,
+        (goal,forceDirect)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect}),direct)
+      const {result}=recovery
+      if(result==='recovering') {actor.state='Recovering route';return 'running'}
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
       actor.state=memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'
-      memory.index=actor.index=next
+      const reached=recovery.index
+      memory.index=actor.index=reached
       if(step.allowClosed&&door!==undefined&&!memory.retreat)(memory.crossedDoors??=new Set()).add(door)
       if(door!==undefined&&memory.opened?.id===door) {
         island.setDoor(memory.opened,false)
         memory.opened=null
       }
-      return memory.retreat&&next===memory.retreatTo?'closed':next===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
+      return memory.retreat&&reached===memory.retreatTo?'closed':reached===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
     }
   },
   sit:{
@@ -211,7 +241,7 @@ export const npcActions = {
       const seat=memory.detour?.seat,now=island.worldTime()
       if(seat&&now>=(memory.seatCheckAt??0)) {
         memory.seatCheckAt=now+.5
-        if(island.seatOccupied(seat.target,seat.slot)) memory.detour=null
+        if(island.seatOccupied(seat.target,seat.slot)) {clearRecovery(island,actor);memory.detour=null}
       }
       if(!memory.detour) {
         // The route endpoint is merely an arrival anchor, not everybody's
@@ -225,12 +255,9 @@ export const npcActions = {
         memory.seatCheckAt=now+.5
       }
       actor.state='Walking to another '+station
-      const route=memory.detour
-      actor.next=route.route[route.index]
-      traceRoute(actor,route.route,route.index)
-      const result=walkPoint(island,actor,actor.next,1,{direct:step.direct})
+      const route=memory.detour,result=walkDetour(island,actor,route,step.direct)
       if(result==='blocked') return delay(actor,memory,'Waiting for '+station)
-      if(result!=='reached'||++route.index<route.route.length) return 'running'
+      if(result!=='done') return 'running'
       return sit(route.seat)?'done':delay(actor,memory,'Waiting for '+station)
     }
   },
@@ -391,12 +418,9 @@ export const npcActions = {
         memory.detour={route,index:0}
       }
       actor.state=step.label??step.action
-      const route=memory.detour
-      actor.next=route.route[route.index]
-      traceRoute(actor,route.route,route.index)
-      const result=walkPoint(island,actor,actor.next)
+      const result=walkDetour(island,actor,memory.detour)
       if(result==='blocked') return delay(actor,memory,'Waiting for route')
-      return result==='reached'&&++route.index===route.route.length?'done':'running'
+      return result
     }
   },
   useObject:{

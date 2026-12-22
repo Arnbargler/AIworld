@@ -43,6 +43,7 @@ export function connect(server,island) {
       if(measure)measure.interest+=encoded-start
       if(profilers.has(socket)) {
         if(profile)packet.profile=profile
+        if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
       }

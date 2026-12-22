@@ -1,3 +1,4 @@
+import { recoveryStats,beginRecoveryTick,endRecoveryTick } from './npc-route-recovery.js'
 import { startPlayerFollow,stopPlayerFollow,advancePlayerFollow,playerFollowSnapshot } from './player-follow.js'
 import { NpcConversations } from './npc-conversations.js'
 import { initializeUnhoused,unhousedDestinations } from './npc-unhoused.js'
@@ -59,6 +60,7 @@ export class Island {
   npcHz = 60
   npcPendingTicks = 0
   npcProfile = null
+  routeRecoveryStats = recoveryStats()
 
   constructor(now=()=>performance.now(),workplaceRoles,inference=null) {
     this.now = now
@@ -629,7 +631,9 @@ export class Island {
         for(const actor of this.npcActors.values()) {
           const {x,y,z}=actor.p
           let t=profile?performance.now():0
+          beginRecoveryTick(actor)
           advanceNpc(this,actor)
+          endRecoveryTick(this,actor)
           if(profile){const now=performance.now();profile.controller+=now-t;t=now}
           const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
           if(profile) {

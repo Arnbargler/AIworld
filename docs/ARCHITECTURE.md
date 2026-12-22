@@ -410,6 +410,23 @@ consumed at simulation boundaries after checking current state. Worker
 errors do not fall back to blocking A*. Old workers/tickets are cancelled
 on regeneration, and the world clock is started after generation completes.
 
+Human walking actions now share a stall-recovery layer (`npc-route-recovery.js`)
+on the main thread. A 0.5 s base-tick progress watchdog suppresses soft
+pedestrian steering, then the existing worker accepts bounded recovery jobs
+at 2/5/10 s to reconnect the next point, nearby later ordinary points, or
+the farthest safe anchor before a protected door/stair/elevator edge.
+Same-floor searches use the movement radius, current/closed door poses and
+captured vehicles; longer outdoor replans reuse the outdoor planner.
+Each returned proposal is checked against the actor's current start and
+walked through the normal live collision checks, without mutating route
+geometry, reserving extra slots or advancing across protected edges.
+Four accepted recovery tickets at most coexist across the island; rejected
+requests back off, failed cycles remain visible and periodically retry, and
+interruptions cancel stale work. F3-only counters reset on regeneration;
+recovery search time is attributed to its own worker job kind. Planned
+seat/local point detours use the same follower and retain their existing
+goal/occupancy fallback. Normal player and pet movement is unchanged.
+
 A* caches vertex costs and checks a candidate score before attempting a swept edge, without relaxing any collision checks on accepted edges. Exact ordered outdoor endpoints, search mode and smoothing mode share a bounded 2,048-entry LRU cache for the immutable world (including negative results). The worker reports per-job-kind cumulative search elapsed milliseconds, searches, no-route results, rejected and cancelled requests plus cache counters; F3 displays deltas and the last/peak job kind. Generation-time commute/lunch preplanning runs in the generation thread;
 short interactive local detours remain synchronous on the server. Same-city outdoor journeys of 200 m or more reuse the existing coarser, wider long-distance grid if both fine-grid searches fail; the per-search visit cap and swept collision tests remain unchanged. See [authoring route jobs](BEHAVIOURS.md#background-pathfinding-v71)
 for the reusable interface for future destinations and AI intentions.

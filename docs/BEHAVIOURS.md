@@ -74,6 +74,23 @@ controller checks combined chattiness, visibility, cooldown and availability.
 Do not start conversations from the steering code. See Nearby resident
 conversations below.
 
+### Walking-route recovery
+
+Ordinary human `walkRoute` legs and planned seat/point detours monitor
+meaningful progress in canonical 120 Hz ticks, independent of the chosen
+NPC cadence. At 0.5 s stalled, suspend local avoidance; at 2/5/10 s try
+a local exact waypoint, nearby ordinary rejoin point and the farthest
+ordinary anchor before an annotated edge respectively. Long segments
+can rejoin along their centreline; longer outdoor searches use the existing
+outdoor planner. The worker returns only a proposal: the same collision
+executor must physically reach the rejoin point before the index advances
+in either direction. Route bindings and interaction/reservation semantics
+remain unchanged. Protected door, stair and elevator edges are never
+bypassed. If the obstacle persists, the actor remains visibly blocked
+and retries with backoff; no teleport or pretend completion. Existing
+higher-level command/seat/unhoused fallbacks still apply on exhausted
+attempts. F3 shows global active/pending recoveries, outcomes and worker cost.
+
 ## Daily timetables
 
 `npc-schedule.js` supplies every human record with `schedule`:

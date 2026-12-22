@@ -65,7 +65,7 @@ test('profiling a real Island tick preserves NPC snapshots and does not change t
 test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops with the last viewer',async t=>{
   const members=new Map(),state={revision:1,players:[],npcs:[],vehicles:[]}
   let sampled=0,all=0,next=1
-  const island={revision:1,world:{},members,
+  const island={revision:1,world:{},members,routeRecoveryStats:{snapshot:()=>({stuck:2,pending:1,recovered:3,failed:4})},
     join(){const id=next++;members.set(id,true);state.players.push({id,x:0,y:0,z:0});return id},
     leave(id){members.delete(id);state.players=state.players.filter(p=>p.id!==id)},
     advance(p){all++;if(p){sampled++;p.controller=.1;p.movement=0;p.steering=0}},
@@ -102,6 +102,8 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(packet.profile.samples<=Math.ceil(packet.profile.steps/8)+1)
   assert.ok(stepProfileKeys.every(k=>packet.profile.step[k].every(Number.isFinite)))
   assert.ok(!b.packets.some(p=>p.profile))
+  assert.deepEqual(packet.recovery,{stuck:2,pending:1,recovered:3,failed:4})
+  assert.ok(!b.packets.some(p=>p.recovery))
   a.send(false)
   await new Promise(resolve=>setTimeout(resolve,120))
   const previous=sampled,ticks=all
@@ -155,7 +157,7 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})
     assert.deepEqual(rates,[120])
-    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:120},true)
+    panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:120,recovery:{stuck:2,pending:1,recovered:3,failed:4},pathfinding:{state:'idle',queued:0,kinds:{recoverRoute:{searches:5,ms:10}}}},true)
     assert.equal(element('npcHz').value,'120')
     panel.profileMessage(.3,.4)
     panel.profileNpcSnapshot(.1,.2)
@@ -166,6 +168,9 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
       {up:1,down:2},p)
     assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
     assert.match(element('workerStats').innerHTML,/Busy during window/)
+    assert.match(element('workerStats').innerHTML,/Currently stuck \/ pending searches<span>2 \/ 1/)
+    assert.match(element('workerStats').innerHTML,/Recovered \/ exhausted attempts<span>3 \/ 4/)
+    assert.match(element('workerStats').innerHTML,/Average recovery search \(ms\)<span>2.00/)
     assert.match(element('clientStats').innerHTML,/NPC track\/inspector update/)
     assert.match(element('clientStats').innerHTML,/NPC interpolation samples \/ reused/)
     assert.match(element('clientStats').innerHTML,/6\.00 \/ 6\.00/)

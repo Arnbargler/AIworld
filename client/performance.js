@@ -34,7 +34,7 @@ export function workerRates(previous,current) {
 // separately identified by the last/peak search labels.
 const kindLabels={leisureTrip:'Leisure',inspectionTour:'Inspection / chores',residentTrip:'Admission',
   buildingTransfer:'Ward transfer',commandTrip:'Commands',unhousedTrip:'Unhoused trips',unhousedWander:'Unhoused wandering',
-  petTrip:'Pets',outdoor:'Outdoor',local:'Local'}
+  petTrip:'Pets',outdoor:'Outdoor',local:'Local',recoverRoute:'Route recovery'}
 export function workerBreakdown(previous,current) {
   if(!workerRates(previous,current))return []
   const elapsed=(current.ageMs-previous.ageMs)/1000
@@ -162,6 +162,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       previousPath=path
       const ai=info.ai,gpu=info.serverGpu,aiRates=inferenceRates(previousAi,ai)
       previousAi=ai
+      const recovery=info.recovery,recoveryJobs=path?.kinds?.recoverRoute
       const nc=stats.npcCounts
       latest={avg,triangles,calls,spacing:world.config.spacing}
       byId('baseline').disabled=false
@@ -201,7 +202,12 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Outdoor cache hit / miss / no path',cache?cache.map(number).join(' / '):'—']
       ])+group('Top worker jobs · searches/s / reply ms / no path')+
         (breakdown.length?rows(breakdown.slice(0,3).map(k=>[k.label,fmt(k.searches,1)+' / '+fmt(k.ms,0)+' / '+number(k.noRoute)])):row('No completed searches','—'))+
-        group('Synchronous local planning (subset of routine)')+rows([
+        group('NPC route recovery · since generation')+rows([
+        ['Currently stuck / pending searches',recovery?number(recovery.stuck)+' / '+number(recovery.pending):'—'],
+        ['Recovered / exhausted attempts',recovery?number(recovery.recovered)+' / '+number(recovery.failed):'—'],
+        ['Searches / total worker ms',recoveryJobs?number(recoveryJobs.searches)+' / '+fmt(recoveryJobs.ms,1):'0 / 0'],
+        ['Average recovery search (ms)',recoveryJobs?.searches?fmt(recoveryJobs.ms/recoveryJobs.searches,2):'—']
+      ])+group('Synchronous local planning (subset of routine)')+rows([
         ['Attempts / sec',fmt(p?.local.callsPerSecond,1)],
         ['ms / update · max attempt',fmt(p?.local.msPerUpdate,3)+' / '+fmt(p?.local.peakMs)]
       ])+group('Colossus AI · conversations')+rows([
