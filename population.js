@@ -32,6 +32,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
             .map(s=>({target:o.id,slot:s.id,shared:o.slots.length===2})))
           residences.push({
           id:unit===null ? building : building+':'+unit,building,village,unit,capacity:slots.length,beds:slots,
+          ...(site.amenities?.some(a=>a.kind==='television'&&a.unit===unit)?{television:true}:{}),
           address:(site.address??building)+(unit===null?'':' · Unit '+unit)
           })
         }
@@ -70,7 +71,7 @@ export function populationFor(world,roster=residentRoster(world.seed,world.confi
         queues.female.length>=queues.male.length?'female':'male'
       const npc=pick(gender)
       if(npc) {
-        npc.home={id:home.id,slot:district.slot,bed:{target:bed.target,slot:bed.slot}}
+        npc.home={id:home.id,slot:district.slot,bed:{target:bed.target,slot:bed.slot},...(home.television?{television:true}:{})}
         if(bed.shared) owners.set(bed.target,npc)
         if(!residentsByVillage.has(home.village)) residentsByVillage.set(home.village,[])
         residentsByVillage.get(home.village).push(npc)

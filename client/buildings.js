@@ -9,9 +9,10 @@ import { prison, prisonLift } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentUnitsFor, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
-import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked } from './assets/buildings/residential-beds.js'
+import { homeBedBlocked,homeBedInteractions,homeBedFlightBlocked,homeBeds } from './assets/buildings/residential-beds.js'
 import { curtainInteractions } from './assets/buildings/curtains.js'
 import { attachJobStations } from './assets/buildings/job-stations.js'
+import { furniture } from './assets/buildings/furniture.js'
 import { buildingSwitch, buildingCircuit } from './assets/buildings/light-switch.js'
 
 const cos = [1,0,-1,0], sin = [0,1,0,-1]
@@ -325,6 +326,95 @@ function siteCurtains(site) {
     ...(object.residenceId?{residenceId:type+':'+site.id+':'+object.residenceId.split(':').at(-1)}:{})}))
 }
 
+// Layouts use the real authored furniture, floor and wall checks, once per
+// design. Per-site ownership is then an independent seeded generation choice.
+// Small bins/TV stands occupy visual dead space; they do not alter authored
+// pedestrian routes or introduce a new dynamic obstacle.
+const amenityLayouts=new Map(),amenityModules=new Map()
+export function amenityModule(kind) {
+  if(!amenityModules.has(kind))amenityModules.set(kind,furniture[kind]())
+  return amenityModules.get(kind)
+}
+export function chooseHomeAmenities(site,random) {
+  const type=site.type??'bungalow',beds=homeBeds(site)
+  if(!beds.length)return []
+  if(!amenityLayouts.has(type)) {
+    const local={type,id:0,x:0,y:0,z:0,turn:0},objects=siteInteractions(local),layout=[]
+    for(const unit of new Set(beds.map(b=>b.unit??null))) {
+      const privateObjects=objects.filter(o=>unit===null||o.unit===unit)
+      const kitchen=privateObjects.filter(o=>['refrigerator','cooktop','windowCounter'].includes(o.model))
+      const seats=privateObjects.filter(o=>o.slots.some(s=>s.actions.includes('sit')))
+      const bedObjects=privateObjects.filter(o=>o.model.startsWith('domestic'))
+      const points=list=>list.flatMap(o=>o.slots.flatMap(s=>s.approaches))
+      const all=points(privateObjects),used=[]
+      const inRoom=(x,z)=>type==='apartments1'?Math.abs(x)<halfWidth-.2&&Math.abs(z)<halfDepth-.2:inside(x,z,lowRiseDesigns[type]?.plan??bungalowPlan)
+      const pick=(kind,refs)=>{
+        const width=kind==='television'?.48:.18,depth=kind==='television'?.15:.18
+        let best,score=Infinity
+        // Probe narrow strips beside real wall/furniture boundaries, on the
+        // same floor and in sight of an existing unit-specific approach.
+        for(const r of refs.slice(0,16))for(const turn of [0,1,2,3]) {
+          const c=[1,0,-1,0][turn],s=[0,1,0,-1][turn]
+          for(let along=-2;along<=2;along++)for(let dist=.65;dist<=2.15;dist+=.25) {
+            const x=r[0]+along*.35*c-dist*s,z=r[2]-along*.35*s-dist*c,y=r[1]
+            const a=[x+s*.75,y,z+c*.75]
+            if(!inRoom(x,z)||!inRoom(a[0],a[2])||Math.abs(walkingHeight(local,x,z,y)-y)>.12||Math.abs(walkingHeight(local,a[0],a[2],y)-y)>.12||
+                siteBlocked(local,a[0],a[2],y,undefined,.32)||
+                [-1,1].some(n=>siteBlocked(local,x+n*width*c,z-n*width*s,y,undefined,depth))||
+                curtainSightBlocked(local,[r[0],y+1.3,r[2]],[a[0],y+1.3,a[2]],new Set()))continue
+            if(used.some(p=>Math.hypot(x-p.x,z-p.z)<.65&&Math.abs(y-p.y)<.2))continue
+            const nearWall=siteBlocked(local,x-s*.42,z-c*.42,y,undefined,.12)
+            const clearance=Math.min(...all.filter(q=>Math.abs(q[1]-y)<.2).map(q=>Math.hypot(q[0]-x,q[2]-z)),5)
+            if(clearance<.45)continue
+            const rank=(nearWall?0:5)+dist+Math.abs(along)*.2+Math.max(0,1-clearance)
+            if(rank<score){score=rank;best={kind,x,y,z,turn,unit,approach:a}}
+          }
+        }
+        // Fallback: use the side of an existing reachable furnishing rather
+        // than silently omit an amenity in an unusually cramped unit.
+        if(!best&&refs.length) {
+          const r=refs[0];best={kind,x:r[0]+.35,y:r[1],z:r[2],turn:0,unit,approach:[...r]}
+        }
+        if(best){used.push(best);layout.push(best)}
+      }
+      pick('kitchenBin',points(kitchen.length?kitchen:seats.length?seats:bedObjects))
+      pick('television',points(seats.length?seats:bedObjects))
+    }
+    amenityLayouts.set(type,layout)
+  }
+  return amenityLayouts.get(type).filter(p=>p.kind==='kitchenBin'||random()<.5).map(p=>({...p}))
+}
+// A public cleaner's base is also a disposal stop. Use the same small bin
+// model near a validated work approach; parks already have outdoor bins.
+const workplaceBins=new Map()
+export function chooseWorkplaceBins(site) {
+  const type=site.type,plan=lowRiseDesigns[type]?.plan
+  if(!plan||plan.outdoor||type==='pocketPark'||type==='furnitureStore')return []
+  if(!workplaceBins.has(type)) {
+    const local={type,id:0,x:0,y:0,z:0,turn:0}
+    const objects=siteInteractions(local)
+    const slot=objects.flatMap(o=>o.slots).find(s=>/janitor|custodian/i.test(s.jobRole??''))
+    const r=slot?.approaches[0]
+    let best,rank=Infinity
+    if(r)for(let i=0;i<16;i++)for(const dist of [.68,.85,1.05]) {
+      const angle=i*Math.PI/8,x=r[0]+Math.cos(angle)*dist,z=r[2]+Math.sin(angle)*dist,y=r[1]
+      if(!inside(x,z,plan)||siteBlocked(local,x,z,y,undefined,.25)||
+        curtainSightBlocked(local,[r[0],y+.45,r[2]],[x,y+.45,z],new Set()))continue
+      const wall=[[-.45,0],[.45,0],[0,-.45],[0,.45]].some(([dx,dz])=>siteBlocked(local,x+dx,z+dz,y,undefined,.08))
+      const score=(wall?0:2)+dist
+      if(score<rank){rank=score;best={kind:'kitchenBin',x,y,z,turn:0,unit:null,approach:[...r]}}
+    }
+    workplaceBins.set(type,best?[best]:[])
+  }
+  return workplaceBins.get(type).map(b=>({...b,approach:[...b.approach]}))
+}
+export function homeAmenityInteractions(site) {
+  return (site.amenities??[]).flatMap(p=>placeInteractions(amenityModule(p.kind).interactions,p).map(o=>({
+    ...o,id:p.kind+'-'+(p.unit??'home'),unit:p.unit??undefined,
+    ...(p.unit!==null&&p.unit!==undefined?{residenceId:apartmentResidenceId(site,apartmentUnitsFor(site.type).find(u=>u.number===p.unit).index)}:{}),
+    slots:o.slots.map(s=>({...s,approaches:[p.approach]}))
+  })))
+}
 export function siteInteractions(site) {
   const type=site.type??'bungalow'
   const design=lowRiseDesigns[type]
@@ -343,7 +433,7 @@ export function siteInteractions(site) {
       }
       return o
     })
-  const objects=[...attachJobStations(type,installed),...homeBedInteractions(site),
+  const objects=[...attachJobStations(type,installed),...homeBedInteractions(site),...homeAmenityInteractions(site),
     ...placeInteractions(buildingSwitch(type)?.interactions,{y:lift}).map(o=>({...o,circuit:buildingCircuit(site)})),
     ...doorInteractions(site,doors,lift)]
   const siteId=type+'/'+site.id

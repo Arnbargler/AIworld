@@ -6,6 +6,7 @@ import { npcActions,walkPoint } from './npc-actions.js'
 import { cancelLeisurePlanning } from './npc-leisure.js'
 import { completeRoutineOverride } from './npc-overrides.js'
 import { npcRandom } from './npc-personality.js'
+import { finishTelevision } from './npc-inspection.js'
 import { finishFridgeUse } from './npc-door-habits.js'
 import { siteAt,curtainSightBlocked,nearbyDoor } from './client/buildings.js'
 import { walkingSpeedFor } from './npc-mobility.js'
@@ -55,6 +56,7 @@ function interrupt(island,actor) {
   interruptUnhoused(island,actor)
   if(actor.activityId==='workShift') delete actor.scheduledDays.workShift
   if(actor.actionState?.fridge) finishFridgeUse(island,actor,actor.actionState,false)
+  if(actor.actionState?.television)finishTelevision(island,actor,actor.actionState)
   if(actor.override) completeRoutineOverride(island,actor)
   else island.releaseOverrideSlots(actor)
   cancelLeisurePlanning(actor)

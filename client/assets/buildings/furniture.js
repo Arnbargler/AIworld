@@ -329,12 +329,35 @@ const diningChair=sized(.55,.95,.56,{finish:0x426d60,frame:'cedar',detail:0xc8a5
   footprint(out,.55,.56)
 })
 
+// Compact domestic bin, municipal litter bin and low-profile TV.
+const kitchenBin=sized(.34,.58,.34,{finish:0x8b9699,trim:0x343d41},(out,{finish,trim})=>{
+  out.box(finish,.32,.49,.32,0,.245,0)
+  out.box(trim,.35,.065,.35,0,.525,0)
+  out.box(trim,.12,.035,.12,0,.035,.21)
+  footprint(out,.34,.34)
+})
+const outdoorBin=sized(.53,.92,.49,{finish:0x456451,trim:0x283931},(out,{finish,trim})=>{
+  out.box(trim,.48,.07,.46,0,.035,0)
+  out.box(finish,.47,.70,.44,0,.42,0)
+  out.box(trim,.54,.12,.5,0,.81,0)
+  out.box(0x171f1c,.36,.11,.018,0,.70,.226)
+  out.box(finish,.48,.06,.47,0,.9,0)
+  footprint(out,.53,.49)
+})
+const television=sized(.94,1.25,.28,{finish:0x202527,trim:0x53595b},(out,{finish,trim})=>{
+  out.box(trim,.72,.05,.28,0,.025,0)
+  out.box(finish,.15,.73,.12,0,.39,0)
+  out.box(finish,.94,.57,.078,0,.955,0)
+  out.box(0x101619,.87,.49,.015,0,.955,.043)
+  out.box(trim,.03,.016,.018,.38,.69,.045)
+  footprint(out,.72,.28)
+})
 const models = {
   desk,pedestalDesk,chair,officeChair,bench,pew,waitingBench,backlessBench,bed,examBed,
   domesticBed1,domesticBed2,domesticBed3,domesticBed4,
   domesticDoubleBed1,domesticDoubleBed2,domesticDoubleBed3,medicalCart,
   diningBooth,roundTable,diningChair,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
-  refrigerator,chalkboard,windowCounter
+  refrigerator,chalkboard,windowCounter,television,kitchenBin,outdoorBin
 }
 
 // The existing factories and geometry remain unchanged. Attach semantic

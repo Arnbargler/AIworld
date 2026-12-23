@@ -22,7 +22,7 @@ import * as T from 'three'
 import { model } from '../models.js'
 import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
 import { apartmentModel, slab, apartmentDoors, apartmentUnitsFor, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
-import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey } from '../../buildings.js'
+import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey,siteInteractions,amenityModule } from '../../buildings.js'
 import { occluder,doorOccluder } from '../../light-occlusion.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
 
@@ -195,10 +195,41 @@ function addResidentialBeds(root,world,lampLevel,sources) {
   }
 }
 
+function addHomeAmenities(root,world,lampLevel,lighting) {
+  const sites=[world.bungalows,world.apartments,...Object.values(lowRiseSites).map(({key})=>world[key])].flatMap(s=>s??[]).filter(site=>site.amenities?.length)
+  const items=sites.flatMap(site=>(site.amenities??[]).map(amenity=>({site,amenity})))
+  const matrix=new T.Matrix4()
+  for(const [kind,group] of Map.groupBy(items,e=>e.amenity.kind)) {
+    const mesh=new T.InstancedMesh(model('home-'+kind,0,amenityModule(kind).parts),buildingMaterial(lampLevel),group.length)
+    mesh.name='home-'+kind;mesh.castShadow=mesh.receiveShadow=true
+    for(const [i,{site,amenity:a}] of group.entries()) {
+      const yaw=site.yaw??(site.turn??0)*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw)
+      mesh.setMatrixAt(i,matrix.makeRotationY(yaw+a.turn*Math.PI/2).setPosition(site.x+c*a.x+s*a.z,site.y+a.y,site.z+c*a.z-s*a.x))
+    }
+    root.add(mesh);lighting.sources.push({source:mesh,sites:group.map(e=>e.site)})
+  }
+  const televisions=[...sites.filter(s=>s.amenities?.some(a=>a.kind==='television')),...world.furnitureStores??[]]
+    .flatMap(site=>siteInteractions(site).filter(o=>o.model==='television').map(o=>({site,o})))
+  if(!televisions.length)return
+  // One state-driven emissive screen batch; no extra per-TV point lights.
+  const screen=new T.InstancedMesh(model('television screen',0,[
+    part('box',0x527eb1,.865,.485,.017,0,0,0),
+    part('box',0x95bedc,.84,.115,.019,0,.17,0),
+    part('box',0x35567c,.84,.075,.019,0,-.195,0)
+  ]),new T.MeshBasicMaterial({vertexColors:true}),televisions.length)
+  screen.name='television screens';root.add(screen)
+  for(const [i,{o}] of televisions.entries()) {
+    const {anchor:[x,y,z],facing:[fx,,fz]}=o.slots[0]
+    const yaw=Math.atan2(-fx,-fz),base=new T.Matrix4().makeRotationY(yaw).setPosition(x-fx*.018,y,z-fz*.018)
+    const off=base.clone().scale(new T.Vector3(0,0,0))
+    lighting.living.televisions.set(o.id,on=>{screen.setMatrixAt(i,on?base:off);screen.instanceMatrix.needsUpdate=true;screen.boundingSphere=null})
+    lighting.living.televisions.get(o.id)(false)
+  }
+}
 export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   const root = new T.Group(), open = new Set(), updates = []
-  const living={fridges:new Map(),signs:new Map()}
-  let fridgeOpen=new Set(),closedSigns=new Set()
+  const living={fridges:new Map(),signs:new Map(),televisions:new Map()}
+  let fridgeOpen=new Set(),closedSigns=new Set(),tvOn=new Set()
   const lighting = {living,bufferWrites,level:lampLevel,seed:world.seed,curtains:new Map(),fixtures:[],circuits:[],occluders:[],siteBoxes:new Map(),sources:[],plans:world.interiorPlans}
   if (world.bungalows.length)
     updates.push(addDesign(root,world.bungalows,'bungalow',bungalow,[entry],{door:frontDoor},lighting))
@@ -213,6 +244,7 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
     updates.push(addDesign(root,sites,label,model,model.doors,{door},lighting))
   }
   addResidentialBeds(root,world,lampLevel,lighting.sources)
+  addHomeAmenities(root,world,lampLevel,lighting)
   for (const update of updates) update(open)
   const originalCasters=new Set(root.children.filter(mesh=>mesh.castShadow))
   const spatial=spatialBuildingBatches(root)
@@ -238,9 +270,10 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
       if(lodEnabled){interior.select(camera,false);lod.select(camera,true,height,shadowRefresh)}
       else {lod.select(camera,false,height);interior.select(camera,interiorEnabled,shadowRefresh)}
     },
-    syncLiving(fridges=[],signs=[]) {
+    syncLiving(fridges=[],signs=[],televisions=[]) {
       fridgeOpen=syncLivingFixtures(living,fridgeOpen,fridges,'fridges')
       closedSigns=syncLivingFixtures(living,closedSigns,signs,'signs')
+      tvOn=syncLivingFixtures(living,tvOn,televisions,'televisions')
       spatial.sync()
     },
     syncCurtains(changes) {

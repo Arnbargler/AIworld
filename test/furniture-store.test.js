@@ -23,7 +23,7 @@ test('the showroom displays each furniture factory once with stable catalogue ID
   const ids=showroomDisplays.map(item=>item.id)
   assert.deepEqual([...ids].sort(),Object.keys(furniture).sort())
   assert.equal(new Set(ids).size,ids.length)
-  assert.equal(showroomReserve.length,18)
+  assert.equal(showroomReserve.length,15)
   const site={type:'furnitureStore',id:0}
   for (const item of showroomDisplays) {
     assert.ok(item.name && item.category && item.labelY>0)
@@ -57,7 +57,7 @@ test('the oversized store has level rural and urban pads, a separate category an
       assert.equal(siteAt(w,...point),site)
     }
     const scene=buildingScene(w)
-    assert.equal(scene.root.children.length,8)
+    assert.equal(scene.root.children.length,9)
     assert.ok(scene.root.getObjectByName('refrigerator doors').count>=1)
     assert.equal(scene.root.getObjectByName('business CLOSED').count,1)
     assert.equal(scene.root.getObjectByName('furniture-store').count,1)
@@ -149,5 +149,5 @@ test('one reusable set of floating tags follows the occupied store and hides out
     tags.update({x:site.x,y:site.y+10,z:site.z})
     assert.equal(tags.root.visible,false)
   }
-  assert.equal(made.length,30)
+  assert.equal(made.length,33)
 })

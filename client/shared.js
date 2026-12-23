@@ -48,7 +48,8 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
       const decodedAt=measure?performance.now():0
       if(curtainRevision!==latest.revision) {curtainRevision=latest.revision;curtains=new Map();fixtures={};loadingChat=undefined}
       for(const [key,mask] of latest.curtains??[]) curtains.set(key,mask)
-      if(latest.openFridges!==undefined)Object.assign(fixtures,{openFridges:latest.openFridges,lockedEntrances:latest.lockedEntrances})
+      if(latest.openFridges!==undefined)Object.assign(fixtures,{openFridges:latest.openFridges,lockedEntrances:latest.lockedEntrances,televisions:latest.televisions})
+      if(latest.litter!==undefined)fixtures.litter=latest.litter
       if (latest.id) {
         id = latest.id
         // Preferences are connection-local, not part of the generated world.
@@ -108,7 +109,7 @@ function resting(p) {
   return p.lying&&p.grounded&&!p.vehicleId&&!p.seated&&!p.gesture&&!p.chat&&!p.point&&!p.workPose
 }
 function visualPose(id,motion,current) {
-  return {id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
+  return {id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,look:current.look,pickup:current.pickup,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
 }
 
 export function remotePlayers() {

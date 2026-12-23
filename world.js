@@ -6,6 +6,7 @@ import { assignAddresses } from './addresses.js'
 import { populationFor } from './population.js'
 import { randomStream } from './random.js'
 import { homeSpawns } from './resident-homes.js'
+import { chooseHomeAmenities,chooseWorkplaceBins } from './client/buildings.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
 import { houseSites,lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
@@ -61,7 +62,13 @@ export function generate(seed,options,workplaceRoles,manual) {
   const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...fireStations,...furnitureStores,...pocketParks,...gyms,...churches,...officeBuildings1,...officeBuildings2,...officeBuildings3]
   for (const site of buildings) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
-    if (beds.length) site.beds=beds
+    if (beds.length) {
+      site.beds=beds
+      site.amenities=chooseHomeAmenities(site,randomStream(seed+"-home-amenities-"+site.type+"-"+site.id))
+    } else {
+      const bins=chooseWorkplaceBins(site)
+      if(bins.length)site.amenities=bins
+    }
   }
   const dirtPaths = connectStandaloneBuildings(buildings,villages,heights,levels)
   const onPath = pathClearance(dirtPaths)
@@ -127,7 +134,7 @@ export function generate(seed,options,workplaceRoles,manual) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:75, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
+  const world = {version:76, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
   if(manual)world.manualCity={width:manual.width}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.spawn = groundSpawn(world)

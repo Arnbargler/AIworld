@@ -13,7 +13,7 @@ import { npcRandom,activityWeight,traitRange } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
 import { finishFridgeUse } from './npc-door-habits.js'
 import { chooseHomeTask,resetHomeTask } from './npc-home-tasks.js'
-import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
+import { chooseInspection,resetInspectionCooldown,finishTelevision } from './npc-inspection.js'
 import { chooseLeisure,cancelLeisurePlanning,leisureRestMinutes,jobless } from './npc-leisure.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
@@ -171,6 +171,7 @@ function finish(island,actor,success) {
   }
   if(actor.activityId==='homeTask') {
     finishFridgeUse(island,actor,actor.actionState,false)
+    finishTelevision(island,actor,actor.actionState)
     resetHomeTask(actor,island.worldTime())
     delete actor.p.workPose
     actor.p.pitch=0
@@ -251,8 +252,8 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
 
 export function npcSnapshots(actors) {
   return [...actors.values()].map(actor=>{
-    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose,gesture,chat}=actor.p
-    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(gesture?{gesture}:{}),...(chat?{chat}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
+    const {x,y,z,yaw,pitch,grounded,seated,lying,workPose,gesture,chat,look,pickup}=actor.p
+    return {id:actor.id,x,y,z,yaw,pitch,grounded,...(workPose?{workPose}:{}),...(gesture?{gesture}:{}),...(chat?{chat}:{}),...(look?{look}:{}),...(pickup?{pickup}:{}),...(seated?{seated}:{}),...(lying?{lying}:{}),
       index:actor.index,direction:actor.direction,state:conversationActivity(actor)??(gesture?gestures[gesture]?.label??actor.state:actor.state),cycles:actor.cycles,
       activity:actor.activityId,activityLabel:actor.activityLabel,action:actor.action,
       ...(actor.next?{next:{x:actor.next.x,y:actor.next.y,z:actor.next.z}}:{}),...(actor.remaining!==undefined?{remaining:actor.remaining}:{}),

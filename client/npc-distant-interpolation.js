@@ -10,7 +10,7 @@ export function distantGaitFilter(camera,observer,selectedId) {
     // even for eligible residents.
     if(!held||p.id===selectedId||p.vehicleId!=null||previous.vehicleId!=null||
       !p.grounded||!previous.grounded||Math.abs(p.y-previous.y)>.1||
-      p.chat||previous.chat||p.point||previous.point||p.gesture||previous.gesture||
+      p.look||previous.look||p.pickup||previous.pickup||p.chat||previous.chat||p.point||previous.point||p.gesture||previous.gesture||
       p.workPose||previous.workPose||p.seated||previous.seated||p.lying||previous.lying)return false
     return distant(p)&&distant(previous)&&distant(held)
   }

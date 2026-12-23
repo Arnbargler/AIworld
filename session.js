@@ -1,3 +1,4 @@
+import { ResidentLitter } from './resident-litter.js'
 import { recoveryStats,beginRecoveryTick,endRecoveryTick } from './npc-route-recovery.js'
 import { startPlayerFollow,stopPlayerFollow,advancePlayerFollow,playerFollowSnapshot } from './player-follow.js'
 import { NpcConversations } from './npc-conversations.js'
@@ -47,6 +48,7 @@ export class Island {
   revision = 0
   openDoors = new Set()
   openFridges = new Set()
+  televisions = new Set()
   lockedEntrances = new Set()
   pendingEntrances = new Map()
   fixtureVersion = 0
@@ -90,6 +92,7 @@ export class Island {
     const next=new Island(this.now,this.workplaceRoles,this.inference)
     next.npcHz=this.npcHz
     next.world=world
+    next.litter=new ResidentLitter(world)
     next.elevators=new Elevators(world)
     next.revision=revision
     next.json=json
@@ -354,6 +357,12 @@ export class Island {
     return true
   }
 
+  setTelevision(id,on) {
+    if(this.televisions.has(id)===on)return
+    if(on)this.televisions.add(id);else this.televisions.delete(id)
+    this.fixtureVersion++
+  }
+
   setFridge(id,open) {
     if(this.openFridges.has(id)===open) return
     if(open)this.openFridges.add(id)
@@ -523,6 +532,13 @@ export class Island {
       member.point={target:[...slot.anchor],ticks:84}
       return true
     }
+    if(object.model==='television'&&(action==='turnOn'||action==='turnOff')) {
+      if(this.seatOccupied(object.id,slot.id,member))return false
+      this.setTelevision(object.id,action==='turnOn');member.point={target:[...slot.anchor],ticks:84};return true
+    }
+    if(['kitchenBin','outdoorBin'].includes(object.model)&&action==='use') {
+      member.carriedLitter=0;member.point={target:[...slot.anchor],ticks:84};return true
+    }
     if(object.model==='refrigerator'&&(action==='open'||action==='close')) {
       if(this.seatOccupied(object.id,slot.id,member)) return false
       this.setFridge(object.id,action==='open')
@@ -679,6 +695,6 @@ export class Island {
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

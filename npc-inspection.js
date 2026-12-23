@@ -1,7 +1,7 @@
 // Generic idle inspection: one bounded worker request, then ordinary movement
 // and shared interaction actions. The resident's stable preference is only
 // consulted when they reach an actual curtain, door or refrigerator.
-import { npcRandom,traitRange,prefersClosedCurtains } from './npc-personality.js'
+import { npcRandom,traitRange,traitValue,prefersClosedCurtains } from './npc-personality.js'
 import { completeDoorPass,tidyDoors,shouldCloseUsedDoor,finishFridgeUse } from './npc-door-habits.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { overrideReady } from './npc-overrides.js'
@@ -79,6 +79,14 @@ export function runInspection({island,actor,bindings,memory},actions) {
           }
           if(!memory.fridge)memory.untilMinute=scheduleClock(now).absolute
         }
+        if(stop.task==='television') {
+          if(island.reserveOverrideSlots(actor,[stop])) {
+            const wasOn=island.televisions.has(stop.target)
+            if(island.performAction(actor.id,'turnOn',stop.target,stop.slot))memory.television={...stop,wasOn}
+            else island.releaseOverrideSlot(actor,stop)
+          }
+          if(!memory.television)memory.untilMinute=scheduleClock(now).absolute
+        }
         if(stop.task==='straighten')actor.p.workPose='straighten'
         if(stop.task==='window') {
           const site=siteAt(island.world,actor.p.x,actor.p.z)
@@ -98,7 +106,13 @@ export function runInspection({island,actor,bindings,memory},actions) {
       if(memory.fridge) {
         finishFridgeUse(island,actor,memory)
         satisfyNeed(actor,'hunger',25)
+        island.litter?.waste(island,actor)
       }
+      if(memory.television) {
+        finishTelevision(island,actor,memory,true)
+        satisfyNeed(actor,'comfort',18)
+      }
+      if(stop.task==='sweep')island.litter?.encounter(island,actor,true)
       if(memory.window) {
         if(prefersClosedCurtains(actor.record))island.performAction(actor.id,'close',stop.target,stop.slot)
         memory.window=null
@@ -112,4 +126,12 @@ export function runInspection({island,actor,bindings,memory},actions) {
   }
   if(memory.phase==='return') return walk(memory.returnRoute)
   return 'running'
+}
+
+export function finishTelevision(island,actor,memory,completed=false) {
+  const tv=memory.television
+  if(!tv)return
+  const lazy=traitValue(actor.record,'laziness')>90&&npcRandom(actor.seed,actor.id,'tv-left:'+actor.homeTaskCount)<.1
+  if(!tv.wasOn&&(!completed||!lazy)||completed&&traitValue(actor.record,'frugality')>90)island.setTelevision(tv.target,false)
+  island.releaseOverrideSlot(actor,tv);memory.television=null
 }

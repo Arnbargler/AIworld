@@ -11,6 +11,7 @@ function park(width,depth,paths,benches,trees) {
   for(const [x,z,w,d] of paths) model.paint(0xd3c6a7,w,.0225,d,x,.05125,z)
   for(const [i,[x,z,turn]] of benches.entries())
     model.add(furniture.bench({finish:'cedar',frame:'steel'}),x,z,turn,'park-bench-'+i)
+  for(const [i,x] of [-4.8,4.8].entries()) model.add(furniture.outdoorBin(),x,-.85,0,'park-bin-'+i)
   for(const [i,[x,z]] of trees.entries()) {
     model.parts.push(part('pole',0x77563b,.36,2.4,.36,x,1.24,z))
     model.parts.push(part('crown',i%2?0x648d43:0x4e783d,2.9,3,2.9,x,3.3,z))

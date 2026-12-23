@@ -15,6 +15,13 @@ export function articulatedPerson(root,body,chest,head,limbs) {
 
   // Shared floor-seated pose, independent of the vehicle seat rig. The
   // resolved seat anchor is the surface, not a hip coordinate.
+  function lookAtEvent(p,yaw) {
+    if(!p.look||p.chat||p.gesture||p.workPose||p.point)return
+    const dx=p.x-p.look[0],dz=p.z-p.look[2]
+    const angle=Math.atan2(dx,dz)-yaw
+    head.rotation.y=Math.max(-.95,Math.min(.95,Math.atan2(Math.sin(angle),Math.cos(angle))))
+    head.rotation.x=Math.max(-.7,Math.min(.65,Math.atan2(p.look[1]-p.y-(p.seated?1.05:1.55),Math.max(.2,Math.hypot(dx,dz)))))
+  }
   function seatedPose(p,firstPerson) {
     root.position.set(p.x,p.y,p.z)
     root.rotation.y=p.seated.yaw
@@ -158,7 +165,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       }
       return
     }
-    if(p.seated) {seatedPose(p,firstPerson);gesturePose(p,time);return}
+    if(p.seated) {seatedPose(p,firstPerson);gesturePose(p,time);lookAtEvent(p,p.seated.yaw);return}
     const {phase=0,forward=0,side=0,air=0,pitch=0} = p
     const speed = Math.hypot(forward,side)
     const run = T.MathUtils.clamp((speed-5)/5,0,1)
@@ -187,6 +194,8 @@ export function articulatedPerson(root,body,chest,head,limbs) {
         s*(.105+air*.68+Math.abs(side)*.02))
       elbow.rotation.set(.21+.28*weight+.63*run+air*.42,0,0)
     }
+    lookAtEvent(p,p.yaw)
+    if(p.pickup) {chest.rotation.x=.55;head.rotation.x=-.45;limbs[0].shoulder.rotation.x=-.65;return}
     if(p.workPose==='sweep') (sweep??=sweepingPose(root,body,chest,limbs)).pose(time)
     else if(p.gesture||p.workPose) gesturePose(p,time)
     else pointLeft(p)

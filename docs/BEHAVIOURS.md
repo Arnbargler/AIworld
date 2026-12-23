@@ -1091,3 +1091,23 @@ bounded direct history follow the visitor's anonymous browser identity across
 reconnects, but Generate or Node restart clears the world memory graph.
 The visible listening log is still connection-local. The resident's normal
 contact-memory limits apply equally to player and NPC contacts.
+
+
+### Event-driven household and social habits
+
+* A seeded 50% of individual residences own televisions. Each has one
+  kitchen bin, regardless of TV ownership. TV use is a bounded home task
+  routed to the actual private interaction slot; it changes shared power
+  state and comfort. Owners with high laziness are more likely to watch,
+  and very lazy residents sometimes leave the screen on.
+* Meals, fridge use and recreational stops produce carried waste; lower
+  cleanliness can cause littering. Waste is disposed of near reachable
+  bins. The server owns a bounded spatially indexed litter collection;
+  pickups remove actual rendered objects. Cleaners on duty inspect nearby
+  litter at patrol waypoints and make a short collision-checked detour at
+  a stop, returning to the round. Tidy residents may collect reachable litter.
+  Litter is not aged away or automatically deleted by a watchdog.
+* Existing staggered encounter checks may turn a curious resident's head
+  toward a nearby person or airborne vehicle, without altering the body
+  heading. Existing relationship memory biases leisure and home seating
+  toward a known friend; occupancy and path validation still win.

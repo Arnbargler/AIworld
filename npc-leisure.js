@@ -147,7 +147,7 @@ export function runLeisure(context,actions) {
   }
   if(memory.phase==='scenery') {
     actor.state='Enjoying the scenery';actor.next=null
-    if(now>=memory.until)phase('home')
+    if(now>=memory.until){island.litter?.waste(island,actor);phase('home')}
     return 'running'
   }
   if(memory.phase==='seat') {
@@ -175,6 +175,7 @@ export function runLeisure(context,actions) {
       policy.effect==='eat'&&memory.dwell>0?invoke('eat',{seconds:Math.max(minDwell,memory.dwell),deadline:'until'},{until:memory.until}):
       now>=memory.until?'done':'running'
     if(result!=='done') return result
+    if(policy.effect==='relax')island.litter?.waste(island,actor)
     phase('stand')
     return 'running'
   }

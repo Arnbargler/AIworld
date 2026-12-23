@@ -60,7 +60,7 @@ export function inspectionPlanner(world,residents) {
     }
     const candidates=objectsBySite.get(site).filter(o=>(!o.residenceId||o.residenceId===resident.home.id)&&
       (!task||(task==='straighten'?o.slots.some(s=>s.actions.includes('sit')&&!s.actions.includes('exercise')):
-        o.model===(task==='window'?'curtain':'refrigerator'))))
+        o.model===(task==='window'?'curtain':task==='television'?'television':'refrigerator'))))
       .map(object=>({object,slots:object.slots.flatMap(slot=>slot.approaches
         .map(point).filter(p=>Math.abs(p.y-start.y)<=.2&&distance(p,start)<=inspectionRadius)
         .map(p=>({slot,p}))).sort((a,b)=>distance(a.p,start)-distance(b.p,start))}))

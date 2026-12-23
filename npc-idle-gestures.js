@@ -1,3 +1,4 @@
+import { noticeNearby } from './npc-head-tracking.js'
 import { npcRandom,traitValue,traitRange } from './npc-personality.js'
 import { siteAt,curtainSightBlocked } from './client/buildings.js'
 
@@ -42,6 +43,8 @@ function nearby(island,actor,seconds) {
 // Independence of the hourly draws is preserved even when two succeed.
 export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
   const p=actor.p
+  if(p.pickup&&seconds>=actor.pickupUntil)delete p.pickup
+  if(p.look&&(seconds>=actor.noticeUntil||actor.command||actor.conversation||p.lying||p.vehicleId||p.workPose))delete p.look
   if(actor.command||actor.conversation||actor.socialOuting) {delete p.gesture;return}
   const idle=stationary&&p.grounded&&!p.vehicleId&&!p.lying&&!p.seated?.exercise&&!p.workPose&&!actor.work&&
     (!actor.activity||p.seated||['Relaxing at home','Outside','Relaxing in park'].includes(actor.state))
@@ -51,11 +54,12 @@ export function advanceIdleGestures(island,actor,minute,seconds,stationary) {
   if(!idle&&actor.gestureQueue?.length)actor.gestureQueue.length=0
   // Encounter checks are staggered and bounded, including while walking.
   // A failed friendliness roll is not repeated until the encounter changes.
-  if(canWave&&!p.gesture&&traitValue(actor.record,'friendliness')>0) {
+  if(canWave&&!p.gesture) {
     actor.nextWaveCheck??=seconds+2*npcRandom(actor.seed,actor.id,'wave-offset')
     if(seconds>=actor.nextWaveCheck) {
       actor.nextWaveCheck=seconds+2
-      const other=nearby(island,actor,seconds)
+      noticeNearby(island,actor,seconds)
+      const other=traitValue(actor.record,'friendliness')>0?nearby(island,actor,seconds):undefined
       if(other?.id!==actor.waveNearbyId) {
         actor.waveNearbyId=other?.id
         if(other&&(other.waveReceivedUntil??0)<=minute&&

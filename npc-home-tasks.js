@@ -5,6 +5,7 @@ import { overrideReady } from './npc-overrides.js'
 // Durations in civil sim minutes, not renderer frames or the wall clock.
 export const homeTasks=Object.freeze({
   refrigerator:{min:2,max:3,label:'Using refrigerator'},
+  television:{min:8,max:15,label:'Watching television'},
   window:{min:4,max:6,label:'Looking out window'},
   sweep:{min:8,max:12,label:'Sweeping floor'},
   straighten:{min:3,max:5,label:'Straightening furniture'}
@@ -21,6 +22,7 @@ export function homeTaskKind(actor,count=actor.homeTaskCount) {
   const hungry=actor.needs?.hunger>=55
   if(hungry&&draw<.6) return 'refrigerator'
   const choice=hungry?(draw-.6)/.4:draw
+  if(actor.record.home?.television&&!hungry&&npcRandom(actor.seed,actor.id,'tv-choice:'+count)<traitRange(actor.record,'laziness',.12,.45))return 'television'
   const clean=traitRange(actor.record,'cleanliness',.05,.45)
   if(choice<clean) return choice<clean/2?'sweep':'straighten'
   return hungry?'window':choice<clean+(1-clean)/2?'refrigerator':'window'

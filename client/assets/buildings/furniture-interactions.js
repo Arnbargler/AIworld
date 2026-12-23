@@ -62,6 +62,9 @@ const definitions={
   rangeHood:[stand([0,.18,.515],[edge(0,.515,0,1),edge(-1.2,.515,0,1),edge(1.2,.515,0,1)],power)],
   cooktop:[stand([0,.035,0],[edge(0,.26,0,1),edge(0,-.26,0,-1,.65)],['cook','inspect','turnOn','turnOff'])],
   refrigerator:[stand([-.53,1.3,.526],[edge(-.53,.526,0,1),edge(0,.526,0,1)],['open','close','inspect'])],
+  television:[stand([0,.955,.05],[edge(0,.14,0,1,.6),edge(-.4,.14,0,1,.6),edge(.4,.14,0,1,.6)],power)],
+  kitchenBin:[stand([0,.54,0],[edge(0,.17,0,1),edge(0,-.17,0,-1),edge(-.17,0,-1,0),edge(.17,0,1,0)],use)],
+  outdoorBin:[stand([0,.71,.23],[edge(0,.245,0,1),edge(-.265,0,-1,0),edge(.265,0,1,0)],use)],
   chalkboard:[stand([0,.58,.14],[edge(0,.14,0,1),edge(-1,.14,0,1),edge(1,.14,0,1)],use)],
   windowCounter:[stand([0,.13,0],[edge(0,.515,0,1),edge(0,-.515,0,-1)])]
 }

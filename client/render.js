@@ -91,6 +91,20 @@ export function landscape(world) {
   const props = scenery(world.props,lampLevel)
   scene.add(props)
   staticMatrices.register(props)
+  const litterMesh=new T.InstancedMesh(new T.BoxGeometry(.20,.035,.13),new T.MeshStandardMaterial({roughness:1}),2048)
+  litterMesh.name='discarded litter';litterMesh.count=0;litterMesh.visible=false;scene.add(litterMesh)
+  const litterMatrix=new T.Matrix4(),litterColor=new T.Color(),litterColors=[0xe7dfc5,0xa73432,0xbabfc6]
+  function syncLitter(items) {
+    litterMesh.count=Math.min(items.length,2048);litterMesh.visible=litterMesh.count>0
+    for(let i=0;i<litterMesh.count;i++) {
+      const item=items[i]
+      litterMesh.setMatrixAt(i,litterMatrix.makeRotationY(item.id*1.618).setPosition(item.x,item.y,item.z))
+      litterMesh.setColorAt(i,litterColor.setHex(litterColors[item.kind%3]??litterColors[0]))
+    }
+    litterMesh.instanceMatrix.needsUpdate=true
+    if(litterMesh.instanceColor)litterMesh.instanceColor.needsUpdate=true
+    litterMesh.boundingSphere=null
+  }
   const homes = world.houses.length || world.houses2?.length || world.houses3?.length || world.houses4?.length || smallHouseKeys.some(key=>world[key]?.length) || world.mediumHouses1?.length || mediumHouseKeys.some(key=>world[key]?.length) || restaurantTypes.some(type=>world[type]?.length) || world.burgerWorlds?.length || world.pubs?.length || world.schools?.length || world.highSchools?.length || world.homelessShelters?.length || world.hospitals?.length || world.policeStations?.length || world.fireStations?.length || world.furnitureStores?.length || world.pocketParks?.length || world.gyms?.length || world.churches?.length || world.officeBuildings1?.length || world.officeBuildings2?.length || world.officeBuildings3?.length || world.bungalows.length || world.apartments.length || world.apartments2?.length || apartmentVariantTypes.some(type=>world[type]?.length) || world.prisons.length ? buildingScene(world,lampLevel,bufferWrites) : null
   if (homes){scene.add(homes.root);staticMatrices.register(homes.root)}
   const streetLamps = emitters(streetlight.parts)
@@ -192,7 +206,8 @@ export function landscape(world) {
       return pickResident(activeCamera,x,y,targets(),visibility,id=>eligible(id)&&roster.get(id)?.species==='human')
     },
     syncRoute(selection) {navigation.sync(selection)},
-    syncLiving(fridges,signs) {homes?.syncLiving(fridges,signs);lightFixtures.syncFridges(fridges)},
+    syncLitter,
+    syncLiving(fridges,signs,televisions) {homes?.syncLiving(fridges,signs,televisions);lightFixtures.syncFridges(fridges)},
     syncCurtains(changes) {homes?.syncCurtains(changes)},
     syncLights(ids=[]) {
       if(ids.length===offLights.size && ids.every(id=>offLights.has(id))) return

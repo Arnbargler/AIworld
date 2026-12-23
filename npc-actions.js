@@ -15,7 +15,7 @@ import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 import { pedestrianSteering } from './npc-avoidance.js'
 import { profileLocalSearch } from './server-profile.js'
-import { seatOrder,nextSeatSalt } from './npc-seats.js'
+import { socialSeatOrder } from './npc-seats.js'
 export { npcSpeed } from './npc-mobility.js'
 export const retryTicks=Math.ceil(1/tick)
 const secondsToTicks=seconds=>Math.ceil(seconds/tick)
@@ -216,6 +216,7 @@ export const npcActions = {
       if(result!=='reached') return 'running'
       const reached=recovery.index
       memory.index=actor.index=reached
+      island.litter?.encounter(island,actor)
       if(step.allowClosed&&door!==undefined&&!memory.retreat)(memory.crossedDoors??=new Set()).add(door)
       if(door!==undefined) {
         const opened=memory.opened?.id===door
@@ -249,7 +250,7 @@ export const npcActions = {
         // The route endpoint is merely an arrival anchor, not everybody's
         // first choice. Randomize the actual venue seats on arrival.
         if(!allowed?.length&&sit(preferred)) return 'done'
-        if(allowed?.length&&!memory.seatOrder) memory.seatOrder=seatOrder(allowed,actor.seed,actor.id,nextSeatSalt(actor))
+        if(allowed?.length&&!memory.seatOrder) memory.seatOrder=socialSeatOrder(island,actor,allowed)
         memory.detour=profileLocalSearch(island,()=>planNearbySeat(island.world,actor.p,island.openDoors,
           (target,id)=>!!allowed&&!allowed.some(s=>s.target===target&&s.slot===id)||island.seatOccupied(target,id),
           step.range??(allowed?.length?Infinity:undefined),verb,memory.seatOrder))
@@ -305,7 +306,7 @@ export const npcActions = {
         if(expired) return 'done'
         // Choose only among the provider's prevalidated private seats.
         // Do not perform a local path search or reserve a seat indefinitely.
-        memory.seat=seatOrder(bound(bindings,step.seats),actor.seed,actor.id,nextSeatSalt(actor)).find(s=>!island.seatOccupied(s.target,s.slot,actor))
+        memory.seat=socialSeatOrder(island,actor,bound(bindings,step.seats)).find(s=>!island.seatOccupied(s.target,s.slot,actor))
         if(!memory.seat) return 'done'
         memory.phase='out';memory.walk={}
       }
@@ -385,6 +386,7 @@ export const npcActions = {
       if(!memory.fed) {
         satisfyNeed(actor,'hunger',needDefinitions.hunger.mealRelief*Math.min(1,duration/step.seconds))
         memory.fed=true
+        island.litter?.waste(island,actor)
       }
       return 'done'
     }
@@ -563,6 +565,34 @@ export const npcActions = {
         memory.pause=secondsToTicks(5)
         memory.leg=0
       }
+      // At each authored cleaning stop, one bounded local detour can collect
+      // nearby real rubbish, then rejoin the exact patrol checkpoint.
+      if(memory.cleaning) {
+        const c=memory.cleaning
+        status(c.returning?'Resuming cleaning round':'Picking up litter')
+        const result=npcActions.walkRoute.run({...context,step:{route:'cleanup',direction:1,speedScale:.4,label:actor.state},
+          bindings:{cleanup:c.returning?c.back:c.route},memory:c.walk})
+        if(result==='running')return result
+        if(result!=='done') {memory.cleaning=null;return result}
+        if(!c.returning) {
+          island.litter?.encounter(island,actor)
+          c.returning=true;c.walk={};return 'running'
+        }
+        memory.cleaning=null
+        face(memory.phase==='base'?station.anchor:station.rounds[memory.leg].anchor)
+        actor.next=null
+      }
+      const checkLitter=()=>{
+        if(station.workPose!=='sweep'||!island.litter)return
+        island.litter.encounter(island,actor)
+        const item=island.litter.target(island,actor)
+        if(!item)return
+        const start={x:actor.p.x,y:actor.p.y,z:actor.p.z}
+        const end={x:item.x,y:start.y,z:item.z}
+        if(Math.hypot(start.x-end.x,start.z-end.z)<1.25)return
+        const route=profileLocalSearch(island,()=>localWalkRoute(island.world,start,end,island.openDoors))
+        if(route?.length)memory.cleaning={route:[start,...route],back:[...route].reverse().concat(start),walk:{}}
+      }
       if(station.workPose) actor.p.workPose=station.workPose
       else delete actor.p.workPose
       // Only an in-progress bedside detour must finish its return before
@@ -578,6 +608,7 @@ export const npcActions = {
         }
       }
       if(memory.phase==='base') {
+        if(!memory.baseLitterChecked){memory.baseLitterChecked=true;checkLitter();if(memory.cleaning)return 'running'}
         status(station.roundLabels?.base??'At assigned workplace')
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
@@ -594,7 +625,7 @@ export const npcActions = {
         face(returning?station.anchor:leg.anchor)
         actor.next=null
         if(returning||leg.base) {
-          memory.phase='base';memory.leg=0
+          memory.phase='base';memory.leg=0;memory.baseLitterChecked=false
         } else memory.phase='ward'
         memory.clinical=null;memory.clinicalDone=false
         // Optional chore gestures dwell longer for tidy/curious workers.
@@ -602,6 +633,7 @@ export const npcActions = {
         const trait=leg.pose==='wipe'||leg.pose==='straighten'?'cleanliness':
           leg.pose==='inspectShelf'?'curiosity':leg.pose==='stock'?'industriousness':null
         memory.pause=secondsToTicks(!returning&&!leg.base&&trait?traitRange(actor.record,trait,2,8):5)
+        if(memory.phase==='ward')checkLitter()
         return 'running'
       }
       if(memory.phase==='ward') {

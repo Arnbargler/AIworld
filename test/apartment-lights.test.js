@@ -76,7 +76,7 @@ test('unit fixtures, static glazing and sliding panes switch independently acros
   const closed=scene.root.getObjectByName('closed-curtains')
   assert.equal(closed.geometry,glass.geometry)
   assert.equal(closed.instanceMatrix,glass.instanceMatrix)
-  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-bed/')).length,6)
+  assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-')&&mesh.name!=='television screens').length,6)
   for(const mesh of [shell,glass]) {
     assert.deepEqual([...new Set(mesh.geometry.attributes.circuitUnit.array)].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9,10])
     assert.deepEqual([...mesh.geometry.attributes.circuitMask.array],[1023,1023])

@@ -1,8 +1,31 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 76, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: resident laziness and door habits
+## Latest milestone: resident litter, televisions, glances and social seating
+
+Generated houses and individual apartment units each receive one compact
+kitchen bin and independently have a 50% chance of owning a television.
+The seeded layouts reuse real furniture approaches and room clearance; in
+cramped homes these new small amenities are non-blocking so existing routes
+remain valid. Parks have outdoor bins, and indoor cleaning workplaces
+receive a compact disposal bin near the janitorial base. The showroom has
+33 models, including both bins and the TV. The server synchronizes TV power
+and persistent litter through versioned fixture packets, including late joins.
+TV watching is a standing home inspection task for owners; laziness influences
+selection and whether the TV is left on. TV screens are emissive geometry,
+not additional scene lights. Litter comes from completed food and outdoor
+leisure activities; tidy residents and janitors collect actual items via
+2 m spatial buckets at existing route events. Cleaners can make one local
+detour at a patrol stop and return to their original checkpoint. Garbage
+remains until collected, capped at 2,048 items per island (generation resets
+it); carried waste is disposed of near bins. No watchdog or background
+global garbage sweep. Curious residents glance independently of body yaw
+at nearby people and aircraft via existing staggered encounter checks.
+Friends (existing relationship thresholds) bias ordinary available-seat
+selection without reserving or displacing anyone. See resident-living tests.
+
+## Previous milestone: resident laziness and door habits
 
 All generated humans, including dormant/unhoused residents, now have an
 independently seeded 0–100 laziness score (15 personality traits overall).

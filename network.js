@@ -10,9 +10,9 @@ import { leisureDiagnostics } from './npc-leisure-stats.js'
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
 export function curtainPacket(data,peer) {
-  const {curtainMasks,curtainVersion,fixtureVersion,openFridges,lockedEntrances,...packet}=data
+  const {curtainMasks,curtainVersion,fixtureVersion,openFridges,televisions,litterVersion,litter,lockedEntrances,...packet}=data
   if(peer.curtainRevision!==data.revision) {
-    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.fixtureVersion=-1;peer.curtains=new Map()
+    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.fixtureVersion=-1;peer.litterVersion=-1;peer.curtains=new Map()
   }
   if(curtainVersion!==undefined&&peer.curtainVersion!==curtainVersion) {
     packet.curtains=(curtainMasks??[]).filter(([key,mask])=>peer.curtains.get(key)!==mask)
@@ -22,7 +22,11 @@ export function curtainPacket(data,peer) {
   if(fixtureVersion!==undefined&&peer.fixtureVersion!==fixtureVersion) {
     packet.openFridges=openFridges??[]
     packet.lockedEntrances=lockedEntrances??[]
+    packet.televisions=televisions??[]
     peer.fixtureVersion=fixtureVersion
+  }
+  if(litterVersion!==undefined&&peer.litterVersion!==litterVersion) {
+    packet.litter=litter??[];peer.litterVersion=litterVersion
   }
   return packet
 }
