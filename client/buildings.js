@@ -51,7 +51,7 @@ function nearbySites(world,x,z) {
 }
 
 function siteRadius(site) {
-  return site.type?.startsWith("officeBuilding")?22:site.type==="church"?23:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='homelessShelter'||site.type==='furnitureStore') ? 16 : 12
+  return site.type?.startsWith("officeBuilding")?22:site.type==="church"?lowRiseSites.church.oldRadius:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='homelessShelter'||site.type==='furnitureStore') ? 16 : 12
 }
 
 export function siteAt(world,x,z,margin=0) {

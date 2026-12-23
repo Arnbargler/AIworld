@@ -164,7 +164,7 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
       furnitureStores.push({...lot,id:furnitureStores.length,type:'furnitureStore'})
   }
 
-  for(const [key,type,sites,radius] of [["officeBuildings1","officeBuilding1",officeBuildings1,20],["officeBuildings2","officeBuilding2",officeBuildings2,20],["officeBuildings3","officeBuilding3",officeBuildings3,20],["churches","church",churches,24],["gyms","gym",gyms,16],["pocketParks","pocketPark",pocketParks,12]]) {
+  for(const [key,type,sites,radius] of [["officeBuildings1","officeBuilding1",officeBuildings1,20],["officeBuildings2","officeBuilding2",officeBuildings2,20],["officeBuildings3","officeBuilding3",officeBuildings3,20],["churches","church",churches,20],["gyms","gym",gyms,16],["pocketParks","pocketPark",pocketParks,12]]) {
     const count=target(key)-sites.length
     if(count<=0) continue
     for(const lot of candidates(radius,[],count,false,true)) {

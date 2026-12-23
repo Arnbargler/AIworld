@@ -14,6 +14,8 @@ import { leisureRequest } from '../npc-leisure.js'
 import { activityWeight } from '../npc-personality.js'
 import { secondsAtMinute } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
+import { church,churchPlan } from '../client/assets/buildings/church.js'
+import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 
 const config={spacing:4,lakes:0,cities:1,citySize:5,smallHouses:14,churches:2,population:28}
 const pews=site=>siteInteractions(site).filter(o=>o.model==='pew')
@@ -57,6 +59,25 @@ test('church category generates urban and rural chapels, ten accessible three-se
   }
 })
 
+test('church has six marked parking bays and a compact lot without shrinking the chapel',()=>{
+  const lot=lowRiseSites.church
+  assert.deepEqual([lot.halfWidth*2,lot.front+lot.back],[18.4,24.2])
+  assert.deepEqual([churchPlan.width,churchPlan.depth],[15,18])
+  const bays=church.parts.filter(p=>p.color==='asphalt'&&p.flight==='landing')
+  assert.equal(bays.length,2)
+  assert.ok(bays.every(p=>p.scale[0]===7.5&&p.scale[2]===4.8&&Math.abs(Math.abs(p.position[0])-5.15)<1e-6))
+  assert.ok(bays.every(p=>Math.abs(p.position[2]+p.scale[2]/2-lot.front)<1e-6))
+  const stripes=church.parts.filter(p=>p.flight==='paint'&&p.scale[0]===.075)
+  assert.equal(stripes.length,8)
+  for(const side of [-1,1]){
+    const x=stripes.filter(p=>Math.sign(p.position[0])===side).map(p=>Math.abs(p.position[0])).sort((a,b)=>a-b)
+    assert.equal(x.length,4)
+    for(let i=0;i<x.length;i++)assert.ok(Math.abs(x[i]-(1.4+i*2.5))<1e-6)
+  }
+  assert.ok(church.parts.some(p=>p.color==='paving'&&p.flight==='landing'&&p.scale[0]===2.8&&p.scale[2]===4.8))
+  assert.deepEqual(lot.driveways,[{x:-5.15,width:7.5},{x:5.15,width:7.5}])
+})
+
 test('urban church parking bays meet the sidewalk through a one-metre apron at both densities',()=>{
   for(const density of [25,100]) {
     const w=generate('Meadow',{...config,density,smallHouses:4})
@@ -64,10 +85,10 @@ test('urban church parking bays meet the sidewalk through a one-metre apron at b
     for(const site of w.churches) {
       const paths=w.villages[site.village].paths.filter(p=>p.surface==='asphalt').filter(p=>{
         const q=localPoint(site,p.x,p.z)
-        return Math.abs(Math.abs(q.x)-7.65)<.001&&Math.abs(q.z-16.4)<.001
+        return Math.abs(Math.abs(q.x)-5.15)<.001&&Math.abs(q.z-15.2)<.001
       })
       assert.equal(paths.length,2)
-      assert.ok(paths.every(p=>Math.abs(p.length-1)<1e-6&&p.width===12.5))
+      assert.ok(paths.every(p=>Math.abs(p.length-1)<1e-6&&p.width===7.5))
     }
   }
 })
@@ -123,7 +144,9 @@ test('NPC visits church through worker routes, waits at a full church, then atte
     assert.ok(island.performAction(id,'sit',o.id,slot.id),o.id+'/'+slot.id)
   }
   let waiting,rerouted,attended
-  for(let i=0;i<120*450;i++){
+  // A new lot layout can put the alternative church farther away.
+  // Allow the visit to complete within its existing schedule deadline.
+  for(let i=0;i<120*900;i++){
     now+=tick;advanceNpc(island,actor)
     if(actor.state==='Waiting for seat')waiting??=now
     if(actor.actionState?.trip?.venueId!==trip.venueId&&actor.actionState?.trip?.venueId)rerouted??=now

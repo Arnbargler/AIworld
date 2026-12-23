@@ -7,7 +7,7 @@ import { populationFor } from './population.js'
 import { randomStream } from './random.js'
 import { homeSpawns } from './resident-homes.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
-import { houseSites } from './client/assets/buildings/low-rise-sites.js'
+import { houseSites,lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
 import { catalogue } from './client/assets/catalogue.js'
@@ -106,7 +106,7 @@ export function generate(seed,options,workplaceRoles) {
     }
   }
   const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
-    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type?.startsWith('officeBuilding')?23:b.type==='church'?23:b.type==='gym'?13:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
+    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type?.startsWith('officeBuilding')?23:b.type==='church'?lowRiseSites.church.oldRadius:b.type==='gym'?13:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
       scenery.push({...lamp,y:village.y,type:'streetlight',size:1,radius:catalogue.streetlight.radius,variant:0})
@@ -132,7 +132,7 @@ function placeCars(world,sites,random,onPath) {
   const pitch = sites.length ? 12 : 13
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
-    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='church'?25:b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
+    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='church'?lowRiseSites.church.oldRadius+2:b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0

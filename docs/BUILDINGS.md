@@ -113,8 +113,9 @@ balanced model picker, accepting 0–50 urban/rural lots.
 ### St. Michael's Church (v107)
 
 A 15 × 18 m stone chapel with a burgundy roof, raised bell tower, cross,
-faceted arch surrounds and colored glazing. Two banks of five parking
-bays flank the entrance path. The authored urban frontage gap is one metre
+faceted arch surrounds and colored glazing. Two banks of three 2.5 × 4.8 m parking
+bays flank the 2.8 m entrance path. The lot is 18.4 × 24.2 m, down
+from 28.4 × 26.4 m, with unchanged chapel dimensions. The authored urban frontage gap is one metre
 from the outside edge of the bays to the sidewalk, independent of density.
 The sacristy and altar leave central and side
 aisles clear. Ten reusable oak pews provide three separate forward-facing

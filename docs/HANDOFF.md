@@ -2,7 +2,30 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: sunlight shadows and aerial flicker
+## Latest milestone: compact church lot
+
+St. Michael's Church retains its 15 × 18 m chapel, bell tower, stained
+glass, lighting, thirty pew seats and five jobs. Its parking has two
+three-bay banks (six total instead of ten); bays are 2.5 × 4.8 m with
+a 2.8 m central walk and one-metre urban asphalt aprons. The shared
+`church-specs.js` dimensions drive both visual parking and urban lot
+placement, reducing the overall lot from 28.4 × 26.4 m to 18.4 × 24.2 m
+(35% narrower, 8% shorter, 41% less land). Rural pad reservations and
+church-specific scenery/lookup margins shrink in accordance with the
+new envelope. Existing generated islands need regeneration for the
+new lot and frontage positions. A six-bay geometry and footprint
+regression complements the existing parking-apron, seating, job and
+worker-route tests. The full-church redirect regression uses a larger
+time bound within the resident's schedule because the new layout
+places the alternative church farther away. No production NPC routine
+or pathfinding changes. Full suite: 499/500 (119.6 s) before the
+redirect test duration adjustment; corrected church suite: 5/5. All
+other full-suite tests passed; full suite was not repeated after the
+test-only adjustment. Exterior concept images are not in the repository.
+Four exterior fire hall concepts were offered;
+no fire hall asset or fire-service behavior has been implemented yet.
+
+## Previous milestone: sunlight shadows and aerial flicker
 
 The user reported never seeing building sun shadows and buildings
 flickering from the helicopter only when shadows were enabled. The baked

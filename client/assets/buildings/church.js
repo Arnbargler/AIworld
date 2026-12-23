@@ -2,6 +2,7 @@ import { part } from '../shapes.js'
 import { assembleModules,compilePlan,doorParts } from './kit.js'
 import { components } from './components.js'
 import { furniture } from './furniture.js'
+import { churchParking as parking } from './church-specs.js'
 
 const X=7.5,Z=9,H=4.6,stone='limestone',trim=0xeee1c8,roof=0x934d43,bronze=0xb18548
 const window=(center,width=1.05)=>({kind:'window',center,width,style:'church-window'})
@@ -94,12 +95,13 @@ for(let i=0;i<11;i++){
 church.box('cedar',.17,1.45,.12,0,3.32,-8.84)
 church.box('cedar',.86,.13,.12,0,3.57,-8.84)
 for(const p of church.parts.slice(-2))p.interior=true
-// Ten bays, split by a straight 2.8 m pedestrian walk to the door.
+// Three bays on either side of the uninterrupted pedestrian approach.
 for(const s of [-1,1]){
-  church.landing('asphalt',12.5,.06,5.2,s*7.65,0,13.3)
-  for(let i=0;i<=5;i++)church.paint('ivory',.075,.009,5.0,s*(1.4+i*2.5),.04,13.3)
-  church.paint('ivory',12.5,.009,.075,s*7.65,.04,10.82)
+  church.landing('asphalt',parking.width,.06,parking.depth,s*parking.offset,0,parking.centerZ)
+  for(let i=0;i<=parking.perSide;i++)church.paint('ivory',.075,.009,parking.depth-.2,
+    s*(parking.walkWidth/2+i*parking.bayWidth),.04,parking.centerZ)
+  church.paint('ivory',parking.width,.009,.075,s*parking.offset,.04,parking.start+.12)
 }
-church.landing('paving',14.1,.06,1.55,0,0,9.92)
-church.landing('paving',2.8,.06,5.2,0,0,13.3)
+church.landing('paving',14.1,.06,parking.start-parking.walkStart,0,0,(parking.start+parking.walkStart)/2)
+church.landing('paving',parking.walkWidth,.06,parking.depth,0,0,parking.centerZ)
 export const churchDoor=doorParts(church.doors[0],churchPlan.colors)
