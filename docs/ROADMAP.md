@@ -180,7 +180,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Commit local pedestrian/pet car bypass legs until clear or physically blocked; prefer alternative headings upon obstruction and resume from the new approach origin (B direction-change count).
 - [x] Exclude secure prison yards from nearby-pedestrian closures; B identifies and locates one sampled triggering resident per node, including from wait chains.
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
-- [x] Shift+N opt-in global pink resident/pet beacons and 35–80 m streetlight surface fade with static distant light points; normal streaming and non-street lighting preserved.
+- [x] Shift+N opt-in global pink resident/pet beacons and 35–80 m streetlight surface fade with bright, fog-exempt static distant light points placed above the housing; normal streaming and non-street lighting preserved.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [ ] Later traffic features only after measuring phase 1/2.

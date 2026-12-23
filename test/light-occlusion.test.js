@@ -6,7 +6,10 @@ import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { blocksSegment,occluder,occlusionLists,doorOccluder } from '../client/light-occlusion.js'
-import { lightGrid,lightCellWidth,nightLighting,streetLightPoints,streetLightNear,streetLightFar } from '../client/night-lighting.js'
+import { lightGrid,lightCellWidth,nightLighting,streetLightPoints,streetLightNear,streetLightFar,emitters,placeEmitters } from '../client/night-lighting.js'
+
+import streetlight from '../client/assets/structures/streetlight.js'
+import { model } from '../client/assets/models.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const site=(type,id=0,x=0,y=0,z=0,yaw=0)=>({type,id,x,y,z,yaw,turn:0})
@@ -154,13 +157,38 @@ test('only street fixtures have distance-limited surface lighting, retaining the
   assert.ok(points.isPoints);assert.equal(points.geometry.attributes.position.count,1)
   assert.equal(points.material.depthTest,true);assert.equal(points.material.depthWrite,false)
   assert.equal(points.material.sizeAttenuation,false)
+  assert.equal(points.material.size,6)
+  assert.equal(points.material.color.getHex(),0xffe4a0)
+  assert.equal(points.material.fog,false)
+  assert.equal(points.material.toneMapped,false)
   assert.equal(points.castShadow,false)
   const pointShader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <color_fragment>'}
   points.material.onBeforeCompile(pointShader)
   assert.equal(pointShader.uniforms.streetLampLevel,level)
-  assert.match(pointShader.vertexShader,/smoothstep\(35.0, 80.0, length\(mvPosition.xyz\)\)/)
+  assert.match(pointShader.vertexShader,/smoothstep\(10.0, 25.0, length\(mvPosition.xyz\)\)/)
+  assert.match(pointShader.fragmentShader,/vec3\(1.0, 0.97, 0.82\)/)
   assert.match(pointShader.fragmentShader,/streetLampLevel \* vStreetPointFade/)
   assert.equal(streetLightPoints(fixtures.slice(1),level),null)
   assert.equal(streetLightPoints(fixtures,{value:0}).visible,false)
   points.geometry.dispose();points.material.dispose()
+})
+
+test('distant lamp points clear the real streetlight housing at any yaw or prop scale',()=>{
+  const geom=model('streetlight',0)
+  geom.computeBoundingBox()
+  const lamps=emitters(streetlight.parts)
+  for(const size of [.75,1,1.25])for(const angle of [0,.7,Math.PI]) {
+    const site={x:9,y:15,z:-23,size,angle}
+    const fixtures=placeEmitters(lamps,site,angle,0,size)
+    const points=streetLightPoints(fixtures,{value:1})
+    const pos=points.geometry.attributes.position
+    // The previous +.28 m position was actually inside the steel cap.
+    const top=site.y+geom.boundingBox.max.y*size
+    assert.ok(pos.getY(0)>top+.05*size)
+    assert.ok(pos.getY(0)<top+.3*size)
+    assert.ok(Math.abs(pos.getX(0)-fixtures[0].position.x)<1e-5)
+    assert.ok(Math.abs(pos.getZ(0)-fixtures[0].position.z)<1e-5)
+    points.geometry.dispose();points.material.dispose()
+  }
+  geom.dispose()
 })

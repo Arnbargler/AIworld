@@ -308,27 +308,33 @@ export function nightLighting(fixtures,level,boxes=[]) {
   }
 }
 
-// Distant lamps remain legible as tiny, depth-tested points even when
-// their actual emissive lens is smaller than a pixel (or seen from above).
-// A single static batch uses the shared night clock, no individual lights.
+// Distant lamp lenses become subpixel and their housings occlude the
+// emitter from above. Put the point just above the actual fixture cap;
+// keep real building/terrain depth occlusion, but no fog or distance
+// attenuation for the luminous point. This is independent of the 35–80 m
+// surface-light fade. One static draw uses the shared night clock.
 export function streetLightPoints(fixtures,level) {
   const coords=[]
   for(const lamp of fixtures)if(lamp.kind==='street')
-    coords.push(lamp.position.x,lamp.position.y+.28,lamp.position.z)
+    coords.push(lamp.position.x,lamp.position.y+.55*(lamp.site?.size??1),lamp.position.z)
   if(!coords.length)return null
   const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(coords,3))
-  const material=new T.PointsMaterial({color:0xffedce,size:3,sizeAttenuation:false,transparent:true,depthWrite:false,toneMapped:false})
-  material.customProgramCacheKey=()=> 'distant-street-lamps'
+  const material=new T.PointsMaterial({color:0xffe4a0,size:6,sizeAttenuation:false,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false})
+  material.customProgramCacheKey=()=> 'bright-street-lamp-points'
   material.onBeforeCompile=shader=>{
     shader.uniforms.streetLampLevel=level
     shader.vertexShader='varying float vStreetPointFade;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
-      vStreetPointFade = ${streetFadeGLSL('length(mvPosition.xyz)')};
+      // The real nearby lens already has visible area. The point is
+      // fully present before surface illumination begins to fade.
+      vStreetPointFade = smoothstep(10.0, 25.0, length(mvPosition.xyz));
     `)
     shader.fragmentShader='varying float vStreetPointFade; uniform float streetLampLevel;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float radius = length(gl_PointCoord - vec2(0.5));
-      diffuseColor.a *= streetLampLevel * vStreetPointFade * (1.0 - smoothstep(0.20, 0.50, radius));
+      // Near-white hot core with a warm yellow rim, no projected light.
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.82), 1.0 - smoothstep(0.16, 0.32, radius));
+      diffuseColor.a *= streetLampLevel * vStreetPointFade * (1.0 - smoothstep(0.32, 0.50, radius));
       if (diffuseColor.a <= 0.002) discard;
     `)
   }
