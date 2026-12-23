@@ -1,7 +1,8 @@
 // Curb intent and right-of-way, not a stuck-actor watchdog. Only walkers
 // approaching a road and cars near an occupied marked crossing do extra work.
-import { crossingIndex,roadIndex,crossingLocal,crossingPoint,crossingDepth,curb,waitingEdge } from './crosswalks.js'
+import { crossingIndex,roadIndex,crossingLocal,crossingPoint,curb,waitingEdge } from './crosswalks.js'
 import { carLength,carWidth } from './vehicle-footprint.js'
+import { lanePose } from './traffic-network.js'
 import { traitValue } from './npc-personality.js'
 
 function carBox(c,car){
@@ -12,7 +13,7 @@ function carBox(c,car){
     length:Math.abs(along)*carLength/2+Math.abs(across)*carWidth/2,
     width:Math.abs(across)*carLength/2+Math.abs(along)*carWidth/2}
 }
-function overlaps(c,car){
+export function overlapsCrosswalk(c,car){
   const b=carBox(c,car)
   return b&&Math.abs(b.across)<curb+b.width+.15&&Math.abs(b.along)<c.depth/2+b.length+.2
 }
@@ -86,14 +87,16 @@ export class PedestrianCrossings {
       actor.crossingProbeEpoch=epoch;actor.crossingProbeTarget=target
       const road=this.roads.at(p,true)
       if(!road)return false
-      const q=crossingLocal(road,p),goal=crossingLocal(road,target)
-      const side=Math.sign(q.across)
-      if(!side||Math.abs(q.across)<curb+.15||Math.abs(q.across)>waitingEdge+.15||
-        side*goal.across>=curb-.05||side*(goal.across-q.across)>-.12)return false
-      const marked=this.marked.at(p,.25)
-      const z=marked??{...crossingPoint(road,q.along,0),angle:road.angle,depth:crossingDepth}
-      const u=crossingLocal(z,p),v=crossingLocal(z,target),sign=Math.sign(u.across)
-      if(sign*v.across>=curb-.05||sign*(v.across-u.across)>-.12)return false
+      const entering=z=>{
+        const q=crossingLocal(z,p),goal=crossingLocal(z,target),side=Math.sign(q.across)
+        return side&&Math.abs(q.across)>=curb+.15&&Math.abs(q.across)<=waitingEdge+.15&&
+          side*goal.across<curb-.05&&side*(goal.across-q.across)<-.12
+      }
+      const marked=this.marked.at(p,.25,entering)
+      if(!marked&&!entering(road))return false
+      const q=crossingLocal(road,p)
+      const z=marked??{...crossingPoint(road,q.along,0),angle:road.angle,depth:2.8}
+      const sign=Math.sign(crossingLocal(z,p).across)
       // A non-marked crossing uses the actual curb entry as its local
       // gap-check box. It does not reserve the road before stepping in.
       s={zone:z,marked,side:sign,entered:false,waiting:true,intentional:!!target.jaywalk,called:true,since:steps,checked:-1}
@@ -123,6 +126,26 @@ export class PedestrianCrossings {
     }
     return s.waiting
   }
+  stopMargin(run){
+    const base=Math.min(3.2,run.length*.85)
+    if(run.loop)return base
+    const terminal=run.parts.at(-1).lane,marked=this.marked.junction(terminal.toKey)
+    if(!marked.length)return base
+    let margin=base
+    // Walk backward over the last few metres of the actual continuous
+    // lane, including any internal curved connectors. Find the earliest
+    // front-bumper conflict and leave an additional clearance buffer.
+    const limit=Math.min(14,run.length)
+    for(let d=0;d<=limit;d+=.25){
+      const s=run.length-d,part=run.parts.findLast(p=>p.offset<=s)
+      const pose={...lanePose(part.turn??part.lane,s-part.offset),y:terminal.y}
+      if(marked.some(c=>overlapsCrosswalk(c,pose)))margin=Math.max(margin,d+.65)
+    }
+    // Very short approaches may not have a full car-length of storage.
+    // Preserve the existing bounded allowance; normal collision/priority
+    // checks still apply, without reversing or forcing a vehicle away.
+    return Math.min(run.length*.85,margin)
+  }
   // Use the actual predicted car pose and the same live priority state
   // through straight lanes, curves, and existing junction reservations.
   clearance(driver,horizon){
@@ -131,11 +154,11 @@ export class PedestrianCrossings {
     for(const c of this.marked.near(car.x,car.z,horizon+6)){
       const people=this.active.get(c)
       // A vehicle must be able to leave a box it already occupies.
-      if(people?.size&&!overlaps(c,car))local.push(c)
+      if(people?.size&&!overlapsCrosswalk(c,car))local.push(c)
     }
     if(!local.length)return Infinity
     for(let s=.25;s<=horizon+.5;s+=.25){
-      const p=driver.ahead(s),c=local.find(c=>overlaps(c,p))
+      const p=driver.ahead(s),c=local.find(c=>overlapsCrosswalk(c,p))
       if(c){driver.crosswalkBlocker=this.active.get(c).values().next().value;return s}
     }
     return Infinity

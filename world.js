@@ -145,7 +145,7 @@ export function generate(seed,options,workplaceRoles,manual) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:77, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
+  const world = {version:78, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
   if(manual)world.manualCity={width:manual.width}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   generateCrosswalks(villages,world.props)

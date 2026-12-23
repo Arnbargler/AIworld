@@ -102,7 +102,7 @@ export function buildTrafficNetwork(villages=[]) {
       if((b[0]-a[0])*d[0]+(b[1]-a[1])*d[1]<.05)continue
       const p=path([a,b])
       if(!fits(p,pavement(p.points)))continue
-      const l={id:lanes.length,village,y:site.y,from:from.id,to:to.id,d,...p,turns:[]}
+      const l={id:lanes.length,village,y:site.y,from:from.id,to:to.id,toKey:key(to.x,to.z),d,...p,turns:[]}
       lanes.push(l);add(incoming,to,l);add(outgoing,from,l)
     }
     for(const [n,arr] of incoming)for(const a of arr)for(const b of outgoing.get(n)??[]){

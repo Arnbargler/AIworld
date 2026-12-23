@@ -745,11 +745,15 @@ collision queries, physics decisions, route searches or watchdogs.
 ### Pedestrian crossings
 
 `crosswalks.js` derives static stripe records from the final road graph
-for both city generators. Junction arms are followed along connected
-chords, with a suitable crossing attempted 6–14 m away; long blocks get
-midblock candidates. Actual paved samples and sidewalk refuge tests reject
+for both city generators. Only real three-or-more-arm intersections
+receive crossings, excluding turnaround-ring attachments. At orthogonal
+corners the 1.5 m stripe is centered on the perpendicular sidewalk
+(3.75 m along the arm from the junction). Angled arms may shift outward
+by up to 4 m to find the nearest safe corner; tight or obstructed corners
+are skipped rather than receiving a midblock crossing. Actual paved
+samples, non-overlapping stripes and sidewalk refuge tests reject
 unsuitable geometry and nearby props. The striped paint is baked into
-the same indexed road mesh and clips the center paint. No traffic geometry,
+the same indexed road mesh and clips the center and curb-edge paint. No traffic geometry,
 road lanes, lighting or lot generation is changed.
 
 Outdoor A* treats marked stripes as preferred paths and charges extra for
@@ -773,7 +777,12 @@ vehicle and pedestrian collision are unchanged. Crossing waits are not
 route stalls and do not initiate recovery jobs. Entries are removed
 based on actual position, loss of walking intent or posture rather than
 a stuck-time reset. Cars only inspect nearby active stripes, using their
-existing lookahead poses and braking budget.
+existing lookahead poses and braking budget. At construction, each
+continuous approach run checks its corner stripe against the car's
+footprint and stores a bumper-clear stop margin. Junction reservations
+and exit-run movement caps reuse it instead of doing geometry scans
+every traffic tick. The existing short-run bound remains; a vehicle
+already over a stripe is allowed to clear, never forced to reverse.
 
 B crossing counters report completed observed marked/unmarked crossings
 (the latter includes necessary unmarked routes), intentional shortcuts

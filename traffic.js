@@ -121,7 +121,7 @@ class Driver {
     let movement=Math.min(speed*dt,Math.max(0,free-.5),Math.max(0,trafficFree))
     if(!traffic.solo&&this.turning&&traffic.external(this.lane,this.next)){
       const receiving=traffic.byLane.get(this.next.to).run
-      if(!receiving.loop)movement=Math.min(movement,remaining+Math.max(0,receiving.length-Math.min(3.2,receiving.length*.85)))
+      if(!receiving.loop)movement=Math.min(movement,remaining+Math.max(0,receiving.length-receiving.stopMargin))
     }
     this.steeringPersonVeto=false
     movement=traffic.safeMovement(this,movement,personBlocked)
@@ -202,6 +202,7 @@ export class Traffic {
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
     this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
+    for(const run of this.runs)run.stopMargin=this.crosswalks.stopMargin(run)
     if(!count||graph?.start==null)return
     const spawn=(lane,distance,turn=null)=>{
       const d=new Driver(graph,this.cars.length+2,lane,distance,this.solo)
@@ -289,7 +290,7 @@ export class Traffic {
       // A procedural curve may end in a centimetre-scale road segment;
       // the stop line must still leave room for a turning vehicle.
       const terminal=pos.run.parts.at(-1).lane
-      const stopMargin=Math.min(3.2,pos.run.length*.85)
+      const stopMargin=pos.run.stopMargin
       d.junctionFree=Math.max(0,remaining-stopMargin);d.junctionReason='junction'
       if(remaining>stopMargin+2.4||d.queueFree<Math.max(0,remaining-stopMargin)){d.waitSince=null;continue}
       const node=terminal.to

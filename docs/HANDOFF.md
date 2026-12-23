@@ -1,12 +1,19 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 77, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
 ## Latest milestone: crosswalks and Scofflaw
 
-Final road geometry generates zebra crossings at suitable junction arms
-and long blocks for procedural and manual worlds (schema 77). The same
-road mesh renders them, including clipping center paint. The sixteenth
+Final road geometry generates zebra crossings only at suitable true
+T/X/multiarm intersection corners for procedural and manual worlds
+(schema 78). 1.5 m stripes line up with the transverse sidewalks at normal
+corners; wonky corners move outward only as necessary (at most 4 m) or
+are omitted if no clear placement fits. No midblock, bend or ring
+attachment markings. The same road mesh renders them, clipping center
+and edge paint. The traffic constructor precomputes bumper-clear
+junction stop margins using the actual lane poses, which are reused
+when holding for junction reservations and limiting movement into short
+receiving runs. Cars already over the stripe can clear normally. The sixteenth
 seeded person trait, Scofflaw, is visible in the usual N inspector meter.
 Personal outdoor route choices use a 0.5–30.5% shortcut probability
 increasing cubically with Scofflaw; ordinary A* favors crosswalks but

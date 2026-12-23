@@ -87,7 +87,7 @@ export function villageRoads(villages) {
       const nearbyCrossings=crossingCuts.filter((_,j)=>overlap(outer,crossingBounds[j]))
       function strip(width,color,offset=0,lift=0,start=-half,end=half) {
         const shape = roadStrip(road,width,offset,start,end)
-        const cuts=color===paint?[...crossings,...nearbyCrossings]:crossings
+        const cuts=color===paint||color===edge?[...crossings,...nearbyCrossings]:crossings
         const pieces = cuts.reduce((parts,crossing)=>parts.flatMap(p=>outside(p,crossing)),[shape])
         for (const piece of pieces) add(piece,color,lift)
       }

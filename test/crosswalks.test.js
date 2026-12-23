@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generateCrosswalks,crossingPoint,crossingLocal,roadIndex,waitingEdge } from '../crosswalks.js'
+import { generateCrosswalks,crossingPoint,crossingLocal,roadIndex,waitingEdge,crossingCorner,crossingDepth } from '../crosswalks.js'
 import { outdoorRoute } from '../navigation.js'
 import { generate } from '../world.js'
 import { npcTraits,jaywalkChance,crossingPolicy } from '../npc-personality.js'
 import { Traffic,carContains } from '../traffic.js'
+import { overlapsCrosswalk } from '../pedestrian-crossings.js'
+import { sidewalkWidth } from '../client/settings.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { villageRoads } from '../client/assets/roads.js'
@@ -16,17 +18,27 @@ const road=(x,z,length,angle=0)=>({x,z,length,angle})
 const flat=()=>{
   const w=generate('Meadow',{spacing:4,cities:0,lakes:0,houses:0,bungalows:0,population:0})
   w.heights.fill(18);w.levels.fill(0);w.props=[];w.dirtPaths=[]
-  w.villages=[{y:18,paths:[],roads:[road(0,0,100)]}]
+  w.villages=[{y:18,paths:[],roads:[road(-30,0,60),road(30,0,60),road(0,-30,60,Math.PI/2),road(0,30,60,Math.PI/2)]}]
   generateCrosswalks(w.villages)
   return w
 }
 const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
 const record=(id,scofflaw)=>({id,species:'human',traits:{scofflaw}})
-test('junction arms and long streets get deterministic crosswalks with clear sidewalks, batched into road geometry',()=>{
+function approach(traffic,back=0){
+  const d=traffic.drivers[0],lane=traffic.graph.lanes.find(l=>l.toKey==='0,0'&&l.d[0]<-.99&&l.turns.length)
+  assert.ok(lane)
+  d.lane=lane;d.turning=false;d.distance=lane.length-back;d.chooseTurn()
+  d.publish();d.cell=traffic.grid.set(d.car,d.cell)
+  return d
+}
+test('only actual junction arms get corner-aligned crosswalks, batched into road geometry',()=>{
   const v={y:18,paths:[],roads:[road(-30,0,60),road(30,0,60),road(0,-30,60,Math.PI/2),road(0,30,60,Math.PI/2)]}
   generateCrosswalks([v])
   assert.equal(v.crosswalks.filter(c=>c.kind==='junction').length,4)
-  assert.ok(v.crosswalks.some(c=>c.kind==='midblock'))
+  assert.equal(v.crosswalks.length,4)
+  assert.equal(crossingDepth,sidewalkWidth)
+  for(const c of v.crosswalks)assert.ok(Math.abs(Math.hypot(c.x,c.z)-crossingCorner)<1e-6)
+  const long={y:18,roads:[road(0,0,200)]};generateCrosswalks([long]);assert.equal(long.crosswalks.length,0)
   const index=roadIndex([v])
   for(const c of v.crosswalks) {
     assert.ok(index.at(c))
@@ -46,14 +58,33 @@ test('junction arms and long streets get deterministic crosswalks with clear sid
     {id:'side',kind:'straight',points:[{x:0,z:-50},{x:0,z:50}]}]
   const compiled=compileCity(design,{x:0,z:0,hx:200,hz:200})
   const manual={roads:compiled.roads,roadJoins:compiled.roadJoins,y:18}
-  generateCrosswalks([manual]);assert.equal(manual.crosswalks.filter(c=>c.kind==='junction').length,4)
+  generateCrosswalks([manual]);assert.equal(manual.crosswalks.length,4)
+  for(const c of manual.crosswalks)assert.ok(Math.abs(Math.hypot(c.x,c.z)-crossingCorner)<1e-6)
+  design.roads[1].points.pop();design.roads[1].points.push({x:0,z:0})
+  const tee=compileCity(design,{x:0,z:0,hx:200,hz:200})
+  tee.y=18;generateCrosswalks([tee]);assert.equal(tee.crosswalks.length,3)
+  const bend=emptyBlueprint()
+  bend.roads=[{id:'curve',kind:'curve',points:[{x:-80,z:0},{x:0,z:0},{x:0,z:80}]}]
+  const curved=compileCity(bend,{x:0,z:0,hx:200,hz:200})
+  curved.y=18;generateCrosswalks([curved]);assert.equal(curved.crosswalks.length,0)
+  const ring=emptyBlueprint()
+  ring.roads=[{id:'ring',kind:'turnaround',points:[{x:0,z:0},{x:40,z:0}]}]
+  const turnaround=compileCity(ring,{x:0,z:0,hx:200,hz:200})
+  turnaround.y=18;generateCrosswalks([turnaround]);assert.equal(turnaround.crosswalks.length,0)
 })
-test('procedural wonky streets get junction and midblock markings clear of the actual road edges',()=>{
+test('procedural wonky streets get only genuine junction markings clear of actual road edges',()=>{
   const w=generate('Meadow',{spacing:4,cities:1,citySize:7,cityShape:65,layoutRandomness:71,culDeSacs:6,smallHouses:60,population:0})
   const crossings=w.villages.flatMap(v=>v.crosswalks)
   assert.ok(crossings.length>10)
   assert.ok(crossings.some(c=>c.kind==='junction'))
-  assert.ok(crossings.some(c=>c.kind==='midblock'))
+  assert.ok(crossings.every(c=>c.kind==='junction'))
+  for(const c of crossings){
+    const [x,z]=c.junction.split(',').map(s=>Number(s)/1e4)
+    assert.ok(Math.hypot(c.x-x,c.z-z)<=crossingCorner+4+.001)
+    const roads=w.villages.find(v=>v.crosswalks.includes(c)).roads
+    const arms=roads.filter(r=>[-1,1].some(sign=>Math.hypot(x-r.x-sign*Math.cos(r.angle)*r.length/2,z-r.z-sign*Math.sin(r.angle)*r.length/2)<.001))
+    assert.ok(arms.length>=3&&arms.every(r=>!r.turnaround))
+  }
   const index=roadIndex(w.villages)
   for(const c of crossings){
     assert.ok(index.at(c))
@@ -65,7 +96,7 @@ test('procedural wonky streets get junction and midblock markings clear of the a
   }
 })
 test('marked routes prefer the stripe but a scofflaw can select the old shorter route',()=>{
-  const w=flat(),c=w.villages[0].crosswalks[0]
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3)
   assert.ok(c)
   const start={x:c.x+9,y:18,z:-4},end={x:c.x+9,y:18,z:4}
   const normal=outdoorRoute(w,start,end,true),jay=outdoorRoute(w,start,end,true,{jaywalk:true})
@@ -85,13 +116,13 @@ test('marked routes prefer the stripe but a scofflaw can select the old shorter 
   assert.ok(counts(100)<750&&counts(0)<35)
 })
 test('walkers wait at curb while a car occupies the stripe, then reserve and cross without a mutual wait',()=>{
-  const w=flat(),c=w.villages[0].crosswalks[0],traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
   const nearby=new NearbyResidents()
   const p=crossingPoint(c,0,-waitingEdge),goal={...crossingPoint(c,0,waitingEdge),outdoor:true}
   const a=createNpcActor(record('a',0),p,[],'test')
   const island={world:w,openDoors:new Set(),fleet:{traffic,overlaps:(x,y,z)=>traffic.overlaps(x,y,z)},nearbyResidents:nearby,npcStepTicks:2}
-  // The solo driver starts at the midpoint, on the midblock stripe.
-  assert.ok(Math.abs(crossingLocal(c,traffic.car).along)<1)
+  // Place a car on the actual corner stripe, headed into the junction.
+  approach(traffic);assert.ok(overlapsCrosswalk(c,traffic.car))
   nearby.refresh([a])
   assert.equal(walkPoint(island,a,goal), 'moving')
   assert.ok(a.crossingState?.waiting)
@@ -111,25 +142,56 @@ test('walkers wait at curb while a car occupies the stripe, then reserve and cro
   assert.ok(traffic.travelled>5)
 })
 test('an admitted pedestrian causes an approaching car to yield before the stripe and resume after exit',()=>{
-  const w=flat(),c=w.villages[0].crosswalks[0],traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
-  const d=traffic.drivers[0];d.distance-=14;d.publish();d.cell=traffic.grid.set(d.car,d.cell)
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const d=approach(traffic,7)
   const nearby=new NearbyResidents(),a=createNpcActor(record('a',0),crossingPoint(c,0,-waitingEdge),[],'test')
   const goal={...crossingPoint(c,0,waitingEdge),outdoor:true}
   const island={world:w,openDoors:new Set(),fleet:{traffic,overlaps:(x,y,z)=>traffic.overlaps(x,y,z)},nearbyResidents:nearby,npcStepTicks:2}
   nearby.refresh([a]);walkPoint(island,a,goal)
   assert.equal(traffic.stats().crossingReservations,1)
-  let yielded=false,reached=false
+  let yielded=false,stopped=false,reached=false
   for(let i=0;i<60*30;i++){
-    if(i%3===0){nearby.refresh([a]);traffic.step(members,nearby,undefined,undefined,true);yielded||=traffic.stats().crosswalkYielding>0}
+    if(i%3===0){
+      nearby.refresh([a]);traffic.step(members,nearby,undefined,undefined,true)
+      yielded||=traffic.stats().crosswalkYielding>0
+      if(d.reason==='crosswalk') {
+        stopped=true;assert.ok(!overlapsCrosswalk(c,d.car),'front bumper stays behind the stripe')
+      }
+    }
     if(walkPoint(island,a,goal)==='reached'){reached=true;break}
     assert.ok(!carContains(traffic.car,a.p))
   }
   traffic.crosswalks.refresh()
-  assert.ok(yielded&&reached)
+  assert.ok(yielded&&stopped&&reached)
   assert.equal(traffic.stats().legalCrossings,1)
   const before=traffic.travelled
   for(let i=0;i<100;i++)traffic.step(members,nearby,undefined,undefined,true)
   assert.ok(traffic.travelled>before+5)
+})
+test('a car waiting for a junction reservation stops outside its approach stripe',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3)
+  const traffic=new Traffic(buildTrafficNetwork(w.villages),2,w.villages)
+  const d=approach(traffic,10),other=traffic.drivers[1]
+  traffic.locks.set(d.lane.to,{d:other,clearAt:null})
+  traffic.junctions(traffic.queues())
+  const run=traffic.byLane.get(d.lane.id).run
+  assert.equal(d.junctionFree,Math.max(0,10-run.stopMargin))
+  assert.ok(!overlapsCrosswalk(c,d.ahead(d.junctionFree)))
+  assert.ok(overlapsCrosswalk(c,d.ahead(10)),'the old lane endpoint itself overlaps the stripe')
+})
+test('skewed intersection uses an earlier stop line when its sidewalk corner lies further out',()=>{
+  const angle=Math.PI/3,u=Math.cos(angle),v=Math.sin(angle)
+  const village={y:18,roads:[road(-30,0,60),road(30,0,60),road(-30*u,-30*v,60,angle),road(30*u,30*v,60,angle)]}
+  generateCrosswalks([village])
+  assert.equal(village.crosswalks.length,4)
+  const c=village.crosswalks.find(c=>c.x>3&&Math.abs(c.z)<.01)
+  const traffic=new Traffic(buildTrafficNetwork([village]),2,[village]),d=approach(traffic,12)
+  const run=traffic.byLane.get(d.lane.id).run
+  assert.ok(run.stopMargin>3.2)
+  traffic.locks.set(d.lane.to,{d:traffic.drivers[1],clearAt:null})
+  traffic.junctions(traffic.queues())
+  assert.ok(!overlapsCrosswalk(c,d.ahead(d.junctionFree)))
+  assert.ok(overlapsCrosswalk(c,d.ahead(12-3.2)),'original fixed stop margin would block the stripe')
 })
 test('a successful unmarked crossing is counted and never reserves a marked stripe',()=>{
   const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),0,w.villages)
@@ -147,7 +209,7 @@ test('a successful unmarked crossing is counted and never reserves a marked stri
 })
 
 test('a cancelled curb approach releases its claim on controller exit, not a watchdog',()=>{
-  const w=flat(),c=w.villages[0].crosswalks[0],traffic=new Traffic(buildTrafficNetwork(w.villages),0,w.villages)
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),0,w.villages)
   const a=createNpcActor(record('a',0),crossingPoint(c,0,-waitingEdge),[],'test')
   const goal=crossingPoint(c,0,waitingEdge)
   assert.equal(traffic.crosswalks.walk(a,goal,traffic),false)

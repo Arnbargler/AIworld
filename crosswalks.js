@@ -3,7 +3,8 @@
 import { roadWidth,sidewalkWidth } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 
-export const crossingDepth=2.8,curb=roadWidth/2,waitingEdge=curb+.65
+export const crossingDepth=sidewalkWidth,curb=roadWidth/2,waitingEdge=curb+.65
+export const crossingCorner=curb+sidewalkWidth/2
 const cell=12,key=(x,z)=>x*4096+z
 const endpoint=(x,z)=>Math.round(x*1e4)+','+Math.round(z*1e4)
 const heading=r=>r.angle??(r.vertical?Math.PI/2:0)
@@ -37,9 +38,15 @@ const square=(p,r)=>[p.x-r,p.z-r,p.x+r,p.z+r]
 export function crossingIndex(villages=[]){
   const crossings=villages.flatMap(v=>v.crosswalks??[])
   const index=buckets(crossings,c=>square(c,Math.hypot(c.depth/2,waitingEdge)+.2))
-  return {crossings,at(p,margin=0){
-    return index.at(p.x,p.z).find(c=>Math.abs(p.y-c.y)<.6&&Math.abs(local(c,p).along)<=c.depth/2+margin&&Math.abs(local(c,p).across)<=waitingEdge+margin)
-  },near:(x,z,r)=>index.near(x,z,r)}
+  const byJunction=new Map()
+  for(const c of crossings)if(c.junction!==undefined){
+    const k=c.junction
+    if(!byJunction.has(k))byJunction.set(k,[])
+    byJunction.get(k).push(c)
+  }
+  return {crossings,at(p,margin=0,match=()=>true){
+    return index.at(p.x,p.z).find(c=>Math.abs(p.y-c.y)<.6&&Math.abs(local(c,p).along)<=c.depth/2+margin&&Math.abs(local(c,p).across)<=waitingEdge+margin&&match(c))
+  },junction:k=>byJunction.get(k)??[],near:(x,z,r)=>index.near(x,z,r)}
 }
 export function roadIndex(villages=[]){
   const roads=villages.flatMap(v=>(v.roads??[]).map(r=>{
@@ -73,13 +80,28 @@ export function generateCrosswalks(villages,props=[]){
       if(a===b)continue
       const e={r,a,b};a.edges.push(e);b.edges.push(e);edges.push(e)
     }
-    const pavement=buckets(edges.map(e=>({e,poly:roadStrip(e.r,roadWidth),outer:roadStrip(e.r,roadWidth+2*sidewalkWidth)})),q=>polyBounds(q.outer))
-    const junctions=buckets([...nodes.values()].filter(n=>n.edges.length>2),n=>square(n,5.5))
-    function tryAt(e,d,kind){
+    const pavement=buckets([...edges.map(e=>({poly:roadStrip(e.r,roadWidth),outer:roadStrip(e.r,roadWidth+2*sidewalkWidth)})),
+      ...(v.roadJoins??[]).map(j=>({poly:j.asphalt,outer:j.outer}))],q=>polyBounds(q.outer))
+    // Test actual road/sidewalk corners. Stripes on perpendicular arms
+    // can touch at a corner but must not overlap each other.
+    function conflicts(c,q){
+      if(Math.hypot(c.x-q.x,c.z-q.z)>Math.hypot(c.depth/2,curb)+Math.hypot(q.depth/2,curb))return false
+      const a=[Math.cos(c.angle),Math.sin(c.angle)],b=[Math.cos(q.angle),Math.sin(q.angle)]
+      for(const [u,w] of [[a,[-a[1],a[0]]],[b,[-b[1],b[0]]]]){
+        for(const v of [u,w]){
+          const extent=(r,d)=>Math.abs(v[0]*d[0]+v[1]*d[1])*r.depth/2+Math.abs(v[1]*d[0]-v[0]*d[1])*curb
+          if(Math.abs((c.x-q.x)*v[0]+(c.z-q.z)*v[1])>=extent(c,a)+extent(q,b)-1e-4)return false
+        }
+      }
+      return true
+    }
+    function tryAt(e,d,n){
       if(e.r.turnaround)return false
-      const c={...crossingPoint(e.r,d-e.r.length/2,0),angle:e.r.angle,depth:crossingDepth,kind}
-      if(crossings.some(q=>Math.hypot(q.x-c.x,q.z-c.z)<11)||junctions.at(c.x,c.z).some(n=>Math.hypot(n.x-c.x,n.z-c.z)<5.5))return false
-      for(const a of [-crossingDepth/2,0,crossingDepth/2]){
+      const c={...crossingPoint(e.r,d-e.r.length/2,0),angle:e.r.angle,depth:crossingDepth,kind:'junction',junction:endpoint(n.x,n.z)}
+      if(crossings.some(q=>conflicts(c,q)))return false
+      // Test the interior of the strip: exactly at an orthogonal corner
+      // the sidewalk and the perpendicular asphalt share a boundary.
+      for(const a of [-crossingDepth/2+.025,0,crossingDepth/2-.025]){
         for(const side of [-1,1]){
           for(const b of [0,.6,1.2,1.8,2.4,curb-.03]){
             const p=crossingPoint(c,a,side*b)
@@ -103,28 +125,18 @@ export function generateCrosswalks(villages,props=[]){
       }
       return {parts,length,end:n}
     }
-    function at(run,d,kind){
-      if(d<1||d>run.length-1)return false
+    function at(run,d,node){
+      if(d<crossingDepth/2||d>run.length-crossingDepth/2)return false
       const p=run.parts.findLast(p=>p.start<=d),along=d-p.start
-      return tryAt(p.e,p.forward?along:p.e.r.length-along,kind)
+      return tryAt(p.e,p.forward?along:p.e.r.length-along,node)
     }
-    for(const n of nodes.values())if(n.edges.length>2)for(const e of n.edges){
+    // Only real T/X/multiarm intersections, not bends or the attachment
+    // to a turnaround ring. Straight streets line up with the transverse
+    // sidewalk at 3.75 m; irregular corners try the nearest clear position
+    // within a small local tolerance, never a midblock fallback.
+    for(const n of nodes.values())if(n.edges.length>2&&!n.edges.some(e=>e.r.turnaround))for(const e of n.edges){
       const run=chain(n,e)
-      // Prefer some storage between crossing and junction, then shorter
-      // approaches where the existing road network actually has room.
-      for(const d of [10,12,8,14,6])if(at(run,d,'junction'))break
-    }
-    const visited=new Set()
-    for(const n of nodes.values())if(n.edges.length!==2)for(const e of n.edges){
-      if(visited.has(e))continue
-      const run=chain(n,e);for(const p of run.parts)visited.add(p.e)
-      if(run.length>=55||n.edges.length===1&&run.end.edges.length===1&&run.length>=18){
-        const count=Math.max(1,Math.floor(run.length/65))
-        for(let i=1;i<=count;i++){
-          const d=run.length*i/(count+1)
-          for(const offset of [0,3,-3,6,-6])if(at(run,d+offset,'midblock'))break
-        }
-      }
+      for(let d=crossingCorner;d<=crossingCorner+4;d+=.25)if(at(run,d,n))break
     }
     v.crosswalks=crossings
   }
