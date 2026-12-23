@@ -461,8 +461,8 @@ export class Traffic {
       if(d.reason)reasons[d.reason]=(reasons[d.reason]??0)+1
     }
     const mutual=this.diagnosing?this.drivers.filter(d=>{
-      const a=d.personBlocker?.actor??d.personBlocker
-      return d.reason==='pedestrian'&&(a?.vehicleAvoidance?.waiting&&a.vehicleAvoidance.car===d.car||a?.crossingState?.waiting&&a.crossingState.blocker===d.car)
+      const a=d.reason==='crosswalk'?d.crosswalkBlocker:d.personBlocker?.actor??d.personBlocker
+      return (d.reason==='pedestrian'||d.reason==='crosswalk')&&(a?.vehicleAvoidance?.waiting&&a.vehicleAvoidance.car===d.car||a?.crossingState?.waiting&&a.crossingState.blocker===d.car)
     }).length:0
     return {...this.crosswalks.stats(),crosswalkYielding:this.drivers.filter(d=>d.crosswalkYield).length,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,

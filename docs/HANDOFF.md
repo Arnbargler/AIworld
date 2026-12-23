@@ -2,7 +2,34 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: larger traffic stress test and independent panels
+## Latest milestone: consistent marked-crosswalk right-of-way
+
+The live 1,000-car stress test exposed a car/pedestrian mutual wait at
+a corner stripe. Only right-of-way arbitration changed. Both curb
+admission and driver lookahead now distinguish true oriented car/stripe
+occupancy (SAT) from the conservative padded braking box. An uncommitted
+stationary car yields, even just outside the painted stripe. An
+already-occupying car or an approaching car whose straight braking
+envelope would intersect the stripe gets priority over a curbside walker.
+If a committed car occupies a stripe before an admitted walker steps
+into it, the walker withdraws the curb admission and uses the existing
+sidewalk waiting point. A walker already on the marked stripe (including
+one whose route starts there) maintains priority, even while paused.
+A car physically on the stripe can leave only if the ordinary live
+person guards permit it. A curbside change of intent cancels the
+admission. All decisions depend on observed current positions and
+intent, not on waiting duration.
+
+The existing B direct mutual-wait counter now also includes the
+crosswalk-blocker reference. Unmarked crossing policies, Scofflaw,
+geometry, vehicle steering, refuge selection, lane queues, scheduling,
+junction reservations and normal collision checks remain unchanged.
+No watchdog, teleport, forced movement or guarantees of gridlock-free
+traffic. Regression cases cover the braking-buffer edge, angled car
+footprints, a committed vehicle, curb admission withdrawal, a resident
+already crossing, a moving/departing car and voluntary cancellation.
+
+## Previous milestone: larger traffic stress test and independent panels
 
 Generate → Shared island → Moving test cars accepts integers from 0 to
 1,000 in both the UI and shared server validation. Browser default stays
@@ -47,8 +74,8 @@ preference, pets preserve the cheaper-road policy. Route cache keys include
 the two policies. No AI inference or independent per-tick decision.
 
 Local curb admission checks existing car buckets, lets a car already
-occupying the crossing or too close to brake leave first, and reserves an
-admitted marked stripe until observed occupants leave. Waiting occurs on
+occupying the crossing or unable to brake short of it leave first, and reserves an
+admitted marked stripe until observed occupants leave (see current priority rules above). Waiting occurs on
 the sidewalk, does not count as a recovery stall and never forces movement.
 Unmarked crossings wait for a gap without reserving the stripe. Existing
 physical collision, car queues, lane choices and junction locks retain

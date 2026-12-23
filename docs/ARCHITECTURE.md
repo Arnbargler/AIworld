@@ -767,11 +767,21 @@ detour is uneconomical. Pets use the original cheaper-road policy.
 The route may still use a crossing even on a shortcut draw.
 
 `pedestrian-crossings.js` maintains local road and crossing buckets.
-Walking humans probe the curb at the traffic/encounter cadence, take an
-ordinary movement step back to a safe sidewalk point if necessary, and
-wait for a car already in the box or too close to brake. A new admitted
-marked crossing has priority over approaching cars until the walkers leave
-the box. Vehicles that already overlap a stripe can clear it. Unmarked
+Walking humans probe the curb at the traffic/encounter cadence. For a
+marked crossing, both drivers and walking humans distinguish actual
+oriented rectangle/stripe overlap (four separating axes) from the
+conservative padded braking rectangle. Pedestrians take priority if
+neither is committed, including stationary cars in that padded buffer.
+A car physically occupying the stripe or on a forward heading that
+cannot brake short of it gets precedence over a curbside walker. The
+latter waits or steps back to the existing sidewalk waiting point.
+An admission at the curb yields to actual car occupancy before the
+walker enters; a walker already inside (including a new route starting
+in the stripe) retains the claim, even during a pause. A car already
+on the stripe may depart subject to the existing person collision
+guard; any other car still yields to its admitted crossing group.
+A change of route direction before entry cancels the claim immediately.
+Unmarked
 crossings check gaps but do not claim a marked reservation. Ordinary
 vehicle and pedestrian collision are unchanged. Crossing waits are not
 route stalls and do not initiate recovery jobs. Entries are removed

@@ -5,7 +5,7 @@ import { outdoorRoute } from '../navigation.js'
 import { generate } from '../world.js'
 import { npcTraits,jaywalkChance,crossingPolicy } from '../npc-personality.js'
 import { Traffic,carContains } from '../traffic.js'
-import { overlapsCrosswalk } from '../pedestrian-crossings.js'
+import { occupiesCrosswalk,overlapsCrosswalk } from '../pedestrian-crossings.js'
 import { sidewalkWidth } from '../client/settings.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { NearbyResidents } from '../npc-nearby.js'
@@ -168,6 +168,123 @@ test('an admitted pedestrian causes an approaching car to yield before the strip
   for(let i=0;i<100;i++)traffic.step(members,nearby,undefined,undefined,true)
   assert.ok(traffic.travelled>before+5)
 })
+test('rotated cars overlapping only the conservative box do not count as occupying a stripe',()=>{
+  const c={x:0,y:18,z:0,angle:0,depth:crossingDepth}
+  const diagonal={x:2.4,y:18,z:-4.6,yaw:Math.PI/4}
+  assert.ok(overlapsCrosswalk(c,diagonal))
+  assert.ok(!occupiesCrosswalk(c,diagonal),'the projected bounds overlap but the actual rectangles separate')
+  assert.ok(occupiesCrosswalk(c,{...diagonal,x:0,z:-2.9}))
+  assert.ok(!occupiesCrosswalk(c,{...diagonal,x:0,z:0,y:22}))
+})
+
+test('an uncommitted car in the braking buffer yields to a pedestrian and both finish crossing',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const d=approach(traffic,2.2),nearby=new NearbyResidents()
+  assert.ok(overlapsCrosswalk(c,d.car),'car is inside the old broad braking box')
+  assert.ok(!occupiesCrosswalk(c,d.car),'but the bumper has not entered the stripe')
+  const a=createNpcActor(record('a',0),crossingPoint(c,0,-waitingEdge),[],'test')
+  const goal={...crossingPoint(c,0,waitingEdge),outdoor:true}
+  const island={world:w,openDoors:new Set(),fleet:{traffic,overlaps:(x,y,z)=>traffic.overlaps(x,y,z)},nearbyResidents:nearby,npcStepTicks:2}
+  nearby.refresh([a]);walkPoint(island,a,goal)
+  assert.ok(!a.crossingState.waiting,'neither committed: pedestrian wins, even at the edge of the braking buffer')
+  assert.equal(traffic.stats().crossingReservations,1)
+  let yielded=false,reached=false
+  for(let i=0;i<60*20;i++){
+    if(i%3===0){
+      nearby.refresh([a]);traffic.step(members,nearby,undefined,undefined,true)
+      yielded||=d.reason==='crosswalk'
+      if(a.crossingState)assert.ok(!occupiesCrosswalk(c,d.car),'uncommitted vehicle must not enter an admitted stripe')
+    }
+    if(walkPoint(island,a,goal)==='reached'){reached=true;break}
+    assert.ok(!carContains(d.car,a.p))
+  }
+  traffic.crosswalks.refresh()
+  assert.ok(yielded&&reached)
+  assert.equal(traffic.stats().legalCrossings,1)
+  const travelled=d.travelled
+  for(let i=0;i<100;i++)traffic.step(members,nearby)
+  assert.ok(d.travelled>travelled+3)
+})
+
+test('a car actually occupying the stripe gets precedence over an admission that is still at the curb',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const d=approach(traffic,7),a=createNpcActor(record('a',0),crossingPoint(c,0,-3.3),[],'test')
+  const goal=crossingPoint(c,0,waitingEdge),crossings=traffic.crosswalks
+  assert.equal(crossings.walk(a,goal,traffic),false)
+  assert.ok(!a.crossingState.entered)
+  assert.equal(crossings.stats().crossingReservations,1)
+  // A committed turn on the adjoining road can put a vehicle on the
+  // stripe after admission but before the pedestrian actually enters.
+  approach(traffic,0);traffic.steps++
+  assert.ok(occupiesCrosswalk(c,d.car))
+  const retreat=crossings.walk(a,goal,traffic)
+  assert.deepEqual(retreat.point,crossingPoint(c,0,-waitingEdge))
+  assert.equal(a.crossingState.waiting,true)
+  assert.equal(a.crossingState.blocker,d.car)
+  assert.equal(crossings.stats().crossingReservations,0)
+  assert.equal(crossings.clearance(d,2),Infinity)
+  // A new gap, not a timer, allows the walker to claim the stripe again.
+  approach(traffic,7);traffic.steps++
+  Object.assign(a.p,crossingPoint(c,0,-waitingEdge))
+  assert.equal(crossings.walk(a,goal,traffic),false)
+  assert.equal(crossings.stats().crossingReservations,1)
+})
+
+test('a resident already on the marked road acquires and retains priority even without a curb admission',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const d=approach(traffic,2.2),crossings=traffic.crosswalks
+  const a=createNpcActor(record('a',0),crossingPoint(c,0,-2.8),[],'test')
+  const goal=crossingPoint(c,0,waitingEdge)
+  assert.equal(crossings.walk(a,goal,traffic),false)
+  assert.ok(a.crossingState.entered&&!a.crossingState.waiting)
+  assert.equal(crossings.stats().crossingReservations,1)
+  assert.ok(Number.isFinite(crossings.clearance(d,2)))
+  // If a car is also already on the stripe, it can only clear subject to
+  // the normal live person guard; the walker never loses their claim.
+  approach(traffic,0);traffic.steps++
+  assert.equal(crossings.walk(a,goal,traffic),false)
+  assert.ok(a.crossingState.entered&&!a.crossingState.waiting)
+  assert.equal(crossings.stats().crossingReservations,1)
+  crossings.beginWalkerTick(a);crossings.endWalkerTick(a)
+  assert.equal(crossings.stats().crossingReservations,1,'a pedestrian pausing inside retains priority')
+  Object.assign(a.p,goal);crossings.refresh()
+  assert.equal(crossings.stats().crossingReservations,0)
+  assert.equal(crossings.stats().legalCrossings,1)
+})
+
+test('a car that cannot brake before the stripe clears first, a stationary or departing car does not take priority',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const crossings=traffic.crosswalks,d=approach(traffic,4)
+  const a=createNpcActor(record('a',0),crossingPoint(c,0,-waitingEdge),[],'test'),goal=crossingPoint(c,0,waitingEdge)
+  d.car.speed=7
+  assert.ok(!occupiesCrosswalk(c,d.car))
+  assert.equal(crossings.walk(a,goal,traffic),true)
+  assert.equal(a.crossingState.blocker,d.car)
+  d.car.yaw+=Math.PI;traffic.steps++
+  assert.equal(crossings.walk(a,goal,traffic),false,'departing car no longer claims the stripe')
+  assert.equal(crossings.stats().crossingReservations,1)
+})
+
+test('an admitted curbside pedestrian changing direction cancels its claim immediately',()=>{
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3),traffic=new Traffic(buildTrafficNetwork(w.villages),0,w.villages)
+  const a=createNpcActor(record('a',0),crossingPoint(c,0,-waitingEdge),[],'test')
+  const crossings=traffic.crosswalks
+  assert.equal(crossings.walk(a,crossingPoint(c,0,waitingEdge),traffic),false)
+  assert.equal(crossings.stats().crossingReservations,1)
+  assert.equal(crossings.walk(a,crossingPoint(c,1,-waitingEdge),traffic),false)
+  assert.equal(crossings.stats().crossingReservations,0)
+})
+
+test('B counts a direct mutual wait on a marked stripe as well as ordinary pedestrian yielding',()=>{
+  const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages),d=traffic.drivers[0]
+  const a=createNpcActor(record('a',0),{x:0,y:18,z:0},[],'test')
+  a.vehicleAvoidance={waiting:true,car:d.car};d.crosswalkBlocker=a;d.reason='crosswalk'
+  traffic.diagnosing=true
+  assert.equal(traffic.stats().pedestrianMutualWaits,1)
+  traffic.diagnosing=false
+  assert.equal(traffic.stats().pedestrianMutualWaits,0)
+})
+
 test('a car waiting for a junction reservation stops outside its approach stripe',()=>{
   const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3)
   const traffic=new Traffic(buildTrafficNetwork(w.villages),2,w.villages)

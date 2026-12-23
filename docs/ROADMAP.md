@@ -174,6 +174,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Local car steering: bounded pavement-contained offsets, safe lane rejoin, preserved queues/reservations, B counters and cul-de-sac deadlock regression.
 - [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots; compact residential frontage retains full parking length.
 - [x] Generated sidewalk-aligned intersection-only marked crossings, bumper-clear junction approach margins, curb admission and right-of-way, Scofflaw trait, and crossing diagnostics; procedural and manual roads.
+- [x] Shared physical crosswalk commitment/right-of-way: pedestrian-first when neither committed, curb retreat for already-occupying cars, priority retained for walkers already inside, no watchdog.
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
