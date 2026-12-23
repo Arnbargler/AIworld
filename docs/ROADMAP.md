@@ -56,6 +56,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Bounded global walking-route stall recovery via the shared worker, protected edge preservation and B outcomes/costs; directional fan detours, near-wall clearance bridges, bounded temporary escape/replan moves and method counters.
 - [ ] General indoor navigation for all buildings, dynamic replanning and full crowd simulation.
 - [x] Nearby paired dialogue based on combined chattiness greater than 98, with availability and cooldown checks; friendliness drives dialogue tone.
+- [x] Ambient resident pairs cannot chat on actual road asphalt, including crosswalks and corner joins; sidewalk and direct player chats retain normal eligibility.
 - [x] Validated shared outings to restaurants, churches, parks, pubs and gyms, with real navigation and resumed routines.
 
 ## v0.5 — First AI inhabitant

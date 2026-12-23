@@ -2,7 +2,21 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: local marked-crosswalk pedestrian rejoin
+## Latest milestone: no ambient road conversations
+
+NPC-to-NPC dialogue eligibility rejects pairs if either participant is
+standing on actual road pavement at road elevation. The conversation
+manager reuses the existing local road index, including a separate
+index for paved manual corner joins, at its normal initiation and
+half-second ongoing eligibility checks. This applies even with zero
+moving cars and includes painted crosswalks; sidewalks and other
+off-road spaces remain eligible. Direct player-to-NPC chat, personality
+thresholds, cooldowns, routine restoration, car and crossing priority
+rules are unchanged. If a pair ends up on the road, the existing
+interruption/cancel path clears both speech states and resumes their
+controllers. No new ticks, watchdogs, routing or inference requests.
+
+## Previous milestone: local marked-crosswalk pedestrian rejoin
 
 A stress-test wait chain showed a pedestrian waiting for a car that
 was itself yielding at the crosswalk; the nearby blocked waypoint

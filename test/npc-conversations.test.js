@@ -9,6 +9,8 @@ import * as T from 'three'
 import { LocalInference,parseDialogue,parseConversation,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
 import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
 import { NearbyResidents } from '../npc-nearby.js'
+import { PedestrianCrossings } from '../pedestrian-crossings.js'
+import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 import { chatTime } from '../npc-chat-context.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
 import { assignAddresses } from '../addresses.js'
@@ -57,6 +59,68 @@ test('conversation threshold is strictly over 98; sleepers, pets, obstacles to a
   island.members.get(1).p.x=40;assert.equal(eligible(),false)
 })
 
+function installRoad(f,villages=[{y:0,roads:[{x:0,z:0,length:40,angle:0}],
+  crosswalks:[{x:0,z:0,y:0,angle:0,depth:1.5}]}]){
+  f.island.world.villages=villages
+  f.island.fleet={traffic:{crosswalks:new PedestrianCrossings(villages),cars:[]}}
+}
+test('ambient chats exclude either resident on the roadway or crosswalk, even without test cars',()=>{
+  const f=fixture(),{a,b,island,manager}=f
+  installRoad(f)
+  assert.equal(conversationEligible(island,a,b,0),false)
+  manager.advance(island,0,1/60)
+  assert.equal(f.job,undefined,'no inference request on the roadway')
+  assert.equal(manager.pairs.size,0)
+  a.p.z=2.8;b.p.z=3.5
+  assert.equal(conversationEligible(island,a,b,1),false,'one resident is still on the road')
+  assert.equal(conversationEligible(island,b,a,1),false,'check both participants')
+  a.p.z=3.5
+  assert.equal(conversationEligible(island,a,b,1),true,'sidewalks remain eligible')
+  a.p.z=b.p.z=0;a.p.y=b.p.y=3
+  island.members.get(1).p.y=3
+  assert.equal(conversationEligible(island,a,b,1),true,'a different elevation is not the road')
+  a.p.z=b.p.z=3.5;a.p.y=b.p.y=0;island.members.get(1).p.y=0
+  island.nearbyResidents.refresh(island.npcActors.values())
+  manager.advance(island,1,1/60)
+  assert.ok(f.job&&a.conversation&&b.conversation)
+})
+test('ambient chats also exclude asphalt bevels between manually drawn roads',()=>{
+  const f=fixture(),{a,b,island}=f
+  const design=emptyBlueprint()
+  design.roads=[{id:'one',kind:'straight',points:[{x:-30,z:0},{x:0,z:0}]},
+    {id:'two',kind:'straight',points:[{x:0,z:0},{x:-20,z:10}]}]
+  const compiled=compileCity(design,{x:0,z:0,hx:100,hz:100})
+  installRoad(f,[{y:0,roads:compiled.roads,roadJoins:compiled.roadJoins}])
+  const roads=island.fleet.traffic.crosswalks.roads
+  const join=compiled.roadJoins.find(j=>{
+    const p={x:j.asphalt.reduce((s,q)=>s+q[0],0)/3,y:0,z:j.asphalt.reduce((s,q)=>s+q[1],0)/3}
+    return !roads.at(p)&&roads.onPavement(p)
+  })
+  assert.ok(join,'fixture has a paved corner outside the normal strips')
+  const p={x:join.asphalt.reduce((s,q)=>s+q[0],0)/3,y:0,z:join.asphalt.reduce((s,q)=>s+q[1],0)/3}
+  Object.assign(a.p,p);Object.assign(b.p,p,{x:p.x+.5})
+  assert.equal(conversationEligible(island,a,b,0),false)
+})
+for(const active of [false,true])test(`a ${active?'speaking':'pending'} ambient pair is interrupted if a resident ends up on the road`,()=>{
+  const f=fixture(),{a,b,island,manager}=f
+  installRoad(f)
+  a.p.z=b.p.z=3.5
+  manager.advance(island,0,1/60)
+  assert.ok(a.conversation&&b.conversation)
+  if(active){
+    f.job.state='ready';f.job.result=lines
+    for(let i=1;i<=90;i++)manager.advance(island,i/60,1/60)
+    assert.ok(a.p.chat.text||b.p.chat.text)
+  }
+  a.p.z=2.8
+  manager.advance(island,active?2:.6,1/60)
+  assert.equal(manager.pairs.size,0)
+  assert.equal(manager.interrupted,1)
+  assert.equal(a.conversation,undefined);assert.equal(b.conversation,undefined)
+  assert.equal(a.p.chat,undefined);assert.equal(b.p.chat,undefined)
+  assert.equal(f.cancelled,active?0:1)
+  assert.equal(manager.finished,0)
+})
 test('released followers may chat during their original wait, but never during active commands or after the deadline',()=>{
   const f=fixture(),{a,b,island,manager}=f
   let seconds=0

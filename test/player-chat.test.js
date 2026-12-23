@@ -7,6 +7,7 @@ import { NpcConversations } from '../npc-conversations.js'
 import { LocalInference,parsePlayerReply,parsePlayerTurn } from '../ai-inference.js'
 import { createNpcActor,advanceNpc } from '../npc-controller.js'
 import { NearbyResidents } from '../npc-nearby.js'
+import { PedestrianCrossings } from '../pedestrian-crossings.js'
 import { playerChatEligible,chatLogLimit } from '../player-chat.js'
 import { playerHistoryLimit,playerSocialActor } from '../npc-social-memory.js'
 import { residentCommandRange } from '../client/interaction-ranges.js'
@@ -60,6 +61,20 @@ test('dropdown and direct reservation use live proximity, awake state, sight and
   assert.equal(command(a,'end'),true)
   assert.equal(actor.conversation,undefined);assert.equal(a.chatSession,undefined);assert.equal(actor.p.chat,undefined)
   assert.equal(actor.p.yaw,0)
+})
+
+test('the ambient road restriction never blocks a direct player-to-resident chat',()=>{
+  const f=fixture(),{a,actor,island,command,advance,complete}=f
+  const villages=[{y:0,roads:[{x:0,z:0,angle:0,length:40}]}]
+  island.world.villages=villages
+  island.fleet={traffic:{crosswalks:new PedestrianCrossings(villages),cars:[]}}
+  assert.ok(island.fleet.traffic.crosswalks.roads.onPavement(actor.p))
+  assert.equal(command(a,'start',{target:actor.id}),true)
+  assert.equal(command(a,'say',{text:'Hello from the road'}),true)
+  advance();complete()
+  assert.equal(actor.p.chat.text,answer)
+  assert.equal(actor.conversation.player,a)
+  assert.equal(command(a,'end'),true)
 })
 
 test('the actual player words and each model reply feed bounded multi-turn history and re-engagement with the same resident',()=>{

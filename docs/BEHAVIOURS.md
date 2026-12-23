@@ -1001,7 +1001,11 @@ not route planning. An awake human pair must have combined chattiness
 greater than 98, be within 2.2 m, within 0.6 m vertically, have architectural
 line of sight, and be near an observing player (24 m). Working, medically
 admitted, actively commanded, sleeping, exercising and elevator/vehicle residents
-are excluded. Released followers in the timed Waiting after command phase
+are excluded. Both participants must be off the roadway, including marked
+crosswalks and paved corner joins; a sidewalk or other off-road location
+remains eligible. Ordinary pair eligibility checks interrupt a conversation
+if either participant ends up on the road. Player-to-resident chat is not
+subject to this restriction. Released followers in the timed Waiting after command phase
 may chat without extending their existing wait: its expiry or a new order
 ends the encounter immediately. Seated participants retain their reservation and body/seat
 yaw, with a head turn toward a partner within reach. Standing participants

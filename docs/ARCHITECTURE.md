@@ -379,7 +379,12 @@ The conversation layer scans only the existing nearby-resident index, at most
 twice per running second when the single request slot is available. It
 preserves both controllers, furniture claims and routes while facing/performing;
 post-command waiting allows dialogue while its original deadline is still in the future; expiry cancels the chat before the return route. A new command, admission, invalid pose, lost observer, failure, island replacement
-or disconnect cancels the pair. One asynchronous server-only HTTP request
+or disconnect cancels the pair. Ambient pair eligibility also checks both
+participants against the existing local road-strip index, including asphalt
+corner joins, at initiation and the regular half-second eligibility recheck.
+Only actual roadway at the resident’s level excludes conversation; sidewalks
+and direct player chats are unaffected. No new NPC tick, search or watchdog.
+One asynchronous server-only HTTP request
 generates the exchange using detached traits, needs, job and activity context.
 The npc-chat-context.js module captures the renderer’s actual day/night/twilight state,
 civil clock, nearby named site, deduplicated local human/pet presence with

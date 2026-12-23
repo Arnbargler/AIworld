@@ -55,7 +55,13 @@ export function roadIndex(villages=[]){
     return {...road,poly,outer}
   }))
   const index=buckets(roads,r=>polyBounds(r.outer))
-  return {count:roads.length,at(p,margin=0){
+  // Manual corner bevels may be paved between the road strips. Keep them
+  // in a separate local index so the directional curb query is unchanged.
+  const joins=buckets(villages.flatMap(v=>(v.roadJoins??[]).map(j=>({y:v.y,poly:j.asphalt}))),j=>polyBounds(j.poly))
+  return {count:roads.length,onPavement(p){
+    const on=r=>Math.abs(r.y-p.y)<=.6&&contains(r.poly,p)
+    return index.at(p.x,p.z).some(on)||joins.at(p.x,p.z).some(on)
+  },at(p,margin=0){
     let best,score=Infinity
     for(const r of index.at(p.x,p.z)){
       if(Math.abs(r.y-p.y)>.6||!contains(margin?r.outer:r.poly,p))continue

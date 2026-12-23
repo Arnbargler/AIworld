@@ -295,6 +295,9 @@ a human player. Standing residents turn to face each other; an ordinary
 seated resident retains the seat and turns their head, if the partner is within
 a natural head-turn range. Sleeping, exercising, actively working, medically
 admitted, actively commanded and elevator/vehicle occupants are not interrupted.
+Resident-to-resident conversations require both participants to be off the
+roadway (including crosswalks); sidewalks remain eligible. This restriction
+does not apply to player-to-resident chats.
 Released followers may chat during **Waiting after command**; expiry of the
 original wait or a new order immediately ends the exchange.
 Each new exchange captures the actual simulation clock (including the renderer’s
