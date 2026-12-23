@@ -197,6 +197,7 @@ export class Traffic {
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
     this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0
+    this.crosswalkBypassAttempts=0;this.crosswalkBypassPlans=0;this.crosswalkBypassRejoins=0
     this.petDetours=0;this.petRejoins=0;this.petRefuges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
@@ -466,6 +467,7 @@ export class Traffic {
     }).length:0
     return {...this.crosswalks.stats(),crosswalkYielding:this.drivers.filter(d=>d.crosswalkYield).length,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
+      crosswalkBypassAttempts:this.crosswalkBypassAttempts,crosswalkBypassPlans:this.crosswalkBypassPlans,crosswalkBypassRejoins:this.crosswalkBypassRejoins,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,
       pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,

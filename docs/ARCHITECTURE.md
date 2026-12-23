@@ -697,7 +697,9 @@ rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
 It chooses a bounded one- or two-corner bypass with real movement collision
 probes, retaining the original route waypoint. If that waypoint is under
 the vehicle, an accessible side refuge lets the driver proceed before the
-walker resumes. The cat uses a tighter refuge and the longer dog a wider
+walker resumes. At an admitted marked crossing, the human route follower can
+also check a forward rejoin before falling back to that refuge (see Pedestrian
+crossings below). The cat uses a tighter refuge and the longer dog a wider
 one, both outside the driver's yielding envelope. Their existing park route,
 walking speed, naps and normal collision guard are unchanged; the same
 cached local planner is used only during walking. No new worker job or
@@ -793,6 +795,24 @@ footprint and stores a bumper-clear stop margin. Junction reservations
 and exit-run movement caps reuse it instead of doing geometry scans
 every traffic tick. The existing short-run bound remains; a vehicle
 already over a stripe is allowed to clear, never forced to reverse.
+
+An admitted marked-crossing walker whose next intermediate outdoor
+waypoint is covered by a car may instead keep walking around the rectangle.
+The route follower supplies its current immutable route edge and direction
+to the existing vehicle avoidance planner. It examines at most three
+successive ordinary outdoor edges, keeps candidate anchors within 8 m
+of the walker and 9 m of forward route distance, and validates up to three
+anchors with the shared normal movement and car clearance probes (maximum
+12 m local bypass). Anchors can be actual later waypoints or points partway
+along a long subsequent edge. The walker retains the selected bypass
+until walking reaches its anchor or a real collision veto invalidates it;
+no original route arrays are edited, and no index advances merely because
+a candidate was found. Mid-edge rejoins resume the following waypoint, not
+the end of the edge. Final goals, door/stair/elevator transitions, unmarked
+crossings, pets, crosswalk admission priority and the existing refuge
+fallback remain unchanged. Plan failures use the existing encounter-cache
+behaviour, not a timed escape. B shows attempts, accepted plans and actual
+rejoins separately from general car bypass counters.
 
 B crossing counters report completed observed marked/unmarked crossings
 (the latter includes necessary unmarked routes), intentional shortcuts

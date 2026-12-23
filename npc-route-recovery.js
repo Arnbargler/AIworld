@@ -107,9 +107,9 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
   const next=index+direction,target=route[next],p=actor.p
   if(actor.record?.species!=='human')return {result:move(target,direct),index:next}
   let r=memory.routeProgress
-  if(!r||r.route!==route||r.index!==index||r.direction!==direction) {
+  if(!r||r.route!==route||r.index!==index||r.direction!==direction||r.limit!==limit) {
     clearRecovery(island,actor)
-    r=memory.routeProgress={route,index,direction,best:distance(p,target),still:0,elapsed:0,stage:0,retry:0}
+    r=memory.routeProgress={route,index,direction,limit,best:distance(p,target),still:0,elapsed:0,stage:0,retry:0}
   }
   const dt=npcStepTicks(island),protectedMove=protectedEdge(route,index,next)
   if(r.active) {
@@ -187,12 +187,16 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     }
   }
 
-  const result=move(target,direct||r.active)
+  const moved=move(target,direct||r.active,!direct&&!protectedMove&&!r.active?r:undefined)
+  // A local crossing bypass can reconnect on a later ordinary segment.
+  // The movement action reports that index only upon physical arrival;
+  // the immutable route and every subsequent protected edge stay intact.
+  const result=typeof moved==='string'?moved:moved.result
   if(result==='reached') {
     if(r.active)clearRecovery(island,actor,true)
     else if(r.hadRecovery)counts(island).recovered++
     memory.routeProgress=null
-    return {result,index:next}
+    return {result,index:typeof moved==='string'?next:moved.index}
   }
   const remaining=distance(p,target)
   if(actor.crossingState?.waiting||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {

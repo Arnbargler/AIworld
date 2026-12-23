@@ -228,6 +228,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Sims at curb / crossing / reserved stripes',trafficPair('crossingWaiting','crossingActive','crossingReservations')],
         ['Cars yielding at crosswalk / stopped',trafficPair('crosswalkYielding')+' / '+trafficWait('crosswalk')],
         ['Crossing mean wait (s)',trafficStats?fmt(trafficStats.crossingAvgWait??0,2):'—'],
+        ['Crosswalk bypass attempts / plans / rejoins',trafficPair('crosswalkBypassAttempts','crosswalkBypassPlans','crosswalkBypassRejoins')],
         ['Direct Sim / car mutual waits',trafficPair('pedestrianMutualWaits')],
         ['Active junction reservations',trafficPair('locks')],
         ['Granted / completed crossings',trafficPair('grants','crossings')],

@@ -11,7 +11,8 @@ import { buildTrafficNetwork } from '../traffic-network.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
-import { walkPoint } from '../npc-actions.js'
+import { walkPoint,npcActions } from '../npc-actions.js'
+import { tick } from '../client/movement.js'
 import { createNpcActor } from '../npc-controller.js'
 
 const road=(x,z,length,angle=0)=>({x,z,length,angle})
@@ -337,4 +338,125 @@ test('a cancelled curb approach releases its claim on controller exit, not a wat
   traffic.crosswalks.endWalkerTick(a)
   assert.equal(traffic.stats().crossingReservations,0)
   assert.equal(traffic.stats().legalCrossings,0)
+})
+
+function coveredCrossing({reverse=false,long=false,protectedNext=false,final=false,marked=true,uncommitted=false}={}){
+  const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3)
+  if(!marked)w.villages[0].crosswalks=[]
+  const traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages),nearby=new NearbyResidents()
+  const d=approach(traffic,uncommitted?2.2:0),point=(along,across)=>({...crossingPoint(c,along,across),outdoor:true})
+  // The walker is already crossing; a car physically occupies a later
+  // route vertex. One alternative rejoin leads to the other sidewalk.
+  const x=uncommitted?.65:0
+  const start=point(x,0),covered=point(x,-1.5),end=point(x,-waitingEdge)
+  const tail=point(long?20:x+1,-waitingEdge)
+  const route=final?[start,covered]:protectedNext?[start,covered,{...end,stair:true},tail]:
+    long?[start,covered,point(0,-20)]:[start,covered,end,tail]
+  if(reverse)route.reverse()
+  const a=createNpcActor(record('a',0),start,[],'test'),direction=reverse?-1:1,memory={}
+  const island={world:w,openDoors:new Set(),fleet:{traffic,overlaps:(x,y,z)=>traffic.overlaps(x,y,z)},
+    nearbyResidents:nearby,npcStepTicks:2}
+  const actors=new Map([[a.id,a]])
+  const walk=()=>{
+    const before={...a.p};nearby.advance(actors,2)
+    traffic.crosswalks.beginWalkerTick(a)
+    const result=npcActions.walkRoute.run({island,actor:a,step:{route:'trip',direction,label:'Walking'},bindings:{trip:route},memory})
+    traffic.crosswalks.endWalkerTick(a)
+    assert.ok(Math.hypot(a.p.x-before.x,a.p.z-before.z)<=a.walkingSpeed*2*tick+1e-8,'no teleport')
+    assert.ok(!carContains(d.car,a.p),'no vehicle overlap')
+    return result
+  }
+  return {a,d,c,traffic,nearby,walk,route,memory,island,covered,tail,direction}
+}
+for(const reverse of [false,true])test(`a covered marked-crosswalk intermediate waypoint is bypassed in the ${reverse?'reverse':'forward'} route direction`,()=>{
+  const {a,traffic,nearby,d,walk,route,memory,covered,island}=coveredCrossing({reverse})
+  const original=JSON.stringify(route),start=reverse?route.length-1:0,limit=reverse?0:route.length-1
+  let result,started=false
+  for(let i=0;i<60*25;i++){
+    result=walk()
+    if(traffic.crosswalkBypassPlans&&!started){
+      started=true
+      assert.equal(memory.index,start,'do not advance the route upon finding a path')
+    }
+    assert.ok(Math.hypot(a.p.x-covered.x,a.p.z-covered.z)>.2,'never visit occupied vertex')
+    if(result==='done')break
+  }
+  assert.ok(started)
+  assert.equal(result,'done')
+  assert.equal(memory.index,limit)
+  assert.equal(a.p.x,route[limit].x);assert.equal(a.p.z,route[limit].z)
+  assert.equal(JSON.stringify(route),original)
+  assert.ok(traffic.stats().crosswalkBypassRejoins>0)
+  assert.equal(traffic.stats().crossingReservations,0)
+  assert.equal(island.routeRecoveryStats?.pending.size??0,0)
+  assert.equal(traffic.pedestrianRefuges,0)
+  // Even though the car remained stopped and solid throughout the bypass,
+  // its ordinary traffic logic can move on once the crossing is clear.
+  nearby.refresh([a])
+  const before=d.travelled
+  for(let i=0;i<100;i++)traffic.step(members,nearby)
+  assert.ok(d.travelled>before+1)
+})
+test('a long next segment rejoins at a real forward point without jumping to its remote endpoint',()=>{
+  const {a,traffic,walk,route,memory}=coveredCrossing({long:true})
+  for(let i=0;i<60*25&&!traffic.crosswalkBypassRejoins;i++){
+    assert.notEqual(walk(),'done')
+  }
+  assert.equal(traffic.crosswalkBypassRejoins,1)
+  assert.equal(memory.index,1)
+  assert.equal(a.p.x,route[1].x)
+  assert.ok(a.p.z<route[1].z&&a.p.z>route[2].z)
+  let result
+  for(let i=0;i<60*40;i++){result=walk();if(result==='done')break}
+  assert.equal(result,'done')
+  assert.equal(a.p.z,route[2].z)
+})
+for(const options of [{final:true},{protectedNext:true},{marked:false}])test(`a covered waypoint is not skipped for ${JSON.stringify(options)}`,()=>{
+  const {a,traffic,walk,memory}=coveredCrossing(options)
+  for(let i=0;i<600;i++){
+    assert.notEqual(walk(),'done')
+    if(a.vehicleAvoidance?.waiting)break
+  }
+  assert.equal(memory.index,0)
+  assert.equal(traffic.crosswalkBypassPlans,0)
+  assert.equal(traffic.crosswalkBypassRejoins,0)
+})
+
+test('a yielding car outside the stripe and a pedestrian with a covered waypoint both complete their crossing',()=>{
+  const {a,c,d,traffic,nearby,walk,memory,route}=coveredCrossing({uncommitted:true})
+  assert.ok(!occupiesCrosswalk(c,d.car))
+  assert.ok(carContains(d.car,route[1]))
+  let result,yielded=false,resumed=false
+  for(let i=0;i<60*30;i++){
+    if(result!=='done')result=walk()
+    if(i%3===0){
+      traffic.step(members,nearby,undefined,undefined,true)
+      yielded ||= d.reason==='crosswalk'
+      resumed ||= yielded&&d.car.speed>1
+    }
+    if(result==='done'&&resumed)break
+  }
+  assert.ok(yielded,'uncommitted car yields at stripe')
+  assert.ok(resumed,'driver leaves under ordinary traffic rules')
+  assert.equal(result,'done')
+  assert.equal(memory.index,route.length-1)
+  assert.equal(traffic.crosswalkBypassRejoins,1)
+  assert.equal(traffic.stats().crossingReservations,0)
+})
+
+test('a second solid car across every forward anchor leaves the original route intact',()=>{
+  const {a,d,traffic,walk,route,memory}=coveredCrossing()
+  const second={...d.car,id:99,x:route[2].x+.5,z:route[2].z}
+  traffic.cars.push(second);traffic.grid.set(second)
+  const original=JSON.stringify(route)
+  for(let i=0;i<600;i++){
+    assert.notEqual(walk(),'done')
+    assert.ok(!carContains(second,a.p))
+    if(a.vehicleAvoidance?.waiting)break
+  }
+  assert.ok(traffic.crosswalkBypassAttempts>0)
+  assert.equal(traffic.crosswalkBypassPlans,0)
+  assert.equal(traffic.crosswalkBypassRejoins,0)
+  assert.equal(memory.index,0)
+  assert.equal(JSON.stringify(route),original)
 })

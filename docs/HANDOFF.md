@@ -2,7 +2,34 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: consistent marked-crosswalk right-of-way
+## Latest milestone: local marked-crosswalk pedestrian rejoin
+
+A stress-test wait chain showed a pedestrian waiting for a car that
+was itself yielding at the crosswalk; the nearby blocked waypoint
+suggested a covered intermediate route point. The local car avoidance planner now receives the current
+ordinary route edge from the human route follower. Only when admitted at
+a marked crossing and blocked at an intermediate outdoor waypoint, it
+tries up to three nearby forward anchors across at most three following
+ordinary edges, within 8 m (9 m forward route distance). The shared
+one/two-corner rectangle planner checks the entire path to the selected
+anchor, limited to 12 m, with the existing walking and fleet collision
+probes. The anchor can lie partway along the next long sidewalk edge.
+The actor physically walks there before advancing its route index;
+forward/reverse routes and protected transitions remain intact.
+If no path is safe, the old side-refuge behaviour remains. Cached
+bypasses continue toward the chosen anchor, not back toward the blocked
+point; a blocked live step invalidates the bypass. No extra worker jobs,
+inference, new periodic polling, forced movement, watchdog, car behaviour
+or crosswalk priority changes. Unmarked routes and pets are unchanged.
+B reports crosswalk bypass attempts / plans / rejoins.
+
+Tests cover forward and reverse routes, synthetic mid-edge anchors,
+final/protected/unmarked exclusions, a second blocking car, and an
+uncommitted yielding driver and pedestrian both completing the crossing.
+Colossus stress-test performance and live browser observation remain
+to be checked.
+
+## Previous milestone: consistent marked-crosswalk right-of-way
 
 The live 1,000-car stress test exposed a car/pedestrian mutual wait at
 a corner stripe. Only right-of-way arbitration changed. Both curb
