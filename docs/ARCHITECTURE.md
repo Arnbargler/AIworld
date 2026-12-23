@@ -47,7 +47,13 @@ quadratic curve or turnaround), exact model placements and individual lamps.
 `client/city-blueprint.js` is shared by the editor and generation worker:
 it compiles realistic road strips, splits connected intersections, checks
 full lot footprints and access routes, validates lamp positions and calculates
-capacity. The editor previews static geometry and does not change the active
+capacity. The editor identifies actual road ends and junctions (not curve tessellation
+vertices), with a zoom-aware screen-space magnet before grid rounding.
+A separate opt-out preserves free placement. Static catalogue pictures
+use authored mesh geometry, a small CPU orthographic depth-buffer raster
+and cached 2D canvases. Only visible catalogue cards generate images;
+no additional WebGL context, world-renderer modifications or GPU texture
+updates are required. The editor previews static geometry and does not change the active
 world or run another WebGL renderer.
 
 `manual-city.js` fits a requested 100–600 m square to dry inland terrain with

@@ -315,8 +315,14 @@ body.chatting #nearby-chat { z-index:3 }
 .city-angle-row { display:flex; align-items:center; gap:4px; margin:8px 0; }
 .city-angle-row input { width:70px; background:#243e42; color: white; }
 #city-search { width:100%; box-sizing:border-box; margin:8px 0; background:#254145; color:white; }
-#city-models h3 { color:#bcd4d4; margin:12px 0 5px; font-size:12px; }
-#city-models button { display:block; text-align:left; width:100%; margin:2px 0; padding:6px 8px; font-size:13px; border-radius:5px; }
+#city-models { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#city-models h3 { grid-column:1/-1; color:#bcd4d4; margin:12px 0 3px; font-size:12px; }
+#city-models button { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; min-width:0; text-align:center; width:100%; margin:0; padding:4px; font-size:11px; border-radius:5px; line-height:1.15; white-space:normal; overflow-wrap:anywhere; }
+#city-models button canvas { display:block; width:100%; height:auto; cursor:pointer; aspect-ratio:176/112; border-radius:3px; background:#97b1ab; }
+#city-models button canvas[hidden] { display:none; }
+#city-models button span { min-height:2.3em; display:flex; align-items:center; justify-content:center; }
+#city-models button.selected { outline:2px solid #e4ffce; outline-offset:-2px; }
+#city-map-info[data-snapped=true] { color:#a8faff; border:1px solid #8df9ff; }
 .city-drawing { position:relative; min-width:0; min-height:0; background:#2d4651; overflow:hidden; }
 #city-canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
 #city-canvas:focus { outline:none; }

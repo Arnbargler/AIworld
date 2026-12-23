@@ -156,4 +156,6 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Reuse rural generation, world/navigation preparation, lighting and runtime
   simulation when starting a manual layout; no live-city editing.
 - [x] Native geometry, generation, host-authorization and editor event-flow tests.
+- [x] Actual-model front-facing catalogue thumbnails; cached CPU raster, no new WebGL renderer.
+- [x] Visual, independently toggleable endpoint/junction/centre-line road magnet and snap feedback.
 - [ ] Manual Colossus browser playtest, from a blank plan through a populated city.

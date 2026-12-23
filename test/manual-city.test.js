@@ -7,7 +7,7 @@ import { prepareIsland } from '../island-generation.js'
 import { Island } from '../session.js'
 import { cityDesignRequests } from '../design-http.js'
 import { playerIdentity } from '../player-identity.js'
-import { emptyBlueprint,compileCity,roadPieces,snapRoadPoint,snapBuilding,snapLamp,cityModels,cityCapacity,modelGroups } from '../client/city-blueprint.js'
+import { emptyBlueprint,compileCity,roadPieces,snapRoadPoint,roadSnapNodes,roadSnapTarget,snapBuilding,snapLamp,cityModels,cityCapacity,modelGroups } from '../client/city-blueprint.js'
 import { ground } from '../client/ground.js'
 import { buildingSites } from '../addresses.js'
 import { residentHomes } from '../resident-homes.js'
@@ -48,6 +48,34 @@ test('manual roads split crossings, connect curves and a turnaround, and keep al
   assert.deepEqual(new Set(modelGroups.flatMap(g=>g.models)),new Set(Object.keys(cityModels)))
   assert.ok(cityCapacity(blueprint).beds>=4)
   assert.equal(cityCapacity(blueprint).students,10)
+})
+test('road magnet chooses actual endpoints, junctions and centre lines rather than curve subdivisions',()=>{
+  const pad={x:0,z:0,hx:200,hz:200},blueprint=emptyBlueprint()
+  blueprint.roads=[
+    {id:'main',kind:'straight',points:[{x:-100,z:0},{x:100,z:0}]},
+    {id:'cross',kind:'straight',points:[{x:0,z:-60},{x:0,z:60}]},
+    {id:'curve',kind:'curve',points:[{x:100,z:0},{x:130,z:0},{x:130,z:40}]}
+  ]
+  const {roads}=compileCity(blueprint,pad)
+  const nodes=roadSnapNodes(roads)
+  assert.equal(nodes.filter(n=>n.kind==='end').length,4)
+  assert.equal(nodes.filter(n=>n.kind==='junction').length,2)
+  const near=(p,expected)=>assert.ok(Math.hypot(p.x-expected.x,p.z-expected.z)<1e-6)
+  // Even though the centre-line is closer, snap to the junction when nearby.
+  let target=roadSnapTarget({x:6,z:2},roads,10)
+  assert.equal(target.kind,'junction');near(target.point,{x:0,z:0})
+  target=roadSnapTarget({x:-96,z:3},roads,10)
+  assert.equal(target.kind,'end');near(target.point,{x:-100,z:0})
+  target=roadSnapTarget({x:-39.4,z:7},roads,10)
+  assert.equal(target.kind,'centre');near(target.point,{x:-39.4,z:0})
+  const piece=roads.filter(r=>r.street==='curve')[6]
+  target=roadSnapTarget(piece,roads,.5)
+  assert.equal(target.kind,'centre');near(target.point,piece)
+  assert.equal(roadSnapTarget({x:-100,z:0},roads,10,'main'),null)
+  assert.equal(roadSnapTarget({x:50,z:50},roads,8),null)
+  const branch={id:'branch',kind:'straight',points:[roadSnapTarget({x:37,z:5},roads,10).point,{x:37,z:30}]}
+  const joined=compileCity({...blueprint,roads:[...blueprint.roads,branch]},pad)
+  assert.ok(roadSnapNodes(joined.roads).some(n=>n.kind==='junction'&&Math.hypot(n.point.x-37,n.point.z)<1e-6))
 })
 test('manual blueprint validation rejects overlaps, missing access, out-of-area items and overlapping roads',()=>{
   const {pad,blueprint}=fixture()

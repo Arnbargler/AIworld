@@ -96,9 +96,11 @@ export function roadPieces(road) {
 }
 const endpoints=r=>[{x:r.x-Math.cos(r.angle)*r.length/2,z:r.z-Math.sin(r.angle)*r.length/2},
   {x:r.x+Math.cos(r.angle)*r.length/2,z:r.z+Math.sin(r.angle)*r.length/2}]
-export function projectRoad(point,roads) {
+const belongsTo=(road,id)=>id!==undefined&&(road.street===id||road.street===id+'-access')
+export function projectRoad(point,roads,ignoreId) {
   let best
   for(const road of roads) {
+    if(belongsTo(road,ignoreId))continue
     const c=Math.cos(road.angle),s=Math.sin(road.angle),dx=point.x-road.x,dz=point.z-road.z
     const along=clamp(dx*c+dz*s,-road.length/2,road.length/2),side=dx*(-s)+dz*c<0?-1:1
     const p={x:road.x+c*along,z:road.z+s*along},distance=dist(point,p)
@@ -135,13 +137,41 @@ function junctions(pieces) {
   if(roads.length>cityLimits.segments||roads.some(r=>r.length<.05))fail('Too many or too closely spaced road segments.')
   return roads
 }
-export function snapRoadPoint(point,roads,radius=5) {
-  const nearest=projectRoad(point,roads)
-  if(nearest&&nearest.distance<=radius) {
-    const end=endpoints(nearest.road).find(p=>dist(p,point)<radius)
-    return end??nearest.p
+// Cache topology for immutable compiled road arrays. Curve tessellation
+// vertices aren't junctions; authored endpoints and connected streets are.
+const roadNodeCache=new WeakMap()
+export function roadSnapNodes(roads,ignoreId) {
+  let nodes=roadNodeCache.get(roads)
+  if(!nodes){
+    const byPoint=new Map()
+    for(const road of roads)for(const point of endpoints(road)){
+      const key=Math.round(point.x*1e5)+'/'+Math.round(point.z*1e5)
+      if(!byPoint.has(key))byPoint.set(key,{point,edges:[]})
+      byPoint.get(key).edges.push(road)
+    }
+    nodes=[...byPoint.values()];roadNodeCache.set(roads,nodes)
   }
-  return point
+  const result=[]
+  for(const {point,edges} of nodes){
+    const live=ignoreId===undefined?edges:edges.filter(r=>!belongsTo(r,ignoreId))
+    if(live.length===1)result.push({point,kind:'end'})
+    else if(live.length>2||live.length===2&&live[0].street!==live[1].street)
+      result.push({point,kind:'junction'})
+  }
+  return result
+}
+export function roadSnapTarget(point,roads,radius=5,ignoreId) {
+  let best
+  for(const node of roadSnapNodes(roads,ignoreId)){
+    const distance=dist(point,node.point)
+    if(distance<=radius&&(!best||distance<best.distance))best={...node,distance}
+  }
+  if(best)return best
+  const nearest=projectRoad(point,roads,ignoreId)
+  return nearest&&nearest.distance<=radius?{point:nearest.p,kind:'centre',distance:nearest.distance}:null
+}
+export function snapRoadPoint(point,roads,radius=5) {
+  return roadSnapTarget(point,roads,radius)?.point??point
 }
 export function snapBuilding(model,point,roads) {
   const d=cityModels[model],nearest=projectRoad(point,roads)

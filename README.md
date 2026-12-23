@@ -34,9 +34,15 @@ unchanged procedural pipeline.
    or change the terrain settings.
 2. In the north-up plan, draw roads with two clicks, curves with three (start,
    control, end), and round turnarounds by choosing an access point and centre.
-   Intersections become connected road junctions. Use the mouse wheel to zoom,
+   Intersections become connected road junctions. With **Snap road connections**
+   enabled, approach a road end, existing junction or street centre line; the
+   cyan crosshair and coordinates show the exact connection that will be used.
+   The 2 m grid never overrides a road connection. Curve control points and
+   turnaround centres remain freely positionable on the grid. Use the mouse wheel to zoom,
    right/middle drag (or Shift-drag) to pan, and **Fit area** to reset the view.
 3. Pick any available building model in the catalogue and place its footprint.
+   Each tile has a static front-facing picture rendered from the actual model
+   with the model name beneath it; no second WebGL renderer is required.
    Frontage snap aligns the building to the street; disable it for custom
    positioning and rotation. Entrance walks and driveways are generated
    automatically. Streetlights are individually placed with the Streetlight tool.

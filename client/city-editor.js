@@ -1,10 +1,11 @@
 // Local, north-up blueprint editor. It never modifies the active world.
 // Only a validated Start simulation request goes to the generation worker.
 import { emptyBlueprint,blueprintVersion,compileCity,cityModels,modelGroups,modelLabel,
-  cityCapacity,roadPieces,snapRoadPoint,snapBuilding,snapLamp,projectRoad,buildingPolygon,cityPoint,
+  cityCapacity,roadPieces,roadSnapTarget,roadSnapNodes,snapBuilding,snapLamp,projectRoad,buildingPolygon,cityPoint,
   validateBuilding,validateLamp,curb } from './city-blueprint.js'
 import { roadStrip } from './assets/road-surface.js'
 import { roadWidth } from './settings.js'
+import { thumbnailPixels } from './assets/buildings/catalogue-thumbnail.js'
 
 const colors={smallHouses:'#d0ab82',mediumHouses:'#c68f75',smallApartments:'#788eaa',restaurants:'#dbb96c',
   schools:'#92baca',homelessShelters:'#c5a5c8',hospitals:'#dee1d9',fireStations:'#cb786c',
@@ -12,8 +13,8 @@ const colors={smallHouses:'#d0ab82',mediumHouses:'#c68f75',smallApartments:'#788
   officeBuildings:'#83afb6',recreation:'#91bd88'}
 const modelColors=new Map(modelGroups.flatMap(g=>g.models.map(m=>[m,colors[g.category]??'#b8aa95'])))
 const hints={select:'Click a road, building or streetlight to select it.',
-  straight:'Click the start and end of a road. Ends snap to existing streets.',
-  curve:'Click start, bend control point, then end. Smooth road segments are generated automatically.',
+  straight:'Click the start and end of a road. The cyan marker shows the exact road connection.',
+  curve:'Click start, bend control point, then end. Road connections snap; the bend control stays free.',
   turnaround:'Click an access point on a road, then the centre of a 12 m radius turnaround.',
   building:'Choose a building and click the map. Green indicates valid access and clearance.',
   lamp:'Click near a road to place a streetlight on its verge.'}
@@ -56,8 +57,29 @@ export function cityEditor() {
     }))
     $('city-editor-seed').textContent=source?source.seed+' · '+(preview?Math.round(preview.pad.hx*2)+' × '+Math.round(preview.pad.hz*2)+' m · '+preview.pad.y.toFixed(1)+' m elevation':'Manual city area'):''
   }
+  const thumbnails=new Map()
+  function paintThumbnail(canvas){
+    if(canvas.dataset.drawn)return
+    try{
+      const c=canvas.getContext('2d'),image=c.createImageData(canvas.width,canvas.height)
+      image.data.set(thumbnailPixels(canvas.dataset.model,canvas.width,canvas.height))
+      c.putImageData(image,0,0);canvas.dataset.drawn='true'
+    }catch(error){
+      // The readable model label and selection remain usable if a preview fails.
+      canvas.hidden=true;canvas.dataset.drawn='failed'
+      console.warn('Catalogue thumbnail unavailable:',canvas.dataset.model,error)
+    }
+  }
+  // Only visible cards are rasterized; cache the tiny 2D canvases across
+  // searches and editor sessions. No work during normal simulation.
+  const thumbnailObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting&&dialog.open&&!workspace.hidden){
+      thumbnailObserver.unobserve(entry.target);paintThumbnail(entry.target)
+    }
+  }):null
   function renderCatalogue() {
     const query=$('city-search').value.toLowerCase().trim(),list=$('city-models')
+    thumbnailObserver?.disconnect()
     list.replaceChildren()
     for(const group of modelGroups) {
       const models=group.models.filter(m=>modelLabel(m).toLowerCase().includes(query)||group.label.toLowerCase().includes(query))
@@ -65,9 +87,18 @@ export function cityEditor() {
       const heading=document.createElement('h3');heading.textContent=group.label;list.append(heading)
       for(const m of models) {
         const button=document.createElement('button');button.type='button';button.dataset.model=m
-        button.textContent=modelLabel(m);button.style.borderLeft='4px solid '+modelColors.get(m)
+        button.title=modelLabel(m);button.setAttribute('aria-label',modelLabel(m))
+        button.style.borderLeft='3px solid '+modelColors.get(m)
+        let thumb=thumbnails.get(m)
+        if(!thumb){
+          thumb=document.createElement('canvas');thumb.width=176;thumb.height=112
+          thumb.dataset.model=m;thumb.setAttribute('aria-hidden','true');thumbnails.set(m,thumb)
+        }
+        const label=document.createElement('span');label.textContent=modelLabel(m)
+        button.append(thumb,label)
         button.onclick=()=>{model=m;setTool('building');canvas.focus()}
         list.append(button)
+        if(!thumb.dataset.drawn){if(thumbnailObserver)thumbnailObserver.observe(thumb);else if(dialog.open&&!workspace.hidden)paintThumbnail(thumb)}
       }
     }
     controls()
@@ -141,9 +172,35 @@ export function cityEditor() {
     return $('city-grid').checked?{x:Math.round(p.x/2)*2,z:Math.round(p.z/2)*2}:p
   }
   const angle=()=>Number($('city-angle').value||0)*Math.PI/180
+  function snappingRoads(){
+    if(operation)return selected?.key==='roads'
+    return ['straight','curve','turnaround'].includes(tool)&&!(tool==='curve'&&points.length===1)&&!(tool==='turnaround'&&points.length===1)
+  }
+  function connectionTarget(p){
+    if(!p||!scene||!$('city-road-snap').checked||!snappingRoads())return null
+    // Screen-space magnet, capped in world metres at a distant zoom. Snap
+    // the raw pointer first so 2 m grid rounding can't move the connection.
+    const radius=Math.max(.5,Math.min(16,18/zoom))
+    return roadSnapTarget(p,scene.roads,radius,operation&&!operation.duplicate?selected?.id:undefined)
+  }
   function roadPoint(p) {
-    // Control points define curvature and need not snap to another road.
-    return tool==='curve'&&points.length===1?gridPoint(p):snapRoadPoint(gridPoint(p),scene.roads,Math.max(2,Math.min(6,9/zoom)))
+    return connectionTarget(p)?.point??gridPoint(p)
+  }
+  const snapLabels={end:'Road end',junction:'Junction',centre:'Street centre'}
+  function drawConnections(target) {
+    if(!$('city-road-snap').checked||!snappingRoads())return
+    for(const node of roadSnapNodes(scene.roads,operation&&!operation.duplicate?selected?.id:undefined)){
+      ctx.beginPath();ctx.arc(node.point.x,node.point.z,3/zoom,0,2*Math.PI)
+      ctx.fillStyle=node.kind==='junction'?'#b9fff2':'#d6e6d9';ctx.fill()
+      ctx.lineWidth=1/zoom;ctx.strokeStyle='#263c42';ctx.stroke()
+    }
+    if(!target)return
+    const p=target.point,r=8/zoom
+    line(hover,p,'#8df9ff',1.4/zoom)
+    ctx.beginPath();ctx.arc(p.x,p.z,r,0,2*Math.PI);ctx.lineWidth=3/zoom;ctx.strokeStyle='#16383f';ctx.stroke()
+    ctx.lineWidth=1.7/zoom;ctx.strokeStyle='#8df9ff';ctx.stroke()
+    line({x:p.x-r-3/zoom,z:p.z},{x:p.x+r+3/zoom,z:p.z},'#8df9ff',1.4/zoom)
+    line({x:p.x,z:p.z-r-3/zoom},{x:p.x,z:p.z+r+3/zoom},'#8df9ff',1.4/zoom)
   }
   function ghostAt(p) {
     if(!scene||!p)return null
@@ -151,7 +208,7 @@ export function cityEditor() {
     if(operation&&object) {
       const q=gridPoint(p),copy={...object}
       if(selected.key==='roads') {
-        const anchor=object.points[0],dx=q.x-anchor.x,dz=q.z-anchor.z
+        const anchor=object.points[0],target=roadPoint(p),dx=target.x-anchor.x,dz=target.z-anchor.z
         copy.points=object.points.map(p=>({x:p.x+dx,z:p.z+dz}))
       } else if(selected.key==='buildings') {
         const candidate=$('city-autoface').checked?snapBuilding(object.model,q,scene.roads):{x:q.x,z:q.z,yaw:object.yaw}
@@ -232,12 +289,16 @@ export function cityEditor() {
       for(const p of points){ctx.beginPath();ctx.arc(p.x,p.z,3.5/zoom,0,Math.PI*2);ctx.fillStyle='#f2ffdb';ctx.fill()}
     }
     ghostDraw(ghostAt(hover))
+    const target=connectionTarget(hover)
+    drawConnections(target)
     ctx.restore()
     const step=zoom>=5?10:zoom>=1.5?25:50
     ctx.strokeStyle='#f1f7ed';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w-18-step*zoom,h-22);ctx.lineTo(w-18,h-22);ctx.stroke()
     ctx.font='12px system-ui';ctx.textAlign='right';ctx.fillStyle='#f1f7ed';ctx.fillText(step+' m',w-18,h-29)
     ctx.textAlign='center';ctx.fillText('N ↑',w-25,20)
-    $('city-map-info').textContent=(hover?'X '+hover.x.toFixed(1)+' · Z '+hover.z.toFixed(1)+' · ':'')+zoom.toFixed(2)+' px/m'
+    const cursor=target?.point??hover
+    $('city-map-info').textContent=(target?snapLabels[target.kind]+' · snapped · ':'')+(cursor?'X '+cursor.x.toFixed(1)+' · Z '+cursor.z.toFixed(1)+' · ':'')+zoom.toFixed(2)+' px/m'
+    $('city-map-info').dataset.snapped=String(!!target)
   }
   function cancelOperation() {
     points=[];operation=null;hover=null;controls();scheduleDraw()
@@ -344,6 +405,7 @@ export function cityEditor() {
       source=nextSource;preview=data;scene=compiled;terrainImage=terrainRaster(data);blueprint=loaded;selected=null;points=[];operation=null;tool='select';undo=[];redo=[];dirty=false
       $('city-width').value=width;$('city-width-value').value=width+' m'
       setup.hidden=true;workspace.hidden=false
+      if(!thumbnailObserver)renderCatalogue()
       resize();fit();note(loaded.roads.length||loaded.buildings.length?'Loaded design. Continue editing or start simulation.':'Development area ready. Draw your first road.')
     }catch(error){if(error.name!=='AbortError')note(error.message,true)}
     finally{if(request===controller){busy=false;request=null;controls();scheduleDraw()}}
@@ -394,7 +456,7 @@ export function cityEditor() {
   $('city-undo').onclick=()=>history(undo,redo)
   $('city-redo').onclick=()=>history(redo,undo)
   $('city-search').oninput=renderCatalogue
-  $('city-grid').onchange=$('city-autoface').onchange=$('city-angle').oninput=scheduleDraw
+  $('city-grid').onchange=$('city-road-snap').onchange=$('city-autoface').onchange=$('city-angle').oninput=scheduleDraw
   for(const b of dialog.querySelectorAll('[data-city-tool]'))b.onclick=()=>{setTool(b.dataset.cityTool);canvas.focus()}
   canvas.oncontextmenu=event=>event.preventDefault()
   canvas.onpointerdown=event=>{

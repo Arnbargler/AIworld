@@ -2,7 +2,28 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: optional manual city editor
+## Latest milestone: visual catalogue and magnetic road connections
+
+The manual editor keeps its 2D drafting plan. Every catalogue model has a
+small front-facing, slightly raised image and readable model name. The
+renderer-independent thumbnail raster uses the actual authored geometry,
+closed door leaves and flat finish colours; no extra WebGL context, live
+renderer work or new assets. Pictures are rasterized when the cards become
+visible and cached for searches and subsequent visits. The park uses a
+higher view to expose its paths. Tested all 41 unique nonempty thumbnails
+and inspected a contact sheet; live browser tile layout remains to be tested.
+
+Snap road connections is enabled independently of grid/frontage snap.
+The magnet prioritizes true street endpoints and connected junctions, then
+projects onto the nearest centre line, using raw pointer coordinates and a
+zoom-dependent pixel radius. Real nodes are marked and the selected
+connection gets a cyan crosshair and named snap status. Curve control points
+and turnaround centres are not magnetized; moved road anchors ignore their
+own original road. Added topology and editor event-flow regression checks.
+No changes to procedural generation, saved-blueprint schema or simulation
+rendering/lighting.
+
+## Previous milestone: optional manual city editor
 
 Generate → Design island is a separate host-only workflow. Keep procedural
 Generate island and its defaults intact. Choose a 100–600 m square, prepare
