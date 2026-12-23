@@ -882,7 +882,7 @@ job capacity nor fixed stations; overnight/relief teams still use
 ## Permanent personality traits (v105)
 
 Every generated human, including residents without a home or an active
-actor, has a `record.traits` object with 15 named integer scores (0–100 except chattiness, 10–90).
+actor, has a `record.traits` object with 16 named integer scores (0–100 except chattiness, 10–90).
 `npcTraits(seed,id)` salts each trait independently; growing the roster or
 adding later traits does not change an existing score. The old standalone
 friendliness and curtainsClosed fields are replaced by the canonical
@@ -908,6 +908,7 @@ state and colour remain independently seeded by the building.
 | frugality | Pub/restaurant weight 1.6 → 0.4, park/home weight 0.5 → 1.5. Economic cost/payment is not simulated yet. |
 | religious | Church leisure preference weight 0 → 2, with a comfort-need multiplier just like parks. A zero score excludes voluntary church visits; a 100 score doubles the base preference. |
 | laziness | Above 90: 10% chance to leave an ordinary door or refrigerator the resident opened open after use. Below 50: 50% chance to close already-open doors on passage or inspection and refrigerators on use or inspection. Scores 50–90 close what they open and leave pre-opened fixtures alone. |
+| scofflaw | Seeded 0–100 rule-disregard score. A personal outdoor trip rolls a shortcut policy with probability 0.5% + 30% × (score/100)³; the ordinary route prefers crosswalks, the shortcut can still choose one if convenient. Unmarked gap checking is slightly less conservative at higher scores. No permissions or safety collision rules are bypassed. |
 
 Door habits use a separate seeded per-actor event counter, not a per-tick
 probability. They reuse authoritative collision-tested door closure and the

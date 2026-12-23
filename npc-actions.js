@@ -49,6 +49,14 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
     return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
   }
   const steerStart=profile?performance.now():0
+  const waiting=island.fleet?.traffic?.crosswalks?.walk(actor,target,island.fleet.traffic)
+  if(waiting){
+    actor.vehicleAvoidance=null;actor.pedestrian=null
+    if(waiting.point&&move(waiting.point)==='blocked'){
+      island.fleet.traffic.crosswalks.release(actor,actor.crossingState)
+      // If a real obstruction prevents retreat, retain the ordinary car bypass.
+    }else {if(profile)profile.steering+=performance.now()-steerStart;return 'moving'}
+  }
   const carSteering=vehicleSteering(island,actor,target,options)
   if(carSteering){
     if(profile)profile.steering+=performance.now()-steerStart
@@ -226,7 +234,8 @@ export const npcActions = {
       const {result}=recovery
       if(result==='recovering') {actor.state='Recovering route';return 'running'}
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
-      actor.state=actor.vehicleAvoidance?.waiting?'Waiting for car':actor.vehicleAvoidance?.progress?'Walking around car':
+      actor.state=actor.crossingState?.waiting?(actor.crossingState.marked?'Waiting at crosswalk':'Waiting to cross road'):actor.vehicleAvoidance?.waiting?'Waiting for car':actor.vehicleAvoidance?.progress?'Walking around car':
+        actor.crossingState?(actor.crossingState.marked?'Crossing at crosswalk':actor.crossingState.intentional?'Jaywalking':'Crossing road'):
         memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'
       const reached=recovery.index

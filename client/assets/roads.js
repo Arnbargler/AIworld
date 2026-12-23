@@ -44,12 +44,15 @@ export function villageRoads(villages) {
   const positions = [], colors = [], indices = []
   const asphalt = new T.Color(0x51585b), concrete = new T.Color(0xbfbdb3)
   const paint = new T.Color(0xf3ca65), edge = new T.Color(0xd4d2bc)
-  for (const {y,roads,paths,parking=[],roadJoins=[]} of villages) {
+  for (const {y,roads,paths,parking=[],roadJoins=[],crosswalks=[]} of villages) {
     const heading = r=>r.angle??(r.vertical ? Math.PI/2 : 0)
     const axes = roads.map(r=>({...r,angle:heading(r)}))
     const pavement = [...axes.map(road=>roadStrip(road,roadWidth)),...roadJoins.map(j=>j.asphalt)]
     const boxes=pavement.map(bounds)
     const streetDistance=new Map()
+    const zebra=new T.Color(0xe8e6dc)
+    const crossingCuts=crosswalks.map(c=>roadStrip({...c,length:c.depth},roadWidth))
+    const crossingBounds=crossingCuts.map(bounds)
     function add(polygon,color,lift=0) {
       const first = positions.length/3
       for (const [x,z] of polygon) {
@@ -81,9 +84,11 @@ export function villageRoads(villages) {
       const half = road.length/2
       const outer=bounds(roadStrip(road,roadWidth+2*sidewalkWidth))
       const crossings = pavement.filter((_,j)=>i!==j&&overlap(outer,boxes[j]))
+      const nearbyCrossings=crossingCuts.filter((_,j)=>overlap(outer,crossingBounds[j]))
       function strip(width,color,offset=0,lift=0,start=-half,end=half) {
         const shape = roadStrip(road,width,offset,start,end)
-        const pieces = crossings.reduce((parts,crossing)=>parts.flatMap(p=>outside(p,crossing)),[shape])
+        const cuts=color===paint?[...crossings,...nearbyCrossings]:crossings
+        const pieces = cuts.reduce((parts,crossing)=>parts.flatMap(p=>outside(p,crossing)),[shape])
         for (const piece of pieces) add(piece,color,lift)
       }
       for (const side of [-1,1]) {
@@ -103,6 +108,8 @@ export function villageRoads(villages) {
         streetDistance.set(road.street,to)
       }
     })
+    for(const c of crosswalks)for(let b=-roadWidth/2+.38;b<roadWidth/2-.1;b+=.85)
+      add(roadStrip({...c,length:c.depth},.45,b),zebra,.022)
   }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))

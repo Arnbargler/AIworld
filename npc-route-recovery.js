@@ -150,7 +150,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
           return {result:rejoin===index?'moving':'reached',index:rejoin}
         }
         d.best=distance(p,d.route[d.index]);d.still=0
-      } else if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting||distance(p,goal)<d.best-progressDistance) {
+      } else if(actor.crossingState?.waiting||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting||distance(p,goal)<d.best-progressDistance) {
         d.best=distance(p,goal);d.still=0
       } else if((d.still+=dt)>=hz) {
         if(d.kind==='escape') {
@@ -195,7 +195,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     return {result,index:next}
   }
   const remaining=distance(p,target)
-  if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
+  if(actor.crossingState?.waiting||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
     // A side step can temporarily increase distance to the original
     // waypoint. Actual vehicle bypass movement (or a verified refuge)
     // is not a stalled route. Cancel obsolete background recovery.

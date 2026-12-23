@@ -4,6 +4,7 @@ import { carLength,carWidth,lanePose,trafficPreview,pavedCarPose } from './traff
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { carGap as gap,carContains } from './vehicle-footprint.js'
+import { PedestrianCrossings } from './pedestrian-crossings.js'
 import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,steeringSpeed } from './traffic-steering.js'
 
 export const trafficHz=20
@@ -98,13 +99,15 @@ class Driver {
         if(personBlocked(this.ahead(s),true))return s
       return Infinity
     }
-    let free=personClearance()
+    this.crosswalkBlocker=null
+    let markedFree=traffic.crosswalks.clearance(this,horizon),free=Math.min(personClearance(),markedFree)
     const queueFree=this.queueFree??Infinity,junctionFree=this.junctionFree??Infinity
     let vehicleFree=traffic.vehicleClearance(this,horizon)
     if(traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)){
       // Re-evaluate the same braking limits on the newly selected curve.
       this.personBlocker=this.vehicleBlocker=null
-      free=personClearance()
+      this.crosswalkBlocker=null
+      markedFree=traffic.crosswalks.clearance(this,horizon);free=Math.min(personClearance(),markedFree)
       vehicleFree=traffic.vehicleClearance(this,horizon)
     }
     const pedestrianFree=free
@@ -125,7 +128,8 @@ class Driver {
     car.braking=speed<car.speed||movement<speed*dt||Number.isFinite(free)&&speed<.05
     car.speed=movement/dt
     this.yielding=Number.isFinite(pedestrianFree)
-    this.reason=car.speed>=.05?null:this.steeringPersonVeto||pedestrianFree-.5<=trafficFree&&Number.isFinite(pedestrianFree)?'pedestrian':
+    this.crosswalkYield=Number.isFinite(markedFree)&&markedFree<=free
+    this.reason=car.speed>=.05?null:this.steeringPersonVeto||pedestrianFree-.5<=trafficFree&&Number.isFinite(pedestrianFree)?(this.crosswalkYield?'crosswalk':'pedestrian'):
       junctionFree<=queueFree&&junctionFree<=vehicleFree&&Number.isFinite(junctionFree)?this.junctionReason:
       queueFree<=vehicleFree&&Number.isFinite(queueFree)?'following':this.roadBlocked?'road':Number.isFinite(vehicleFree)||speed>.05?'vehicle':null
     if(this.reason){this.wait+=dt;this.maxWait=Math.max(this.maxWait??0,this.wait)}else this.wait=0
@@ -187,8 +191,9 @@ export function carsOverlap(a,b,pad=.08){
 }
 
 export class Traffic {
-  constructor(graph,count=1){
+  constructor(graph,count=1,villages=[]){
     this.graph=graph;this.requested=count;this.solo=count===1
+    this.crosswalks=new PedestrianCrossings(villages)
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
     this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0
@@ -421,6 +426,7 @@ export class Traffic {
   }
   step(members,nearby,pets,aircraft,diagnose=false){
     this.steps++
+    this.crosswalks.refresh()
     const wasDiagnosing=this.diagnosing
     this.diagnosing=diagnose
     // References are tick-local; never retained as stale blockers.
@@ -435,7 +441,7 @@ export class Traffic {
     }
   }
   advance(members,nearby,pets,aircraft,profile=false){
-    if(!this.cars.length||!members.size||++this.ticks<120/trafficHz)return
+    if((!this.cars.length&&!this.crosswalks.roads.count)||!members.size||++this.ticks<120/trafficHz)return
     this.ticks=0
     const start=profile?performance.now():0
     this.step(members,nearby,pets,aircraft,profile)
@@ -453,7 +459,11 @@ export class Traffic {
       maxWait=Math.max(maxWait,d.wait);longestWait=Math.max(longestWait,d.maxWait??0)
       if(d.reason)reasons[d.reason]=(reasons[d.reason]??0)+1
     }
-    return {lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
+    const mutual=this.diagnosing?this.drivers.filter(d=>{
+      const a=d.personBlocker?.actor??d.personBlocker
+      return d.reason==='pedestrian'&&(a?.vehicleAvoidance?.waiting&&a.vehicleAvoidance.car===d.car||a?.crossingState?.waiting&&a.crossingState.blocker===d.car)
+    }).length:0
+    return {...this.crosswalks.stats(),crosswalkYielding:this.drivers.filter(d=>d.crosswalkYield).length,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,
       pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),

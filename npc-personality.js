@@ -21,7 +21,7 @@ export function npcPreferences(seed,id,catalogue=npcActivities) {
 export const personalityTraits=Object.freeze([
   'cleanliness','sociability','friendliness','curiosity','athleticism',
   'industriousness','punctuality','privacy','restlessness','techAffinity',
-  'adventurousness','frugality','religious','chattiness','laziness'
+  'adventurousness','frugality','religious','chattiness','laziness','scofflaw'
 ])
 export function npcTraits(seed,id) {
   return Object.fromEntries(personalityTraits.map(name=>[name,(name==='chattiness'?10:0)+Math.floor(npcRandom(seed,id,
@@ -52,4 +52,13 @@ export function activityWeight(record,id,catalogue=npcActivities,fallback=0) {
   for(const [name,[low,high]] of Object.entries(catalogue[id]?.traitWeights??{}))
     weight*=traitRange(record,name,low,high)
   return weight
+}
+
+// A separate seeded draw, per ordered trip. Rare even at neutral; a high
+// scofflaw occasionally takes the cheaper unmarked-road option. No rule
+// breaks are applied to security, doors or jobs by this helper.
+export const jaywalkChance=record=>.005+.30*(traitValue(record,'scofflaw')/100)**3
+export function crossingPolicy(seed,record,start,end,salt=''){
+  if(!record||record.species!=='human')return {}
+  return {jaywalk:npcRandom(seed,record.id,['jaywalk',start.x,start.z,end.x,end.z,salt])<jaywalkChance(record)}
 }

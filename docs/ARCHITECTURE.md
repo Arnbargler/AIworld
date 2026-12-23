@@ -271,7 +271,7 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 See [NPC actions and behaviours](BEHAVIOURS.md). The server's active actor map
 runs validated actions through the common session/interaction executor. Data-only
 activities combine actions, and seeded resident preferences weight eligible
-activity opportunities. Fifteen stable personality scores additionally modulate optional
+activity opportunities. Sixteen stable personality scores additionally modulate optional
 choices, cooldowns and gestures; punctuality varies departure within the authored
 work window. Laziness modifies only completed door/fridge uses and actual
 inspection stops through the existing authoritative state transitions, with
@@ -741,6 +741,46 @@ sent only to B subscribers at 1 Hz, with immediate selection updates.
 The orange selected-car locator uses existing interpolated vehicle poses,
 independent of the lane overlay, and persists when B closes. No new
 collision queries, physics decisions, route searches or watchdogs.
+
+### Pedestrian crossings
+
+`crosswalks.js` derives static stripe records from the final road graph
+for both city generators. Junction arms are followed along connected
+chords, with a suitable crossing attempted 6–14 m away; long blocks get
+midblock candidates. Actual paved samples and sidewalk refuge tests reject
+unsuitable geometry and nearby props. The striped paint is baked into
+the same indexed road mesh and clips the center paint. No traffic geometry,
+road lanes, lighting or lot generation is changed.
+
+Outdoor A* treats marked stripes as preferred paths and charges extra for
+unmarked asphalt, including junction pavement under nominal clipped
+sidewalk strips. The shared route cache distinguishes ordinary and
+shortcut policies; resident commutes, leisure, commands and other
+individual trips get a seeded Scofflaw-based route draw. Shared meal
+routes and recovery use the ordinary preference. It is a preference, not
+an absolute ban on unmarked roads, when markings are absent or a long
+detour is uneconomical. Pets use the original cheaper-road policy.
+The route may still use a crossing even on a shortcut draw.
+
+`pedestrian-crossings.js` maintains local road and crossing buckets.
+Walking humans probe the curb at the traffic/encounter cadence, take an
+ordinary movement step back to a safe sidewalk point if necessary, and
+wait for a car already in the box or too close to brake. A new admitted
+marked crossing has priority over approaching cars until the walkers leave
+the box. Vehicles that already overlap a stripe can clear it. Unmarked
+crossings check gaps but do not claim a marked reservation. Ordinary
+vehicle and pedestrian collision are unchanged. Crossing waits are not
+route stalls and do not initiate recovery jobs. Entries are removed
+based on actual position, loss of walking intent or posture rather than
+a stuck-time reset. Cars only inspect nearby active stripes, using their
+existing lookahead poses and braking budget.
+
+B crossing counters report completed observed marked/unmarked crossings
+(the latter includes necessary unmarked routes), intentional shortcuts
+as a subset, active waiting/crossing actors and reserved stripes, cars
+yielding/stopped, mean wait over admitted entries and direct pedestrian/car
+mutual-wait pairs from the existing diagnostics references. No new per-frame
+client work, inference, worker type, collision bypass or watchdog.
 
 Parking ownership, resident driving routines and mode choice remain
 separate milestones.

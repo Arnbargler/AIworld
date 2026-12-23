@@ -6,7 +6,7 @@ import { ground,edge } from './client/ground.js'
 import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions,furnitureId } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
-import { npcRandom } from './npc-personality.js'
+import { npcRandom,crossingPolicy } from './npc-personality.js'
 import { bungalow,bungalowPlan } from './client/assets/buildings/bungalow.js'
 import { apartments2Units,apartments2StairRoutes } from './client/assets/buildings/apartments2.js'
 import { hospitalStairRoutes } from './client/assets/buildings/hospital.js'
@@ -20,6 +20,7 @@ import { buildingSites } from './addresses.js'
 import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
 import { removeStraightPoints,smoothOutdoorPath } from './route-smoothing.js'
 import { vehicleContains } from './vehicle-footprint.js'
+import { waitingEdge } from './crosswalks.js'
 
 const radius=.3
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -277,9 +278,9 @@ function outdoorQueries(world) {
     return getProps(x,z).every(p=>Math.hypot(x-Math.max(p.x-(p.halfLength??0),Math.min(p.x+(p.halfLength??0),x)),z-p.z)>=p.radius+radius+margin)
   }
   const strips=[]
-  function strip({x,z,length,angle=0,startMiter=0,endMiter=0},width,weight,offset=0) {
+  function strip({x,z,length,angle=0,startMiter=0,endMiter=0},width,weight,offset=0,crossing=false) {
     const c=Math.cos(angle),s=Math.sin(angle)
-    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,weight,offset,startMiter,endMiter})
+    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,weight,offset,startMiter,endMiter,crossing})
   }
   for(const v of world.villages) {
     for(const r of v.roads) {
@@ -287,6 +288,7 @@ function outdoorQueries(world) {
       for(const side of [-1,1]) strip(r,sidewalkWidth,.65,side*(roadWidth+sidewalkWidth)/2)
     }
     for(const path of v.paths) strip(path,path.width??1.55,.65)
+    for(const c of v.crosswalks??[])strip({...c,angle:c.angle+Math.PI/2,length:2*waitingEdge},c.depth,.65,0,true)
   }
   for(const {points} of world.dirtPaths) for(let i=1;i<points.length;i++) {
     const [x,z]=points[i-1],[u,v]=points[i]
@@ -311,18 +313,27 @@ function outdoorQueries(world) {
   // A* still uses its tolerant grid weights. Smoothing compares exposure
   // using actual strip widths, so the shortcut cannot turn a sidewalk
   // route into a lawn or road crossing.
-  function surfaceCost([x,z],lengthPad,widthPad) {
-    let min=3.5
+  const marked=world.villages.some(v=>v.crosswalks?.length)
+  function surfaceCost([x,z],lengthPad,widthPad,jaywalk=false) {
+    let min=3.5,asphalt=false,crossing=false
     for(const r of getStrips(x,z)) {
       const dx=x-r.x,dz=z-r.z
       const along=dx*r.c+dz*r.s,across=-dx*r.s+dz*r.c,side=across+r.offset
       if(along>=-r.half+side*r.startMiter-lengthPad&&along<=r.half+side*r.endMiter+lengthPad&&
-        Math.abs(across)<=r.width+widthPad) min=Math.min(min,r.weight)
+        Math.abs(across)<=r.width+widthPad) {
+        min=Math.min(min,r.weight)
+        if(r.crossing)crossing=true
+        if(r.weight===1.2&&Math.abs(across)<=r.width&&along>=-r.half+side*r.startMiter&&along<=r.half+side*r.endMiter)asphalt=true
+      }
     }
+    // When markings exist, asphalt wins over nominal sidewalk strips at
+    // junctions (the renderer clips those sidewalk strips). Unmarked
+    // pavement is traversable, but the law-abiding search prefers stripes.
+    if(marked&&asphalt&&!crossing)return jaywalk?1.2:5
     return min
   }
-  const cost=p=>surfaceCost(p,.3,.15)
-  const surface=p=>{const weight=surfaceCost(p,0,0);return weight===.65?0:weight===1.2?1:2}
+  const cost=(p,jaywalk)=>surfaceCost(p,.3,.15,jaywalk)
+  const surface=p=>{const weight=surfaceCost(p,0,0,true);return weight===.65?0:weight===1.2?1:2}
   const result={check,cost,surface,propClear}
   worldCache.set(world,result)
   return result
@@ -341,8 +352,8 @@ export function outdoorRouteStats(world) {
   const {routes,hits,misses,noRouteHits}=outdoorCache(world)
   return {entries:routes.size,hits,misses,noRouteHits}
 }
-export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
-  const cache=outdoorCache(world),key=JSON.stringify([start.x,start.z,end.x,end.z,!!sameVillage,!!smooth])
+export function outdoorRoute(world,start,end,sameVillage,{smooth=true,jaywalk=false}={}) {
+  const cache=outdoorCache(world),key=JSON.stringify([start.x,start.z,end.x,end.z,!!sameVillage,!!smooth,!!jaywalk])
   if(cache.routes.has(key)) {
     const route=cache.routes.get(key)
     cache.routes.delete(key);cache.routes.set(key,route)
@@ -351,12 +362,12 @@ export function outdoorRoute(world,start,end,sameVillage,{smooth=true}={}) {
     return route
   }
   cache.misses++
-  const route=searchOutdoorRoute(world,start,end,sameVillage,smooth)
+  const route=searchOutdoorRoute(world,start,end,sameVillage,smooth,jaywalk)
   cache.routes.set(key,route)
   if(cache.routes.size>outdoorCacheLimit)cache.routes.delete(cache.routes.keys().next().value)
   return route
 }
-function searchOutdoorRoute(world,start,end,sameVillage,smooth) {
+function searchOutdoorRoute(world,start,end,sameVillage,smooth,jaywalk) {
   const {check,cost,surface}=outdoorQueries(world)
   const a=xz(start),b=xz(end),d=distance(a,b)
   // Keep an economical grid local to the trip, widening only when the
@@ -369,13 +380,13 @@ function searchOutdoorRoute(world,start,end,sameVillage,smooth) {
   for(const [spacing,margin] of attempts) {
     const bounds=[Math.max(-edge+1,Math.min(a[0],b[0])-margin),Math.max(-edge+1,Math.min(a[1],b[1])-margin),
       Math.min(edge-1,Math.max(a[0],b[0])+margin),Math.min(edge-1,Math.max(a[1],b[1])+margin)]
-    const points=gridRoute(a,b,{bounds,spacing,check,cost,minimum:.65})
+    const points=gridRoute(a,b,{bounds,spacing,check,cost:p=>cost(p,jaywalk),minimum:.65})
     if(points) {
       // Simplify only the outdoor span. Door, stairs, furniture endpoints
       // and the separately smoothed same-storey indoor paths are untouched.
       const path=smooth?smoothOutdoorPath(points,{clear:(a,b)=>segment(a,b,check),
         surface,maxDeviation:Math.max(.9,spacing*.9)}):removeStraightPoints(points)
-      return path.map(([x,z])=>({x,y:ground(world.heights,x,z),z,outdoor:true}))
+      return path.map(([x,z])=>({x,y:ground(world.heights,x,z),z,outdoor:true,...(jaywalk&&{jaywalk:true})}))
     }
   }
 }
@@ -726,10 +737,10 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
   const venues=providers.flatMap(provider=>(world[provider.key]??[]).map(site=>({site,provider})))
   const people=new Map(residents.map(r=>[r.record.id,r])),byVenue=new Map(venues.map(v=>[destinationId(v.site),v]))
   const entryFor=destinationEntries(),exits=new Map()
-  function connect(start,origin,end,destination) {
+  function connect(start,origin,end,destination,record,draw) {
     const same=origin.village!==undefined&&origin.village===destination.village
     if(!same&&Math.hypot(origin.x-destination.x,origin.z-destination.z)>=160) return
-    return outdoorRoute(world,start,end,same)
+    return outdoorRoute(world,start,end,same,crossingPolicy(world.seed,record,start,end,draw))
   }
   return ({residentId,activities,draw=0,from,fromEntrance=false,exclude=[],maxDistance=Infinity,familiar={},familiarWeight=1})=>{
     const resident=people.get(residentId),origin=from&&byVenue.get(from)
@@ -744,7 +755,7 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
         if(origin)continue
         const start=exit.at(-1),reach=Math.min(30+draw*120,maxDistance/2-lengthOf(exit))
         for(const end of wanderCandidates(world,start,draw*Math.PI*2,reach)) {
-          const outside=outdoorRoute(world,start,end,true)
+          const outside=outdoorRoute(world,start,end,true,crossingPolicy(world.seed,resident.record,start,end,draw))
           if(!outside?.length||outside.length<2)continue
           const route=[...exit,...outside.slice(1)],length=lengthOf(route)
           if(length*2>maxDistance)continue
@@ -765,13 +776,13 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
         const start=originEntry?.route[0]??exit.at(-1),end=entry.route[0],home=exit.at(-1)
         if(Math.hypot(start.x-end.x,start.z-end.z)+
            Math.hypot(home.x-end.x,home.z-end.z)>maxDistance) continue
-        const outside=connect(exit.at(-1),resident.site,entry.route[0],venue.site)
+        const outside=connect(exit.at(-1),resident.site,entry.route[0],venue.site,resident.record,draw)
         if(!outside) continue
         const homeEntryIndex=exit.length+outside.length-2
         const homeRoute=[...exit,...outside.slice(1),...entry.route.slice(1)]
         let route=homeRoute,entryIndex=homeEntryIndex
         if(origin) {
-          const leg=connect(originEntry.route[0],origin.site,entry.route[0],venue.site)
+          const leg=connect(originEntry.route[0],origin.site,entry.route[0],venue.site,resident.record,draw)
           if(!leg) continue
           const departure=fromEntrance?[originEntry.route[0]]:reverseRoute(originEntry.route)
           entryIndex=departure.length+leg.length-2
@@ -898,7 +909,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     const employment=resident.record.job
     const base=workplaceStation(work,job.role,employment.station??employment.slot),entry=base?.entry
     const station=base&&employment.sharedStation?{...base,shared:true}:base
-    const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same)
+    const outside=entry&&outdoorRoute(world,exit.at(-1),entry[0],same,crossingPolicy(world.seed,resident.record,exit.at(-1),entry[0]))
     if(outside) {
       const route=[...exit,...outside.slice(1),...entry.slice(1)]
       const handover=station.shared?shiftHandover(world,route,station,resident.record.id):null
@@ -1194,7 +1205,7 @@ export function commandRoute(world,resident,start,end,openDoors=new Set()) {
   }
   const from=exit(a,start),to=exit(b,end)
   if(!from?.length||!to?.length||Math.abs(from[0].y-start.y)>.2||Math.abs(to[0].y-end.y)>.2)return
-  const middle=outdoorRoute(world,from.at(-1),to.at(-1),a?.village!==undefined&&a.village===b?.village)
+  const middle=outdoorRoute(world,from.at(-1),to.at(-1),a?.village!==undefined&&a.village===b?.village,crossingPolicy(world.seed,resident?.record,from.at(-1),to.at(-1)))
   if(!middle)return
   return [...from,...middle.slice(1),...reverseRoute(to).slice(1)]
 }

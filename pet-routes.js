@@ -39,6 +39,6 @@ export function petTrip(world,{species,from,to}) {
   const reverse=[...exit].reverse()
   if(a===b)return [...reverse,...entry.slice(1)]
   const same=a.village!==undefined&&a.village===b.village
-  const outside=outdoorRoute(world,reverse.at(-1),entry[0],same)
+  const outside=outdoorRoute(world,reverse.at(-1),entry[0],same,{jaywalk:true})
   if(outside)return [...reverse,...outside.slice(1),...entry.slice(1)]
 }

@@ -5,6 +5,7 @@ import { removeStraightPoints,smoothOutdoorPath } from '../route-smoothing.js'
 import { generate } from '../world.js'
 import { ground } from '../client/ground.js'
 import { residentHomes } from '../resident-homes.js'
+import { waitingEdge } from '../crosswalks.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from '../client/settings.js'
 
 const length=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -89,9 +90,9 @@ test('real outdoor shortcuts retain prop clearance, dry ground and traversable s
 // Independent geometry classifier, using generated road and path strips.
 function worldSurface(world) {
   const strips=[]
-  function add({x,z,length,angle=0},width,kind,offset=0) {
+  function add({x,z,length,angle=0,startMiter=0,endMiter=0},width,kind,offset=0,crossing=false) {
     const c=Math.cos(angle),s=Math.sin(angle)
-    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,kind})
+    strips.push({x:x-s*offset,z:z+c*offset,c,s,half:length/2,width:width/2,kind,offset,startMiter,endMiter,crossing})
   }
   for(const v of world.villages) {
     for(const r of v.roads) {
@@ -99,18 +100,23 @@ function worldSurface(world) {
       for(const side of [-1,1]) add(r,sidewalkWidth,0,side*(roadWidth+sidewalkWidth)/2)
     }
     for(const p of v.paths) add(p,p.width??1.55,0)
+    for(const c of v.crosswalks??[])add({...c,length:2*waitingEdge,angle:c.angle+Math.PI/2},c.depth,0,0,true)
   }
   for(const {points} of world.dirtPaths) for(let i=1;i<points.length;i++) {
     const [x,z]=points[i-1],[u,v]=points[i]
     add({x:(x+u)/2,z:(z+v)/2,length:length([x,z],[u,v]),angle:Math.atan2(v-z,u-x)},dirtPathWidth,0)
   }
+  const marked=world.villages.some(v=>v.crosswalks?.length)
   return ([x,z])=>{
-    let kind=2
+    let kind=2,road=false,crossing=false
     for(const r of strips) {
       const dx=x-r.x,dz=z-r.z
-      if(Math.abs(dx*r.c+dz*r.s)<=r.half&&Math.abs(-dx*r.s+dz*r.c)<=r.width) kind=Math.min(kind,r.kind)
+      const along=dx*r.c+dz*r.s,across=-dx*r.s+dz*r.c,side=across+r.offset
+      if(along>=-r.half+side*r.startMiter&&along<=r.half+side*r.endMiter&&Math.abs(across)<=r.width){
+        kind=Math.min(kind,r.kind);road||=r.kind===1;crossing||=r.crossing
+      }
     }
-    return kind
+    return marked&&road&&!crossing?1:kind
   }
 }
 function exposure(path,surface) {
@@ -147,7 +153,8 @@ test('generated routes shrink while preserving surface preference, home stairs a
     assert.ok(a>=0&&b>a)
     const start=plan.route[a],end=plan.route[b]
     const same=plan.activity==='goForWalk'||(plan.homeAddress.startsWith('City')&&plan.homeAddress.split(' · ')[0]===plan.destinationAddress.split(' · ')[0])
-    const raw=outdoorRoute(world,start,end,same,{smooth:false}),smooth=outdoorRoute(world,start,end,same)
+    const jaywalk=!!plan.route[b].jaywalk
+    const raw=outdoorRoute(world,start,end,same,{smooth:false,jaywalk}),smooth=outdoorRoute(world,start,end,same,{jaywalk})
     assert.equal(raw[0].x,smooth[0].x);assert.equal(raw[0].z,smooth[0].z)
     assert.deepEqual(raw.at(-1),smooth.at(-1))
     assert.deepEqual(plan.route.slice(a+1,b+1),smooth.slice(1))

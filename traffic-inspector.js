@@ -19,12 +19,12 @@ export function inspectTraffic(traffic,selected){
     const car=d.reason==='following'?d.queueBlocker:d.reason==='vehicle'?d.vehicleBlocker:
       d.reason==='downstream'?d.exitBlocker:d.reason==='junction'?traffic.locks.get(d.approachNode)?.d.car:null
     if(car&&car!==d.car)return {kind:'car',id:car.id,via:d.reason}
-    if(d.reason==='pedestrian'&&d.personBlocker){
-      const ref=d.personBlocker,a=ref.actor??ref
+    if((d.reason==='pedestrian'&&d.personBlocker)||(d.reason==='crosswalk'&&d.crosswalkBlocker)){
+      const ref=d.reason==='crosswalk'?d.crosswalkBlocker:d.personBlocker,a=ref.actor??ref
       const kind=ref.kind??'resident',id=ref.id??a.id
       const avoid=a.vehicleAvoidance
       return {kind,id,name:a.record?.name??(kind==='aircraft'?'Landed gyro':kind==='player'?'Player':undefined),
-        state:a.state,waitingForCar:avoid?.waiting?avoid.car?.id:undefined,
+        state:a.state,waitingForCar:avoid?.waiting?avoid.car?.id:a.crossingState?.waiting?a.crossingState.blocker?.id:undefined,
         avoidingCar:avoid?.plan?avoid.car?.id:undefined,position:pose(a.p),
         waypoint:avoid?.target?pose(avoid.target):undefined,refuge:avoid?.waiting&&avoid.plan?.points?.length?pose(avoid.plan.points.at(-1)):undefined}
     }

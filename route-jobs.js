@@ -1,5 +1,6 @@
 // Pure route computations for the worker. No actor, clock, reservation or
 // interaction state is mutated here. Register new serializable jobs here.
+import { crossingPolicy } from './npc-personality.js'
 import { socialTrip } from './social-routes.js'
 import { inspectionPlanner } from './inspection-routes.js'
 import { petTrip } from './pet-routes.js'
@@ -41,7 +42,7 @@ export function routeJobs(world,residents) {
       const start=exit.at(-1),end=entry[0]
       const same=resident.site.village!==undefined&&resident.site.village===site.village
       if(!same&&Math.hypot(resident.site.x-site.x,resident.site.z-site.z)>=160) return
-      const outside=outdoorRoute(world,start,end,same)
+      const outside=outdoorRoute(world,start,end,same,crossingPolicy(world.seed,resident.record,start,end))
       if(outside) return {route:[...exit,...outside.slice(1),...entry.slice(1)]}
     },
     buildingTransfer({building,start,end}) {
