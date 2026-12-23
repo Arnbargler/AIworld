@@ -22,7 +22,7 @@ import { pickResident } from './npc-picking.js'
 import { npcNameTagView } from './npc-name-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
-import { car } from './assets/vehicles/car.js'
+import { carFleet } from './assets/vehicles/car.js'
 import { trafficDebug } from './assets/traffic-debug.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
@@ -117,10 +117,16 @@ export function landscape(world) {
   let tiles, terrainLod, detail, load, stressDetail, activeCamera
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
-  const models = {gyro,car}
+  const models = {gyro}
+  let movingCars
   let trafficOverlay,trafficRequested=false,disposed=false
   function showVehicles(states,poses,p,dt) {
+    if(!movingCars&&states.some(v=>v.type==='car')){
+      movingCars=carFleet();lightFixtures.apply(movingCars.root);scene.add(movingCars.root)
+    }
+    movingCars?.update(states,dt)
     for (const v of states) {
+      if(v.type==='car')continue
       if (!vehicles.has(v.id)) {
         const model = models[v.type]()
         lightFixtures.apply(model.root)
@@ -310,7 +316,7 @@ export function landscape(world) {
       }
       if(trafficOverlay){
         trafficOverlay.root.visible=!!dev.trafficNav
-        if(dev.trafficNav)trafficOverlay.update(states.find(v=>v.type==='car'))
+        if(dev.trafficNav)trafficOverlay.update(states)
       }
       showVisitors(poses,overhead,states)
       const aspect = innerWidth/innerHeight

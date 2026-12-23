@@ -7,10 +7,10 @@ import { controls, buildingCategories, categoryControls, categoryKeys, usesBuild
 import { requestedJobCapacity } from './job-capacity.js'
 import { jobCapacity } from './workplace-shifts.js'
 
-// UI preset only. Do not change the server's low-level fallback settings
-// for legacy configurations, explicit fixtures or older clients.
+// UI preset; moving test car count is also a validated server control.
+// Other low-level generation fallbacks stay separate.
 export const generateDefaults = Object.freeze({
-  population:1000, cars:0,
+  population:1000, cars:0, trafficCars:50,
   cities:1, citySize:10,
   density:53, layoutRandomness:71, cityShape:65, culDeSacs:7,
   hills:15, mountains:35, roughness:10, spacing:2,
@@ -60,7 +60,7 @@ export function generationMenu(send,design=()=>{}) {
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
     'Settlements · 6 m roads':['cities','citySize','density','layoutRandomness','cityShape','culDeSacs'],
-    'Shared island':['population','cars']
+    'Shared island':['population','cars','trafficCars']
   }
   const panel = form.querySelector('#controls')
   function slider(group,key,[name,min,max,value,step],label=name) {
@@ -155,7 +155,7 @@ export function generationMenu(send,design=()=>{}) {
   }
   form.addEventListener('input',villageInfo)
   function populate(config) {
-    const next=settings(config)
+    const next=settings({trafficCars:50,...config})
     // Raise the previous city's size ceiling before assigning slider values.
     form.elements.namedItem('citySize').max=maxCitySize(next.cities)
     for (const [key,value] of Object.entries(next)) {

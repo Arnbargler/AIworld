@@ -648,7 +648,7 @@ its stale position. Powered television screens follow the installed position;
 other lighting/render controls are unchanged. B statistics count eligible
 items and active/completed/returned moves. Private authored chairs/benches are no longer baked into residential shells. Unrestricted room editing, purchases, and durable island saves are not implemented.
 
-### Autonomous traffic (phase 1)
+### Autonomous traffic (phase 2)
 
 The generation worker constructs an immutable directed lane network from
 each settlement's final roads and asphalt join polygons. No road generation
@@ -657,30 +657,43 @@ use the renderer's miters; short curve chords retain positive lane length.
 Cubic connectors and straight lanes are sampled against nearby asphalt
 polygons with a 3.6 × 1.65 m footprint; invalid connections and terminal
 chains with no continuous exit are excluded from autonomous routing.
-A single test car is placed on a long viable lane in the largest usable
-settlement. It chooses the least-visited legal continuation at lane entry,
-not every tick. There is no global A* in the traffic loop.
+The Generate control requests 0–50 autonomous cars (browser default 50; legacy direct configs retain one), independent
+of parked cars and resident population. Spawn locations are distributed across
+viable directed runs at 16 m intervals with clearance at junctions; sparse maps
+may spawn fewer. Each car chooses a least-visited legal continuation, with
+individual tie-breaking to spread routes. There is no global A* in the loop.
 
-The car consumes six 120 Hz base ticks per 20 Hz traffic step, with a
-7 m/s cruising target and 3.4 m/s turn target. Only the existing nearby
-resident cell query and small player/pet/aircraft sets are used for local
-swept lookahead, yielding, acceleration and braking. Parallel/separating
-motion beside a person is allowed when clearance does not worsen. The
-vehicle is included in live collision checks but cannot be boarded or
-drive residents; the simulation pauses when the island is empty. No
-watchdog, forced recovery or teleport. The existing gyrocopter remains
-at 120 Hz and the existing snapshots carry one extra vehicle pose.
+`traffic-runs.js` collapses unambiguous degree-two road chords into continuous
+directional lane queues. At 20 Hz, active queues are sorted by longitudinal
+position; a car brakes for its nearest leader. A single reservation per
+junction is granted in waiting-arrival order only when the receiving run has
+space. If the preferred exit is full, another legal available exit may be
+chosen at that decision point. The reservation lasts until the car's rear
+clears the connector. No traffic lights, lane changes or priority classes yet.
+A spatial vehicle grid gives local swept rectangle checks and pedestrian
+collision queries, avoiding global car-pair or resident scans. Existing
+nearby-resident grid and small player/pet/aircraft sets provide pedestrian
+yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s cruise and
+3.4 m/s turn targets. They pause on an empty island. No watchdog, reset,
+forced recovery, rigid-body engine or teleport.
 
-The immutable routing graph is transferred from worker to server, not
-included in /world or per-frame snapshots. The diagnostics-only
-/traffic-lanes?revision= request provides a cached compact line preview;
-the client allocates two line batches and a locator only on demand.
-Car pose/heading are interpolated from snapshots, with one shell, wheel
-and lamp instances and a contact disc rather than a stale moving caster
-in the cached sunlight map. Headlamp and brake lenses are visible; they
-do not add dynamic world illumination. Existing building/street lights
-are not modified. Traffic tick timing is accumulated only while B profiling
-is enabled; other counters are since generation. This is a single-car
-test, not yet a traffic scheduler: multi-car queues, conflict reservations,
-parking ownership, driving routines and mode choice remain separate
-milestones.
+The immutable routing graph stays server-side. The diagnostics-only
+`/traffic-lanes?revision=` request returns a cached compact line preview;
+two line batches and one instanced beacon batch appear only on demand.
+`client/traffic-wire.js` packs car poses into quantized integer tuples
+(centimetres, milliradians) once per snapshot, leaving the server state
+and regular aircraft snapshot unchanged. The browser reconstructs car
+poses and interpolates five shared instance batches (body, contact disc,
+wheels, front lenses, rear lenses with per-instance brake colours).
+Existing scene lighting and geometry detail are preserved; moving cars
+do not cast frozen sun shadows or add projected headlights.
+
+B reports requested/spawned cars, moving/stopped, mean speed, waiting
+reasons, current/longest waits, junction reservations and crossings,
+cumulative local safety probes/vetoes, fleet distance, actual lanes
+visited, yield car-seconds, compact pose bytes, and profiled tick
+average/peak. Timing is accumulated only during B profiling; counters
+are since generation. Dense unusual topology can still produce real
+traffic jams; they remain observable rather than being hidden by resets.
+Parking ownership, resident driving routines and mode choice remain
+separate milestones.

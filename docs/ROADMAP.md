@@ -168,6 +168,6 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 
 - [x] Phase 1: right-hand lane graph from final procedural and manual road geometry, sampled asphalt-contained turns, one autonomous test hatchback, pedestrian yielding, B diagnostics and optional lane preview.
 - [ ] Validate real browser driving through dense/wonky city layouts, pedestrian crossings and cul-de-sacs.
-- [ ] Multiple vehicles, lane ordering, following distances and intersection conflict reservations.
-- [ ] Phase 2: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
+- [x] Phase 2: up to 50 autonomous test cars, continuous lane queues, following distances, exclusive junction reservations, local swept collision guards, compact pose packets, shared five-draw rendering and B fleet diagnostics.
+- [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [ ] Later traffic features only after measuring phase 1/2.

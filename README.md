@@ -76,19 +76,21 @@ simulation and rendering systems.
 
 ## Autonomous test car
 
-A city with drivable roads now generates one autonomous blue hatchback,
-even when Parked cars is set to zero. It follows the existing roads, drives
-on the right, turns and yields to people. The same network builder works
-for procedural and manually designed cities. An island without a validated
-continuous route does not spawn a traffic car.
+A city with drivable roads now generates up to 50 autonomous blue
+hatchbacks. **Generate → Shared island → Moving test cars** (0–50, default
+50 in the browser) is independent of Parked cars. Legacy direct API
+configs without the new field retain the original one-car test. Small networks spawn only as many as
+fit safely. Cars drive on the right, follow each other, reserve
+intersections one at a time, avoid entering blocked exits and yield to
+people. The same network builder works for procedural and manual cities.
 
-Press **B → Graphics settings → Show traffic lanes / test car** to see
-cyan driving directions, amber turn connections and the yellow test-car
-locator. The B diagnostics show its coordinates, speed, lanes visited,
-turns, distance travelled, yielding time and server tick cost. Turn the
-overlay off when benchmarking rendering. No resident owns or rides this
-car yet; personal transport and parking come next. The existing chopper
-and building/street lighting are unchanged.
+Press **B → Graphics settings → Show traffic lanes / test cars** to see
+cyan directions, amber turn connections and yellow car locators. B reports
+moving/stopped counts, wait reasons and duration, reservations, crossings,
+safety checks, pose payload size and fleet timing. Turn the overlay off
+for rendering benchmarks. Cars share five instanced draws and do not
+alter building/street lighting. No resident owns or rides these test cars
+yet; personal transport and parking are future milestones.
 
 ## Run on Colossus
 

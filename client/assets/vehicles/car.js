@@ -64,3 +64,62 @@ export function car(){
     red.color.setHex(v.braking?0xff3020:0xb23b30)
   }}
 }
+
+// All test cars share the exact phase-1 geometry and materials: five scene
+// draws for the entire fleet, including spinning wheels and brake lenses.
+export function carFleet(capacity=50){
+  const root=new T.Group(),template=car().root
+  const [body,shadow,wheels,front,rear]=template.children
+  const batch=(source,n)=>{
+    const mesh=new T.InstancedMesh(source.geometry,source.material,capacity*n)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.count=0;mesh.receiveShadow=source.receiveShadow
+    // Moving instances span the city. Avoid stale cached bounds.
+    mesh.frustumCulled=false;root.add(mesh);return mesh
+  }
+  const shell=batch(body,1),disc=batch(shadow,1),tyres=batch(wheels,4),head=batch(front,2),tail=batch(rear,2)
+  tail.material.color.setHex(0xffffff)
+  const colour=new T.Color(),world=new T.Matrix4(),local=new T.Matrix4(),matrix=new T.Matrix4()
+  const tracks=new Map(),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+  const write=(mesh,index,x,y,z,spin=0)=>{
+    local.makeRotationX(spin).setPosition(x,y,z);matrix.multiplyMatrices(world,local);mesh.setMatrixAt(index,matrix)
+  }
+  let count=0
+  return {root,update(states,dt){
+    let i=0,dirty=false,brakes=false
+    for(const v of states){
+      if(v.type!=='car'||i>=capacity)continue
+      let t=tracks.get(v.id)
+      let fresh=!t||t.index!==i
+      if(!t){t={shown:{...v},from:{...v},target:{...v},elapsed:.05,spin:0};tracks.set(v.id,t)}
+      t.index=i
+      if(v.x!==t.target.x||v.y!==t.target.y||v.z!==t.target.z||v.yaw!==t.target.yaw){
+        Object.assign(t.from,t.shown);Object.assign(t.target,v);t.elapsed=0
+      }
+      const elapsed=Math.min(.05,t.elapsed+dt),f=elapsed/.05,a=t.from,b=t.target
+      if(fresh||elapsed!==t.elapsed){
+        const x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f,y=a.y+(b.y-a.y)*f
+        t.spin=(t.spin-Math.hypot(x-t.shown.x,z-t.shown.z)/.29)%(2*Math.PI)
+        Object.assign(t.shown,{x,y,z,yaw:a.yaw+wrap(b.yaw-a.yaw)*f})
+        world.makeRotationY(t.shown.yaw).setPosition(x,y+.025,z)
+        shell.setMatrixAt(i,world);write(disc,i,0,.01,0)
+        let k=i*4
+        for(const side of [-1,1])for(const z of [-1.12,1.12])write(tyres,k++,side*.71,.29,z,t.spin)
+        for(const [j,side] of [-1,1].entries()){
+          write(head,i*2+j,side*.53,.7,-1.78);write(tail,i*2+j,side*.53,.7,1.78)
+        }
+        dirty=true
+      }
+      t.elapsed=elapsed
+      if(fresh||t.braking!==v.braking){
+        colour.setHex(v.braking?0xff3020:0xb23b30)
+        tail.setColorAt(i*2,colour);tail.setColorAt(i*2+1,colour);t.braking=v.braking;brakes=true
+      }
+      i++
+    }
+    if(count!==i){count=i;shell.count=disc.count=i;tyres.count=i*4;head.count=tail.count=i*2}
+    root.visible=i>0
+    if(dirty)for(const mesh of root.children)mesh.instanceMatrix.needsUpdate=true
+    if(brakes)tail.instanceColor.needsUpdate=true
+  }}
+}

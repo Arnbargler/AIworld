@@ -2,7 +2,7 @@ import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walking
 import { edge, ground } from './client/ground.js'
 import { tick,player } from './client/movement.js'
 import { flightCeiling } from './client/settings.js'
-import { Traffic,carContains } from './traffic.js'
+import { Traffic } from './traffic.js'
 import { groundSpawn } from './ground-spawn.js'
 
 function gyro(world,id) {
@@ -65,8 +65,8 @@ export class Fleet {
     this.world = world
     this.nearbyProps=player(world).nearby
     this.vehicles = [types.gyro.create(world,1)]
-    this.traffic=new Traffic(trafficNetwork)
-    if(this.traffic.car)this.vehicles.push(this.traffic.car)
+    this.traffic=new Traffic(trafficNetwork,world.config?.trafficCars??1)
+    this.vehicles.push(...this.traffic.cars)
   }
 
   startPilot(id,p) {
@@ -80,15 +80,15 @@ export class Fleet {
   }
 
   overlaps(x,y,z) {
-    const aircraft=this.vehicles[0],car=this.traffic.car
+    const aircraft=this.vehicles[0]
     if(Math.abs(y-aircraft.y)<2&&Math.hypot(x-aircraft.x,z-aircraft.z)<1.3)return true
     // Cheap broad phase before rotating a pedestrian point into car space.
-    return !!(car&&Math.abs(x-car.x)<2.5&&Math.abs(z-car.z)<2.5&&carContains(car,{x,y,z}))
+    return this.traffic.overlaps(x,y,z)
   }
 
   nearby(p) {
-    return this.vehicles.find(v=>v.type==='gyro'&&(!v.pilot || !v.passenger) && v.grounded && p.grounded &&
-      Math.hypot(v.x-p.x,v.z-p.z)<=5 && Math.abs(v.y-p.y)<4)
+    const v=this.vehicles[0]
+    if((!v.pilot||!v.passenger)&&v.grounded&&p.grounded&&Math.hypot(v.x-p.x,v.z-p.z)<=5&&Math.abs(v.y-p.y)<4)return v
   }
 
   // NPCs can only occupy the passenger seat and never displace a rider.
@@ -167,8 +167,8 @@ export class Fleet {
   }
 
   advance(members,npcs=new Map()) {
-    for (const v of this.vehicles) {
-      if(v.type==='car')continue
+    {
+      const v=this.vehicles[0]
       const pilot = members.get(v.pilot)
       const passenger = members.get(v.passenger)??npcs.get(v.passenger)
       if (!passenger) v.passenger = null

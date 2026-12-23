@@ -171,7 +171,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const ai=info.ai,gpu=info.serverGpu,aiRates=inferenceRates(previousAi,ai)
       previousAi=ai
       const trafficStats=info.trafficStats
-      const car=trafficStats?.car
+      const trafficPair=(...keys)=>trafficStats?keys.map(k=>number(trafficStats[k]??0)).join(' / '):'—'
+      const trafficWait=(...keys)=>trafficStats?keys.map(k=>number(trafficStats.reasons?.[k]??0)).join(' / '):'—'
       const recovery=info.recovery,recoveryJobs=path?.kinds?.recoverRoute
       const leisure=info.leisure
       const leisurePair=(...keys)=>leisure?keys.map(key=>number(leisure[key]??0)).join(' / '):'—'
@@ -200,17 +201,24 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Update avg / peak (10s)',fmt(p?.updateAvgMs)+' / '+fmt(timing?.updatePeakMs)],
         ['Update gap / map peak',fmt(timing?.gapPeakMs)+' / '+fmt(timing?.mapPeakMs)],
         ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
-      ])+group('Autonomous traffic · phase 1')+rows([
-        ['Test car',car?car.state:'No traversable route'],
-        ['Car X / Z (m)',car?fmt(car.x,1)+' / '+fmt(car.z,1):'—'],
-        ['Speed / lane',car?fmt(car.speed*3.6,1)+' km/h · '+car.lane:'—'],
-        ['Usable / total directed lanes',trafficStats?number(trafficStats.usable)+' / '+number(trafficStats.lanes):'—'],
-        ['Junctions / rejected turns',trafficStats?number(trafficStats.junctions)+' / '+number(trafficStats.rejected):'—'],
-        ['Distance / completed turns',trafficStats?fmt(trafficStats.travelled,1)+' m / '+number(trafficStats.turns):'—'],
-        ['Distinct lanes visited',number(trafficStats?.visited??0)],
-        ['Stopped yielding (total)',trafficStats?fmt(trafficStats.yieldSeconds,1)+' s':'—'],
+      ])+group('Autonomous traffic · phase 2')+rows([
+        ['Spawned / requested test cars',trafficPair('spawned','requested')],
+        ['Moving / stopped',trafficPair('moving','stopped')],
+        ['Mean speed (km/h)',trafficStats?fmt(trafficStats.avgSpeed*3.6,1):'—'],
+        ['Stopped · following / vehicle clearance',trafficWait('following','vehicle')],
+        ['Stopped · junction / exit full / pedestrian',trafficWait('junction','downstream','pedestrian')],
+        ['Active junction reservations',trafficPair('locks')],
+        ['Granted / completed crossings',trafficPair('grants','crossings')],
+        ['Longest current / historical wait (s)',trafficStats?fmt(trafficStats.maxWait,1)+' / '+fmt(trafficStats.longestWait,1):'—'],
+        ['Safety vetoes / local overlap probes',trafficPair('safetyStops','probes')],
+        ['Usable / total lanes / continuous queues',trafficPair('usable','lanes','runs')],
+        ['Junctions / rejected turns',trafficPair('junctions','rejected')],
+        ['Fleet distance / completed turns',trafficStats?fmt(trafficStats.travelled,1)+' m / '+number(trafficStats.turns):'—'],
+        ['Distinct lanes visited',trafficPair('visited')],
+        ['Stopped pedestrian yield (car-seconds)',trafficStats?fmt(trafficStats.yieldSeconds,1)+' s':'—'],
+        ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],
-        ['Profiled traffic tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']
+        ['Profiled fleet tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']
       ])+group('Resident free time · global')+rows([
         ['Walking / scenery pauses',leisurePair('walking','scenery')],
         ['Leisure visits / at venue',leisurePair('visits','atVenue')],

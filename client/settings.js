@@ -98,6 +98,7 @@ export const controls = {
   officeBuildings1: ['Office Building 1',0,20,0,1],
   population: ['Population',0,1000,20,1],
   cars: ['Parked cars',0,100,0,1],
+  trafficCars: ['Moving test cars',0,50,1,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],
   mountains: ['Highest peak (m)', 0, 120, 100, 5],
   roughness: ['Roughness', 0, 100, 55, 5],

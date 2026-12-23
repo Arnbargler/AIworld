@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildTrafficNetwork,trafficPreview } from '../traffic-network.js'
-import { Traffic,trafficHz,carContains } from '../traffic.js'
+import { Traffic,trafficHz,carContains,carsOverlap } from '../traffic.js'
 import { NearbyResidents } from '../npc-nearby.js'
-import { car } from '../client/assets/vehicles/car.js'
+import { car,carFleet } from '../client/assets/vehicles/car.js'
 import { trafficDebug } from '../client/assets/traffic-debug.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 import { Island } from '../session.js'
+import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
 
 const road=(x,z,length,angle,startMiter=0,endMiter=0)=>({x,z,length,angle,startMiter,endMiter})
 const square=[road(20,0,40,0,1,-1),road(40,20,40,Math.PI/2,1,-1),road(20,40,40,Math.PI,1,-1),road(0,20,40,-Math.PI/2,1,-1)]
@@ -146,4 +147,92 @@ test('real procedural generation supplies a driveable network, independent of pa
   island.build('Meadow',{cities:0,population:0,spacing:4})
   assert.equal(island.fleet.vehicles.length,1)
   island.pathfinding?.stop()
+})
+
+test('50 cars follow queues and yield at intersections for ten simulated minutes',()=>{
+  const p=(x,z)=>({x,z}),blueprint=emptyBlueprint()
+  for(let i=-120;i<=120;i+=60){
+    blueprint.roads.push({id:'h'+i,kind:'straight',points:[p(-120,i),p(120,i)]},
+      {id:'v'+i,kind:'straight',points:[p(i,-120),p(i,120)]})
+  }
+  const scene=compileCity(blueprint,{x:0,z:0,hx:200,hz:200})
+  const traffic=new Traffic(buildTrafficNetwork([{...scene,y:18}]),50)
+  assert.equal(traffic.cars.length,50)
+  let previous=traffic.cars.map(c=>({...c}))
+  for(let tick=0;tick<trafficHz*600;tick++){
+    traffic.step(members)
+    for(let i=0;i<50;i++){
+      const c=traffic.cars[i]
+      assert.ok(Math.hypot(c.x-previous[i].x,c.z-previous[i].z)<=7/trafficHz+.001)
+      for(let j=i+1;j<50;j++)assert.ok(!carsOverlap(c,traffic.cars[j],0),'Cars must not overlap')
+      Object.assign(previous[i],c)
+    }
+  }
+  const stats=traffic.stats()
+  assert.ok(stats.crossings>1000)
+  assert.ok(stats.moving>30)
+  assert.ok(stats.longestWait<60)
+  assert.ok(stats.grants>=stats.crossings)
+  assert.equal(stats.moving+stats.stopped,50)
+  assert.equal(traffic.overlaps(traffic.car.x,traffic.car.y,traffic.car.z),true)
+})
+
+test('road capacity limits spawn and zero cars is supported',()=>{
+  const graph=buildTrafficNetwork([site([road(20,0,40,0)])])
+  assert.equal(new Traffic(graph,0).cars.length,0)
+  const fleet=new Traffic(graph,50)
+  assert.ok(fleet.cars.length>0&&fleet.cars.length<50)
+  for(let i=0;i<fleet.cars.length;i++)for(let j=i+1;j<fleet.cars.length;j++)
+    assert.ok(!carsOverlap(fleet.cars[i],fleet.cars[j],0))
+})
+
+test('fleet uses five shared meshes and one instanced beacon draw with independent brake colours',()=>{
+  const t=new Traffic(buildTrafficNetwork([site(square)]),50)
+  const model=carFleet(),debug=trafficDebug(trafficPreview(t.graph))
+  model.update(t.cars,.05)
+  assert.deepEqual(model.root.children.map(m=>m.count),[t.cars.length,t.cars.length,4*t.cars.length,2*t.cars.length,2*t.cars.length])
+  assert.ok(model.root.children.every(m=>m.isInstancedMesh))
+  const [a,b]=t.cars
+  a.braking=true;b.braking=false;model.update(t.cars,.05)
+  const tail=model.root.children[4]
+  assert.notDeepEqual(tail.instanceColor.array.slice(0,3),tail.instanceColor.array.slice(6,9))
+  debug.update(t.cars)
+  assert.equal(debug.root.children[2].count,t.cars.length)
+  model.update([],.05);assert.ok(!model.root.visible)
+})
+
+test('traffic wire poses are compact, accurate and leave authoritative vehicles unchanged',()=>{
+  const traffic=new Traffic(buildTrafficNetwork([site(square)]),50)
+  const gyro={id:1,type:'gyro',pilot:'player'}
+  for(let i=0;i<20;i++)traffic.step(members)
+  const state={vehicles:[gyro,...traffic.cars]},before=structuredClone(state),packed=packTraffic(state)
+  const decoded=unpackTraffic(JSON.parse(JSON.stringify(packed)))
+  assert.deepEqual(state,before)
+  assert.deepEqual(decoded.vehicles[0],gyro)
+  for(let i=1;i<state.vehicles.length;i++){
+    const a=state.vehicles[i],b=decoded.vehicles[i]
+    assert.equal(a.id,b.id);assert.equal(a.braking,b.braking)
+    assert.ok(Math.abs(a.x-b.x)<=.005001&&Math.abs(a.z-b.z)<=.005001)
+    assert.ok(Math.abs(a.yaw-b.yaw)<=.000501)
+  }
+  assert.ok(JSON.stringify(packed).length<JSON.stringify(state).length*.5)
+})
+
+test('50 cars keep progressing in a wonky procedural city with short road chords',()=>{
+  const island=new Island()
+  try {
+    island.build('Meadow',{cities:1,citySize:10,population:0,spacing:4,cars:0,trafficCars:50,
+      smallHouses:200,hills:15,mountains:35,roughness:10,island:435,density:53,
+      layoutRandomness:71,cityShape:65,culDeSacs:7,lakes:1})
+    const traffic=island.fleet.traffic
+    assert.equal(traffic.cars.length,50)
+    for(let i=0;i<trafficHz*600;i++){
+      traffic.step(members)
+      for(let j=0;j<50;j++)for(let k=j+1;k<50;k++)
+        assert.ok(!carsOverlap(traffic.cars[j],traffic.cars[k],0),'Cars must not overlap on curved roads')
+    }
+    const stats=traffic.stats()
+    assert.ok(stats.crossings>1000)
+    assert.ok(stats.moving>=40)
+  } finally {island.pathfinding?.stop()}
 })

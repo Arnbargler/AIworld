@@ -6,6 +6,7 @@ import { tick } from './client/movement.js'
 import { serverTiming } from './server-timing.js'
 import { serverProfile,profileSampleStride } from './server-profile.js'
 import { leisureDiagnostics } from './npc-leisure-stats.js'
+import { packTraffic } from './client/traffic-wire.js'
 
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
@@ -58,7 +59,8 @@ export function connect(server,island) {
         if(leisureStats)packet.leisure=leisureStats
         if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
         packet.furnitureStats=island.furnitureStats
-        packet.trafficStats=island.fleet?.traffic.stats()
+        packet.trafficStats=snapshot.trafficStats??island.fleet?.traffic.stats()
+        if(snapshot.trafficPoses)packet.trafficStats={...packet.trafficStats,poseBytes:JSON.stringify(snapshot.trafficPoses).length}
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
       }
@@ -101,7 +103,7 @@ export function connect(server,island) {
         else throw error
       }
     })
-    const snapshot=island.snapshot()
+    const snapshot=packTraffic(island.snapshot())
     send(socket,snapshot,npcSnapshotContext(snapshot,island.world),npcDeltaContext(),id)
   })
 
@@ -160,8 +162,8 @@ export function connect(server,island) {
     if(profiling&&now-lastLeisure>=1000) {
       leisureStats=leisure.sample(island,island.worldTime());lastLeisure=now
     }
-    const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4)),
-      serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats(!!profiling)})}
+    const snapshot = packTraffic({...island.snapshot(),stepMs:Number(stepMs.toFixed(4)),
+      serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats(!!profiling)})})
     const context = npcSnapshotContext(snapshot,island.world)
     const fields=npcDeltaContext()
     if(measure)measure.snapshot=performance.now()-snapshotStart

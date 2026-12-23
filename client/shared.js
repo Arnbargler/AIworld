@@ -1,6 +1,7 @@
 import { locomotion } from './avatar.js'
 import { cameraMotion } from './camera.js'
 import { npcDeltaDecoder } from './npc-delta.js'
+import { unpackTraffic } from './traffic-wire.js'
 import { distantGaitHz,previewGait } from './npc-distant-interpolation.js'
 
 export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcDelta=()=>true,profiling=()=>false,profileMessage=()=>{}}) {
@@ -39,7 +40,7 @@ export function session({enter,update,offline,traffic,npcStreaming=()=>true,npcD
         last = now
       }
       const measure=profiling(),decodeStart=measure?performance.now():0
-      try { latest = decoder.decode(JSON.parse(event.data)) }
+      try { latest = unpackTraffic(decoder.decode(JSON.parse(event.data))) }
       catch(error) {
         console.error(error)
         connection.close()
