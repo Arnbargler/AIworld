@@ -2,17 +2,11 @@
 // physics engine, per-tick route search, parking, or watchdog.
 import { carLength,carWidth,lanePose,trafficPreview } from './traffic-network.js'
 import { trafficRuns } from './traffic-runs.js'
+import { carGap as gap,carContains } from './vehicle-footprint.js'
 
 export const trafficHz=20
 const dt=1/trafficHz,cruise=7,turnSpeed=3.4,brake=4
-const forward=(yaw)=>[-Math.sin(yaw),-Math.cos(yaw)]
-
-function gap(car,p){
-  if(!car||Math.abs(car.y-p.y)>1.5)return Infinity
-  const [dx,dz]=forward(car.yaw),x=p.x-car.x,z=p.z-car.z
-  return Math.max(Math.abs(x*dx+z*dz)-carLength/2,Math.abs(-x*dz+z*dx)-carWidth/2)
-}
-export function carContains(car,p,pad=.3){return gap(car,p)<=pad}
+export { carContains }
 
 class Driver {
   constructor(graph,id,lane,distance,solo=false){
@@ -171,6 +165,7 @@ export class Traffic {
     this.graph=graph;this.requested=count;this.solo=count===1
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
+    this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
     const network=trafficRuns(graph);Object.assign(this,network)
     if(!count||graph?.start==null)return
@@ -206,6 +201,12 @@ export class Traffic {
   get visits(){return this.drivers[0]?.visits??new Map()}
   ahead(s){return this.drivers[0]?.ahead(s)}
   external(l,t){return this.internal.get(l.id)!==t}
+  *nearCars(p,range){
+    if(!this.cars.length)return
+    const r2=range*range
+    for(const c of this.grid.near(p.x,p.z,range))
+      if(Math.abs(p.y-c.y)<=1.5&&(p.x-c.x)**2+(p.z-c.z)**2<=r2)yield c
+  }
   overlaps(x,y,z){
     for(const c of this.grid.near(x,z,2.5))if(carContains(c,{x,y,z}))return true
     return false
@@ -329,7 +330,7 @@ export class Traffic {
     }
     return {lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
-      requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
+      pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
       travelled:this.travelled,turns,visited:this.visited.size,yieldSeconds,
       steps:this.steps,hz:trafficHz,avgMs:this.samples?this.ms/this.samples:0,peakMs:this.peakMs}

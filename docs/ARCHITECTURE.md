@@ -677,6 +677,19 @@ yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s cruise and
 3.4 m/s turn targets. They pause on an empty island. No watchdog, reset,
 forced recovery, rigid-body engine or teleport.
 
+Human pedestrians also query the live vehicle grid at the existing 10 Hz
+encounter cadence. `npc-vehicle-avoidance.js` uses the shared oriented
+rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
+It chooses a bounded one- or two-corner bypass with real movement collision
+probes, retaining the original route waypoint. If that waypoint is under
+the vehicle, an accessible side refuge lets the driver proceed before the
+walker resumes. Local bypass progress (even sideways/backwards) and safe
+refuge waiting do not count as a route stall. Every actual walking step
+still checks current vehicle positions; protected door/stair/elevator edges
+retain direct traversal. The existing background recovery worker receives
+car type and yaw and uses the same rectangular clearance rather than a
+centre-radius approximation. Other vehicle collision behavior is unchanged.
+
 The immutable routing graph stays server-side. The diagnostics-only
 `/traffic-lanes?revision=` request returns a cached compact line preview;
 two line batches and one instanced beacon batch appear only on demand.
@@ -690,7 +703,7 @@ do not cast frozen sun shadows or add projected headlights.
 
 B reports requested/spawned cars, moving/stopped, mean speed, waiting
 reasons, current/longest waits, junction reservations and crossings,
-cumulative local safety probes/vetoes, fleet distance, actual lanes
+cumulative local safety probes/vetoes, pedestrian bypass/clear/refuge counts, fleet distance, actual lanes
 visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real

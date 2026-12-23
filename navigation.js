@@ -19,6 +19,7 @@ import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
 import { buildingSites } from './addresses.js'
 import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
 import { removeStraightPoints,smoothOutdoorPath } from './route-smoothing.js'
+import { vehicleContains } from './vehicle-footprint.js'
 
 const radius=.3
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -1022,7 +1023,7 @@ function recoveryClear(world,x,z,expected,doors,vehicles) {
     const q=localPoint(site,x,z)
     if(siteBlocked(site,q.x,q.z,expected-site.y,undefined,radius))return null
   }
-  if(vehicles.some(v=>Math.abs(v.y-y)<2&&Math.hypot(v.x-x,v.z-z)<1.3))return null
+  if(vehicles.some(v=>vehicleContains(v,{x,y,z})))return null
   return y
 }
 
@@ -1076,7 +1077,7 @@ function commandLocalRoute(world,start,end,openDoors,site,recoveryVehicles=null)
         const q=localPoint(nearby,x,z)
         if(siteBlocked(nearby,q.x,q.z,expected-nearby.y,undefined,radius))return null
       }
-      if(recoveryVehicles.some(v=>Math.abs(v.y-y)<2&&Math.hypot(v.x-x,v.z-z)<1.4))return null
+      if(recoveryVehicles.some(v=>vehicleContains(v,{x,y,z},1.4)))return null
     }
     return y
   }

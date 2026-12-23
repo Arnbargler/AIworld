@@ -12,7 +12,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 // Test only short local steering segments, using the exact normal movement
 // collision/surface checks. No graph search, route mutation or teleport.
 // Include a clear return to the original path before accepting a side step.
-function clearMove(island,start,end) {
+export function clearMove(island,start,end) {
   let p={...start}
   const n=Math.ceil(horizontal(start,end)/.12)+1
   for(let i=0;i<n;i++) {

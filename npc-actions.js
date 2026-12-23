@@ -14,6 +14,7 @@ import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
 import { walkingSpeedFor } from './npc-mobility.js'
 import { pedestrianSteering } from './npc-avoidance.js'
+import { vehicleSteering } from './npc-vehicle-avoidance.js'
 import { profileLocalSearch } from './server-profile.js'
 import { socialSeatOrder } from './npc-seats.js'
 export { npcSpeed } from './npc-mobility.js'
@@ -48,6 +49,19 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
     return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
   }
   const steerStart=profile?performance.now():0
+  const carSteering=vehicleSteering(island,actor,target,options)
+  if(carSteering){
+    if(profile)profile.steering+=performance.now()-steerStart
+    actor.pedestrian=null
+    if(carSteering.waiting)return 'moving'
+    const result=move(carSteering.point,carSteering.scale)
+    if(result!=='blocked'&&(p.x!==old.x||p.z!==old.z)){
+      actor.vehicleAvoidance.progress=true
+      return 'moving'
+    }
+    actor.vehicleAvoidance.invalid=true
+    return 'blocked'
+  }
   const steering=pedestrianSteering(island,actor,target,options)
   if(profile)profile.steering+=performance.now()-steerStart
   if(steering?.point&&steering.point!==target) {
@@ -71,7 +85,7 @@ function walkDetour(island,actor,detour,direct=false) {
   actor.next=target
   traceRoute(actor,route,detour.index+1)
   const recovery=recoverWalk(island,actor,route,detour.index,1,route.length-1,detour,
-    (goal,forceDirect)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect}),direct)
+    (goal,forceDirect)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect,allowVehicleAvoidance:!direct}),direct)
   if(recovery.result==='recovering') {actor.state='Recovering route';return 'running'}
   if(recovery.result==='blocked') {
     if(actor.record?.species==='human'&&!actor.routeRecovery?.failed)return 'running'
@@ -208,11 +222,12 @@ export const npcActions = {
       const direct=step.direct||door!==undefined||target.stair||route[memory.index].stair||!!target.elevator||!!route[memory.index].elevator
       const recovery=recoverWalk(island,actor,route,memory.index,direction,
         memory.retreat?memory.retreatTo:direction===1?route.length-1:0,memory,
-        (goal,forceDirect)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect}),direct)
+        (goal,forceDirect)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect,allowVehicleAvoidance:!direct}),direct)
       const {result}=recovery
       if(result==='recovering') {actor.state='Recovering route';return 'running'}
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
-      actor.state=memory.retreat?'Business closed · Returning':step.label??step.action
+      actor.state=actor.vehicleAvoidance?.waiting?'Waiting for car':actor.vehicleAvoidance?.progress?'Walking around car':
+        memory.retreat?'Business closed · Returning':step.label??step.action
       if(result!=='reached') return 'running'
       const reached=recovery.index
       memory.index=actor.index=reached

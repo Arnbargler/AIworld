@@ -216,6 +216,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Fleet distance / completed turns',trafficStats?fmt(trafficStats.travelled,1)+' m / '+number(trafficStats.turns):'—'],
         ['Distinct lanes visited',trafficPair('visited')],
         ['Stopped pedestrian yield (car-seconds)',trafficStats?fmt(trafficStats.yieldSeconds,1)+' s':'—'],
+        ['Sim car bypass plans / cleared / refuges',trafficPair('pedestrianDetours','pedestrianRejoins','pedestrianRefuges')],
         ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],
         ['Profiled fleet tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']

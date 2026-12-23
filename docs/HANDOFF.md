@@ -31,6 +31,25 @@ are later work. A 50-car, 5×5 manual street grid test runs ten simulated
 minutes and checks physical overlap and throughput. Dense and unusually
 shaped procedural cities still need on-Colossus playtesting.
 
+### Follow-up: pedestrian/car standoffs and browser startup
+
+Vehicle-aware pedestrian steering reuses the 10 Hz encounter cadence and
+8 m live vehicle grid. It selects collision-checked one/two-corner bypasses
+of the 3.6 × 1.65 m rectangle with clearance; if a car occupies the next
+waypoint, move to an accessible side refuge until the car clears. This
+preserves the original route and protected edges, and no progress reset
+or watchdog is needed. Local physical bypass motion is not a route stall.
+Recovery worker snapshots include type/yaw and use matching car footprints.
+B reports bypass plans, clears and refuges. Tests exercise stationary and
+rotated cars, genuine yielding/resuming, occupied waypoints and worker
+clearance. Existing lighting and graphics are unchanged.
+
+The prior browser connection hang was a missing `traffic-wire.js` HTTP
+entry. `server.js` now enumerates only authored client JavaScript plus
+explicit browser resources, rather than a duplicate manual module list.
+The HTTP dependency graph and WebSocket startup test checks the traffic
+module too and verifies server-only files remain unavailable.
+
 ## Previous milestone: sparse generated residential furnishings
 
 All residential designs now have unfurnished private shells except beds,

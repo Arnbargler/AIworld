@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Island } from '../session.js'
+import { createNpcActor } from '../npc-controller.js'
+import { npcActions } from '../npc-actions.js'
+import { buildTrafficNetwork } from '../traffic-network.js'
+import { Traffic } from '../traffic.js'
+import { carPoint,carContains,vehicleContains,carSegment } from '../vehicle-footprint.js'
+import { recoveryRoute } from '../navigation.js'
+import { tick } from '../client/movement.js'
+
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
+function fixture(t,angle=0){
+  const island=new Island(()=>0)
+  island.build('Meadow',{spacing:4,lakes:0,bungalows:0,population:0,hills:0,mountains:0,rocks:0,forest:0,trafficCars:0})
+  t.after(()=>island.close())
+  const {x,y,z}=island.world.spawn
+  const graph=buildTrafficNetwork([{y,roads:[{x,z,length:40,angle,startMiter:0,endMiter:0}]}])
+  const traffic=new Traffic(graph)
+  island.fleet.traffic=traffic;island.fleet.vehicles.push(traffic.car)
+  return {island,traffic,car:traffic.car}
+}
+function walker(island,start){
+  const actor=createNpcActor({id:'walker',species:'human'},start,[],'Meadow')
+  island.npcActors=new Map([[actor.id,actor]])
+  return actor
+}
+function step(island,actor,trip,memory){
+  island.nearbyResidents.advance(island.npcActors)
+  const old={...actor.p}
+  const result=npcActions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label:'Walking'},
+    bindings:{trip},memory})
+  assert.ok(distance(old,actor.p)<=actor.walkingSpeed*tick+1e-8,'never teleport')
+  return result
+}
+test('pedestrian walks around the full length of a stopped rotated car and returns to the original waypoint',t=>{
+  const {island,traffic,car}=fixture(t,.72)
+  const start=carPoint(car,3.0,0),end=carPoint(car,-4,0),trip=[start,end],before=JSON.stringify(trip)
+  const actor=walker(island,start),memory={}
+  let result,side=0
+  for(let n=0;n<2000;n++){
+    result=step(island,actor,trip,memory)
+    assert.ok(!carContains(car,actor.p),'pedestrian cannot enter the padded car footprint')
+    assert.notEqual(actor.state,'Recovering route','local car detour must not trigger worker recovery')
+    side=Math.max(side,distance(actor.p,carPoint(car,0,0))<3?Math.abs((actor.p.x-car.x)*Math.cos(car.yaw)-(actor.p.z-car.z)*Math.sin(car.yaw)):0)
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.equal(distance(actor.p,end),0)
+  assert.ok(side>1.2,'uses a car-width side path')
+  assert.equal(JSON.stringify(trip),before)
+  assert.equal(island.routeRecoveryStats?.pending.size??0,0)
+  assert.ok(traffic.pedestrianDetours>0&&traffic.pedestrianRejoins>0)
+})
+test('oncoming car yields and pedestrian walks past it, letting the driver resume',t=>{
+  const {island,traffic,car}=fixture(t)
+  const start=carPoint(car,7,0),end=carPoint(car,-8,0),trip=[start,end]
+  const actor=walker(island,start),memory={}
+  let result,stopped=false,resumed=false
+  for(let n=0;n<2600;n++){
+    result=step(island,actor,trip,memory)
+    traffic.advance(members,island.nearbyResidents)
+    if(traffic.drivers[0].reason==='pedestrian')stopped=true
+    if(stopped&&car.speed>1)resumed=true
+    assert.ok(!carContains(car,actor.p),'no car collision')
+    if(result==='done'&&resumed)break
+  }
+  assert.ok(stopped,'car yields to pedestrian')
+  assert.ok(resumed,'car drives again')
+  assert.equal(result,'done')
+  assert.ok(traffic.pedestrianDetours>0)
+})
+test('a waypoint covered by a car causes a lateral refuge, not a mutual standstill or fake arrival',t=>{
+  const {island,traffic,car}=fixture(t)
+  const start=carPoint(car,2.15,0),end=carPoint(car,0,0)
+  const trip=[start,end],actor=walker(island,start),memory={}
+  let result
+  for(let n=0;n<800;n++){
+    result=step(island,actor,trip,memory)
+    assert.notEqual(result,'done')
+    assert.ok(!carContains(car,actor.p))
+    if(actor.vehicleAvoidance?.waiting)break
+  }
+  assert.ok(actor.vehicleAvoidance?.waiting,'wait in a verified side refuge while destination is occupied')
+  assert.equal(actor.state,'Waiting for car')
+  assert.ok(traffic.pedestrianRefuges>0)
+  for(let n=0;n<1800;n++){
+    traffic.advance(members,island.nearbyResidents)
+    result=step(island,actor,trip,memory)
+    assert.ok(!carContains(car,actor.p))
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.equal(distance(actor.p,end),0)
+})
+test('route recovery rejects the nose and rear of the actual serialized car rectangle',t=>{
+  const {island,car}=fixture(t,.62)
+  const front=carPoint(car,1.9,0),rear=carPoint(car,-1.9,0),side=carPoint(car,0,1.2)
+  assert.equal(vehicleContains(car,front),true)
+  assert.equal(vehicleContains(car,rear),true)
+  assert.equal(vehicleContains(car,side),false)
+  const start=carPoint(car,4,0),end=carPoint(car,-4,0)
+  island.world.heights.fill(car.y);island.world.levels.fill(car.y-1)
+  const result=recoveryRoute(island.world,{start,targets:[{index:1,next:end}],vehicles:[{...car}]})
+  assert.ok(result?.route?.length>2)
+  for(let i=1;i<result.route.length;i++)assert.equal(carSegment(car,result.route[i-1],result.route[i],.3),null)
+})

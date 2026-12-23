@@ -3,7 +3,8 @@
 import { roadWidth } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 
-export const carLength=3.6,carWidth=1.65
+import { carLength,carWidth } from './vehicle-footprint.js'
+export { carLength,carWidth }
 const offset=roadWidth/4
 const key=(x,z)=>Math.round(x*1e4)+','+Math.round(z*1e4)
 const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])

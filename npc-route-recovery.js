@@ -91,7 +91,7 @@ function request(island,actor,r,route,index,direction,limit) {
   if(stats.pending.size>=maxJobs||!island.pathfinding||island.pathfinding.closed)return false
   const targets=targetsFor(route,index,direction,limit,actor.p,r.stage)
   const job=island.pathfinding.request('recoverRoute',{start:pose(actor.p),targets,
-    openDoors:[...island.openDoors],vehicles:(island.fleet.vehicles??[]).map(pose),long:r.stage===2,
+    openDoors:[...island.openDoors],vehicles:(island.fleet.vehicles??[]).map(v=>({...pose(v),type:v.type,yaw:v.yaw})),long:r.stage===2,
     allowEscape:r.stage===2&&(r.escapes??0)<maxEscapes,visited:r.visited??[],side:retryJitter(actor)%2?1:-1})
   if(!job)return false
   r.job=job;r.jobStart=pose(actor.p);r.jobWait=0;stats.pending.add(r)
@@ -150,7 +150,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
           return {result:rejoin===index?'moving':'reached',index:rejoin}
         }
         d.best=distance(p,d.route[d.index]);d.still=0
-      } else if(distance(p,goal)<d.best-progressDistance) {
+      } else if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting||distance(p,goal)<d.best-progressDistance) {
         d.best=distance(p,goal);d.still=0
       } else if((d.still+=dt)>=hz) {
         if(d.kind==='escape') {
@@ -195,6 +195,14 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     return {result,index:next}
   }
   const remaining=distance(p,target)
+  if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
+    // A side step can temporarily increase distance to the original
+    // waypoint. Actual vehicle bypass movement (or a verified refuge)
+    // is not a stalled route. Cancel obsolete background recovery.
+    if(r.active)clearRecovery(island,actor)
+    r.best=remaining;r.still=0
+    return {result,index:next}
+  }
   if(remaining<r.best-progressDistance) {
     // Net forward progress (not noisy millimetre-scale movement) clears a
     // stall; cancel any now-stale search as soon as the actor can walk.
