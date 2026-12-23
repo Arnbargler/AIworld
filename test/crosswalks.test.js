@@ -410,3 +410,23 @@ test('skewed intersection uses an earlier stop line when its sidewalk corner lie
   assert.ok(!overlapsCrosswalk(c,d.ahead(d.junctionFree)))
   assert.ok(overlapsCrosswalk(c,d.ahead(12-3.2)),'original fixed stop margin would block the stripe')
 })
+
+test('live radius changes invalidate the cached grid; wider zones find distant cells and zero disables only closures',()=>{
+  const points=[{id:1,x:0,y:18,z:0},{id:2,x:49,y:18,z:0}]
+  const stops=new JunctionStops(points),nearby=new NearbyResidents()
+  nearby.refresh([walker(0,0)]);stops.refresh(nearby)
+  assert.deepEqual([...stops.active],[1])
+  assert.equal(stops.setRadius(50),true)
+  stops.refresh(nearby)
+  assert.deepEqual([...stops.active].sort(),[1,2])
+  assert.equal(stops.stats().stopRadius,50)
+  assert.equal(stops.setRadius(51),false)
+  assert.equal(stops.setRadius('20'),false)
+  assert.equal(stops.setRadius(0),true)
+  stops.refresh(nearby)
+  assert.equal(stops.active.size,0)
+  assert.equal(stops.witnesses.size,0)
+  assert.equal(stops.setRadius(1),true)
+  stops.refresh(nearby)
+  assert.deepEqual([...stops.active],[1])
+})

@@ -51,6 +51,29 @@ export function protectedEdge(route,i,j) {
   return !a||!b||route[Math.max(i,j)].door!==undefined||a.stair||b.stair||a.elevator||b.elevator
 }
 
+// A temporary bypass may rejoin farther along the same ordinary route, but
+// must never skip an annotated traversal or the actual destination.
+export function forwardRejoins(route,index,direction,limit,p,maxDistance=12) {
+  const later=[]
+  for(let i=index+direction;i!==limit&&later.length<3;i+=direction) {
+    const j=i+direction
+    if(protectedEdge(route,i,j)||Math.abs(route[j].y-p.y)>.65)break
+    const a=route[i],b=route[j],length=distance(a,b)
+    if(distance(p,b)<=maxDistance)later.push({index:j,next:pose(b)})
+    else {
+      // Long straight outgoing edge: a real point beyond the obstruction,
+      // with the next actual waypoint still to be walked normally.
+      if(length>5)for(const d of [3,6,9]) {
+        if(d>=length||later.length>=3)break
+        const t=d/length,q={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t}
+        if(distance(p,q)<=maxDistance)later.push({index:i,next:q})
+      }
+      break
+    }
+  }
+  return later
+}
+
 function targetsFor(route,index,direction,limit,p,stage) {
   const target=route[index+direction],targets=[]
   // For a long straight segment, reconnect a few metres ahead along the
@@ -62,6 +85,7 @@ function targetsFor(route,index,direction,limit,p,stage) {
     if(t<1)targets.push({index,next:pose({x:a.x+dx*t,y:a.y+(target.y-a.y)*t,z:a.z+dz*t})})
   }
   targets.push({index:index+direction,next:pose(target)})
+  if(stage===0)targets.push(...forwardRejoins(route,index,direction,limit,p,18))
   if(stage>0) {
     // The last ordinary waypoint before an annotated edge is a safe
     // rejoin anchor; the normal executor still handles the protected edge.
@@ -187,12 +211,12 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     }
   }
 
-  const result=move(target,direct||r.active)
+  const result=move(target,direct||r.active,!direct&&!protectedMove?{route,index,direction,limit}:undefined)
   if(result==='reached') {
     if(r.active)clearRecovery(island,actor,true)
     else if(r.hadRecovery)counts(island).recovered++
     memory.routeProgress=null
-    return {result,index:next}
+    return {result,index:actor.vehicleAvoidance?.rejoinIndex??next}
   }
   const remaining=distance(p,target)
   if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {

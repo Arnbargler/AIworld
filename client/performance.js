@@ -1,3 +1,4 @@
+import { defaultPedestrianStopRadius,maxPedestrianStopRadius } from './settings.js'
 import { trafficInspectorPanel } from './traffic-inspector.js'
 import { gpuTimer } from './gpu-timer.js'
 import { presetOptimizationKeys,optimizationKeys,selectOptimizations } from './graphics.js'
@@ -55,7 +56,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -126,6 +127,22 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('npcHz').onchange=event=>{
     if(!event.target.disabled)setNpcHz(Number(event.target.value))
   }
+  const radiusInput=byId('pedestrianStopRadius'),radiusLabel=byId('pedestrianStopRadiusValue')
+  radiusInput.max=String(maxPedestrianStopRadius)
+  const showRadius=value=>{radiusLabel.textContent=Number(value)?value+' m':'Off'}
+  let editingRadius=false,pendingRadius=null
+  radiusInput.oninput=()=>{editingRadius=true;showRadius(radiusInput.value)}
+  radiusInput.onchange=()=>{
+    editingRadius=false
+    if(!radiusInput.disabled){
+      pendingRadius=Number(radiusInput.value)
+      if(setStopRadius(pendingRadius)===false){
+        pendingRadius=null;radiusInput.value=String(info?.pedestrianStopRadius??defaultPedestrianStopRadius)
+        showRadius(radiusInput.value)
+      }
+    }
+  }
+  radiusInput.onblur=()=>{editingRadius=false}
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
   return {
@@ -146,6 +163,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     enter(w) {
       world=w;carInspector.reset();toggle.hidden=settingsToggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
+      editingRadius=false;pendingRadius=null
       byId('extraTrees').value='0'
       resetSamples()
     },
@@ -162,6 +180,11 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       info=s
       byId('npcHz').disabled=!host||!s.npcHz
       byId('npcHz').value=String(s.npcHz??60)
+      radiusInput.disabled=!host||s.pedestrianStopRadius===undefined
+      const radius=s.pedestrianStopRadius??defaultPedestrianStopRadius
+      if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
+      else if(radius===pendingRadius)pendingRadius=null
+      if(!editingRadius&&pendingRadius===null){radiusInput.value=String(radius);showRadius(radius)}
       if(s.profile&&!panel.hidden)serverProfile=s.profile
       if(s.trafficInspector&&!panel.hidden)carInspector.update(s.trafficInspector)
     },
@@ -225,7 +248,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Stopped · following / vehicle clearance',trafficWait('following','vehicle')],
         ['Stopped · junction / exit full / pedestrian',trafficWait('junction','downstream','pedestrian')],
         ['Crosswalks generated',trafficPair('crosswalkCount')],
-        ['20 m junctions · closed / total',trafficPair('activeStopJunctions','stopJunctions')],
+        [(trafficStats?.stopRadius===0?'Stop zones off':(trafficStats?.stopRadius??info.pedestrianStopRadius??defaultPedestrianStopRadius)+' m junctions')+' · closed / total',trafficPair('activeStopJunctions','stopJunctions')],
         ['Closure · stopped / stop arrivals',trafficWait('stop')+' / '+trafficPair('mandatoryStops')],
         ['Closure wait (car-seconds)',trafficStats?fmt(trafficStats.closureWaitSeconds,1):'—'],
         ['Stop-zone scan avg / peak (ms)',trafficStats?fmt(trafficStats.stopScanAvgMs,3)+' / '+fmt(trafficStats.stopScanPeakMs,3):'—'],
@@ -244,6 +267,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Distinct lanes visited',trafficPair('visited')],
         ['Stopped pedestrian yield (car-seconds)',trafficStats?fmt(trafficStats.yieldSeconds,1)+' s':'—'],
         ['Sim car bypass plans / cleared / refuges',trafficPair('pedestrianDetours','pedestrianRejoins','pedestrianRefuges')],
+        ['Sim queue bypasses / forward rejoins / probes',trafficPair('pedestrianQueuePlans','pedestrianForwardRejoins','pedestrianQueueProbes')],
         ['Pet car bypass plans / cleared / refuges',trafficPair('petDetours','petRejoins','petRefuges')],
         ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],

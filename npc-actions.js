@@ -53,6 +53,7 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
   if(carSteering){
     if(profile)profile.steering+=performance.now()-steerStart
     actor.pedestrian=null
+    if(carSteering.reached)return 'reached'
     if(carSteering.waiting)return 'moving'
     const result=move(carSteering.point,carSteering.scale)
     if(result!=='blocked'&&(p.x!==old.x||p.z!==old.z)){
@@ -85,7 +86,7 @@ function walkDetour(island,actor,detour,direct=false) {
   actor.next=target
   traceRoute(actor,route,detour.index+1)
   const recovery=recoverWalk(island,actor,route,detour.index,1,route.length-1,detour,
-    (goal,forceDirect)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect,allowVehicleAvoidance:!direct}),direct)
+    (goal,forceDirect,routeContext)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect,allowVehicleAvoidance:!direct,routeContext}),direct)
   if(recovery.result==='recovering') {actor.state='Recovering route';return 'running'}
   if(recovery.result==='blocked') {
     if(actor.record?.species==='human'&&!actor.routeRecovery?.failed)return 'running'
@@ -222,7 +223,7 @@ export const npcActions = {
       const direct=step.direct||door!==undefined||target.stair||route[memory.index].stair||!!target.elevator||!!route[memory.index].elevator
       const recovery=recoverWalk(island,actor,route,memory.index,direction,
         memory.retreat?memory.retreatTo:direction===1?route.length-1:0,memory,
-        (goal,forceDirect)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect,allowVehicleAvoidance:!direct}),direct)
+        (goal,forceDirect,routeContext)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect,allowVehicleAvoidance:!direct,routeContext}),direct)
       const {result}=recovery
       if(result==='recovering') {actor.state='Recovering route';return 'running'}
       if(result==='blocked') {actor.state='Route blocked';return 'running'}

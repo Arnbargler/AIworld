@@ -4,6 +4,9 @@ import { mediumHouseTypes,mediumHouseKeys,mediumHouseSpecs,mediumHouseKey } from
 import { apartmentVariantTypes,variantBedCounts } from './assets/buildings/apartment-specs.js'
 export const gridSpacings = [1,2,4]
 export const maxTrafficCars = 1000
+export const defaultPedestrianStopRadius = 20
+export const maxPedestrianStopRadius = 50
+export const validPedestrianStopRadius = value=>Number.isInteger(value)&&value>=0&&value<=maxPedestrianStopRadius
 
 // Requested city diameter, before terrain or other cities limit it.
 export const citySpan=(size,radius)=>Math.round(96+(radius*1.8-96)*(size-1)/9)

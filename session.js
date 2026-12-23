@@ -1,3 +1,4 @@
+import { defaultPedestrianStopRadius,validPedestrianStopRadius } from './client/settings.js'
 import { buildingSites } from './addresses.js'
 import { ResidentLitter } from './resident-litter.js'
 import { recoveryStats,beginRecoveryTick,endRecoveryTick } from './npc-route-recovery.js'
@@ -65,6 +66,7 @@ export class Island {
   clockElapsed = 0
   clockStarted = null
   npcHz = 60
+  pedestrianStopRadius = defaultPedestrianStopRadius
   npcPendingTicks = 0
   npcProfile = null
   routeRecoveryStats = recoveryStats()
@@ -96,6 +98,7 @@ export class Island {
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles,this.inference)
     next.npcHz=this.npcHz
+    next.pedestrianStopRadius=this.pedestrianStopRadius
     next.world=world
     next.litter=new ResidentLitter(world)
     for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots?.length>1).length
@@ -130,6 +133,7 @@ export class Island {
     next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
     next.lightingOccupancy=new OccupancyLighting(next,residents)
     next.fleet=new Fleet(world,next.openDoors,trafficNetwork)
+    next.fleet.traffic.stops.setRadius(next.pedestrianStopRadius)
     for(const [id,member] of this.members) next.spawn(id,member.socialId)
     next.pathfinding=plans.length||pets.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
@@ -250,6 +254,12 @@ export class Island {
       if (id!==this.host || typeof msg.seed!=='string' || !msg.seed.trim() ||
         msg.seed.length>64 || !msg.config || typeof msg.config!=='object') return
       return this.requestGeneration(msg.seed.trim(),msg.config)
+    }
+    if(this.world&&msg.type==='pedestrianStopRadius'){
+      if(id!==this.host||!validPedestrianStopRadius(msg.radius))return false
+      this.pedestrianStopRadius=msg.radius
+      this.fleet.traffic.stops.setRadius(msg.radius)
+      return true
     }
     if(this.world&&msg.type==='npcHz') {
       if(id!==this.host||![60,120].includes(msg.hz))return false
@@ -702,7 +712,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,pedestrianStopRadius:this.pedestrianStopRadius}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

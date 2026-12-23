@@ -5,11 +5,13 @@ import { carLength,carWidth } from './vehicle-footprint.js'
 import { lanePose } from './traffic-network.js'
 import { shelteredFromTraffic } from './client/buildings.js'
 
-export const stopRadius=20
-const cell=n=>Math.floor(n/stopRadius),key=(x,z)=>x*4096+z
+import { defaultPedestrianStopRadius,validPedestrianStopRadius } from './client/settings.js'
+
+const cellSize=20
+const cell=n=>Math.floor(n/cellSize),key=(x,z)=>x*4096+z
 export class JunctionStops {
   constructor(points=[],world){
-    this.world=world
+    this.world=world;this.radius=defaultPedestrianStopRadius
     this.total=points.length;this.buckets=new Map();this.active=new Set();this.witnesses=new Map()
     this.completed=0;this.waitSeconds=0;this.scans=0;this.ms=0;this.peakMs=0
     for(const p of points){
@@ -18,24 +20,30 @@ export class JunctionStops {
       this.buckets.get(k).push(p)
     }
   }
+  setRadius(radius){
+    if(!validPedestrianStopRadius(radius))return false
+    if(this.radius!==radius){this.radius=radius;this.source=null}
+    return true
+  }
   refresh(nearby,profile=false){
-    if(!this.total||!nearby?.cells){
+    if(!this.radius||!this.total||!nearby?.cells){
       this.active.clear();this.witnesses.clear();this.source=null;return
     }
     if(this.source===nearby&&this.revision===nearby.revision)return
     this.source=nearby;this.revision=nearby.revision
     const start=profile?performance.now():0
     this.active.clear();this.witnesses.clear()
+    const radius=this.radius,radius2=radius**2
     for(const bucket of nearby.cells.values())for(const a of bucket){
       const p=a.p
       if(a.record?.species!=='human'||!p.grounded||p.vehicleId||p.seated||p.lying)continue
-      const x=cell(p.x),z=cell(p.z)
+      const x0=cell(p.x-radius),x1=cell(p.x+radius),z0=cell(p.z-radius),z1=cell(p.z+radius)
       let outdoors
-      for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+      for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
         const points=this.buckets.get(key(i,j))
         if(!points)continue
         for(const n of points)
-          if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=stopRadius**2){
+          if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=radius2){
             // Only query buildings once, and only for a Sim who could
             // activate a not-yet-active junction this refresh.
             outdoors??=!shelteredFromTraffic(this.world,p)
@@ -52,7 +60,7 @@ export class JunctionStops {
     if(profile){const ms=performance.now()-start;this.scans++;this.ms+=ms;this.peakMs=Math.max(this.peakMs,ms)}
   }
   stats(){
-    return {stopJunctions:this.total,activeStopJunctions:this.active.size,mandatoryStops:this.completed,closureWaitSeconds:this.waitSeconds,
+    return {stopRadius:this.radius,stopJunctions:this.total,activeStopJunctions:this.active.size,mandatoryStops:this.completed,closureWaitSeconds:this.waitSeconds,
       stopScanAvgMs:this.ms/Math.max(1,this.scans),stopScanPeakMs:this.peakMs}
   }
 }

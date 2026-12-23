@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -203,6 +203,25 @@ test('B and G panels toggle independently, retain settings and profile only whil
     panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:60},true)
     assert.equal(element('npcHz').disabled,false)
     assert.equal(element('npcHz').value,'60')
+    const radius=element('pedestrianStopRadius')
+    panel.snapshot({npcHz:60,pedestrianStopRadius:20},true)
+    assert.equal(radius.disabled,false)
+    assert.equal(radius.value,'20')
+    radius.value='8';radius.oninput()
+    panel.snapshot({npcHz:60,pedestrianStopRadius:20},true)
+    assert.equal(radius.value,'8','snapshots must not interrupt a drag')
+    assert.deepEqual(radii,[])
+    radius.onchange()
+    assert.deepEqual(radii,[8])
+    panel.snapshot({npcHz:60,pedestrianStopRadius:8},true)
+    assert.equal(element('pedestrianStopRadiusValue').textContent,'8 m')
+    panel.snapshot({npcHz:60,pedestrianStopRadius:0},false)
+    assert.equal(radius.disabled,true)
+    assert.equal(element('pedestrianStopRadiusValue').textContent,'Off')
+    radius.onchange()
+    assert.deepEqual(radii,[8])
+    panel.snapshot({npcHz:60,pedestrianStopRadius:8},true)
+
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})
     assert.deepEqual(rates,[120])

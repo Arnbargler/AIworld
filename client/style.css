@@ -161,7 +161,8 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 #graphics>div,#bench,#simulation-settings { padding:8px; border:1px solid #345158; border-radius:8px; min-width:0 }
 #graphics strong,#bench strong,#simulation-settings strong { display:block; font-size:14px; margin:3px 0 8px }
 #graphics output { width:28px; flex:none }
-#graphics input[type=range] { margin-left:auto; width:100px; min-width:55px }
+#simulation-settings output { width:36px; flex:none; text-align:right }
+#graphics input[type=range],#simulation-settings input[type=range] { margin-left:auto; width:100px; min-width:55px }
 #diagnostic-panels label { margin:3px 0; min-height:22px }
 #diagnostic-panels select { max-width:135px; font:inherit; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
 #diagnostic-panels input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#c4f5ac }

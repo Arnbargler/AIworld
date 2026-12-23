@@ -701,8 +701,7 @@ encounter cadence. `npc-vehicle-avoidance.js` uses the shared oriented
 rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
 It chooses a bounded one- or two-corner bypass with real movement collision
 probes, retaining the original route waypoint. If that waypoint is under
-the vehicle, an accessible side refuge lets the driver proceed before the
-walker resumes. The cat uses a tighter refuge and the longer dog a wider
+the vehicle, human walkers first try a bounded visibility graph using up to six nearby car rectangles, a 12 m candidate radius and at most 32 walk segment probes per decision. Up to three later ordinary route anchors (including a point on a long outbound edge) may be reached physically before the immutable route index advances. This never skips a door, stair or elevator, nor an occupied final destination. If no safe route exists, a side refuge lets the driver proceed before the walker resumes; changes in nearby car poses reopen the local decision even if the primary car stays still. The existing worker also considers nearby later ordinary anchors on its first static-obstacle recovery request. The cat uses a tighter refuge and the longer dog a wider
 one, both outside the driver's yielding envelope. Their existing park route,
 walking speed, naps and normal collision guard are unchanged; the same
 cached local planner is used only during walking. No new worker job or
@@ -777,8 +776,8 @@ forward rejoin. `traffic-network.js` exports plain junction points for actual
 three-or-more-arm nodes, excluding turnaround attachments, regardless of
 whether stripes were successfully painted. `junction-stops.js` indexes them
 into 20 m cells. Each new 10 Hz resident-grid revision scans the occupied
-resident buckets and tests the nine nearby junction cells with squared
-distance. Upright grounded human residents on foot within 20 m horizontally
+resident buckets and tests the nearby junction cells covering the configured radius with squared
+distance (nine cells at the default 20 m). G exposes a host-only live 0–50 m radius, mirrored in snapshots and preserved across regeneration; changing it invalidates the cached grid revision, and zero disables area closures. Upright grounded human residents on foot within the configured radius horizontally
 and 1.5 m vertically activate the node; seated, lying, vehicle occupants,
 pets, players and residents inside buildings do not. A potentially activating
 Sim is checked once per grid refresh against the existing local building

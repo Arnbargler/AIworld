@@ -189,3 +189,70 @@ test('cat waits at a verified side refuge for a covered waypoint rather than hol
   assert.equal(distance(actor.p,end),0)
   assert.ok(traffic.stats().petRejoins>0)
 })
+
+function addStoppedCar(island,traffic,base,along,side=0){
+  const car={...base,...carPoint(base,along,side),id:traffic.cars.length+2,speed:0}
+  traffic.cars.push(car);traffic.grid.set(car);island.fleet.vehicles.push(car)
+  return car
+}
+
+test('a covered intermediate waypoint can be bypassed through a stationary queue without waiting for any driver',t=>{
+  const {island,traffic,car}=fixture(t)
+  car.speed=0
+  const cars=[car,addStoppedCar(island,traffic,car,4.8),addStoppedCar(island,traffic,car,-4.8)]
+  const start=carPoint(car,0,2.3),covered=carPoint(car,0,0),end=carPoint(car,0,-2.3)
+  const trip=[start,covered,end],before=JSON.stringify(trip),actor=walker(island,start),memory={}
+  let result
+  for(let n=0;n<2400;n++){
+    result=step(island,actor,trip,memory)
+    for(const c of cars)assert.ok(!carContains(c,actor.p),'keeps actual clearance')
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.ok(distance(actor.p,end)<1e-5)
+  assert.equal(JSON.stringify(trip),before)
+  assert.ok(traffic.pedestrianQueuePlans>0)
+  assert.equal(traffic.pedestrianForwardRejoins,1)
+  assert.equal(island.routeRecoveryStats?.pending.size??0,0)
+})
+
+test('a covered final waypoint does not skip an annotated door or stair edge',t=>{
+  const {island,traffic,car}=fixture(t)
+  const start=carPoint(car,0,2.3),covered=carPoint(car,0,0),beyond={...carPoint(car,0,-2.3),door:'protected'}
+  const trip=[start,covered,beyond],actor=walker(island,start),memory={}
+  for(let n=0;n<700;n++){
+    assert.notEqual(step(island,actor,trip,memory),'done')
+    assert.ok(!carContains(car,actor.p))
+  }
+  assert.equal(actor.index,0)
+  assert.ok(actor.vehicleAvoidance?.waiting)
+  assert.equal(traffic.pedestrianForwardRejoins,0)
+})
+
+test('a stationary primary blocker is reconsidered when a different car frees the forward anchor',t=>{
+  const {island,traffic,car}=fixture(t)
+  car.speed=0
+  const other=addStoppedCar(island,traffic,car,0,-2.6)
+  const start=carPoint(car,0,2.3),end=carPoint(car,0,-2.6)
+  const trip=[start,carPoint(car,0,0),end],actor=walker(island,start),memory={}
+  // Both waypoints are occupied; allow the Sim to reach its side refuge.
+  for(let n=0;n<800;n++){
+    assert.notEqual(step(island,actor,trip,memory),'done')
+    if(actor.vehicleAvoidance?.waiting)break
+  }
+  assert.ok(actor.vehicleAvoidance?.waiting)
+  const unchanged={x:car.x,z:car.z}
+  // Move the second car out of the way without moving the primary blocker.
+  const cell=traffic.grid.set(other)
+  Object.assign(other,carPoint(car,8,-2.6));traffic.grid.set(other,cell)
+  let result
+  for(let n=0;n<2400;n++){
+    result=step(island,actor,trip,memory)
+    assert.ok(!carContains(car,actor.p)&&!carContains(other,actor.p))
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.deepEqual({x:car.x,z:car.z},unchanged)
+  assert.ok(distance(actor.p,end)<1e-5)
+  assert.equal(traffic.pedestrianForwardRejoins,1)
+})

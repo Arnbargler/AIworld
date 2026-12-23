@@ -176,6 +176,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots; compact residential frontage retains full parking length.
 - [x] Generated sidewalk-aligned intersection-only marked crossings, bumper-clear junction approach margins and Scofflaw route preference; procedural and manual roads.
 - [x] Replace crossing-specific admissions, gap checks, priority and bypass with experimental pedestrian-activated full intersection closures for outdoor Sims within 20 m of real junctions; reuse 10 Hz resident grid, normal reservations and collision avoidance; all approaching cars wait until the zone is empty, with clearance for physically entered cars only; B closure counters/timing, no watchdog.
+- [x] Live host-only 0–50 m pedestrian stop radius in G (20 m default, 0 disables area closures), B radius and bounded local multi-car queue detours, forward rejoins, and earlier worker rejoin alternatives for blocked furniture waypoints.
 - [x] Exclude secure prison yards from nearby-pedestrian closures; B identifies and locates one sampled triggering resident per node, including from wait chains.
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.

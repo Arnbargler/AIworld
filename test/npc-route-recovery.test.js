@@ -223,3 +223,32 @@ test('walking an escape preserves the original route and only counts a genuine r
   assert.equal(stats.snapshot().fan,1)
   assert.equal(stats.snapshot().stuck,0)
 })
+
+test('static furniture covering an intermediate route point can be bypassed in the first worker request',async t=>{
+  const island=new Island(()=>0)
+  island.build('Meadow',{spacing:4,lakes:0,bungalows:0,population:0,familyRestaurant2:1})
+  island.pathfinding=new PathfindingQueue(island.world,[])
+  t.after(()=>island.close())
+  const site=island.world.familyRestaurant2[0],start=worldPoint(site,-2,.0625,.05),end=worldPoint(site,2,.0625,.05)
+  const blocked=worldPoint(site,0,.0625,.05)
+  const q=localPoint(site,blocked.x,blocked.z)
+  assert.ok(siteBlocked(site,q.x,q.z,blocked.y-site.y,island.openDoors))
+  const actor=human('covered-server',start),route=[start,blocked,end],original=JSON.stringify(route),memory={}
+  island.npcActors.set(actor.id,actor);island.npcStepTicks=2
+  let result
+  for(let n=0;n<900;n++){
+    const before={...actor.p}
+    beginRecoveryTick(actor)
+    result=npcActions.walkRoute.run({island,actor,step:{route:'round',direction:1,label:'Serving tables'},bindings:{round:route},memory})
+    endRecoveryTick(island,actor)
+    const q=localPoint(site,actor.p.x,actor.p.z)
+    assert.ok(!siteBlocked(site,q.x,q.z,actor.p.y-site.y,island.openDoors))
+    assert.ok(dist(before,actor.p)<=actor.walkingSpeed*2*tick+1e-7)
+    if(actor.routeRecovery?.job?.state==='pending')await actor.routeRecovery.job.done
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.ok(dist(actor.p,end)<1e-5)
+  assert.equal(JSON.stringify(route),original)
+  assert.equal(island.pathfinding.stats(true).kinds.recoverRoute.searches,1)
+})
