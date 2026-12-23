@@ -58,6 +58,7 @@ export function connect(server,island) {
         if(leisureStats)packet.leisure=leisureStats
         if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
         packet.furnitureStats=island.furnitureStats
+        packet.trafficStats=island.fleet?.traffic.stats()
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
       }
@@ -132,6 +133,7 @@ export function connect(server,island) {
     const profile=profiling?.take(now)
     const local=profiling?{ms:0,calls:0,peak:0}:null
     const measure=profiling?{ticks:0,snapshot:0,interest:0,encode:0}:null
+    island.trafficProfiling=!!profiling
     if(local)island.localSearchProfile=local
     let steps = 0,peakStep=0,stepTotal=0
     while (lag>=tick) {

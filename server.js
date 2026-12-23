@@ -36,6 +36,10 @@ const server = createServer((req,res) => {
   if (req.method !== 'GET') return res.writeHead(405).end()
   let asset = files.get(url.pathname)
   if (url.pathname === '/world' && island.json) asset = ['application/json',island.json]
+  if(url.pathname==='/traffic-lanes'&&island.fleet) {
+    if(url.searchParams.get('revision')!==String(island.revision))return res.writeHead(409).end()
+    asset=['application/json',island.fleet.traffic.debugJSON()]
+  }
   if(url.pathname==='/npc-monitor'&&island.world) {
     if(url.searchParams.get('revision')!==String(island.revision))return res.writeHead(409).end()
     const selected=url.searchParams.get('selected')??'',stats=url.searchParams.get('stats')??''

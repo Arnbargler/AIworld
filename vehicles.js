@@ -2,6 +2,7 @@ import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walking
 import { edge, ground } from './client/ground.js'
 import { tick,player } from './client/movement.js'
 import { flightCeiling } from './client/settings.js'
+import { Traffic,carContains } from './traffic.js'
 import { groundSpawn } from './ground-spawn.js'
 
 function gyro(world,id) {
@@ -59,11 +60,13 @@ function fly(v,world,{p,keys},openDoors) {
 const types = {gyro:{create:gyro,step:fly}}
 
 export class Fleet {
-  constructor(world,openDoors=new Set()) {
+  constructor(world,openDoors=new Set(),trafficNetwork) {
     this.openDoors = openDoors
     this.world = world
     this.nearbyProps=player(world).nearby
     this.vehicles = [types.gyro.create(world,1)]
+    this.traffic=new Traffic(trafficNetwork)
+    if(this.traffic.car)this.vehicles.push(this.traffic.car)
   }
 
   startPilot(id,p) {
@@ -77,18 +80,21 @@ export class Fleet {
   }
 
   overlaps(x,y,z) {
-    return this.vehicles.some(v=>Math.abs(y-v.y)<2 && Math.hypot(x-v.x,z-v.z)<1.3)
+    const aircraft=this.vehicles[0],car=this.traffic.car
+    if(Math.abs(y-aircraft.y)<2&&Math.hypot(x-aircraft.x,z-aircraft.z)<1.3)return true
+    // Cheap broad phase before rotating a pedestrian point into car space.
+    return !!(car&&Math.abs(x-car.x)<2.5&&Math.abs(z-car.z)<2.5&&carContains(car,{x,y,z}))
   }
 
   nearby(p) {
-    return this.vehicles.find(v=>(!v.pilot || !v.passenger) && v.grounded && p.grounded &&
+    return this.vehicles.find(v=>v.type==='gyro'&&(!v.pilot || !v.passenger) && v.grounded && p.grounded &&
       Math.hypot(v.x-p.x,v.z-p.z)<=5 && Math.abs(v.y-p.y)<4)
   }
 
   // NPCs can only occupy the passenger seat and never displace a rider.
   boardPassenger(id,member,v) {
     const {p}=member
-    if(!v?.pilot||v.passenger!=null||!v.grounded||!p.grounded||p.vehicleId||p.seated||p.lying||
+    if(v?.type!=='gyro'||!v.pilot||v.passenger!=null||!v.grounded||!p.grounded||p.vehicleId||p.seated||p.lying||
       Math.hypot(v.x-p.x,v.z-p.z)>5||Math.abs(v.y-p.y)>=1.5)return false
     v.passenger=id
     p.vehicleId=v.id
@@ -162,6 +168,7 @@ export class Fleet {
 
   advance(members,npcs=new Map()) {
     for (const v of this.vehicles) {
+      if(v.type==='car')continue
       const pilot = members.get(v.pilot)
       const passenger = members.get(v.passenger)??npcs.get(v.passenger)
       if (!passenger) v.passenger = null

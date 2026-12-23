@@ -647,3 +647,40 @@ excluded from immutable spatial splits so an instance cannot be rendered at
 its stale position. Powered television screens follow the installed position;
 other lighting/render controls are unchanged. B statistics count eligible
 items and active/completed/returned moves. Private authored chairs/benches are no longer baked into residential shells. Unrestricted room editing, purchases, and durable island saves are not implemented.
+
+### Autonomous traffic (phase 1)
+
+The generation worker constructs an immutable directed lane network from
+each settlement's final roads and asphalt join polygons. No road generation
+or pedestrian navigation data is changed. Offset lanes at shared endpoints
+use the renderer's miters; short curve chords retain positive lane length.
+Cubic connectors and straight lanes are sampled against nearby asphalt
+polygons with a 3.6 × 1.65 m footprint; invalid connections and terminal
+chains with no continuous exit are excluded from autonomous routing.
+A single test car is placed on a long viable lane in the largest usable
+settlement. It chooses the least-visited legal continuation at lane entry,
+not every tick. There is no global A* in the traffic loop.
+
+The car consumes six 120 Hz base ticks per 20 Hz traffic step, with a
+7 m/s cruising target and 3.4 m/s turn target. Only the existing nearby
+resident cell query and small player/pet/aircraft sets are used for local
+swept lookahead, yielding, acceleration and braking. Parallel/separating
+motion beside a person is allowed when clearance does not worsen. The
+vehicle is included in live collision checks but cannot be boarded or
+drive residents; the simulation pauses when the island is empty. No
+watchdog, forced recovery or teleport. The existing gyrocopter remains
+at 120 Hz and the existing snapshots carry one extra vehicle pose.
+
+The immutable routing graph is transferred from worker to server, not
+included in /world or per-frame snapshots. The diagnostics-only
+/traffic-lanes?revision= request provides a cached compact line preview;
+the client allocates two line batches and a locator only on demand.
+Car pose/heading are interpolated from snapshots, with one shell, wheel
+and lamp instances and a contact disc rather than a stale moving caster
+in the cached sunlight map. Headlamp and brake lenses are visible; they
+do not add dynamic world illumination. Existing building/street lights
+are not modified. Traffic tick timing is accumulated only while B profiling
+is enabled; other counters are since generation. This is a single-car
+test, not yet a traffic scheduler: multi-car queues, conflict reservations,
+parking ownership, driving routines and mode choice remain separate
+milestones.

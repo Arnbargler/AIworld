@@ -74,6 +74,22 @@ The editor is a 2D plan, not a second 3D renderer. All placed models, building
 lighting, switches, streetlight illumination and NPC behaviour use the existing
 simulation and rendering systems.
 
+## Autonomous test car
+
+A city with drivable roads now generates one autonomous blue hatchback,
+even when Parked cars is set to zero. It follows the existing roads, drives
+on the right, turns and yields to people. The same network builder works
+for procedural and manually designed cities. An island without a validated
+continuous route does not spawn a traffic car.
+
+Press **B → Graphics settings → Show traffic lanes / test car** to see
+cyan driving directions, amber turn connections and the yellow test-car
+locator. The B diagnostics show its coordinates, speed, lanes visited,
+turns, distance travelled, yielding time and server tick cost. Turn the
+overlay off when benchmarking rendering. No resident owns or rides this
+car yet; personal transport and parking come next. The existing chopper
+and building/street lighting are unchanged.
+
 ## Run on Colossus
 
 Use Node.js 22 LTS (tested on 22.22.1) with npm. From the repository root run
@@ -102,7 +118,7 @@ Open the same URL on Thinker. Check mouse capture and release, sprint and jump n
 
 Furniture and doors expose shared [interaction metadata](docs/INTERACTIONS.md) for human, NPC and AI actions. Players and scripted NPCs share validated doors, switches, seating, sleeping, work, exercise, curtains and refrigerator interactions. Some catalogue actions describe future mechanics; see the interaction and behaviour guides for executable actions.
 
-Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in B. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions or autonomous LLM-controlled residents yet. Nearby NPCs have short LLM-generated conversations and can talk directly to players.
+Node starts without an island. A dedicated worker prepares each host-requested island, including its initial NPC routes and cached JSON. The server publishes the new revision and `/world` together once preparation succeeds. The browser sends controls over a same-origin WebSocket at `/play`. `session.js` owns the world and player states, `network.js` handles connections, and `client/movement.js` runs player and gyrocopter physics on the server at 120 simulation steps per second. The separate autonomous traffic prototype updates at 20 Hz. NPCs and pets default to 60 Hz, with a host-only live 60/120 Hz selector in B. Browsers interpolate snapshots sent about 30 times per second. Mouse look remains local. There is an eight-connection limit. Characters can pass through each other. There are no accounts, saved positions or autonomous LLM-controlled residents yet. Nearby NPCs have short LLM-generated conversations and can talk directly to players.
 
 ## Game clock and lighting
 

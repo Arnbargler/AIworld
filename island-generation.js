@@ -6,11 +6,13 @@ import { planResidentRoutines } from './navigation.js'
 import { prepareInteriorPlans } from './client/assets/buildings/interior-plan.js'
 import { hospitalAdmissions } from './npc-admissions.js'
 import { unhousedPlans,shelterBeds } from './npc-unhoused.js'
+import { buildTrafficNetwork } from './traffic-network.js'
 import { petParkPlans } from './pet-routes.js'
 
 export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{},manual) {
   progress('terrain')
   const world=generate(seed,config,workplaceRoles,manual)
+  const trafficNetwork=buildTrafficNetwork(world.villages)
   progress('routes')
   const residents=residentHomes(world),plans=[...planResidentRoutines(world,residents),...unhousedPlans(world)]
   world.shelterBedCapacity=shelterBeds(world).length
@@ -24,5 +26,5 @@ export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{
   world.spawnNpcs=world.spawnNpcs.filter(n=>!active.has(n.npcId))
   world.interiorPlans=prepareInteriorPlans(world)
   progress('packaging')
-  return {world,residents,plans,pets,revision,json:JSON.stringify({...world,revision})}
+  return {world,residents,plans,pets,trafficNetwork,revision,json:JSON.stringify({...world,revision})}
 }

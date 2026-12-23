@@ -22,6 +22,8 @@ import { pickResident } from './npc-picking.js'
 import { npcNameTagView } from './npc-name-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
+import { car } from './assets/vehicles/car.js'
+import { trafficDebug } from './assets/traffic-debug.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
 import * as T from 'three'
@@ -115,7 +117,8 @@ export function landscape(world) {
   let tiles, terrainLod, detail, load, stressDetail, activeCamera
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
-  const models = {gyro}
+  const models = {gyro,car}
+  let trafficOverlay,trafficRequested=false,disposed=false
   function showVehicles(states,poses,p,dt) {
     for (const v of states) {
       if (!vehicles.has(v.id)) {
@@ -293,6 +296,22 @@ export function landscape(world) {
       if (detail?.(p,dev.lod)) sun.shadow.needsUpdate = true
       if (stressDetail?.(p,dev.lod)) sun.shadow.needsUpdate = true
       showVehicles(states,poses,p,dt)
+      if(dev.trafficNav&&!trafficOverlay&&!trafficRequested) {
+        trafficRequested=true
+        fetch('/traffic-lanes?revision='+encodeURIComponent(world.revision)).then(response=>{
+          if(!response.ok)throw Error('Traffic lanes unavailable')
+          return response.json()
+        }).then(preview=>{
+          if(disposed)return
+          trafficOverlay=trafficDebug(preview)
+          trafficOverlay.root.visible=false
+          scene.add(trafficOverlay.root)
+        }).catch(error=>{if(!disposed)console.warn(error)})
+      }
+      if(trafficOverlay){
+        trafficOverlay.root.visible=!!dev.trafficNav
+        if(dev.trafficNav)trafficOverlay.update(states.find(v=>v.type==='car'))
+      }
       showVisitors(poses,overhead,states)
       const aspect = innerWidth/innerHeight
       scene.fog = overhead ? null : mist
@@ -475,6 +494,7 @@ export function landscape(world) {
       }
     },
     dispose() {
+      disposed=true
       staticMatrices.dispose()
       opaqueSort.dispose()
       homes?.disposeMixed()

@@ -2,7 +2,35 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 76, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: sparse generated residential furnishings
+## Latest milestone: autonomous traffic, phase 1
+
+One autonomous blue hatchback now appears on each newly generated island
+with a continuously traversable road network, independent of the parked-car
+slider or population. `traffic-network.js` derives right-hand offset lanes
+and sampled, footprint-checked turn connectors from final procedural/manual
+asphalt strips and joins in the generation worker. Degree-two curve chords
+retain direction on both sides; valid turnaround loops and end turns work.
+Unsafe connections and nonreturning dead ends are not driven. The graph
+stays server-side. `traffic.js` advances the test car at 20 Hz along the
+least-visited usable continuation, accelerates/brakes and yields using the
+existing nearby-resident grid plus players, pets and the landed gyro. No
+extra resident scan, LLM, rigid-body engine, recovery teleport or watchdog.
+Pedestrians retain existing movement collision; the car can separate from
+people already alongside rather than deadlocking against them.
+
+The car uses the existing vehicle snapshots and a low-poly interpolated
+client model with instanced wheels/lenses, a moving contact shadow and
+visible head/brake lamps (no additional scene light or cached moving sun
+caster). Existing lights and gyro controls are unchanged; the autonomous
+car cannot be boarded yet. B reports lane/turn counts, speed and coordinates,
+distance, turns, distinct visited lanes, stopped-yield time and profiled
+traffic-step average/peak. **Graphics settings → Show traffic lanes / test
+car** requests a compact, revision-scoped lane overlay once: cyan directed
+lanes, amber connectors, yellow locator. It is independent of bulk
+optimizations. No ownership, parking, resident driving, multi-car queues,
+right-of-way scheduling or projected headlights in this phase.
+
+## Previous milestone: sparse generated residential furnishings
 
 All residential designs now have unfurnished private shells except beds,
 fixed kitchen/bathroom fixtures, switches and lights. Existing shared
@@ -432,7 +460,7 @@ npm start
 
 Node 22 LTS is the documented deployment target; the latest full suite also passed on Node 24.24.0. Defaults: loopback `127.0.0.1:8090`; configurable private IPv4 `HOST` and `PORT`. Only trusted LAN; no accounts/authentication, public binding or exposure. The user's Colossus copy is normally pulled from GitHub and restarted in tmux. See README for commands; do not change host services, bindings or restart a running game without permission. A docs-only pull requires no restart.
 
-The host opens Generate (initially no world), generates a new shared island, and starts in the gyrocopter above the map centre at 130 m. Later humans join on safe ground near the centre. Up to eight browser connections. Host transfer to longest-connected member if host leaves. Shared world stays in memory until server restart, with clock paused when empty. Server player/vehicle physics fixed step 120 Hz; NPC/pet updates default to 60 Hz, host-selectable live 60/120 Hz from B (persists across Generate, resets on server restart). Snapshots about 30 Hz. B reports measured rates separately, and resets the detailed profile window on a rate change. NPC movement and relative timers consume base ticks; elevators retain 120 Hz shared cabin/door timing, with NPC walking at the selected cadence. The grid stays at 10 Hz. The clock starts at 20:00, 50 real minutes of daylight and 10 of night per civil day.
+The host opens Generate (initially no world), generates a new shared island, and starts in the gyrocopter above the map centre at 130 m. Later humans join on safe ground near the centre. Up to eight browser connections. Host transfer to longest-connected member if host leaves. Shared world stays in memory until server restart, with clock paused when empty. Server player/gyro physics fixed step 120 Hz, autonomous test traffic 20 Hz; NPC/pet updates default to 60 Hz, host-selectable live 60/120 Hz from B (persists across Generate, resets on server restart). Snapshots about 30 Hz. B reports measured rates separately, and resets the detailed profile window on a rate change. NPC movement and relative timers consume base ticks; elevators retain 120 Hz shared cabin/door timing, with NPC walking at the selected cadence. The grid stays at 10 Hz. The clock starts at 20:00, 50 real minutes of daylight and 10 of night per civil day.
 
 **Post-command conversation and Colossus defaults validation:** 434/434 native Node tests passed (114.7 s). Released followers in the actual timed `waiting` phase may participate in the same nearby two-person conversations; following, stopping and returning actors remain excluded. The original wait continues during inference and dialogue, and its expiry or a new command cancels the pair before a return route begins. The partner's wait remains unchanged, even if the other expires first. The default URL is now `http://127.0.0.1:8082/v1/chat/completions` and the model alias is `Dolphin3.0-Llama3.1-8B-Q8_0`, matching the user's Colossus router listener and listed model ID (the previous `local` alias returned HTTP 400). Environment overrides and the disabled mode still work. The endpoint and model ID are confirmed by user-provided terminal output, not a live inference test from this workspace; actual deployment remains user-side.
 

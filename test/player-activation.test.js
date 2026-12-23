@@ -27,7 +27,7 @@ test('bulk selection affects every real optimization exactly once without touchi
   const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8')
   const bench=html.slice(html.indexOf('<div id="bench">'),html.indexOf('<dialog'))
   const ids=[...bench.matchAll(/id="([^"]+)" type="checkbox"/g)].map(m=>m[1])
-  assert.deepEqual(new Set(ids.filter(id=>!['uncapped','npcDetail','nav'].includes(id))),new Set(optimizationKeys))
+  assert.deepEqual(new Set(ids.filter(id=>!['uncapped','npcDetail','nav','trafficNav'].includes(id))),new Set(optimizationKeys))
   const fields=new Map(),events=[]
   for(const id of [...ids,'hideNpcModels','contactShadows','clouds']){
     const el=new EventTarget();el.checked=false
@@ -37,7 +37,7 @@ test('bulk selection affects every real optimization exactly once without touchi
   selectOptimizations(id=>fields.get(id),true)
   assert.equal(events.length,optimizationKeys.length)
   assert.ok(optimizationKeys.every(id=>fields.get(id).checked))
-  for(const id of ['uncapped','npcDetail','nav','hideNpcModels','contactShadows','clouds'])assert.equal(fields.get(id).checked,false)
+  for(const id of ['uncapped','npcDetail','nav','trafficNav','hideNpcModels','contactShadows','clouds'])assert.equal(fields.get(id).checked,false)
   selectOptimizations(id=>fields.get(id),true)
   assert.equal(events.length,optimizationKeys.length)
   selectOptimizations(id=>fields.get(id),false)

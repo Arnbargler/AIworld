@@ -1,0 +1,149 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildTrafficNetwork,trafficPreview } from '../traffic-network.js'
+import { Traffic,trafficHz,carContains } from '../traffic.js'
+import { NearbyResidents } from '../npc-nearby.js'
+import { car } from '../client/assets/vehicles/car.js'
+import { trafficDebug } from '../client/assets/traffic-debug.js'
+import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
+import { Island } from '../session.js'
+
+const road=(x,z,length,angle,startMiter=0,endMiter=0)=>({x,z,length,angle,startMiter,endMiter})
+const square=[road(20,0,40,0,1,-1),road(40,20,40,Math.PI/2,1,-1),road(20,40,40,Math.PI,1,-1),road(0,20,40,-Math.PI/2,1,-1)]
+const site=roads=>({roads,y:18})
+const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
+
+test('right-hand lanes follow connected roads and valid turns without modifying inputs',()=>{
+  const villages=[site(square)],before=structuredClone(villages),graph=buildTrafficNetwork(villages)
+  assert.deepEqual(villages,before)
+  assert.deepEqual(graph,buildTrafficNetwork(villages))
+  assert.equal(graph.lanes.length,8)
+  assert.equal(graph.usable,8)
+  assert.ok(graph.lanes[0].points.every(p=>Math.abs(p[1]-1.5)<1e-6))
+  assert.ok(graph.lanes[1].points.every(p=>Math.abs(p[1]+1.5)<1e-6))
+  for(const lane of graph.lanes)for(const turn of lane.turns){
+    const next=graph.lanes[turn.to]
+    assert.equal(lane.to,next.from)
+    assert.deepEqual(turn.points[0],lane.points.at(-1))
+    assert.deepEqual(turn.points.at(-1),next.points[0])
+    assert.ok(turn.length>0)
+  }
+})
+
+test('terminal roads can turn around only if paved clearance permits; empty maps are supported',()=>{
+  const graph=buildTrafficNetwork([site([road(20,0,40,0)])])
+  assert.equal(graph.usable,2)
+  assert.deepEqual(graph.lanes.map(l=>l.turns.map(t=>t.to)),[[1],[0]])
+  assert.equal(buildTrafficNetwork([]).start,null)
+  assert.equal(buildTrafficNetwork([site([road(1,0,2,0)])]).start,null)
+})
+
+test('one car drives continuously with fixed 20 Hz ticks, pauses on empty island and never teleports',()=>{
+  const graph=buildTrafficNetwork([site(square)]),traffic=new Traffic(graph)
+  let previous={...traffic.car}
+  for(let i=0;i<120*180;i++){
+    traffic.advance(members)
+    const {x,z,speed}=traffic.car
+    assert.ok(Math.hypot(x-previous.x,z-previous.z)<=7/trafficHz+.001)
+    assert.ok(speed>=0&&speed<=7+.001)
+    previous={...traffic.car}
+  }
+  assert.equal(traffic.stats().steps,180*trafficHz)
+  assert.ok(traffic.stats().travelled>500)
+  assert.ok(traffic.stats().turns>8)
+  assert.ok(traffic.stats().visited>=4)
+  const copy={...traffic.car}
+  for(let i=0;i<120;i++)traffic.advance(new Map())
+  assert.deepEqual(traffic.car,copy)
+})
+
+test('car stops for a crossing sim and resumes normally when clear, without a recovery teleport',()=>{
+  const graph=buildTrafficNetwork([site([road(50,0,100,0)])]),traffic=new Traffic(graph)
+  const nearby=new NearbyResidents()
+  for(let i=0;i<50;i++)traffic.step(members,nearby)
+  const target=traffic.ahead(6)
+  const actor={record:{species:'human'},p:{...target,grounded:true}}
+  nearby.refresh([actor])
+  for(let i=0;i<200;i++)traffic.step(members,nearby)
+  assert.ok(traffic.car.speed<.05)
+  assert.ok(traffic.stats().yieldSeconds>0)
+  assert.equal(carContains(traffic.car,actor.p),false)
+  const before=traffic.travelled
+  nearby.refresh([])
+  for(let i=0;i<100;i++)traffic.step(members,nearby)
+  assert.ok(traffic.travelled-before>10)
+})
+
+test('a pedestrian beside the car does not pin it to a halt while it can move safely away',()=>{
+  const traffic=new Traffic(buildTrafficNetwork([site([road(50,0,100,0)])]))
+  const car=traffic.car,nearby=new NearbyResidents()
+  const actor={record:{species:'human'},p:{x:car.x,y:car.y,z:car.z+1.135,grounded:true}}
+  nearby.refresh([actor])
+  for(let i=0;i<100;i++){
+    traffic.step(members,nearby)
+    assert.equal(carContains(car,actor.p),false)
+  }
+  assert.ok(traffic.travelled>5)
+})
+
+test('browser car pose and optional lane overlay create finite geometry and interpolate',()=>{
+  const graph=buildTrafficNetwork([site(square)]),traffic=new Traffic(graph)
+  const model=car(),debug=trafficDebug(trafficPreview(graph))
+  model.update(traffic.car,traffic.car,.01)
+  for(let i=0;i<30;i++)traffic.step(members)
+  model.update(traffic.car,traffic.car,.025)
+  assert.ok(Number.isFinite(model.root.position.x)&&Number.isFinite(model.root.rotation.y))
+  assert.ok(Math.hypot(model.root.position.x-traffic.car.x,model.root.position.z-traffic.car.z)>0)
+  model.update(traffic.car,traffic.car,.025)
+  assert.equal(model.root.position.x,traffic.car.x)
+  debug.update(traffic.car);assert.equal(debug.root.children.length,3)
+})
+
+test('manual curves and round turnarounds retain two directions on their short chords',()=>{
+  const p=(x,z)=>({x,z}),blueprint=emptyBlueprint()
+  blueprint.roads=[
+    {id:'main',kind:'straight',points:[p(-110,0),p(110,0)]},
+    {id:'cross',kind:'straight',points:[p(0,-100),p(0,100)]},
+    {id:'bend',kind:'curve',points:[p(110,0),p(130,0),p(130,35)]},
+    {id:'end',kind:'turnaround',points:[p(0,100),p(0,126)]}
+  ]
+  const scene=compileCity(blueprint,{x:0,z:0,hx:200,hz:200})
+  const graph=buildTrafficNetwork([{...scene,y:18}])
+  assert.equal(graph.lanes.length,2*scene.roads.length)
+  // The short bare end of the curve cannot U-turn within its asphalt.
+  // The rest of the network, including the actual bulb, remains usable.
+  assert.ok(graph.usable>=graph.lanes.length*.8)
+  const bulb=compileCity({...emptyBlueprint(),roads:[blueprint.roads[3]]},{x:0,z:0,hx:200,hz:200})
+  const bulbGraph=buildTrafficNetwork([{...bulb,y:18}])
+  assert.equal(bulbGraph.usable,2*bulb.roads.length)
+  const traffic=new Traffic(graph)
+  for(let i=0;i<trafficHz*600;i++)traffic.step(members)
+  assert.ok(traffic.travelled>2000)
+  assert.ok(traffic.visits.size>10)
+})
+
+test('real procedural generation supplies a driveable network, independent of parked-car count',()=>{
+  const island=new Island()
+  island.build('Meadow',{cities:1,citySize:5,population:0,spacing:4,cars:0})
+  const fleet=island.fleet
+  assert.ok(fleet.traffic.graph.usable>0)
+  assert.equal(JSON.parse(island.json).trafficNetwork,undefined)
+  const preview=JSON.parse(fleet.traffic.debugJSON())
+  assert.ok(preview.lanes.length>0&&preview.turns.length>0)
+  assert.equal(fleet.vehicles[0].type,'gyro')
+  const v=fleet.vehicles[1]
+  assert.equal(v.type,'car')
+  assert.equal(fleet.nearby({...v,grounded:true}),undefined)
+  assert.equal(fleet.overlaps(v.x,v.y,v.z),true)
+  assert.ok(!fleet.boardPassenger('npc',{p:{...v}},v))
+  fleet.advance(new Map())
+  assert.equal(v.pilot,null)
+  const id=island.join(),start={...v}
+  for(let i=0;i<120;i++)island.advance()
+  assert.ok(Math.hypot(v.x-start.x,v.z-start.z)>.5)
+  assert.equal(island.snapshot().vehicles[1],v)
+  island.leave(id)
+  island.build('Meadow',{cities:0,population:0,spacing:4})
+  assert.equal(island.fleet.vehicles.length,1)
+  island.pathfinding?.stop()
+})

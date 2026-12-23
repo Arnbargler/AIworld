@@ -163,3 +163,11 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Shared asphalt and sidewalk corner miters and bounded bevel fills in the editor and simulation.
 - [x] Contextual road/building/streetlight cards, collapsible building categories, right-click abort and drag-to-pan.
 - [ ] Manual Colossus browser playtest, from a blank plan through a populated city.
+
+## Autonomous traffic
+
+- [x] Phase 1: right-hand lane graph from final procedural and manual road geometry, sampled asphalt-contained turns, one autonomous test hatchback, pedestrian yielding, B diagnostics and optional lane preview.
+- [ ] Validate real browser driving through dense/wonky city layouts, pedestrian crossings and cul-de-sacs.
+- [ ] Multiple vehicles, lane ordering, following distances and intersection conflict reservations.
+- [ ] Phase 2: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
+- [ ] Later traffic features only after measuring phase 1/2.

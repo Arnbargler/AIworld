@@ -91,7 +91,7 @@ export class Island {
     this.generation=undefined
   }
 
-  install({world,residents,plans,pets=[],revision,json},worker) {
+  install({world,residents,plans,pets=[],trafficNetwork,revision,json},worker) {
     // Stage a complete replacement before touching the old island or worker.
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles,this.inference)
@@ -129,7 +129,7 @@ export class Island {
     for(const plan of pets)next.petActors.set(plan.id,createPetActor(records.get(plan.id),plan,world.seed,daySeconds))
     next.dormantBeds=new Set(world.spawnNpcs.filter(n=>n.lying).map(n=>n.lying.target+'/'+n.lying.slot))
     next.lightingOccupancy=new OccupancyLighting(next,residents)
-    next.fleet=new Fleet(world,next.openDoors)
+    next.fleet=new Fleet(world,next.openDoors,trafficNetwork)
     for(const [id,member] of this.members) next.spawn(id,member.socialId)
     next.pathfinding=plans.length||pets.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
@@ -620,6 +620,7 @@ export class Island {
       m.jump = false
     }
     this.fleet.advance(this.members,this.npcActors)
+    this.fleet.traffic.advance(this.members,this.nearbyResidents,this.petActors,this.fleet.vehicles[0],!!this.trafficProfiling)
     // Accumulate base ticks, including the half-step when changing rates.
     // Never discard or double-count elapsed movement on a live switch.
     let npcTicks=0
