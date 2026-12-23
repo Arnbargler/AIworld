@@ -217,11 +217,9 @@
     <div class="city-edit-tools" aria-label="Editing tools">
       <div class="city-tools-row">
         <button type="button" data-city-tool="select" aria-pressed="true">Select</button>
-        <button type="button" data-city-tool="straight">Road</button>
-        <button type="button" data-city-tool="curve">Curve</button>
-        <button type="button" data-city-tool="turnaround">Turnaround</button>
-        <button type="button" data-city-tool="building">Building</button>
-        <button type="button" data-city-tool="lamp">Streetlight</button>
+        <button type="button" data-city-tool="roads">Roads</button>
+        <button type="button" data-city-tool="building">Buildings</button>
+        <button type="button" data-city-tool="lamp">Streetlights</button>
       </div>
       <div class="city-tools-row">
         <button type="button" id="city-move" disabled>Move</button>
@@ -234,14 +232,25 @@
       </div>
     </div>
     <div class="city-design-body">
-      <aside class="city-catalogue">
-        <h2>Building catalogue</h2>
+      <aside class="city-catalogue" id="city-catalogue">
+        <h2 id="city-catalogue-title">Selection</h2>
         <label class="city-check"><input id="city-grid" type="checkbox" checked> 2 m grid snap</label>
-        <label class="city-check"><input id="city-road-snap" type="checkbox" checked> Snap road connections</label>
-        <label class="city-check"><input id="city-autoface" type="checkbox" checked> Snap to road frontage</label>
-        <label class="city-angle-row">Rotation <input type="number" id="city-angle" min="-360" max="360" step="15" value="0">°</label>
-        <input type="search" id="city-search" placeholder="Find a building" aria-label="Find a building">
-        <div id="city-models" role="group" aria-label="Building models"></div>
+        <label class="city-angle-row" id="city-rotation-row" hidden>Rotation <input type="number" id="city-angle" min="-360" max="360" step="15" value="0">°</label>
+        <div id="city-select-options">
+          <p class="city-tip">Click an existing object on the map to select it.</p>
+        </div>
+        <div id="city-road-options" hidden>
+          <label class="city-check"><input id="city-road-snap" type="checkbox" checked> Snap road connections</label>
+          <div id="city-road-models" class="city-card-grid" role="group" aria-label="Road types"></div>
+        </div>
+        <div id="city-building-options" hidden>
+          <label class="city-check"><input id="city-autoface" type="checkbox" checked> Snap to road frontage</label>
+          <input type="search" id="city-search" placeholder="Find a building" aria-label="Find a building">
+          <div id="city-models" role="group" aria-label="Building models"></div>
+        </div>
+        <div id="city-lamp-options" hidden>
+          <div id="city-lamp-models" class="city-card-grid" role="group" aria-label="Streetlight types"></div>
+        </div>
       </aside>
       <div class="city-drawing"><canvas id="city-canvas" aria-label="North-up city layout plan" tabindex="0"></canvas>
         <div id="city-map-info"></div>
@@ -252,7 +261,7 @@
         <h2>Selection</h2>
         <div id="city-selection">Nothing selected</div>
         <p class="city-tip" id="city-tool-tip">Click a road, building or streetlight to select it.</p>
-        <p class="city-tip">Wheel: zoom · Right or middle drag: pan · Esc: cancel operation.</p>
+        <p class="city-tip">Wheel: zoom · Right or middle drag: pan · Right-click: cancel · Esc: backup.</p>
         <button type="button" id="city-new-area">Change development area</button>
       </aside>
     </div>

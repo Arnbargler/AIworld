@@ -14,12 +14,13 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
   class El {
     constructor(tag='div'){
       this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.style={};this.value='';this.listeners={}
-      this.classList={toggle(){}};this.checked=false;this.open=false
+      this.classList={toggle(){}};this.checked=false;this.open=false;this.attrs={}
     }
     append(...items){this.children.push(...items)}
     replaceChildren(...items){this.children=items}
-    querySelectorAll(s){return this.children.flatMap(c=>[...(s==='button'&&c.tagName==='BUTTON'||s==='[data-city-tool]'&&c.dataset.cityTool?[c]:[]),...c.querySelectorAll(s)])}
-    setAttribute(){}
+    querySelectorAll(s){return this.children.flatMap(c=>[...(c.tagName===s.toUpperCase()||s==='[data-city-tool]'&&c.dataset.cityTool?[c]:[]),...c.querySelectorAll(s)])}
+    setAttribute(n,v){this.attrs[n]=v}
+    setPointerCapture(){}
     addEventListener(n,f){this.listeners[n]=f}
     getContext(){return context}
     getBoundingClientRect(){return {left:0,top:0,width:1000,height:600}}
@@ -29,7 +30,7 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     close(){this.open=false;this.listeners.close?.()}
   }
   const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)}
-  for(const tool of ['select','straight','curve','turnaround','building','lamp']){
+  for(const tool of ['select','roads','building','lamp']){
     const b=new El('button');b.dataset.cityTool=tool;$('city-editor').append(b)
   }
   const tools=$('city-editor').querySelectorAll('[data-city-tool]')
@@ -53,6 +54,19 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     await $('city-prepare').click()
     assert.equal($('city-workspace').hidden,false)
     assert.equal(requests[0].data.width,300)
+    const chooseMode=tool=>tools.find(b=>b.dataset.cityTool===tool).click()
+    assert.equal($('city-building-options').hidden,true)
+    chooseMode('building')
+    assert.equal($('city-building-options').hidden,false)
+    assert.equal($('city-road-options').hidden,true)
+    const sections=()=>$('city-models').querySelectorAll('details')
+    assert.deepEqual(sections().map(d=>d.children[0].textContent),['Residential','Recreational','Public services','Restaurants','Shops & offices','Religious'])
+    assert.equal($('city-models').querySelectorAll('button').length,41)
+    const residential=sections().find(d=>d.dataset.category==='residential')
+    const services=sections().find(d=>d.dataset.category==='services')
+    assert.equal(residential.open,true);assert.equal(services.open,false)
+    residential.open=false;residential.ontoggle()
+    services.open=true;services.ontoggle()
     const card=$('city-models').querySelectorAll('button').find(b=>b.dataset.model==='house')
     assert.equal(card.children[0].tagName,'CANVAS')
     assert.equal(card.children[1].textContent,'House1')
@@ -61,11 +75,44 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     $('city-search').value='House1';$('city-search').oninput()
     const cached=$('city-models').querySelectorAll('button').find(b=>b.dataset.model==='house')
     assert.equal(cached.children[0],card.children[0])
+    assert.equal(sections().length,1);assert.equal(sections()[0].open,true)
     $('city-search').value='';$('city-search').oninput()
+    assert.equal(sections().find(d=>d.dataset.category==='residential').open,false)
+    assert.equal(sections().find(d=>d.dataset.category==='services').open,true)
+    chooseMode('roads')
+    assert.equal($('city-catalogue-title').textContent,'Road catalogue')
+    assert.equal($('city-road-options').hidden,false)
+    assert.equal($('city-building-options').hidden,true)
+    const roadCards=$('city-road-models').querySelectorAll('button')
+    assert.deepEqual(roadCards.map(b=>b.children[1].textContent),['Straight road','Curved road','Turnaround'])
     const zoom=600/360
     const click=(x,z)=>$('city-canvas').onpointerdown({button:0,clientX:500+x*zoom,clientY:300+z*zoom})
-    const choose=tool=>tools.find(b=>b.dataset.cityTool===tool).click()
+    const choose=tool=>{const card=roadCards.find(b=>b.dataset.roadKind===tool);if(card){chooseMode('roads');card.click()}else chooseMode(tool)}
+    const gesture=(x,z,dx=0,dy=0,cancelled=false)=>{
+      const event={button:2,pointerId:2,clientX:500+x*zoom,clientY:300+z*zoom,preventDefault(){}}
+      $('city-canvas').onpointerdown(event)
+      const release={...event,clientX:event.clientX+dx,clientY:event.clientY+dy}
+      if(dx||dy)$('city-canvas').onpointermove(release)
+      if(cancelled)$('city-canvas').onpointercancel(release)
+      else $('city-canvas').onpointerup(release)
+    }
     const count=label=>{const children=$('city-totals').children;return +children[children.findIndex(c=>c.textContent===label)+1].textContent}
+    choose('curve');click(-100,-50);click(-70,-30)
+    assert.equal($('city-tool-tip').textContent,'Click the end point.')
+    gesture(-50,-30,22,8) // pan must NOT cancel the curve
+    assert.equal($('city-tool-tip').textContent,'Click the end point.')
+    $('city-fit').click()
+    gesture(-50,-30,1,1) // minor movement is still a right click
+    assert.match($('city-tool-tip').textContent,/Click start, bend control point/)
+    assert.equal(count('Roads'),0)
+    assert.equal($('city-catalogue-title').textContent,'Road catalogue')
+    gesture(-50,-30) // idle right click exits the tool
+    assert.equal($('city-catalogue-title').textContent,'Selection')
+    chooseMode('roads')
+    assert.equal(roadCards.find(b=>b.dataset.roadKind==='curve').attrs['aria-pressed'],'true')
+    click(-100,-50);gesture(-50,-30,0,0,true)
+    assert.match($('city-tool-tip').textContent,/Click the curve control point/)
+    gesture(-50,-30)
     choose('straight');click(-100,0);click(100,0)
     assert.equal(count('Roads'),1,$('city-status').textContent)
     const hover=(x,z)=>$('city-canvas').onpointermove({clientX:500+x*zoom,clientY:300+z*zoom})
@@ -84,9 +131,22 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     assert.equal($('city-map-info').dataset.snapped,'false')
     $('city-road-snap').checked=true
 
+    choose('building')
+    assert.equal($('city-building-options').hidden,false)
+    assert.equal(sections().find(d=>d.dataset.category==='residential').open,false)
+    gesture(-40,15)
+    assert.equal($('city-catalogue-title').textContent,'Selection')
+    assert.equal(count('Buildings'),0)
     choose('building');click(-40,15)
     assert.equal(count('Buildings'),1,$('city-status').textContent)
-    choose('lamp');click(30,8)
+    choose('lamp')
+    assert.equal($('city-lamp-options').hidden,false)
+    assert.equal($('city-building-options').hidden,true)
+    click(30,8)
+    // Cancelling a duplication preserves the original object and adds nothing.
+    gesture(30,8);click(30,5);$('city-duplicate').click()
+    assert.match($('city-tool-tip').textContent,/place a copy/)
+    gesture(50,8);assert.equal(count('Streetlights'),1)
     assert.equal(count('Streetlights'),1,$('city-status').textContent)
     $('city-undo').click();assert.equal(count('Streetlights'),0)
     $('city-redo').click();assert.equal(count('Streetlights'),1)

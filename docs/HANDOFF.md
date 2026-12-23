@@ -2,7 +2,33 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: filled manual road corners
+## Latest milestone: contextual city-editor catalogues
+
+The top toolbar now selects Roads, Buildings, Streetlights or Select.
+The left pane switches to matching placement controls and picture cards.
+Road thumbnails use actual authored straight/curve/turnaround geometry;
+the streetlight has a simple plan symbol. Roads remembers the last road
+type. Buildings are in six native collapsible groups (Residential,
+Recreational, Public services, Restaurants, Shops & offices, Religious);
+all 41 models remain available, including the convenience store under
+commerce. Residential retains the small-house/medium-house/apartment
+subheadings. Open groups are remembered for the editor session; search
+temporarily expands matching groups and restores the original state.
+Display grouping does not touch generator categories or model keys.
+
+A stationary right-click on the plan cancels unfinished road construction,
+move or duplication without undoing a committed object. It leaves the road
+tool ready for another attempt; a subsequent right-click or one during
+idle building/streetlight placement returns to Select. A right-drag of
+at least five screen pixels pans without cancelling the operation.
+Middle drag and Shift-drag remain pan alternatives; Escape remains a
+keyboard backup. No changes to building snap, roads, lighting, simulation
+or blueprint schema. Native editor interaction tests cover category
+and mode switching, search/cache state, right-click cancellation,
+right-drag panning, and no accidental edit after abort. Live browser
+layout still needs user playtesting.
+
+## Previous milestone: filled manual road corners
 
 Manual roads now repair the outside gap at connected bends. After the
 existing centreline-intersection split, degree-two ends receive matching

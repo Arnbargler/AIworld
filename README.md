@@ -32,7 +32,9 @@ unchanged procedural pipeline.
    Colossus finds an inland dry square and flattens it with a blended apron.
    The actual width is grid-aligned; if no suitable square fits, reduce the width
    or change the terrain settings.
-2. In the north-up plan, draw roads with two clicks, curves with three (start,
+2. Click **Roads** in the toolbar and choose a straight road, curved road or
+   turnaround using the picture cards in the left pane. Draw straight roads
+   with two clicks, curves with three (start,
    control, end), and round turnarounds by choosing an access point and centre.
    Intersections become connected road junctions. Independently drawn road ends
    receive shared asphalt/sidewalk miters (or bounded bevels for tight corners),
@@ -42,12 +44,18 @@ unchanged procedural pipeline.
    The 2 m grid never overrides a road connection. Curve control points and
    turnaround centres remain freely positionable on the grid. Use the mouse wheel to zoom,
    right/middle drag (or Shift-drag) to pan, and **Fit area** to reset the view.
-3. Pick any available building model in the catalogue and place its footprint.
+   A stationary right-click cancels the unfinished road, move or duplicate;
+   right-click again (or during idle placement) to return to Select. Escape is
+   still a keyboard alternative. Cancelling does not undo committed edits.
+3. Click **Buildings** and expand Residential, Recreational, Public services,
+   Restaurants, Shops & offices, or Religious. Pick any available model and
+   place its footprint. Search opens matching categories temporarily; their
+   ordinary expanded/collapsed state is restored when search is cleared.
    Each tile has a static front-facing picture rendered from the actual model
    with the model name beneath it; no second WebGL renderer is required.
    Frontage snap aligns the building to the street; disable it for custom
    positioning and rotation. Entrance walks and driveways are generated
-   automatically. Streetlights are individually placed with the Streetlight tool.
+   automatically. Streetlights are individually placed using the **Streetlights** catalogue.
    There is no automatic urban infill or lighting placement.
 4. Select objects to move, duplicate, rotate or delete; undo/redo edits using the
    buttons or Ctrl+Z/Ctrl+Y. A change that would leave a building or lamp without

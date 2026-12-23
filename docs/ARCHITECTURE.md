@@ -59,7 +59,16 @@ Placement, driveway support and prepared-area checks include the finished
 road footprints. No extra graph edges, procedural changes or per-frame
 work are introduced. The editor identifies actual road ends and junctions (not curve tessellation
 vertices), with a zoom-aware screen-space magnet before grid rounding.
-A separate opt-out preserves free placement. Static catalogue pictures
+A separate opt-out preserves free placement. The toolbar selects the
+editor context (Select, Roads, Buildings, Streetlights); the left pane
+shows the matching cards and placement settings. Road cards use the
+same road primitives in a static 2D miniature. Building categories are
+presentation-only native disclosure groups with session-local open state;
+search expands matching groups without changing their ordinary state.
+Right-button pointer capture distinguishes a stationary click (cancel
+pending draw/move/duplicate, or leave an idle placement tool) from a drag
+(pan; preserve the pending operation). No changes to blueprint/model
+classification or placement constraints. Static catalogue pictures
 use authored mesh geometry, a small CPU orthographic depth-buffer raster
 and cached 2D canvases. Only visible catalogue cards generate images;
 no additional WebGL context, world-renderer modifications or GPU texture
