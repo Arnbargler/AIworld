@@ -32,7 +32,7 @@ export function workerRates(previous,current) {
 // Attribute completed search elapsed time to route kinds, using the same
 // elapsed window as the aggregate worker rate. A long ongoing job is
 // separately identified by the last/peak search labels.
-const kindLabels={leisureTrip:'Leisure',inspectionTour:'Inspection / chores',residentTrip:'Admission',
+const kindLabels={leisureTrip:'Leisure',inspectionTour:'Inspection / chores',furnitureMove:'Furniture moves',residentTrip:'Admission',
   buildingTransfer:'Ward transfer',commandTrip:'Commands',unhousedTrip:'Unhoused trips',unhousedWander:'Unhoused wandering',
   petTrip:'Pets',outdoor:'Outdoor',local:'Local',recoverRoute:'Route recovery'}
 export function workerBreakdown(previous,current) {
@@ -207,6 +207,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Planning / last choice no trip',leisurePair('planning','noTrip')],
         ['Failed leisure choices (total)',leisurePair('failedChoices')],
         ['Intentional outdoor idle',leisurePair('idleOutside')],
+        ['Movable furniture / active moves',info.furnitureStats?number(info.furnitureStats.eligible)+' / '+number(info.furnitureStats.active):'—'],
+        ['Furniture completed / returned',info.furnitureStats?number(info.furnitureStats.completed)+' / '+number(info.furnitureStats.rolledBack):'—'],
         ['Longest standing outside (observed)',leisure?fmt(leisure.longestOutside,1)+' s':'—']
       ])
 

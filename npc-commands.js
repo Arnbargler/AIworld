@@ -1,3 +1,4 @@
+import { finishFurnitureMove } from './furniture-moves.js'
 import { interruptUnhoused } from './npc-unhoused.js'
 import { clearRouteTrace } from './npc-route-trace.js'
 // Commands are an authoritative priority layer, not a second movement engine.
@@ -55,6 +56,7 @@ function interrupt(island,actor) {
   if(actor.work&&!island.releaseWork(actor)) return false
   interruptUnhoused(island,actor)
   if(actor.activityId==='workShift') delete actor.scheduledDays.workShift
+  finishFurnitureMove(island,actor,actor.actionState)
   if(actor.actionState?.fridge) finishFridgeUse(island,actor,actor.actionState,false)
   if(actor.actionState?.television)finishTelevision(island,actor,actor.actionState)
   if(actor.override) completeRoutineOverride(island,actor)

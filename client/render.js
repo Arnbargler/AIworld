@@ -207,6 +207,7 @@ export function landscape(world) {
     },
     syncRoute(selection) {navigation.sync(selection)},
     syncLitter,
+    syncFurniture(changes) {homes?.syncFurniture(changes)},
     syncLiving(fridges,signs,televisions) {homes?.syncLiving(fridges,signs,televisions);lightFixtures.syncFridges(fridges)},
     syncCurtains(changes) {homes?.syncCurtains(changes)},
     syncLights(ids=[]) {
@@ -407,6 +408,7 @@ export function landscape(world) {
       dormant.update(p,overhead,npcDetail)
       const batch=dev.npcBatching!==false
       const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
+      homes?.animateFurniture(streamed,worldTime)
       navigation.update(dev.nav,overhead,streamed,p)
       if(profile){profile.npcSync=performance.now()-measuredAt;measuredAt=performance.now()}
       homes?.selectSpatial(camera)

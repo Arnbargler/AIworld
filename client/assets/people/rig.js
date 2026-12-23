@@ -73,7 +73,7 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     shoulder.quaternion.slerp(pointing,gesture.weight)
     elbow.rotation.x*=1-gesture.weight
   }
-  let sweep,phone
+  let sweep,phone,furnitureMode,furniturePoseStart=0
   function gesturePose(p,time) {
     const left=limbs.find(l=>l.s<0),right=limbs.find(l=>l.s>0)
     const arm=(limb,x,z,bend)=>{limb.shoulder.rotation.set(x,0,z);limb.elbow.rotation.set(bend,0,0)}
@@ -112,12 +112,25 @@ export function articulatedPerson(root,body,chest,head,limbs) {
             chest.rotation.x=.22;head.rotation.x=-.3;break
           case 'computer':
             arm(left,.8,-.12,.97+.1*phase);arm(right,.8,.12,.97-.1*phase);head.rotation.x=-.19;break
+          case 'carryFurniture':
+            arm(left,.85,-.16,1.0);arm(right,.85,.16,1.0);chest.rotation.x=.08;break
+          case 'pickupFurniture':
+          case 'putDownFurniture': {
+            const bend=Math.sin(Math.PI*T.MathUtils.clamp((time-furniturePoseStart)/1.2,0,1))
+            arm(left,.85-.1*bend,-.16-.07*bend,1-.45*bend)
+            arm(right,.85-.1*bend,.16+.07*bend,1-.45*bend)
+            chest.rotation.x=.08+.40*bend;head.rotation.x=-.34*bend
+            body.position.y=hipHeight-.14*bend
+            for(const {hip,knee,foot} of limbs){hip.rotation.x=.36*bend;knee.rotation.x=-.72*bend;foot.rotation.x=.25*bend}
+            break
+          }
           case 'straighten':
             arm(left,1.1,-.19,.5);arm(right,1.1,.19,.5+.18*phase);chest.rotation.x=.27;head.rotation.x=-.2;break
         }
     }
   }
   function pose(p,firstPerson,terrain,time=0) {
+    if(p.workPose!==furnitureMode){furnitureMode=p.workPose;furniturePoseStart=time}
     sweep?.hide()
     if(phone)phone.visible=false
     if(p.lying) {lyingPose(p,firstPerson);return}

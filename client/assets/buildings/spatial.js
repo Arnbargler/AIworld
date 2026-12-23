@@ -47,7 +47,7 @@ function copySlots(source,target,indices,force=false) {
   return changed
 }
 function split(source,group) {
-  if(!source.isInstancedMesh||source.count<2||batchTriangles(source)<minBatchTriangles) return null
+  if(source.userData.movableFurniture||!source.isInstancedMesh||source.count<2||batchTriangles(source)<minBatchTriangles) return null
   const matrix=source.instanceMatrix.array
   const cells=new Map()
   for(let i=0;i<source.count;i++) {

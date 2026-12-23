@@ -22,7 +22,7 @@ import * as T from 'three'
 import { model } from '../models.js'
 import { bungalow, bungalowPlan, entry, frontDoor } from './bungalow.js'
 import { apartmentModel, slab, apartmentDoors, apartmentUnitsFor, apartmentCircuit, apartmentUnitIndex, unitDoor, core, rise, halfWidth, halfDepth } from './apartments.js'
-import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey,siteInteractions,amenityModule } from '../../buildings.js'
+import { localPoint, siteAt, siteBlocked, doorId, doorElevation, inside, storey,siteInteractions,amenityModule,furnitureId,setFurnitureChoice } from '../../buildings.js'
 import { occluder,doorOccluder } from '../../light-occlusion.js'
 import { emitters, placeEmitters } from '../../night-lighting.js'
 
@@ -198,33 +198,84 @@ function addResidentialBeds(root,world,lampLevel,sources) {
 function addHomeAmenities(root,world,lampLevel,lighting) {
   const sites=[world.bungalows,world.apartments,...Object.values(lowRiseSites).map(({key})=>world[key])].flatMap(s=>s??[]).filter(site=>site.amenities?.length)
   const items=sites.flatMap(site=>(site.amenities??[]).map(amenity=>({site,amenity})))
-  const matrix=new T.Matrix4()
+  const moving=new Map(),entries=new Map(),records=new Map()
+  const placement=(site,a,slot=a)=>{
+    const yaw=site.yaw??(site.turn??0)*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw)
+    return new T.Matrix4().makeRotationY(yaw+slot.turn*Math.PI/2).setPosition(site.x+c*slot.x+s*slot.z,site.y+slot.y,site.z+c*slot.z-s*slot.x)
+  }
+  const write=(entry,value)=>{
+    const {mesh,i}=entry
+    mesh.setMatrixAt(i,value);mesh.instanceMatrix.addUpdateRange(i*16,16);mesh.instanceMatrix.needsUpdate=true
+  }
   for(const [kind,group] of Map.groupBy(items,e=>e.amenity.kind)) {
     const mesh=new T.InstancedMesh(model('home-'+kind,0,amenityModule(kind).parts),buildingMaterial(lampLevel),group.length)
     mesh.name='home-'+kind;mesh.castShadow=mesh.receiveShadow=true
+    mesh.userData.movableFurniture=group.some(e=>e.amenity.slots)
+    if(mesh.userData.movableFurniture)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     for(const [i,{site,amenity:a}] of group.entries()) {
-      const yaw=site.yaw??(site.turn??0)*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw)
-      mesh.setMatrixAt(i,matrix.makeRotationY(yaw+a.turn*Math.PI/2).setPosition(site.x+c*a.x+s*a.z,site.y+a.y,site.z+c*a.z-s*a.x))
+      mesh.setMatrixAt(i,placement(site,a))
+      if(a.slots)entries.set(furnitureId(site,a),{site,a,mesh,i})
     }
-    root.add(mesh);lighting.sources.push({source:mesh,sites:group.map(e=>e.site)})
+    if(mesh.userData.movableFurniture){mesh.computeBoundingSphere();mesh.boundingSphere.radius+=12}
+    root.add(mesh);if(!mesh.userData.movableFurniture)lighting.sources.push({source:mesh,sites:group.map(e=>e.site)})
   }
   const televisions=[...sites.filter(s=>s.amenities?.some(a=>a.kind==='television')),...world.furnitureStores??[]]
     .flatMap(site=>siteInteractions(site).filter(o=>o.model==='television').map(o=>({site,o})))
-  if(!televisions.length)return
   // One state-driven emissive screen batch; no extra per-TV point lights.
   const screen=new T.InstancedMesh(model('television screen',0,[
     part('box',0x527eb1,.865,.485,.017,0,0,0),
     part('box',0x95bedc,.84,.115,.019,0,.17,0),
     part('box',0x35567c,.84,.075,.019,0,-.195,0)
   ]),new T.MeshBasicMaterial({vertexColors:true}),televisions.length)
-  screen.name='television screens';root.add(screen)
+  screen.name='television screens';screen.userData.movableFurniture=true;if(televisions.length)root.add(screen)
   for(const [i,{o}] of televisions.entries()) {
     const {anchor:[x,y,z],facing:[fx,,fz]}=o.slots[0]
     const yaw=Math.atan2(-fx,-fz),base=new T.Matrix4().makeRotationY(yaw).setPosition(x-fx*.018,y,z-fz*.018)
-    const off=base.clone().scale(new T.Vector3(0,0,0))
-    lighting.living.televisions.set(o.id,on=>{screen.setMatrixAt(i,on?base:off);screen.instanceMatrix.needsUpdate=true;screen.boundingSphere=null})
-    lighting.living.televisions.get(o.id)(false)
+    let powered=false
+    const entry=entries.get(o.id)
+    const refresh=()=>{
+      const current=entry?placement(entry.site,entry.a).multiply(new T.Matrix4().makeTranslation(0,.955,.068)):base
+      screen.setMatrixAt(i,powered&&!entry?.a.carrier?current:current.clone().scale(new T.Vector3(0,0,0)))
+      screen.instanceMatrix.addUpdateRange(i*16,16);screen.instanceMatrix.needsUpdate=true;screen.boundingSphere=null
+    }
+    if(entry)entry.refreshScreen=refresh
+    lighting.living.televisions.set(o.id,on=>{powered=on;refresh()})
+    refresh()
   }
+  return {
+    sync(changes) {
+      for(const record of changes) {
+        const entry=entries.get(record.id)
+        if(!entry||JSON.stringify(records.get(record.id))===JSON.stringify(record))continue
+        records.set(record.id,record)
+        const {site,a,mesh}=entry
+        setFurnitureChoice(site,a,record.choice)
+        a.carrier=record.phase==='carry'||record.phase==='putDown'?record.actor:null
+        if(record.phase==='placed') {moving.delete(record.id);write(entry,placement(site,a))}
+        else moving.set(record.id,{...entry,record})
+        entry.refreshScreen?.()
+      }
+    },
+    animate(poses,now) {
+      if(!moving.size)return
+      for(const {record,site,a,mesh,i} of moving.values()) {
+        const p=poses.get(record.actor),phase=record.phase
+        const source=placement(site,a),target=placement(site,a,a.slots[1-record.choice])
+        if(!p) {write({mesh,i},phase==='pickup'?source:source.scale(new T.Vector3(0,0,0)));continue}
+        const angle=p.yaw,front=a.kind==='television'?.62:.55
+        const lift=a.kind==='television'?.37:a.kind==='chair'?.62:.73
+        const held=new T.Matrix4().makeRotationY(angle+Math.PI).setPosition(p.x-Math.sin(angle)*front,p.y+lift,p.z-Math.cos(angle)*front)
+        const t=T.MathUtils.smoothstep(now-record.started,.35,1.2)
+        const interpolate=(from,to,t)=>{
+          const x=new T.Vector3(),y=new T.Vector3(),q=new T.Quaternion(),r=new T.Quaternion(),scale=new T.Vector3()
+          from.decompose(x,q,scale);to.decompose(y,r,scale)
+          return new T.Matrix4().compose(x.lerp(y,t),q.slerp(r,t),scale)
+        }
+        write({mesh,i},phase==='pickup'?interpolate(source,held,t):phase==='putDown'?interpolate(held,target,t):held)
+      }
+    }
+  }
+
 }
 export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   const root = new T.Group(), open = new Set(), updates = []
@@ -244,7 +295,7 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
     updates.push(addDesign(root,sites,label,model,model.doors,{door},lighting))
   }
   addResidentialBeds(root,world,lampLevel,lighting.sources)
-  addHomeAmenities(root,world,lampLevel,lighting)
+  const furniture=addHomeAmenities(root,world,lampLevel,lighting)
   for (const update of updates) update(open)
   const originalCasters=new Set(root.children.filter(mesh=>mesh.castShadow))
   const spatial=spatialBuildingBatches(root)
@@ -253,6 +304,7 @@ export function buildingScene(world,lampLevel,bufferWrites=gpuBufferWrites()) {
   const components=buildingComponentBatches(root,spatial),mixed=mixedBuildingBatches(root,spatial)
   return {
     root,fixtures:lighting.fixtures,occluders:lighting.occluders,
+    syncFurniture:furniture.sync,animateFurniture:furniture.animate,
     withShadowCasters(draw) {
       const visibility=root.children.map(mesh=>[mesh,mesh.visible])
       for(const [mesh] of visibility)mesh.visible=originalCasters.has(mesh)

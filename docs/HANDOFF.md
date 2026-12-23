@@ -610,6 +610,17 @@ apartment navigation is not guaranteed. Dormant residents remain read-only.
 
 Use metres, Y up, stable semantic IDs and collision consistent with rendered triangles. Author a new building through the registration checklist, including world arrays, footprints, doors, interaction approaches, jobs/beds and route tests. Use a new data entry instead of a new controller when possible. Optional behavior uses `traitValue`, `traitRange`, `activityWeight`; mandatory work/sleep/override routines retain precedence. Route requests are serializable and bounded; the main thread alone chooses/reserves/executes against current state. Pose changes belong to the existing rig and must remain compatible with batching, interpolation, animation LOD and snapshot deltas.
 
+## Domestic furniture
+
+`furniture-layout.js` validates generated alternate placements per canonical
+building design; `furniture-moves.js` runs one worker-planned chore within
+ordinary free time. Bins, TVs, optional chairs and coffee tables participate
+where room layout permits; embedded furniture and beds remain fixed.
+Routes reserve both slots, interactions and bin positions refresh on commits,
+and cancelled moves restore their source. Client furniture events update
+instanced transforms and the shared rig; only active carries animate. B shows
+eligible/active and completed/returned counts. No LLM or watchdog.
+
 ## Performance and known limits
 
 Colossus already handles generation + navigation on one worker per island: initial routes and JSON prepared off the main thread, atomic installation, reuse worker for runtime routes. A second worker prepares a replacement while live play continues. Runtime queue accepts up to 64 jobs, one running; no blocking A* fallback for worker errors. Same-city long routes have a bounded coarser-grid fallback; no-path results are normal failures, not proof of a disconnected graph. Never weaken collision validation just to reduce reported failures.

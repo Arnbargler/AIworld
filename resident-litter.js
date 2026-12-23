@@ -24,6 +24,7 @@ export class ResidentLitter {
   items=new Map()
   cells=new Map()
   bins=new Map()
+  binEntries=new Map()
   version=0
   nextId=1
   cached=[]
@@ -33,8 +34,16 @@ export class ResidentLitter {
     for(const {site} of buildingSites(world)) {
       if(!site.amenities?.length&&!['pocketPark','furnitureStore'].includes(site.type))continue
       for(const object of siteInteractions(site))if(['kitchenBin','outdoorBin'].includes(object.model))
-        for(const a of object.slots[0].approaches)add(this.bins,{...point(a),id:object.id})
+        this.updateBin(object.id,object.slots[0].approaches)
     }
+  }
+  updateBin(id,approaches=[]) {
+    for(const p of this.binEntries.get(id)??[]) {
+      const b=bucket(this.bins,p);b?.delete(p);if(!b?.size)this.bins.delete(key(p.x,p.z))
+    }
+    const entries=approaches.map(a=>({...point(a),id}))
+    for(const p of entries)add(this.bins,p)
+    if(entries.length)this.binEntries.set(id,entries);else this.binEntries.delete(id)
   }
   snapshot() {
     if(this.dirty){this.cached=[...this.items.values()];this.dirty=false}
@@ -82,7 +91,7 @@ export class ResidentLitter {
   }
   // Successful pickups remove actual shared litter, not just play a pose.
   encounter(island,actor,force=false) {
-    if(actor.record?.species!=='human'||actor.p.lying||actor.p.vehicleId||actor.p.seated)return false
+    if(actor.record?.species!=='human'||['carryFurniture','pickupFurniture','putDownFurniture'].includes(actor.p.workPose)||actor.p.lying||actor.p.vehicleId||actor.p.seated)return false
     this.dispose(island,actor)
     const janitor=onCleaningRound(actor)
     if(!janitor&&!force&&traitValue(actor.record,'cleanliness')<90)return false

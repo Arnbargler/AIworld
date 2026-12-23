@@ -3,7 +3,7 @@ import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs
 // Server-only route planner. Fine, design-local indoor grids; coarse
 // outdoor search biased toward the generated paths and sidewalks.
 import { ground,edge } from './client/ground.js'
-import { localPoint,siteAt,siteBlocked,walkingHeight,doorId,siteInteractions } from './client/buildings.js'
+import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
 import { npcRandom } from './npc-personality.js'
@@ -122,12 +122,14 @@ export function gridRoute(start,end,{bounds,spacing,check,cost=()=>1,minimum=1,s
   }
 }
 const localCache=new Map()
-function indoor(type,level,start,end) {
-  const key=JSON.stringify([type,level,...start.map(v=>Math.round(v*1e6)),...end.map(v=>Math.round(v*1e6))])
-  if(localCache.has(key)) return localCache.get(key)
+function indoor(type,level,start,end,building) {
   const apt=type==='apartments1',site={type,id:0,x:0,y:0,z:0,turn:0}
   const jail=type==='prison',design=lowRiseDesigns[type],plan=jail?{width:32,depth:24}:design?.plan??bungalowPlan
   const y=jail?prisonLift:apt?slab+level*rise:design?.storeys?.floorY(level*plan.height+.0625)??.0625
+  const reservations=(building?.amenities??[]).filter(a=>a.slots&&Math.abs(a.y-y)<.22).map(a=>a.slots)
+  const key=JSON.stringify([type,level,reservations,...start.map(v=>Math.round(v*1e6)),...end.map(v=>Math.round(v*1e6))])
+  if(localCache.has(key)) return localCache.get(key)
+  site.amenities=reservations.map(slots=>({slots,y:slots[0].y}))
   const hinges=jail?prison.doors:apt?apartmentDoors:design?.model.doors??bungalow.doors
   const open=new Set(hinges.map((_,i)=>doorId(site,i)))
   const X=apt?halfWidth:plan.width/2,Z=apt?halfDepth:plan.depth/2
@@ -184,20 +186,20 @@ function apartmentExit(site,unit,start=[unit.side*6.85,1.8]) {
   const unitDoor=apartmentDoors.findIndex(d=>d.level===unit.level&&!d.slide&&Math.sign(d.x+d.width/2)===side)
   const opening=apartmentDoors[unitDoor],center=opening.x+opening.width/2
   const inside=[center,opening.z-.85],outside=[center,opening.z+.85]
-  if(!appendPath(route,site,indoor('apartments1',unit.level,start,inside),y(unit.level))) return
+  if(!appendPath(route,site,indoor('apartments1',unit.level,start,inside,site),y(unit.level))) return
   if(!throughDoor(route,site,unitDoor,inside[0],outside[1],y(unit.level))) return
   let at=outside
   // Descend each authored switchback route in reverse, connecting the
   // landing to the next staircase through the real lobby grid.
   for(let floor=unit.level;floor>0;floor--) {
     const flight=stairs.routes[floor-1],top=flight.at(-1)
-    if(!appendPath(route,site,indoor('apartments1',floor,at,[top[0],top[2]]),y(floor))) return
+    if(!appendPath(route,site,indoor('apartments1',floor,at,[top[0],top[2]],site),y(floor))) return
     for(const [x,h,z] of [...flight].reverse().slice(1))
       route.push({...worldPoint(site,x,slab+h,z),stair:true})
     at=[flight[0][0],flight[0][2]]
   }
   const entrance=apartmentDoors[0],entryX=entrance.x+entrance.width/2
-  if(!appendPath(route,site,indoor('apartments1',0,at,[entryX,entrance.z-.85]),y(0))) return
+  if(!appendPath(route,site,indoor('apartments1',0,at,[entryX,entrance.z-.85],site),y(0))) return
   if(!throughDoor(route,site,0,entryX,entrance.z+.85,y(0))) return
   route.push(worldPoint(site,entryX,0,entrance.z+1.2))
   return route
@@ -209,17 +211,17 @@ function apartment2Exit(site,unit,start) {
   const index=model.doors.findIndex((d,i)=>i>0&&d.level===unit.level)
   const opening=model.doors[index],center=opening.z+opening.width/2
   const inside=[opening.x+.85,center],outside=[opening.x-.85,center]
-  if(!appendPath(route,site,indoor(type,unit.level,start,inside),y(unit.level)) ||
+  if(!appendPath(route,site,indoor(type,unit.level,start,inside,site),y(unit.level)) ||
     !throughDoorAt(route,site,index,outside,y(unit.level))) return
   let at=outside
   for(let floor=unit.level;floor>0;floor--) {
     const flight=flights[floor-1],top=flight.at(-1)
-    if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]]),y(floor))) return
+    if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]],site),y(floor))) return
     for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
     at=[flight[0][0],flight[0][2]]
   }
   const entry=model.doors[0],x=entry.x+entry.width/2,z=entry.z
-  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85]),y(0)) ||
+  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85],site),y(0)) ||
     !throughDoor(route,site,0,x,z+.85,y(0))) return
   route.push(worldPoint(site,x,0,z+1.2))
   return route
@@ -233,7 +235,7 @@ function diningEntry(site) {
     if(!diningSeatModels.has(object.model)||!slot.actions.includes('sit')) continue
     for(const approach of slot.approaches) {
       const q=localPoint(site,approach[0],approach[2])
-      const points=indoor(site.type??'pub',0,[x,z-.85],[q.x,q.z])
+      const points=indoor(site.type??'pub',0,[x,z-.85],[q.x,q.z],site)
       if(!points) continue
       appendPath(route,site,points,.0625)
       return {route,seat:{target:object.id,slot:slot.id}}
@@ -421,10 +423,10 @@ export function homeExit({site,home,foot}) {
     const bedroom=hinges.findIndex(d=>d.floorY>0&&Math.sign(d.x+d.width/2)===Math.sign(at[0]))
     if(bedroom<0) return
     const door=hinges[bedroom],x=door.x+door.width/2,y=door.floorY
-    if(!appendPath(route,site,indoor(type,1,at,[x,door.z-.85]),y) ||
+    if(!appendPath(route,site,indoor(type,1,at,[x,door.z-.85],site),y) ||
         !throughDoor(route,site,bedroom,x,door.z+.85,y)) return
     const flight=mediumHouse1StairRoute,top=flight.at(-1)
-    if(!appendPath(route,site,indoor(type,1,[x,door.z+.85],[top[0],top[2]]),y)) return
+    if(!appendPath(route,site,indoor(type,1,[x,door.z+.85],[top[0],top[2]],site),y)) return
     for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
     at=[flight[0][0],flight[0][2]]
   }
@@ -433,13 +435,13 @@ export function homeExit({site,home,foot}) {
     const level=design.storeys.levelAt(foot.y-site.y)
     for(let floor=level;floor>0;floor--) {
       const flight=design.stairRoutes[floor-1],top=flight.at(-1)
-      if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]]),top[1])) return
+      if(!appendPath(route,site,indoor(type,floor,at,[top[0],top[2]],site),top[1])) return
       for(const [x,h,z] of [...flight].reverse().slice(1)) route.push({...worldPoint(site,x,h,z),stair:true})
       at=[flight[0][0],flight[0][2]]
     }
   }
   const door=hinges[0],x=door.x+door.width/2,z=door.z
-  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85]),.0625) ||
+  if(!appendPath(route,site,indoor(type,0,at,[x,z-.85],site),.0625) ||
       !throughDoor(route,site,0,x,z+.85,.0625)) return
   const p=worldPoint(site,x,0,z+1.2)
   route.push(p)
@@ -476,8 +478,8 @@ export function workplaceRoute(site,start,end,{stairsOnly=false}={}) {
     const from=workFloor(site,start.y),to=workFloor(site,end.y),lift=design.elevator
     if(from!==to) {
       const a=localPoint(site,start.x,start.z),b=localPoint(site,end.x,end.z)
-      const approach=[lift.x,lift.approachZ],first=indoor(type,from,[a.x,a.z],approach),
-        last=indoor(type,to,approach,[b.x,b.z])
+      const approach=[lift.x,lift.approachZ],first=indoor(type,from,[a.x,a.z],approach,site),
+        last=indoor(type,to,approach,[b.x,b.z],site)
       if(first&&last) {
         const points=(path,level)=>path.map(([x,z])=>worldPoint(site,x,workY(site,x,z,level),z))
         const before=points(first,from),after=points(last,to),id=type+'/'+site.id
@@ -506,7 +508,7 @@ export function workplaceRoute(site,start,end,{stairsOnly=false}={}) {
     const p=nodes[a],q=nodes[b],level=workFloor(site,p.y)
     if(level!==workFloor(site,q.y)) return
     const u=localPoint(site,p.x,p.z),v=localPoint(site,q.x,q.z)
-    const points=indoor(type,level,[u.x,u.z],[v.x,v.z])
+    const points=indoor(type,level,[u.x,u.z],[v.x,v.z],site)
     if(points) return points.map(([x,z])=>worldPoint(site,x,workY(site,x,z,level),z))
   }
   // Try direct path first; most shops/classrooms need no portal graph.
@@ -947,7 +949,7 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
 export function homeSeatRoutes(world,resident,start,objects=siteInteractions(resident.site)) {
   const closed=new Set(),seats=[]
   for(const object of objects) {
-    if(object.residenceId?object.residenceId!==resident.home.id:resident.home.unit!=null) continue
+    if(object.movable|| (object.residenceId?object.residenceId!==resident.home.id:resident.home.unit!=null)) continue
     for(const slot of object.slots) {
       if(slot.jobRole||!slot.actions.includes('sit')) continue
       for(const [x,y,z] of slot.approaches) {
@@ -971,7 +973,7 @@ export function homeSeatRoutes(world,resident,start,objects=siteInteractions(res
 // Short, same-storey detours for interaction targets. Use the current door
 // poses, not the static demo route's assumed door configuration. This
 // intentionally does not plan across floors or through neighbouring buildings.
-export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
+export function localWalkRoute(world,p,end,openDoors,alsoClosed=false,clearance=radius+.07) {
   const site=siteAt(world,p.x,p.z)
   if(!site||siteAt(world,end.x,end.z)!==site||Math.abs(end.y-p.y)>.2) return
   const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
@@ -982,7 +984,7 @@ export function localWalkRoute(world,p,end,openDoors,alsoClosed=false) {
     const pos=worldPoint(site,x,floor,z)
     if(siteAt(world,pos.x,pos.z)!==site) return null
     const y=walkingHeight(site,x,z,floor)
-    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,radius+.07)||(alsoClosed&&siteBlocked(site,x,z,y,undefined,radius+.07))?null:y
+    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,clearance)||(alsoClosed&&siteBlocked(site,x,z,y,undefined,clearance))?null:y
   }
   const margin=3
   const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,

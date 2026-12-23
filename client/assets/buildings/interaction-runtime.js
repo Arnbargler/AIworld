@@ -2,8 +2,8 @@ import { siteAt,localPoint,siteBlocked,siteInteractions,curtainSightBlocked } fr
 
 const cache=new WeakMap()
 function objects(site) {
-  if(!cache.has(site)) cache.set(site,siteInteractions(site))
-  return cache.get(site)
+  if(cache.get(site)?.version!==(site.furnitureVersion??0))cache.set(site,{version:site.furnitureVersion??0,objects:siteInteractions(site)})
+  return cache.get(site).objects
 }
 export function clearApproach(site,point,openDoors) {
   const [x,y,z]=point, q=localPoint(site,x,z)

@@ -49,6 +49,7 @@ const definitions={
   domesticDoubleBed3:doubleBedSlots(.675),
   medicalCart:[stand([0,1.33,.014],[edge(0,.33,0,1),edge(0,.33,0,1,.7)],power)],
   diningChair:[chairSlot(.55,.48,.56)],
+  coffeeTable:[workstation(.70,.43,.50)],
   roundTable:[stand([0,.81,0],[-1,1].flatMap(x=>[-1,1].map(z=>edge(x*.675,z*.675,x,z,.52))))],
   diningBooth:[-1,1].flatMap(x=>[-1,1].map(z=>rest(
     'seat-'+(x<0?'left':'right')+'-'+(z<0?'rear':'front'),x*1.02,.51,z*.35,[-x,0,0],

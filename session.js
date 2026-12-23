@@ -1,3 +1,4 @@
+import { buildingSites } from './addresses.js'
 import { ResidentLitter } from './resident-litter.js'
 import { recoveryStats,beginRecoveryTick,endRecoveryTick } from './npc-route-recovery.js'
 import { startPlayerFollow,stopPlayerFollow,advancePlayerFollow,playerFollowSnapshot } from './player-follow.js'
@@ -52,6 +53,10 @@ export class Island {
   lockedEntrances = new Set()
   pendingEntrances = new Map()
   fixtureVersion = 0
+  furnitureVersion=0
+  furnitureChanges=new Map()
+  furnitureSnapshot=[]
+  furnitureStats={eligible:0,active:0,completed:0,rolledBack:0}
   offLights = new Set()
   curtainMasks = new Map()
   curtainVersion = 0
@@ -93,6 +98,7 @@ export class Island {
     next.npcHz=this.npcHz
     next.world=world
     next.litter=new ResidentLitter(world)
+    for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots).length
     next.elevators=new Elevators(world)
     next.revision=revision
     next.json=json
@@ -697,6 +703,6 @@ export class Island {
         this.generation}),
       ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
-      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
+      ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }
 }

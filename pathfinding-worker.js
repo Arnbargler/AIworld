@@ -13,6 +13,7 @@ let prepared=task&&prepareIsland(task.seed,task.config,task.workplaceRoles,task.
 const world=prepared?.world??workerData.world
 const jobs=routeJobs(world,prepared?.residents??workerData.residents)
 parentPort.on('message',({id,kind,data})=>{
+  if(kind==='furnitureState'){jobs.furnitureState(data);return}
   const start=performance.now()
   try {
     if(!Object.hasOwn(jobs,kind)) throw new Error('Unknown route job: '+kind)

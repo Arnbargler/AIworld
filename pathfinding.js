@@ -60,6 +60,10 @@ export class PathfindingQueue {
     return handle
   }
 
+  furnitureState(data) {
+    if(!this.closed) this.worker.postMessage({kind:'furnitureState',data})
+  }
+
   dispatch() {
     if(this.closed||!this.ready||this.active) return
     if(!this.queue.length) {this.worker.unref();return}

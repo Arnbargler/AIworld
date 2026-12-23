@@ -1,6 +1,7 @@
 // Generic idle inspection: one bounded worker request, then ordinary movement
 // and shared interaction actions. The resident's stable preference is only
 // consulted when they reach an actual curtain, door or refrigerator.
+import { runFurnitureMove } from './furniture-moves.js'
 import { npcRandom,traitRange,traitValue,prefersClosedCurtains } from './npc-personality.js'
 import { completeDoorPass,tidyDoors,shouldCloseUsedDoor,finishFridgeUse } from './npc-door-habits.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
@@ -30,6 +31,7 @@ export function chooseInspection(actor,seconds,deadline,catalogue,actions,validA
 }
 
 export function runInspection({island,actor,bindings,memory},actions) {
+  if(bindings.task==='rearrange')return runFurnitureMove({island,actor,bindings,memory},actions)
   const now=island.worldTime()
   if(!memory.phase) {
     memory.handle=island.pathfinding?.request('inspectionTour',{

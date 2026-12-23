@@ -13,8 +13,8 @@ const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actua
 const vec=(actual,expected)=>actual.forEach((v,i)=>close(v,expected[i]))
 const site=(type,id=0,options={})=>({type,id,x:0,y:0,z:0,turn:0,...options})
 
-test('all 33 catalogue models publish independent serializable action slots',()=>{
-  assert.equal(Object.keys(furniture).length,33)
+test('all 34 catalogue models publish independent serializable action slots',()=>{
+  assert.equal(Object.keys(furniture).length,34)
   for (const [name,make] of Object.entries(furniture)) {
     const [object]=make().interactions
     assert.equal(object.model,name)
@@ -83,7 +83,7 @@ test('explicit placement namespaces survive relocation and assembly ordering; du
 
 test('all existing building models expose unique interaction IDs and collision-clear approach points',()=>{
   const types=[...Object.keys(lowRiseDesigns),'bungalow','apartments1','prison']
-  const counts={fireStation:12,officeBuilding1:115,officeBuilding2:126,officeBuilding3:126,church:16,pocketPark:7,gym:17,house:2,house2:2,house3:2,house4:2,house5:5,house6:6,house7:5,house8:7,mediumHouse1:2,mediumHouse3:6,mediumHouse4:8,mediumHouse5:7,mediumHouse6:9,bungalow:2,apartments1:10,apartments2:27,apartments3:12,apartments4:13,apartments5:15,apartments6:21,pub:5,burgerWorld:16,fastFood2:11,fastFood3:11,familyRestaurant1:27,familyRestaurant2:37,convenienceStore:13,school:25,highSchool:27,homelessShelter:32,furnitureStore:33,policeStation:10,hospital:22,prison:7}
+  const counts={fireStation:12,officeBuilding1:115,officeBuilding2:126,officeBuilding3:126,church:16,pocketPark:7,gym:17,house:2,house2:2,house3:2,house4:2,house5:5,house6:6,house7:5,house8:7,mediumHouse1:2,mediumHouse3:6,mediumHouse4:8,mediumHouse5:7,mediumHouse6:9,bungalow:2,apartments1:10,apartments2:27,apartments3:12,apartments4:13,apartments5:15,apartments6:21,pub:5,burgerWorld:16,fastFood2:11,fastFood3:11,familyRestaurant1:27,familyRestaurant2:37,convenienceStore:13,school:25,highSchool:27,homelessShelter:32,furnitureStore:34,policeStation:10,hospital:22,prison:7}
   const world={}
   for(const type of types) {
     const b=site(type,0,{x:12,y:6,z:-9,yaw:.63})

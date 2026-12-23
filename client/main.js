@@ -169,6 +169,7 @@ function update(snapshot,id) {
     televisions=new Set(snapshot.televisions??[])
     view.syncLiving(snapshot.openFridges,snapshot.lockedEntrances,snapshot.televisions)
   }
+  if(snapshot.furniture!==undefined)view.syncFurniture(snapshot.furniture)
   if(snapshot.litter!==undefined)view.syncLitter(snapshot.litter)
   const curtainChanges=[]
   for(const [key,mask] of snapshot.curtains??[]) if(curtainMasks.get(key)!==mask) {curtainMasks.set(key,mask);curtainChanges.push([key,mask])}

@@ -24,7 +24,7 @@ export function inspectionPlanner(world,residents) {
   return ({residentId,start,speed,seconds,openDoors=[],task,minutes})=>{
     const resident=people.get(residentId),site=siteAt(world,start.x,start.z)
     if(!resident||!site||site!==resident.site||!(speed>0)||seconds<20) return
-    if(!objectsBySite.has(site)) objectsBySite.set(site,siteInteractions(site))
+    if(objectsBySite.get(site)?.version!==(site.furnitureVersion??0))objectsBySite.set(site,{version:site.furnitureVersion??0,objects:siteInteractions(site)})
     const opened=new Set(openDoors)
     // Plan against both current and closed door poses for ordinary local
     // connectors. Actual door crossing uses the pre-existing door markers.
@@ -58,7 +58,7 @@ export function inspectionPlanner(world,residents) {
       }
       return
     }
-    const candidates=objectsBySite.get(site).filter(o=>(!o.residenceId||o.residenceId===resident.home.id)&&
+    const candidates=objectsBySite.get(site).objects.filter(o=>(!o.residenceId||o.residenceId===resident.home.id)&&
       (!task||(task==='straighten'?o.slots.some(s=>s.actions.includes('sit')&&!s.actions.includes('exercise')):
         o.model===(task==='window'?'curtain':task==='television'?'television':'refrigerator'))))
       .map(object=>({object,slots:object.slots.flatMap(slot=>slot.approaches

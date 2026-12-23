@@ -1,3 +1,4 @@
+import { finishFurnitureMove } from './furniture-moves.js'
 import { conversationActivity } from './npc-conversations.js'
 import { advanceUnhoused } from './npc-unhoused.js'
 import { clearRouteTrace } from './npc-route-trace.js'
@@ -170,6 +171,7 @@ function finish(island,actor,success) {
     actor.p.pitch=0
   }
   if(actor.activityId==='homeTask') {
+    finishFurnitureMove(island,actor,actor.actionState)
     finishFridgeUse(island,actor,actor.actionState,false)
     finishTelevision(island,actor,actor.actionState)
     resetHomeTask(actor,island.worldTime())

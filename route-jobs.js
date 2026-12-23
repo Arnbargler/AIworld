@@ -4,6 +4,8 @@ import { socialTrip } from './social-routes.js'
 import { inspectionPlanner } from './inspection-routes.js'
 import { petTrip } from './pet-routes.js'
 import { buildingSites } from './addresses.js'
+import { furnitureMoveRoute } from './furniture-moves.js'
+import { setFurnitureChoice } from './client/buildings.js'
 import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute,wanderCandidates } from './navigation.js'
 
 export function routeJobs(world,residents) {
@@ -12,6 +14,12 @@ export function routeJobs(world,residents) {
   const leisure=leisurePlanner(world,residents)
   const exits=new Map(),entries=new Map(),transfers=new Map()
   return {
+    furnitureState({building,index,choice,carrier}) {
+      const site=sites.get(building),a=site?.amenities?.[index]
+      if(!a?.slots)return
+      setFurnitureChoice(site,a,choice);a.carrier=carrier
+    },
+    furnitureMove:data=>furnitureMoveRoute(world,people.get(data.residentId),data),
     recoverRoute:data=>recoveryRoute(world,data),
     socialTrip:data=>socialTrip(world,people,data),
     inspectionTour:inspectionPlanner(world,residents),

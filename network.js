@@ -10,9 +10,9 @@ import { leisureDiagnostics } from './npc-leisure-stats.js'
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
 export function curtainPacket(data,peer) {
-  const {curtainMasks,curtainVersion,fixtureVersion,openFridges,televisions,litterVersion,litter,lockedEntrances,...packet}=data
+  const {curtainMasks,curtainVersion,fixtureVersion,furnitureVersion,furniture,openFridges,televisions,litterVersion,litter,lockedEntrances,...packet}=data
   if(peer.curtainRevision!==data.revision) {
-    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.fixtureVersion=-1;peer.litterVersion=-1;peer.curtains=new Map()
+    peer.curtainRevision=data.revision;peer.curtainVersion=-1;peer.fixtureVersion=-1;peer.furnitureVersion=-1;peer.furniture=new Map();peer.litterVersion=-1;peer.curtains=new Map()
   }
   if(curtainVersion!==undefined&&peer.curtainVersion!==curtainVersion) {
     packet.curtains=(curtainMasks??[]).filter(([key,mask])=>peer.curtains.get(key)!==mask)
@@ -24,6 +24,11 @@ export function curtainPacket(data,peer) {
     packet.lockedEntrances=lockedEntrances??[]
     packet.televisions=televisions??[]
     peer.fixtureVersion=fixtureVersion
+  }
+  if(furnitureVersion!==undefined&&peer.furnitureVersion!==furnitureVersion) {
+    packet.furniture=(furniture??[]).filter(record=>peer.furniture.get(record.id)!==record)
+    for(const record of packet.furniture)peer.furniture.set(record.id,record)
+    peer.furnitureVersion=furnitureVersion
   }
   if(litterVersion!==undefined&&peer.litterVersion!==litterVersion) {
     packet.litter=litter??[];peer.litterVersion=litterVersion
@@ -52,6 +57,7 @@ export function connect(server,island) {
         if(profile)packet.profile=profile
         if(leisureStats)packet.leisure=leisureStats
         if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
+        packet.furnitureStats=island.furnitureStats
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
       }

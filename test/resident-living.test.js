@@ -20,8 +20,8 @@ test('every dwelling gets its own bin and independently seeded television owners
     if(!beds.length)continue
     const units=new Set(beds.map(b=>b.unit??null))
     site.amenities=chooseHomeAmenities(site,()=>0)
-    assert.equal(site.amenities.length,units.size*2,type)
-    assert.equal(chooseHomeAmenities(site,()=>.5).length,units.size,type)
+    assert.equal(site.amenities.filter(a=>['television','kitchenBin'].includes(a.kind)).length,units.size*2,type)
+    assert.equal(chooseHomeAmenities(site,()=>.5).filter(a=>['television','kitchenBin'].includes(a.kind)).length,units.size,type)
     const objects=siteInteractions(site).filter(o=>['television','kitchenBin'].includes(o.model))
     assert.equal(new Set(objects.map(o=>o.id)).size,objects.length,type)
     for(const unit of units)for(const model of ['television','kitchenBin']) {

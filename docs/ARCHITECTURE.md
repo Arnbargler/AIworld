@@ -621,3 +621,31 @@ Lakes are independent of settlement placement. The generation worker fits
 city envelopes to land, treats inland lakes as fixed obstacles, removes wet
 road links and re-allocates lots on the largest connected dry network. The
 same final road/lot geometry feeds grading and navigation.
+
+
+### Domestic furniture rearrangement
+
+`client/buildings.js` proposes two candidate slots per furniture item, preserving
+door aisles, existing approaches, physical clearance and local connectivity.
+`furniture-layout.js` validates real home egress and local interaction paths
+against the combined reservations on a canonical site; results are cached per
+design. Only approved items are mobile. Generated traits influence initial
+slot selection. The existing home-task provider triggers a single bounded
+`furnitureMove` route-worker request, not a recurring search. `furniture-moves.js`
+reserves the object, walks via the normal controller, lifts, carries, lowers,
+commits and returns. The destination is checked for occupants at pickup and
+placement. An interrupted move restores the source and releases its claim.
+The immutable union of both slot footprints participates in route generation
+and execution, while actual walking/player collision uses the installed slot;
+the source remains physically reserved during a carry for rollback. Worker
+interaction caches and litter-bin indexes are refreshed on changes.
+
+The server sends versioned furniture events to each peer; unchanged entries are
+not transmitted and only active carries update render instance matrices each
+frame, following the existing sampled NPC pose. Movable furniture batches are
+excluded from immutable spatial splits so an instance cannot be rendered at
+its stale position. Powered television screens follow the installed position;
+other lighting/render controls are unchanged. B statistics count eligible
+items and active/completed/returned moves. The first slice does not extract
+authored chairs from static building meshes or implement unrestricted
+room editing, purchases, or durable island saves.

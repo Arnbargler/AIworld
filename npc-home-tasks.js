@@ -8,7 +8,8 @@ export const homeTasks=Object.freeze({
   television:{min:8,max:15,label:'Watching television'},
   window:{min:4,max:6,label:'Looking out window'},
   sweep:{min:8,max:12,label:'Sweeping floor'},
-  straighten:{min:3,max:5,label:'Straightening furniture'}
+  straighten:{min:3,max:5,label:'Straightening furniture'},
+  rearrange:{min:2,max:3,label:'Rearranging furniture'}
 })
 export function resetHomeTask(actor,seconds) {
   const count=actor.homeTaskCount??0
@@ -23,6 +24,8 @@ export function homeTaskKind(actor,count=actor.homeTaskCount) {
   if(hungry&&draw<.6) return 'refrigerator'
   const choice=hungry?(draw-.6)/.4:draw
   if(actor.record.home?.television&&!hungry&&npcRandom(actor.seed,actor.id,'tv-choice:'+count)<traitRange(actor.record,'laziness',.12,.45))return 'television'
+  if(!hungry&&actor.record.home?.movableFurniture&&npcRandom(actor.seed,actor.id,'rearrange:'+count)<
+    traitRange(actor.record,'restlessness',.025,.21)*traitRange(actor.record,'laziness',1,.15))return 'rearrange'
   const clean=traitRange(actor.record,'cleanliness',.05,.45)
   if(choice<clean) return choice<clean/2?'sweep':'straighten'
   return hungry?'window':choice<clean+(1-clean)/2?'refrigerator':'window'

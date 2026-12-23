@@ -352,12 +352,17 @@ const television=sized(.94,1.25,.28,{finish:0x202527,trim:0x53595b},(out,{finish
   out.box(trim,.03,.016,.018,.38,.69,.045)
   footprint(out,.72,.28)
 })
+const coffeeTable=sized(.70,.43,.50,{finish:'oak',frame:'cedar'},(out,{finish,frame})=>{
+  out.box(finish,.70,.07,.50,0,.395,0)
+  for(const x of [-.28,.28])for(const z of [-.18,.18])out.box(frame,.075,.36,.075,x,.18,z)
+  footprint(out,.70,.50)
+})
 const models = {
   desk,pedestalDesk,chair,officeChair,bench,pew,waitingBench,backlessBench,bed,examBed,
   domesticBed1,domesticBed2,domesticBed3,domesticBed4,
   domesticDoubleBed1,domesticDoubleBed2,domesticDoubleBed3,medicalCart,
   diningBooth,roundTable,diningChair,serviceCounter,receptionCounter,computerTerminal,cashRegister,rangeHood,cooktop,
-  refrigerator,chalkboard,windowCounter,television,kitchenBin,outdoorBin
+  refrigerator,chalkboard,windowCounter,television,kitchenBin,outdoorBin,coffeeTable
 }
 
 // The existing factories and geometry remain unchanged. Attach semantic
