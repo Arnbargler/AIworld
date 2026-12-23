@@ -9,6 +9,14 @@ export const lampViewFade = 'mix(1.0, 0.5, smoothstep(20.0, 1000.0, length(vView
 // Distance is measured in true 3D from the active camera to each lamp.
 export const streetLightNear=35,streetLightFar=80
 const streetFadeGLSL=distance=>'smoothstep('+streetLightNear.toFixed(1)+', '+streetLightFar.toFixed(1)+', '+distance+')'
+// Distant porch/business/flood light pools should not wash out the
+// streetlight pinpoints. Leave fixtures, window glow and vertical walls alone.
+export const outdoorGroundNear=25,outdoorGroundFar=100,outdoorGroundMin=.1
+const outdoorKinds=new Set(['porch','flood','sign','signal'])
+const pointBoostNear=25,pointBoostFar=60
+// The core is already near display white. Doubling its luminous area
+// (rather than clipping its RGB) gives a brighter distant point.
+export const streetPointDiameterGain=Math.SQRT2
 const profiles = {
   room:{power:48,range:5.4,angle:1.25},
   porch:{power:32,range:6,angle:1.15},
@@ -140,20 +148,27 @@ const lightingShader = `
     if (list.y == 0) return vec3(0.0);
 
     vec3 normal = inverseTransformDirection(viewNormal, viewMatrix);
+    float groundFacing = smoothstep(0.25, 0.80, normal.y);
     vec3 sum = vec3(0.0);
     for (int i = 0; i < list.y; i++) {
       ivec4 entry = ivec4(texelFetch(lightLists, lightAddress(list.x + i), 0));
       int fixture = 3 * entry.x;
       vec4 positionRange = texelFetch(lightFixtures, lightAddress(fixture), 0);
       if (positionRange.w > 0.0 && worldLampLevel <= 0.002) continue;
-      // Street lamps alone lose projected light at viewing distance.
-      // Skip distant lamps before cone, normal and occlusion calculations.
-      float streetStrength = 1.0;
+      // Street lamps lose all projected light at viewing distance.
+      // Other outdoor lamps only dim their ground-facing illumination.
+      // Skip distant street lamps before cone and occlusion calculations.
+      float surfaceStrength = 1.0;
       if (entry.w == 1) {
         vec3 fromCamera = positionRange.xyz - cameraPosition;
         float viewDistanceSquared = dot(fromCamera, fromCamera);
         if (viewDistanceSquared >= ${(streetLightFar**2).toFixed(1)}) continue;
-        streetStrength = 1.0 - ${streetFadeGLSL('sqrt(viewDistanceSquared)')};
+        surfaceStrength = 1.0 - ${streetFadeGLSL('sqrt(viewDistanceSquared)')};
+      } else if (entry.w == 2 && groundFacing > 0.0) {
+        vec3 fromCamera = positionRange.xyz - cameraPosition;
+        float viewDistance = length(fromCamera);
+        float groundFade = smoothstep(${outdoorGroundNear.toFixed(1)}, ${outdoorGroundFar.toFixed(1)}, viewDistance);
+        surfaceStrength = mix(1.0, ${outdoorGroundMin.toFixed(2)}, groundFacing * groundFade);
       }
       vec3 towardLight = positionRange.xyz - point;
       float distanceSquared = dot(towardLight, towardLight);
@@ -171,7 +186,7 @@ const lightingShader = `
           sqrt(distanceSquared), entry.yz)) continue;
       float edge = 1.0 - relativeSquared * relativeSquared;
       float enabled = positionRange.w < 0.0 ? 1.0 : worldLampLevel;
-      sum += light.rgb * enabled * streetStrength * (facing * cone * edge * edge / max(distanceSquared, 0.01));
+      sum += light.rgb * enabled * surfaceStrength * (facing * cone * edge * edge / max(distanceSquared, 0.01));
     }
     return sum * ${lampViewFade};
   }
@@ -189,8 +204,10 @@ export function nightLighting(fixtures,level,boxes=[]) {
   const blockerTable = dataTable(3*boxes.length,4,T.RGBAFormat)
   listTable.data.set(occlusion.entries)
   // Reuse the fourth channel of each existing cell entry, no new tables.
-  for(let i=0;i<occlusion.entries.length;i+=4)
-    if(fixtures[occlusion.entries[i]].kind==='street')listTable.data[i+3]=1
+  for(let i=0;i<occlusion.entries.length;i+=4) {
+    const kind=fixtures[occlusion.entries[i]].kind
+    listTable.data[i+3]=kind==='street'?1:outdoorKinds.has(kind)?2:0
+  }
   blockerList.data.set(occlusion.links)
   const doors=new Map()
   boxes.forEach((box,i)=>{
@@ -320,7 +337,7 @@ export function streetLightPoints(fixtures,level) {
   if(!coords.length)return null
   const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(coords,3))
   const material=new T.PointsMaterial({color:0xffe4a0,size:6,sizeAttenuation:false,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false})
-  material.customProgramCacheKey=()=> 'bright-street-lamp-points'
+  material.customProgramCacheKey=()=> 'bright-street-lamp-points-v2'
   material.onBeforeCompile=shader=>{
     shader.uniforms.streetLampLevel=level
     shader.vertexShader='varying float vStreetPointFade;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -328,6 +345,9 @@ export function streetLightPoints(fixtures,level) {
       // The real nearby lens already has visible area. The point is
       // fully present before surface illumination begins to fade.
       vStreetPointFade = smoothstep(10.0, 25.0, length(mvPosition.xyz));
+    `).replace('gl_PointSize = size;',`
+      gl_PointSize = size * mix(1.0, ${streetPointDiameterGain.toFixed(8)},
+        smoothstep(${pointBoostNear.toFixed(1)}, ${pointBoostFar.toFixed(1)}, length(mvPosition.xyz)));
     `)
     shader.fragmentShader='varying float vStreetPointFade; uniform float streetLampLevel;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
