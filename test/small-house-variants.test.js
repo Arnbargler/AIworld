@@ -23,7 +23,7 @@ test('four compact house designs have two clear sleep slots, one has a traversab
   for(const type of smallHouseTypes) for(const yaw of [0,.71]) {
     const spec=smallHouseSpecs[type],design=lowRiseDesigns[type],site={type,id:0,x:18,y:7,z:-21,yaw}
     assert.ok(design.plan.width<=8 && design.plan.depth<=8)
-    const {halfWidth,front,back}=houseSites[type]
+    const {halfWidth,baseFront:front,back}=houseSites[type]
     assert.ok(halfWidth<=5&&front<=5.1&&back<=4.5)
     const objects=siteInteractions(site),beds=objects.filter(o=>o.model.startsWith('domestic'))
     assert.equal(beds.length,spec.double?1:2)

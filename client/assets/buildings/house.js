@@ -1,3 +1,5 @@
+import { addHomeDriveway } from './home-driveways.js'
+import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
 import { compilePlan, doorParts, assembleModules } from './kit.js'
 import { components } from './components.js'
@@ -36,3 +38,5 @@ export const house = assembleModules([{name:'shell'},...housePlan.modules],
 house.parts.push(part('box','porcelain',3.4,.014,3.8,2.2,.0695,-2),
   part('box','sandstone',2.4,.014,3.8,2.68,.0695,2))
 export const houseDoor = doorParts(house.doors[0],housePlan.colors)
+
+addHomeDriveway(house,lowRiseSites.house)

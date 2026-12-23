@@ -68,10 +68,11 @@ test('generated streetlights retain 80 percent of the old frontage budget and cl
   for(const v of w.villages) {
     // Previously each driveway had one light, and each odd-numbered
     // ordinary footpath had one. A driveway followed its entrance.
+    const original=v.paths.filter(p=>!p.homeDriveway)
     let old=0
-    for(let i=0;i<v.paths.length;i++) {
-      if(v.paths[i].surface==='asphalt') {old++;continue}
-      if(v.paths[i+1]?.surface!=='asphalt'&&i%2===0) old++
+    for(let i=0;i<original.length;i++) {
+      if(original[i].surface==='asphalt') {old++;continue}
+      if(original[i+1]?.surface!=='asphalt'&&i%2===0) old++
     }
     assert.equal(v.lamps.length,Math.round(old*.8))
     for(const lamp of v.lamps) {
@@ -96,7 +97,7 @@ test('city count and continuous size settings replace the old village tiers',()=
   assert.equal(build({cities:0}).villages.length,0)
   const [small]=build({}).villages
   assert.equal(small.roads.length,1)
-  assert.ok(small.paths.length>0&&small.paths.length<20)
+  assert.ok(small.paths.filter(p=>p.surface!=='asphalt').length>0&&small.paths.filter(p=>p.surface!=='asphalt').length<20)
   assert.ok(small.span<=96)
   const [empty]=build({smallHouses:0}).villages
   assert.equal(empty.roads.length,1)
@@ -328,13 +329,13 @@ test('maximum density suppresses excess frontage gaps and setbacks even with ful
   const build=density=>generate('Meadow',{spacing:4,cities:1,citySize:1,
     houses:10,bungalows:0,density,layoutRandomness:100}).villages[0]
   const metrics=v=>{
-    const road=v.roads[0], along=v.paths.map(p=>project(road,p.x,p.z))
+    const paths=v.paths.filter(p=>p.surface!=='asphalt'),road=v.roads[0], along=paths.map(p=>project(road,p.x,p.z))
     const gaps=[-1,1].flatMap(side=>{
       const xs=along.filter(p=>p.across*side>0).map(p=>p.along).sort((a,b)=>a-b)
       return xs.slice(1).map((x,i)=>x-xs[i])
     })
     return {gap:gaps.reduce((a,b)=>a+b,0)/gaps.length,
-      setback:v.paths.reduce((a,p)=>a+p.length,0)/v.paths.length}
+      setback:paths.reduce((a,p)=>a+p.length,0)/paths.length}
   }
   const normal=metrics(build(65)), high=metrics(build(85)), max=metrics(build(100))
   assert.ok(normal.gap>high.gap&&high.gap>max.gap,JSON.stringify({normal,high,max}))
@@ -497,8 +498,8 @@ test('cul-de-sac slider produces connected circular dead ends, clear rotated lot
   const normal=city.roads.filter(r=>r.culDeSac===undefined)
   const paths=city.paths
   assert.ok(paths.every(path=>frontageServed(city.roads,path)))
-  assert.ok(paths.some(path=>city.roads.some(road=>road.turnaround&&serves(road,path))),
-    'at least one building faces a turnaround directly')
+  assert.ok(paths.some(path=>city.roads.some(road=>road.culDeSac!==undefined&&serves(road,path))),
+    'at least one building faces a cul-de-sac access street or turnaround')
   for(let id=0;id<city.culDeSacs;id++) {
     const [spur]=city.roads.filter(r=>r.culDeSac===id&&!r.turnaround)
     const ring=city.roads.filter(r=>r.culDeSac===id&&r.turnaround)

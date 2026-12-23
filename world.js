@@ -10,7 +10,7 @@ import { npcRandom,traitValue } from './npc-personality.js'
 import { homeSpawns } from './resident-homes.js'
 import { chooseWorkplaceBins,setFurnitureChoice } from './client/buildings.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
-import { houseSites,lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
+import { houseSites,lowRiseSites,bungalowSite } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
 import { designSettings,designTerrainPreview } from './manual-city.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
@@ -22,6 +22,15 @@ import { edge, grid, ground } from './client/ground.js'
 
 // Organic cities keep the vegetation in their unused margins. Row spans
 // conservatively cover the actual grade, roads and rotated building lots.
+// The driveway is exterior pavement, not part of the walkable shell.
+function onHomeDriveway(site,x,z,radius=0) {
+  const parking=(site.type===undefined?bungalowSite:lowRiseSites[site.type])?.homeParking
+  if(!parking||Math.abs(x-site.x)>14+radius||Math.abs(z-site.z)>14+radius)return false
+  const yaw=site.yaw??(site.turn??0)*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw)
+  const u=(x-site.x)*c-(z-site.z)*s,v=(x-site.x)*s+(z-site.z)*c
+  return Math.abs(u-parking.x)<parking.width/2+radius&&Math.abs(v-parking.z)<parking.length/2+radius
+}
+
 export function inSettlement(v,x,z,radius=0) {
   if(!v.footprint)return Math.abs(x-v.x)<v.hx&&Math.abs(z-v.z)<v.hz
   const {step,firstZ,rows}=v.footprint
@@ -124,7 +133,7 @@ export function generate(seed,options,workplaceRoles,manual) {
       }
     }
   }
-  const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>
+  const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>onHomeDriveway(b,p.x,p.z,p.radius)||
     Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type?.startsWith('officeBuilding')?23:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius:b.type==='church'?lowRiseSites.church.oldRadius:b.type==='gym'?13:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
@@ -164,7 +173,7 @@ function placeCars(world,sites,random,onPath) {
   const pitch = sites.length ? 12 : 13
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
-    if (sites.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius+2:b.type==='church'?lowRiseSites.church.oldRadius+2:b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
+    if (sites.some(b=>onHomeDriveway(b,x,z,catalogue.car.radius)||Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius+2:b.type==='church'?lowRiseSites.church.oldRadius+2:b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0

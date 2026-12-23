@@ -18,7 +18,7 @@ import { buildingTagRecords } from '../client/building-tags.js'
 test('four smaller medium houses have distinct bedroom layouts, three sleep slots and real clear furniture approaches',()=>{
   for(const type of mediumHouseTypes) {
     const spec=mediumHouseSpecs[type],design=lowRiseDesigns[type],site={type,id:0,x:18,y:7,z:-21,yaw:.71}
-    const {halfWidth,front,back}=lowRiseSites[type]
+    const {halfWidth,baseFront:front,back}=lowRiseSites[type]
     assert.ok(2*halfWidth*(front+back)<bungalowPlan.width*bungalowPlan.depth)
     assert.ok(spec.levels<=2)
     const rooms=mediumRooms(type).filter(r=>r.kind!=='bath')

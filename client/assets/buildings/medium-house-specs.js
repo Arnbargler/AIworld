@@ -1,3 +1,4 @@
+import { withHomeDriveway } from './home-driveways.js'
 // Shared generator metadata and authored bedroom placements for the new
 // medium-house catalogue. Every bed is instantiated by residential-beds.
 export const mediumHouseSpecs=Object.freeze({
@@ -28,6 +29,6 @@ export function mediumRooms(type) {
 }
 export function mediumHouseSite(type) {
   const {X,Z}=mediumHouseSpecs[type],key=mediumHouseKey(type)
-  return {key,label:'medium-house-'+type.slice(-1),halfWidth:X+.55,front:Z+1.15,back:Z+.55,
-    doorZ:Z,oldRadius:12,entryX:0,footprint:[X+.55,Z+1.15,Z+.55]}
+  return withHomeDriveway({key,label:'medium-house-'+type.slice(-1),halfWidth:X+.55,front:Z+1.15,back:Z+.55,
+    doorZ:Z,oldRadius:12,entryX:0,footprint:[X+.55,Z+1.15,Z+.55]},type==='mediumHouse4'||type==='mediumHouse6'?-3.5:3.5)
 }

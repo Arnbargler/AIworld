@@ -224,10 +224,18 @@ export function cityEditor() {
   }
   function buildingDraw(site,paths,accent,outline) {
     for(const p of paths??[])polygon(roadStrip(p,p.width),p.surface==='asphalt'?'#707776':'#d2cbbc')
-    const poly=buildingPolygon(site)
+    const d=cityModels[site.model],facade=d.baseFront??d.front
+    const lot=buildingPolygon(site)
+    const rect=(left,right,back,front)=>[[left,back],[right,back],[right,front],[left,front]]
+      .map(([u,v])=>{const p=cityPoint(site,u,v);return [p.x,p.z]})
+    const poly=d.homeParking?rect(-d.halfWidth,d.halfWidth,-d.back,facade):lot
+    if(d.homeParking) {
+      polygon(lot,null,outline??'#526e50',.9/zoom)
+      const {x,z,width,length}=d.homeParking
+      polygon(rect(x-width/2,x+width/2,z-length/2,z+length/2),'#707776')
+    }
     polygon(poly,accent??modelColors.get(site.model)??'#baa98e',outline??'#263c36',1.2/zoom)
-    const d=cityModels[site.model]
-    const a=cityPoint(site,-d.halfWidth,d.front-.35),b=cityPoint(site,d.halfWidth,d.front-.35)
+    const a=cityPoint(site,-d.halfWidth,facade-.35),b=cityPoint(site,d.halfWidth,facade-.35)
     line(a,b,'#f4e7cf',1.4/zoom)
     const entry=cityPoint(site,d.entryX??0,d.doorZ??d.front)
     const end=cityPoint(site,d.entryX??0,(d.doorZ??d.front)+1.7)

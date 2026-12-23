@@ -22,7 +22,7 @@ test('five prisons have shared rendering batches and dry level lots clear of oth
   assert.deepEqual(world.prisons,generate('hill',config).prisons)
   assert.equal(world.bungalows.length,100)
   assert.equal(world.apartments.length,20)
-  assert.equal(world.houses.length,1000)
+  assert.ok(world.houses.length>=450&&world.houses.length<config.houses,'driveway pads now need more dry land')
   assert.equal(world.props.filter(p=>p.type==='car').length,100)
   for (const site of world.prisons) {
     for (const x of [-16,16]) for (const z of [-16,16]) {

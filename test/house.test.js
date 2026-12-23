@@ -90,7 +90,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
   assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-')&&mesh.name!=='television screens').length,8)
   assert.ok(blocksAircraft(world,second.x,second.y+2,second.z))
   assert.ok(!blocksAircraft(world,second.x,second.y+5,second.z))
-  const {entryX,front} = houseSites.house2
+  const {entryX,doorZ:front} = houseSites.house2
   const id = joinGround(island), p = island.members.get(id).p
   Object.assign(p,{x:second.x+entryX,y:second.y,z:second.z+front+1})
   assert.equal(nearbyDoor(world,p).id,doorId(second,0))
@@ -126,7 +126,7 @@ test('both compact houses join villages and paths line up with their entrances',
   assert.equal(world.houses2.length,4)
   for (const site of [...world.houses,...world.houses2]) {
     const v = world.villages[site.village]
-    const {entryX,front} = houseSites[site.type]
+    const {entryX,doorZ:front} = houseSites[site.type]
     const path = v.paths.find(p=>{
       const q = localPoint(site,p.x,p.z)
       return Math.abs(q.x-entryX)<.001 && Math.abs(q.z-p.length/2-front)<.001

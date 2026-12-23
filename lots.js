@@ -29,16 +29,17 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
     const r=radius+villageApron-12
     return !maskHitsRect(p.fitMask,p.x,p.z,x-r,x+r,z-r,z+r)
   })
-  function dryPad(x,z,radius,y=heights[index(x,z)]) {
-    if (Math.max(Math.abs(x),Math.abs(z))+radius>edge || !outsideVillages(x,z,radius)) return
+  function dryRectangle(x,z,hx,hz,y=heights[index(x,z)]) {
+    if (Math.abs(x)+hx>edge || Math.abs(z)+hz>edge || !outsideVillages(x,z,Math.max(hx,hz))) return
     let slope = 0
-    for (let i=-radius;i<=radius;i+=spacing) for (let j=-radius;j<=radius;j+=spacing) {
+    for (let i=-hx;i<=hx;i+=spacing) for (let j=-hz;j<=hz;j+=spacing) {
       const k = index(x+i,z+j)
       if (levels[k]!==0 || heights[k]<=0) return
       slope = Math.max(slope,Math.abs(y-heights[k]))
     }
     return {y,slope}
   }
+  const dryPad=(x,z,radius,y)=>dryRectangle(x,z,radius,radius,y)
   const overlaps = (x,z,half,other)=>Math.abs(x-other.x)<half+other.hx+spacing &&
     Math.abs(z-other.z)<half+other.hz+spacing
 
@@ -54,7 +55,7 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
       const terrain = dryPad(cx,cz,4)
       if (terrain) centers.push({cx,cz,score:terrain.slope+3*random()})
     }
-    const reserved = previews.map(({x,z})=>({x,z,hx:half,hz:half}))
+    const reserved = previews.map(({x,z,pad})=>pad??({x,z,hx:half,hz:half}))
     for (const {cx,cz} of centers.sort((a,b)=>a.score-b.score)) {
       const size = Math.min(needed-lots.length,3+Math.floor(random()*4))
       if (size<3) break
@@ -195,7 +196,7 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
   const largeOrder = ruralModels?.filter(key=>large.some(design=>design.key===key))
   const count = large.reduce((sum,design)=>sum+design.count-design.sites.length,0)
   const compactCount = Object.values(houseSites).reduce((sum,{key})=>sum+target(key)-result[key].length,0)
-  const requestedArea = count*40**2+compactCount*12**2
+  const requestedArea = count*40**2+compactCount*12*20
   // Large rings use more space between lots. Keep that space for houses
   // when the requested mix is already close to the available dry land.
   let dryArea = 0
@@ -245,38 +246,36 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
   if (compact.length) {
     const compactOrder = ruralModels?.filter(key=>compact.some(([,design])=>design.key===key))
     let placed = 0
-    // A 12 m pitch leaves a full terrain cell between adjacent 8 m pads
-    // even at the coarsest grid. Their graded aprons can overlap.
-    const reserved = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>result[type]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>result[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>result[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...furnitureStores,...prisons]
-      .filter(site=>site.village===undefined)
+    // Compact homes keep their original 8 m foundation but need a
+    // level driveway in front. Scattered plots face +Z and share a
+    // rectangular lattice: 12 m sideways, 20 m front-to-back. The
+    // offset core covers both the shell and driveway at all grid sizes.
     const choices = []
-    function consider(x,z,type) {
-      if ([...clusterPads,...recreationPads].some(p=>overlaps(x,z,4,p))) return
-      // A compact lot can meet the outer edge of a bungalow pad.
-      // Match its height so the shared row of vertices stays level.
-      let shared
-      for (const b of reserved) {
-        const distance = Math.max(Math.abs(x-b.x),Math.abs(z-b.z))
-        if (distance>=(b.type==='prison'||b.type==='furnitureStore'?28:20)) continue
-        if (b.type || distance<16 || shared) return
-        shared = b
-      }
-      const terrain = dryPad(x,z,4,shared?.y)
-      if (!terrain) return
-      const {y,slope} = terrain
-      choices.push({x,z,y,type,turn:type?0:Math.floor(random()*4),score:type?-1:slope+random()+(shared?3:0)})
+    const padFor=(x,z,turn=0)=>({
+      x:x+[0,4,0,-4][turn],z:z+[4,0,-4,0][turn],hx:turn%2?8:4,hz:turn%2?4:8,apron:12
+    })
+    const clashes=(a,b)=>Math.abs(a.x-b.x)<a.hx+b.hx+spacing &&
+      Math.abs(a.z-b.z)<a.hz+b.hz+spacing
+    const otherPads=pads.filter(p=>p.village===undefined)
+    function consider(x,z,type,turn=0) {
+      const pad=padFor(x,z,turn)
+      if(otherPads.some(p=>clashes(pad,p))||clusterPads.some(p=>clashes(pad,p)))return
+      const terrain=dryRectangle(pad.x,pad.z,pad.hx,pad.hz,heights[index(x,z)])
+      if(!terrain)return
+      choices.push({x,z,y:terrain.y,type,turn,score:type?-1:terrain.slope+random(),pad})
     }
     const firstX = preferred.length ? preferred.at(-1)[0]+24 : 0
     if (!villages.length) compact.forEach(([type],i)=>consider(firstX+i*16,4,type))
     const previews = [...choices]
     const needed = compact.reduce((sum,[,design])=>sum+target(design.key)-result[design.key].length,0)
-    const grouped = clusteredLots(8,needed-previews.length,previews)
-    // Scan each row at grid-aligned offsets to fit around larger pads.
-    if (needed>previews.length+grouped.length) for (let z=-480;z<=480;z+=12) for (let x=-480;x<=480;x+=4) {
-      if (previews.some(p=>Math.max(Math.abs(x-p.x),Math.abs(z-p.z))<12)) continue
-      const before = choices.length
+    // Rotate clustered cottages freely, reserving a larger square core;
+    // keep enough of the island for the compact high-count lattice.
+    const grouped = clusteredLots(12,Math.min(needed-previews.length,needed<=150?needed:Math.max(6,Math.floor(needed*.15))),previews)
+    if (needed>previews.length+grouped.length) for (let z=-480;z<=480;z+=20) for (let x=-480;x<=480;x+=4) {
+      if (previews.some(p=>clashes(padFor(x,z),p.pad))) continue
+      const before=choices.length
       consider(x,z)
-      if (choices.length>before) x+=8
+      if(choices.length>before)x+=8
     }
     const scattered = choices.slice(previews.length).sort((a,b)=>a.score-b.score)
     function addHouse({x,z,y,turn,yaw,ruralCluster,type}) {
@@ -289,8 +288,8 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
         available.reduce((a,b)=>result[a[1].key].length/target(a[1].key)<=
           result[b[1].key].length/target(b[1].key) ? a : b)
       const sites = result[info.key]
-      const orientation = ruralCluster===undefined ? {turn} : {yaw,ruralCluster}
-      if (ruralCluster===undefined) pads.push({x,y,z,hx:4,hz:4,apron:12})
+      const orientation = ruralCluster===undefined ? {turn,fixedFrontage:true} : {yaw,ruralCluster}
+      if (ruralCluster===undefined) pads.push({...padFor(x,z,turn),y})
       sites.push({x,y,z,...orientation,id:sites.length,type:design})
       placed++
       return true
@@ -298,25 +297,31 @@ export function buildingLots(heights,levels,config,random,lakes=[],manual) {
     for (const lot of [...previews,...grouped,...scattered]) if (!addHouse(lot)) break
 
     if (compact.some(([,design])=>result[design.key].length<target(design.key))) {
-      // A fixed row can miss the usable gaps between a ring and older lots.
-      // Recover those gaps at non-overlapping offsets on the 4 m lattice.
-      const coarseStride = 2*edge/4+1
-      const occupied = new Uint8Array(coarseStride**2)
-      const slot = (x,z)=>(z+edge)/4*coarseStride+(x+edge)/4
-      function occupy(x,z) {
-        for (let u=-8;u<=8;u+=4) for (let v=-8;v<=8;v+=4) occupied[slot(x+u,z+v)] = 1
+      // Recover gaps at other grid-aligned offsets and orientations,
+      // including narrow dry strips which cannot fit the normal lattice.
+      const coarseStride=2*edge/4+1,occupied=new Uint8Array(coarseStride**2)
+      const slot=(x,z)=>(z+edge)/4*coarseStride+(x+edge)/4
+      function vertices(p,visit) {
+        for(let x=p.x-p.hx;x<=p.x+p.hx;x+=4)
+          for(let z=p.z-p.hz;z<=p.z+p.hz;z+=4)if(visit(slot(x,z)))return true
+        return false
       }
-      for (const [,design] of compact) for (const site of result[design.key]) {
-        if (site.village===undefined) occupy(site.x,site.z)
-      }
-      choices.length = 0
-      for (let z=-480;z<=480;z+=4) for (let x=-480;x<=480;x+=4) {
-        if (!occupied[slot(x,z)]) consider(x,z)
-      }
-      for (const lot of choices.sort((a,b)=>a.score-b.score)) {
-        if (occupied[slot(lot.x,lot.z)]) continue
-        if (!addHouse(lot)) break
-        occupy(lot.x,lot.z)
+      const occupy=p=>vertices(p,i=>{occupied[i]=1;return false})
+      const free=p=>!vertices(p,i=>occupied[i])
+      for(const [,design] of compact) for(const site of result[design.key])
+        if(site.village===undefined&&site.ruralCluster===undefined)occupy(padFor(site.x,site.z,site.turn))
+      // Try the same orientation first, then turn the whole graded
+      // footprint if only differently oriented gaps remain.
+      for(const turn of [0,1,2,3]) {
+        choices.length=0
+        for(let z=-480;z<=480;z+=4)for(let x=-480;x<=480;x+=4)
+          if(free(padFor(x,z,turn)))consider(x,z,undefined,turn)
+        for(const lot of choices.sort((a,b)=>a.score-b.score)) {
+          if(!free(lot.pad))continue
+          if(!addHouse(lot))break
+          occupy(lot.pad)
+        }
+        if(compact.every(([,design])=>result[design.key].length>=target(design.key)))break
       }
     }
   }

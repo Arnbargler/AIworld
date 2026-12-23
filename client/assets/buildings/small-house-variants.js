@@ -1,3 +1,5 @@
+import { addHomeDriveway } from './home-driveways.js'
+import { smallHouseSite } from './small-house-specs.js'
 import { assembly,assembleModules,atHeight,compilePlan,doorParts,switchback,wallFixture } from './kit.js'
 import { components } from './components.js'
 import { furniture } from './furniture.js'
@@ -83,6 +85,7 @@ function compileSmallHouse(type) {
     model.box('cedar',.32,2.85,.19,1.18,1.5,Z+.13)
   }
   model.add(components.awning({width:style==='deco'?2.8:2.4,depth:.85,clearance:2.62,finish:style==='cottage'?'cedar':'slate-metal'}),0,Z,0,'porch')
+  addHomeDriveway(model,smallHouseSite(type))
   return {model,plan:plan(0),door:doorParts(model.doors[0],colors),...(two?{storeys,stairRoutes}:{})}
 }
 export const smallHouseDesigns=Object.fromEntries(smallHouseTypes.map(type=>[type,compileSmallHouse(type)]))

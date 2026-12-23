@@ -171,5 +171,6 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Phase 2: up to 50 autonomous test cars, continuous lane queues, following distances, exclusive junction reservations, local swept collision guards, compact pose packets, shared five-draw rendering and B fleet diagnostics.
 - [x] Local pedestrian car avoidance with rectangular footprint bypasses, side refuges for occupied waypoints and matching recovery-worker clearance.
 - [x] Read-only B traffic inspector: longest waits, actual blockers and reservation/queue chains, selected-car locator in 3D and map; no watchdog.
+- [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [ ] Later traffic features only after measuring phase 1/2.

@@ -1,3 +1,4 @@
+import { withHomeDriveway } from './home-driveways.js'
 // Compact residential catalogue: generator dimensions and bed placements
 // are shared with the model compiler and authoritative simulation.
 export const smallHouseSpecs=Object.freeze({
@@ -13,8 +14,8 @@ export const smallLift=.0625,smallRise=3.15
 export const smallStair=Object.freeze({center:-2.42,halfWidth:1.32,front:.9,run:2.75,depth:4.36})
 export function smallHouseSite(type) {
   const {X,Z}=smallHouseSpecs[type]
-  return {key:smallHouseKey(type),label:type,halfWidth:X+.44,front:Z+.9,back:Z+.44,
-    doorZ:Z,entryX:0,oldRadius:6,footprint:[X+.44,Z+.9,Z+.44]}
+  return withHomeDriveway({key:smallHouseKey(type),label:type,halfWidth:X+.44,front:Z+.9,back:Z+.44,
+    doorZ:Z,entryX:0,oldRadius:6,footprint:[X+.44,Z+.9,Z+.44]},2.6)
 }
 export function smallHouseBeds(type) {
   const {X,Z,levels,double}=smallHouseSpecs[type],level=levels-1

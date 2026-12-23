@@ -1,14 +1,14 @@
 import { roadStrip } from './client/assets/road-surface.js'
 import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners,populate } from './city-layout.js'
 import { pruneUnusedRoads,dryRoadNetwork } from './road-cleanup.js'
-import { lowRiseSites,siteDriveways } from './client/assets/buildings/low-rise-sites.js'
+import { lowRiseSites,siteDriveways,bungalowSite } from './client/assets/buildings/low-rise-sites.js'
 import { edge, grid } from './client/ground.js'
 import { categoryKeys, buildingPicker, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
 // Width and depth include roof overhangs and projecting entrances.
 const designs = {
   apartments:{halfWidth:11,front:11.8,back:8.3,oldRadius:12,type:'apartments1'},
-  bungalows:{halfWidth:9,front:8.4,back:6.8,oldRadius:12},
+  bungalows:bungalowSite,
   prisons:{halfWidth:17,front:14.25,back:13,doorZ:11.52,oldRadius:20,type:'prison'},
   ...Object.fromEntries(Object.entries(lowRiseSites).map(([type,info])=>[info.key,{...info,type}]))
 }
@@ -35,9 +35,11 @@ function frontageSpacing(config) {
     // A design may author a fixed frontage rather than a density-based apron.
     if(design.frontGap!==undefined) return design.front+curb+design.frontGap
     const originalSetback = design.oldRadius+6+gap*.4
-    const excess = Math.max(1.2,(originalSetback-design.front-curb)/2)
-    return design.front+curb+1.2+(excess-1.2)*(1-compact)
+    const front=design.baseFront??design.front
+    const excess = Math.max(1.2,(originalSetback-front-curb)/2)
+    const previous=front+curb+1.2+(excess-1.2)*(1-compact)
       +1.5*variation*draw*openness
+    return Math.max(previous,design.front+curb+.8+(design.homeParking ? .6*(1-compact) : 0))
   }
   return {variation,setback,spacing:random=>2+gap*.5+variation*random()*6*openness,
     lotGap:random=>averageGap+(random()*2-1)*gapVariation}
@@ -390,7 +392,7 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
       ...plan.lots.map(lot=>lotCorners(lot,lot.setback-curb).map(p=>point(p.x,p.z)))]
     pads.push({x,y,z,hx,hz,apron:villageApron,polygons,village:result.villages.length,fitMask:pad.fitMask})
     const paths = [], trees = [], buildings = [], id = result.villages.length
-    let oldLampCount=0
+    let oldLampCount=0,originalPathCount=0
     for (const lot of plan.lots) {
       const {name,side,setback} = lot
       const {type,front,back,halfWidth,doorZ=front,entryX=0} = designs[name]
@@ -410,14 +412,17 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
       paths.push({...frontage(entrance,curb+length/2),length,angle:heading+Math.PI/2})
       const lampSide = entrance<0 ? 1 : -1
       const drives=siteDriveways(designs[name])
+      const residential=Boolean(designs[name].homeParking)
+      originalPathCount++
       if (drives.length) {
         const access = setback-front-curb
         for(const drive of drives) paths.push({...frontage(-side*drive.x,curb+access/2),
-          length:access,width:drive.width,surface:'asphalt',angle:heading+Math.PI/2})
+          length:access,width:drive.width,surface:'asphalt',...(residential&&{homeDriveway:true}),angle:heading+Math.PI/2})
         // Roadside furnishings must not occupy the parking aisle.
-        oldLampCount++
-      } else {
-        if (paths.length%2) oldLampCount++
+        if(!residential){oldLampCount++;originalPathCount+=drives.length}
+      }
+      if(!drives.length||residential) {
+        if (originalPathCount%2) oldLampCount++
         if (config.forest && config.birch)
           trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
       }

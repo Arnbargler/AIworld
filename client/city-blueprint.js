@@ -1,7 +1,7 @@
 // Serializable, renderer-independent manual city geometry. The editor and
 // generation worker validate the very same footprints, road strips and access.
 import { roadWidth,sidewalkWidth,controls,buildingCategories,requestedResidentialBeds } from './settings.js'
-import { lowRiseSites,siteDriveways } from './assets/buildings/low-rise-sites.js'
+import { lowRiseSites,siteDriveways,bungalowSite } from './assets/buildings/low-rise-sites.js'
 import { roadStrip } from './assets/road-surface.js'
 import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
 
@@ -9,7 +9,7 @@ export const curb=roadWidth/2+sidewalkWidth
 export const blueprintVersion=1
 export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200})
 export const cityModels=Object.freeze({
-  bungalow:{key:'bungalows',halfWidth:9,front:8.4,back:6.8,oldRadius:12},
+  bungalow:bungalowSite,
   apartments1:{key:'apartments1',halfWidth:11,front:11.8,back:8.3,oldRadius:12},
   prison:{key:'prisons',halfWidth:17,front:14.25,back:13,doorZ:11.52,oldRadius:20},
   ...lowRiseSites
@@ -232,7 +232,7 @@ export function snapBuilding(model,point,roads) {
   const d=cityModels[model],nearest=projectRoad(point,roads)
   if(!d||!nearest)return null
   const {road,p,side}=nearest
-  const setback=d.front+curb+Math.max(.8,d.frontGap??1.5)
+  const setback=d.front+curb+Math.max(.8,d.frontGap??(d.homeParking ? .8 : 1.5))
   return {model,x:p.x-Math.sin(road.angle)*side*setback,z:p.z+Math.cos(road.angle)*side*setback,
     yaw:(side<0?0:Math.PI)-road.angle}
 }
@@ -279,7 +279,7 @@ export function buildingGeometry(site,roads,roadShapes) {
   for(const drive of siteDriveways(d)) {
     const path=frontagePath(site,d,roads,drive.x,d.front,drive.width,'asphalt',roadShapes)
     if(!path)fail(modelLabel(site.model)+' driveway needs full sidewalk contact.')
-    paths.push(path)
+    paths.push(d.homeParking?{...path,homeDriveway:true}:path)
   }
   return {site,footprint,paths,pathShapes:paths.map(p=>shape(roadStrip(p,p.width)))}
 }

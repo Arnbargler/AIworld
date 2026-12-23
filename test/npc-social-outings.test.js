@@ -4,6 +4,7 @@ import { Island } from '../session.js'
 import { joinGround } from '../fixtures/players.js'
 import { LocalInference,parseConversation } from '../ai-inference.js'
 import { socialOffers } from '../npc-social-outings.js'
+import { socialVenues } from '../social-routes.js'
 import { parkEntry } from '../navigation.js'
 import { dialoguePrompt } from '../npc-conversations.js'
 
@@ -26,7 +27,8 @@ test('a model-agreed restaurant visit uses real worker routes, separate seats, m
   t.after(()=>island.close())
   island.build('Meadow',{spacing:4,lakes:0,cities:1,citySize:3,smallHouses:8,restaurants:8,recreation:6,churches:2,gyms:1,population:2,bungalows:0})
   const player=joinGround(island),[a,b]=island.npcActors.values()
-  const park=island.world.pocketParks[1]
+  const park=island.world.pocketParks.find(p=>socialVenues(island.world,'restaurant',parkEntry(p,0).route.at(-1)).length)
+  assert.ok(park,'fixture must choose a park within social dining range')
   for(const [i,actor] of [a,b].entries()){
     if(actor.work)island.releaseWork(actor)
     actor.activity=null;actor.activityId=null;actor.cooldown=100000

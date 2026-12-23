@@ -130,7 +130,7 @@ export function connectStandaloneBuildings(buildings,villages,heights,levels) {
   }
   for (const [i,j] of facing) {
     const a = sites[i], b = sites[j], dx = b.x-a.x, dz = b.z-a.z
-    if (a.yaw!==undefined) continue
+    if (a.yaw!==undefined||a.fixedFrontage) continue
     const [s,c] = directions[turns[i]]
     const scores = directions.map(([s,c])=>dx*s+dz*c)
     const choices = [0,1,2,3].sort((a,b)=>scores[b]-scores[a])

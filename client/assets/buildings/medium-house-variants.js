@@ -1,3 +1,5 @@
+import { addHomeDriveway } from './home-driveways.js'
+import { mediumHouseSite } from './medium-house-specs.js'
 import { assembly,assembleModules,atHeight,compilePlan,doorParts,switchback,wallFixture } from './kit.js'
 import { components } from './components.js'
 import { furniture as furnitureModules } from './furniture.js'
@@ -100,6 +102,7 @@ function compileMediumHouse(type) {
     model.box(trim,2*X+.2,.23,.26,0,rise+.12,-Z-.12)
   }
   model.add(components.awning({width:style==='deco'?3.45:2.7,depth:1,clearance:2.66,finish:style==='cottage'?'cedar':'slate-metal'}),0,Z,0,'porch')
+  addHomeDriveway(model,mediumHouseSite(type))
   return {model,plan:floorPlan(0),door:doorParts(model.doors[0],colors),...(two?{storeys,stairRoutes}:{})}
 }
 export const mediumHouseDesigns=Object.fromEntries(mediumHouseTypes.map(type=>[type,compileMediumHouse(type)]))

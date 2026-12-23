@@ -1,3 +1,4 @@
+import { addHomeDriveway } from './home-driveways.js'
 import { part } from '../shapes.js'
 import { compilePlan, assembleModules, doorParts } from './kit.js'
 import { components } from './components.js'
@@ -5,7 +6,7 @@ import { houseSites } from './low-rise-sites.js'
 
 const windowAt = (center,width)=>({kind:'window',center,width})
 const passage = (center,width)=>({kind:'passage',center,width})
-const {front,entryX} = houseSites.house2
+const {doorZ:front,entryX} = houseSites.house2
 
 // A combined living room and kitchen spans the front. Two openings off
 // that room lead to the bedroom and bathroom at the back.
@@ -46,3 +47,5 @@ house2.parts.push(
   part('box','sandstone',2.25,.014,2.5,2.45,.0695,1.08)
 )
 export const house2Door = doorParts(house2.doors[0],house2Plan.colors)
+
+addHomeDriveway(house2,houseSites.house2)

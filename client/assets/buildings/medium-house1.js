@@ -1,3 +1,5 @@
+import { addHomeDriveway } from './home-driveways.js'
+import { lowRiseSites } from './low-rise-sites.js'
 import { assembleModules, atHeight, compilePlan, doorParts, switchback } from './kit.js'
 import { placeInteractions } from './interaction-kit.js'
 import { components } from './components.js'
@@ -104,3 +106,5 @@ export const mediumHouse1Storeys = {
   }
 }
 export const mediumHouse1Door = doorParts(house.doors[0],base.colors)
+
+addHomeDriveway(mediumHouse1,lowRiseSites.mediumHouse1)

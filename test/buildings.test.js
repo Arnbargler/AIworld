@@ -5,6 +5,8 @@ import * as T from 'three'
 import { Island } from '../session.js'
 import { generate } from '../world.js'
 import { compilePlan } from '../client/assets/buildings/kit.js'
+import { addHomeDriveway } from '../client/assets/buildings/home-driveways.js'
+import { bungalowSite } from '../client/assets/buildings/low-rise-sites.js'
 import { bungalowPlan, bungalow } from '../client/assets/buildings/bungalow.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { ground } from '../client/ground.js'
@@ -12,7 +14,7 @@ import { blockedAt, localPoint } from '../client/buildings.js'
 
 test('the editable plan compiles consistently and rejects overlapping openings',()=>{
   const plan = JSON.parse(JSON.stringify(bungalowPlan))
-  assert.deepEqual(compilePlan(plan),bungalow)
+  assert.deepEqual(addHomeDriveway(compilePlan(plan),bungalowSite),bungalow)
   plan.walls[0].openings[0].center = 0
   assert.throws(()=>compilePlan(plan),RangeError)
   assert.ok(blockedAt(5,6,true))
@@ -24,14 +26,14 @@ test('bungalows have level pads and shared batches at maximum density',()=>{
   const config = {spacing:4,bungalows:100,houses:1000,cars:100,island:350,coast:100,lakeSize:5}
   const world = generate('hill',config)
   assert.equal(world.bungalows.length,100)
-  assert.equal(world.houses.length,config.houses)
+  assert.ok(world.houses.length>=500&&world.houses.length<config.houses,'minimum-radius island cannot fit its former maximum with driveways')
   assert.equal(world.props.filter(p=>p.type==='car').length,config.cars)
   assert.deepEqual(world.bungalows,generate('hill',config).bungalows)
   const scene = buildingScene(world)
   const children = scene.root.children.filter(mesh=>!mesh.name.startsWith('home-')&&mesh.name!=='television screens')
   assert.equal(children.length,8)
   for (const mesh of children) {
-    assert.equal(mesh.count,children.indexOf(mesh)<4 ? 100 : 1000)
+    assert.equal(mesh.count,children.indexOf(mesh)<4 ? 100 : world.houses.length)
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
   }
   const doors = scene.root.getObjectByName('front-door')

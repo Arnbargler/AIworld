@@ -12,6 +12,18 @@ Use [House2](../client/assets/buildings/house2.js) for a compact home with an of
 4. **Connect rendering, collision and door state.** Include the list in the building-scene check in `client/render.js`. `client/assets/buildings/render.js` reads both low-rise registries and creates instance batches for the shell, glazing and working doors. Include the list in the spatial index in `client/buildings.js` and give `doorId` a unique type prefix. Check that the site lookup radius covers the entrance and exterior fixtures. Include the list in the `openDoors` snapshot gate in `session.js`. Keep `site.id` stable within its type and equal to its position in that type's array, which also indexes its render instance. Keep the door opening order stable across placements. For multistorey designs, use the `storeys` interface in Medium house 1 and check the upper-floor movement rule in `client/movement.js`.
 5. **Set any population capacity.** Add the type and its world list to `population.js` if it provides homes or jobs. Choose a residence capacity or define the named roles and their slot counts. For individual units, give each unit its own stable residence ID. Add coverage in `test/population.test.js` when the new type contributes assignments.
 
+### Residential driveways
+
+All small and medium houses use `withHomeDriveway` and `addHomeDriveway`
+in [home-driveways.js](../client/assets/buildings/home-driveways.js).
+`homeParking` is one local 2.8 × 4.6 m bay, with a separate entrance path.
+The lot's `front` includes the pad; `baseFront`, `doorZ` and `footprint`
+retain the original shell/front approach data. The existing asphalt
+frontage connector joins the pad to the sidewalk, and the manual editor
+validates and displays both approaches. Rural generation grades the
+whole pad before scattering scenery. No apartments, vehicle ownership
+or parking behavior are changed.
+
 ### Office Buildings — Office Building 1
 
 The first office is the selected horizontal ribbon-window design. The 14.4 ×

@@ -1,3 +1,5 @@
+import { addHomeDriveway } from './home-driveways.js'
+import { bungalowSite } from './low-rise-sites.js'
 import { compilePlan, doorParts } from './kit.js'
 
 const windowAt = (center,width)=>({kind:'window',center,width})
@@ -30,3 +32,5 @@ export const bungalowPlan = {
 export const bungalow = compilePlan(bungalowPlan)
 export const entry = bungalow.doors[0]
 export const frontDoor = doorParts(entry,bungalowPlan.colors)
+
+addHomeDriveway(bungalow,bungalowSite)

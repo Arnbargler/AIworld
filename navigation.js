@@ -860,6 +860,22 @@ export function shiftHandover(world,route,station,id) {
     }))continue
     return {arrival:[...prefix,p],approach:[p,goal]}
   }
+  // Narrow posts can have their seat anchor offset from the route goal.
+  // Measure the fallback against the occupied chair as well as the goal;
+  // a bend can put an otherwise long approach right beside the incumbent.
+  if(Math.hypot(stage.x-center.x,stage.z-center.z)<.9) {
+    for(let i=prefix.length-1;i>0;i--) {
+      const b=prefix[i],a=prefix[i-1],length=Math.hypot(b.x-a.x,b.z-a.z)
+      if(b.door!==undefined||a.stair||b.stair||Math.abs(a.y-b.y)>.2)break
+      for(let d=.1;d<=length+.1;d+=.1) {
+        const t=Math.min(1,d/length)
+        if(!Number.isFinite(t))break
+        const p={x:b.x+(a.x-b.x)*t,y:b.y+(a.y-b.y)*t,z:b.z+(a.z-b.z)*t}
+        if(Math.hypot(p.x-center.x,p.z-center.z)<.9||Math.hypot(p.x-goal.x,p.z-goal.z)<.8)continue
+        return {arrival:[...prefix.slice(0,i),p],approach:[p,...prefix.slice(i),...suffix.slice(1)]}
+      }
+    }
+  }
   return {arrival:prefix,approach:suffix}
 }
 
