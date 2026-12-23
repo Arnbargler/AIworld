@@ -29,7 +29,9 @@ are pedestrian dirt paths, not traffic roads. The Transport catalogue
 section has an actual-model thumbnail. Six seat approaches and eight
 standing approaches reuse existing collision-tested outdoor routing. The
 open shelter is not a park leisure destination, residence, job site or
-indoor occupancy region. Glazing has no curtains or night-window glow;
+indoor occupancy region. For pedestrian-triggered junction closures only,
+Sims within the paved bus stop lot count as sheltered; the adjacent sidewalk,
+boarding point and roadway remain ordinary outdoor space. Glazing has no curtains or night-window glow;
 the static exterior geometry uses the existing instanced building batches.
 No bus routes, vehicle service, scheduled waiting, fares or additional
 simulation loop yet. See `test/bus-stop.test.js` for generation, manual

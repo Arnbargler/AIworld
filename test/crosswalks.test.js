@@ -206,11 +206,31 @@ test('ground-floor authored indoor interaction approaches across the building ca
   }
 })
 
-test('bus stop waiting passengers are outdoors and can trigger pedestrian junction closures',()=>{
-  const site={id:0,type:'busStop',x:10,y:18,z:-20,yaw:Math.PI/3},world={busStops:[site]}
-  for(const object of siteInteractions(site))for(const slot of object.slots)
-    for(const [x,y,z] of slot.approaches)
-      assert.ok(!shelteredFromTraffic(world,{x,y,z}),slot.id)
+test('bus stop waiting passengers do not close junctions; departing pedestrians still do',()=>{
+  for(const yaw of [0,Math.PI/3]) {
+    const site={id:0,type:'busStop',x:10,y:18,z:-20,yaw},world={busStops:[site]}
+    const junction={id:1,...worldPoint(site,0,0,7)}
+    const stops=new JunctionStops([junction],world),nearby=new NearbyResidents()
+    const passenger={...walker(0,0),id:'passenger',record:{species:'human',name:'Passenger'},state:'Waiting for bus'}
+    for(const object of siteInteractions(site))for(const slot of object.slots)
+      for(const [x,y,z] of slot.approaches){
+        passenger.p={x,y,z,grounded:true}
+        assert.ok(shelteredFromTraffic(world,passenger.p),slot.id)
+        assert.ok(!insideBuilding(world,passenger.p),'still outdoors for non-traffic systems')
+        nearby.refresh([passenger]);stops.refresh(nearby)
+        assert.equal(stops.active.size,0)
+      }
+    passenger.p={...worldPoint(site,0,.0625,2.3),grounded:true}
+    assert.ok(!shelteredFromTraffic(world,passenger.p),'outside paved lot')
+    nearby.refresh([passenger]);stops.refresh(nearby)
+    assert.equal(stops.active.size,1)
+    assert.equal(stops.witnesses.get(1).actor,passenger)
+    passenger.p={...worldPoint(site,0,.0625,1.4),grounded:true}
+    nearby.refresh([passenger]);stops.refresh(nearby)
+    assert.equal(stops.active.size,0)
+    assert.equal(stops.witnesses.size,0)
+    assert.ok(!shelteredFromTraffic(world,worldPoint(site,0,3,1.4)),'overhead is not a waiting passenger')
+  }
 })
 
 test('closure inspector identifies an actual outdoor trigger with sampled distance and replaces it when the pedestrian leaves',t=>{

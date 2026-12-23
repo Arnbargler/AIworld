@@ -12,7 +12,10 @@ a Transport category with actual-model thumbnail and validates short
 road-facing frontage. Both placement paths record a world-space boarding
 pose on the sidewalk. Outdoor collision-aware routing reaches every
 seat and waiting slot without designating the stops as park destinations,
-jobs or homes. No buses or autonomous waiting yet, no new per-tick work.
+jobs or homes. For junction closures only, the paved waiting lot is
+classified as sheltered; this prevents waiting passengers blocking all traffic
+without exempting the sidewalk or roadway. Other systems still treat it as
+outdoors. No buses or autonomous waiting yet, no new per-tick work.
 See BUILDINGS.md and test/bus-stop.test.js. Live Colossus appearance
 remains to be verified.
 

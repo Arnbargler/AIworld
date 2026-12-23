@@ -78,8 +78,9 @@ export function inside(x,z,plan=bungalowPlan) {
 }
 
 // Exact enclosed footprint rather than the broader lot/interaction range.
-// Traffic additionally ignores pedestrians within the prison perimeter.
-function shelteredAt(world,p,secureYard=false) {
+// For junction closures only, secure prison grounds and the dedicated
+// bus waiting lot also count as sheltered. Sidewalks and roads never do.
+function shelteredAt(world,p,trafficShelter=false) {
   if(!world)return false
   for(const site of nearbySites(world,p.x,p.z)??[]){
     const feet=p.y-site.y
@@ -87,7 +88,7 @@ function shelteredAt(world,p,secureYard=false) {
     const {x,z}=localPoint(site,p.x,p.z)
     if(site.type==='prison'){
       const {halfWidth,halfDepth,gateZ,gateHalfWidth}=prisonYard
-      if(secureYard&&Math.abs(x)<halfWidth&&z>-halfDepth&&
+      if(trafficShelter&&Math.abs(x)<halfWidth&&z>-halfDepth&&
         z<(Math.abs(x)<gateHalfWidth?gateZ:halfDepth))return true
       const u=x-guardPost.x,v=z-guardPost.z,y=feet-prisonLift
       // Enclosed stair core and elevated checkpoint, not the open court.
@@ -101,6 +102,7 @@ function shelteredAt(world,p,secureYard=false) {
       continue
     }
     const design=lowRiseDesigns[site.type],plan=design?.plan??bungalowPlan
+    if(trafficShelter&&site.type==='busStop'&&feet<1.5&&inside(x,z,plan))return true
     if(plan.outdoor||!(design?.storeys?.contains?.(x,z,feet)??inside(x,z,plan)))continue
     const floor=design?.storeys?.floorY(feet)??0
     if(feet<floor+plan.height)return true
