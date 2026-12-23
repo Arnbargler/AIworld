@@ -1,3 +1,4 @@
+import { trafficInspectorPanel } from './traffic-inspector.js'
 import { gpuTimer } from './gpu-timer.js'
 import { presetOptimizationKeys,optimizationKeys,selectOptimizations } from './graphics.js'
 
@@ -54,13 +55,17 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
   const history=[]
   const options={lod:false,chunks:false,uncapped:false,nav:false,npcBatching:true,npcDetail:true,npcCulling:true,npcInterpolationLod:true,hideNpcModels:false,npcStreaming:true,npcDelta:true,buildingSpatial:false,buildingComponents:false,staticMatrices:false,npcVisibilityCache:false,npcDistantInterpolation:false,dirtyGpuBuffers:false,staticTraversal:false,opaqueSortCache:false,sleepingNpcCache:false,buildingMixed:false,buildingInterior:false,buildingGeometryLod:false,npcGeometryLod:false,terrainGeometryLod:false,npcAnimationLod:true,npcNameCulling:true}
+  const carInspector=trafficInspectorPanel({onSelect:id=>{
+    options.trafficSelected=id
+    if(world&&!panel.hidden)inspectTraffic(id,world.revision)
+  },onMap:()=>{showTrafficMap();if(!panel.hidden)togglePanel()}})
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0
@@ -91,6 +96,10 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     for(const id of ['serverStats','workerStats','clientStats'])byId(id).textContent='Sampling…'
     resetSamples()
     profileServer(!panel.hidden)
+    if(!panel.hidden){
+      carInspector.reset(false)
+      if(options.trafficSelected!=null&&world)inspectTraffic(options.trafficSelected,world.revision)
+    }
   }
   gl.canvas.addEventListener('webglcontextrestored',resetSamples)
   toggle.onclick=togglePanel
@@ -132,12 +141,12 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     },
     toggle:()=>toggle.click(),
     enter(w) {
-      world=w;toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
+      world=w;carInspector.reset();toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       byId('extraTrees').value='0'
       resetSamples()
     },
-    offline(){panel.hidden=toggle.hidden=true;serverProfile=null;previousPath=null;previousAi=null;resetSamples()},
+    offline(){panel.hidden=toggle.hidden=true;carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()},
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz) {
         serverProfile=null;previousPath=null;previousAi=null
@@ -147,6 +156,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       byId('npcHz').disabled=!host||!s.npcHz
       byId('npcHz').value=String(s.npcHz??60)
       if(s.profile&&!panel.hidden)serverProfile=s.profile
+      if(s.trafficInspector&&!panel.hidden)carInspector.update(s.trafficInspector)
     },
     frame(ms,renderer,view,traffic,profile) {
       if(panel.hidden||ms<=0||!info)return

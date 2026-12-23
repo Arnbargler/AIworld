@@ -2,14 +2,14 @@ import * as T from 'three'
 
 // Screen-space locator with a dark outline, bright rim and open centre.
 // Generate once per scene without a DOM canvas or external art asset.
-function locatorTexture() {
+export function locatorTexture(tint=[255,38,199]) {
   const size=64,data=new Uint8Array(size*size*4)
   for(let y=0;y<size;y++)for(let x=0;x<size;x++) {
     const dx=x-(size-1)/2,dy=y-(size-1)/2
     const r=Math.hypot(dx,dy),diamond=Math.abs(dx)+Math.abs(dy)
     let color
-    if(r>=18&&r<=30)color=r>=28||r<=20?[16,10,24]:r>=25?[255,255,255]:[255,38,199]
-    if(diamond<=10)color=diamond>=8?[16,10,24]:diamond<=2?[255,255,255]:[255,38,199]
+    if(r>=18&&r<=30)color=r>=28||r<=20?[16,10,24]:r>=25?[255,255,255]:tint
+    if(diamond<=10)color=diamond>=8?[16,10,24]:diamond<=2?[255,255,255]:tint
     if(color)data.set([...color,255],(y*size+x)*4)
   }
   const texture=new T.DataTexture(data,size,size,T.RGBAFormat)

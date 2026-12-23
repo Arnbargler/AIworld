@@ -339,3 +339,12 @@ body.chatting #nearby-chat { z-index:3 }
 #city-status { margin:0; min-height:20px; padding:10px 16px; color:#c4f5ac; background:#10292c; border-top:1px solid #34565a; }
 #city-status[data-error=true] { color:#ffb6ad; }
 @media(max-width:1000px) { .city-design-body { grid-template-columns:175px minmax(0,1fr) 180px; } .city-edit-tools button { padding:6px 7px; } }
+
+#traffic-inspector { margin-top:8px; padding:8px; border:1px solid #345158; border-radius:8px; background:#112c31 }
+#traffic-inspector summary { cursor:pointer; font-weight:650; color:#c4f5ac }
+#traffic-waiters { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:6px }
+#traffic-waiters button { color:#d7e7e8; background:#25464c; border:1px solid #416064; text-align:left }
+#traffic-waiters button[aria-pressed="true"] { color:#fff0c7; border-color:#ffa126; background:#634820 }
+#traffic-detail { white-space:pre-line; overflow-wrap:anywhere; margin:7px 0 4px; color:#ddebec; line-height:1.45 }
+#traffic-inspector-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+#traffic-detail button { margin:3px 4px 0 0 }

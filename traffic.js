@@ -1,6 +1,7 @@
 // Phase 2: non-boardable autonomous test fleet. No resident schedule,
 // physics engine, per-tick route search, parking, or watchdog.
 import { carLength,carWidth,lanePose,trafficPreview } from './traffic-network.js'
+import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { carGap as gap,carContains } from './vehicle-footprint.js'
 
@@ -64,12 +65,19 @@ class Driver {
     const car=this.car
     const range=car.speed**2/(2*brake)+carLength+3
     // Reuse the existing spatial grid; there is no extra resident scan.
-    const obstacles=(nearby?.query({p:car},range,1.5)??[]).map(a=>a.p)
-    for(const group of [members,pets])for(const actor of group?.values()??[]){
+    const residents=nearby?.query({p:car},range,1.5)??[]
+    const obstacles=residents.map(a=>a.p)
+    // Diagnostics annotate the very same obstacle probes; no second search.
+    const sources=traffic.diagnosing?residents:null
+    for(const group of [members,pets])for(const [id,actor] of group??[]){
       const p=actor.p
-      if(p&&!p.vehicleId&&Math.abs(p.y-car.y)<1.5&&Math.hypot(p.x-car.x,p.z-car.z)<range)obstacles.push(p)
+      if(p&&!p.vehicleId&&Math.abs(p.y-car.y)<1.5&&Math.hypot(p.x-car.x,p.z-car.z)<range){
+        obstacles.push(p);if(sources)sources.push({actor,id,kind:group===members?'player':'pet'})
+      }
     }
-    if(aircraft?.grounded&&Math.hypot(aircraft.x-car.x,aircraft.z-car.z)<range)obstacles.push(aircraft)
+    if(aircraft?.grounded&&Math.hypot(aircraft.x-car.x,aircraft.z-car.z)<range){
+      obstacles.push(aircraft);if(sources)sources.push({actor:{p:aircraft},id:aircraft.id,kind:'aircraft'})
+    }
     let free=Infinity
     const horizon=car.speed**2/(2*brake)+1.3
     const clearances=obstacles.map(p=>gap(car,p))
@@ -80,7 +88,9 @@ class Driver {
         // A pedestrian already beside/behind the car must not pin it in
         // place forever. Permit separation or parallel motion only if the
         // physical body is not being entered; never drive toward them.
-        return nextGap<=pad&&(clearances[i]<0||nextGap<clearances[i]-.005)
+        const blocked=nextGap<=pad&&(clearances[i]<0||nextGap<clearances[i]-.005)
+        if(blocked&&sources)this.personBlocker=sources[i]
+        return blocked
       })){free=s;break}
     }
     const pedestrianFree=free
@@ -233,7 +243,9 @@ export class Traffic {
         const a=q[i],b=q[i+1]??(run.loop&&q.length>1?q[0]:null)
         if(b&&b.d!==a.d){
           const gap=b.s-a.s+(i===q.length-1?run.length:0)-carLength-1.2
-          a.d.queueFree=Math.min(a.d.queueFree,Math.max(0,gap))
+          const free=Math.max(0,gap)
+          if(this.diagnosing&&free<a.d.queueFree)a.d.queueBlocker=b.d.car
+          a.d.queueFree=Math.min(a.d.queueFree,free)
         }
       }
     }
@@ -257,17 +269,24 @@ export class Traffic {
       d.junctionFree=Math.max(0,remaining-stopMargin);d.junctionReason='junction'
       if(remaining>stopMargin+2.4||d.queueFree<Math.max(0,remaining-stopMargin)){d.waitSince=null;continue}
       const node=terminal.to
+      if(this.diagnosing)d.approachNode=node
       if(this.locks.get(node)?.d===d){d.junctionFree=Infinity;d.waitSince=null;continue}
       d.waitSince??=this.steps
       const selected=()=>d.lane===terminal?d.next:d.approachLane===terminal.id?d.approachTurn:d.preferred(terminal,id=>d.visits.get(id)??0)
+      let exitBlocker
       const available=t=>{
         const target=this.byLane.get(t.to).run
-        return !(queues.get(target.id)??[]).some(q=>q.d!==d&&q.s<carLength+3.5)
+        return !(queues.get(target.id)??[]).some(q=>{
+          const blocked=q.d!==d&&q.s<carLength+3.5
+          if(blocked&&this.diagnosing)exitBlocker=q.d.car
+          return blocked
+        })
       }
       let turn=selected()
       if(!available(turn)){
+        const preferredBlocker=exitBlocker
         const alternatives=terminal.turns.filter(available)
-        if(!alternatives.length){d.junctionReason='downstream';continue}
+        if(!alternatives.length){d.junctionReason='downstream';if(this.diagnosing)d.exitBlocker=preferredBlocker;continue}
         turn=d.preferred({...terminal,turns:alternatives},id=>d.visits.get(id)??0)
       }
       if(d.lane===terminal)d.next=turn
@@ -291,7 +310,11 @@ export class Traffic {
     const end=Math.min(horizon+.5,d.junctionFree+.15,d.queueFree+.5)
     for(let s=.25;s<=end;s+=.25){
       const p=d.ahead(s)
-      if(d.nearCars.some(c=>{this.probes++;return carsOverlap(p,c,.18)}))return Math.max(0,s-.35)
+      if(d.nearCars.some(c=>{
+        this.probes++;const blocked=carsOverlap(p,c,.18)
+        if(blocked&&this.diagnosing)d.vehicleBlocker=c
+        return blocked
+      }))return Math.max(0,s-.35)
     }
     return Infinity
   }
@@ -299,12 +322,23 @@ export class Traffic {
     if(!s||!d.nearCars.length)return s
     // At 20 Hz the maximum step is 35 cm. Check midpoint and endpoint
     // against live positions, not stale beginning-of-tick poses.
-    const safe=distance=>!d.nearCars.some(c=>carsOverlap(d.ahead(distance),c,.08))
+    const safe=distance=>!d.nearCars.some(c=>{
+      const blocked=carsOverlap(d.ahead(distance),c,.08)
+      if(blocked&&this.diagnosing)d.safetyBlocker=c
+      return blocked
+    })
     if(safe(s/2)&&safe(s))return s
     this.safetyStops++;return 0
   }
-  step(members,nearby,pets,aircraft){
+  step(members,nearby,pets,aircraft,diagnose=false){
     this.steps++
+    const wasDiagnosing=this.diagnosing
+    this.diagnosing=diagnose
+    // References are tick-local; never retained as stale blockers.
+    if(diagnose||wasDiagnosing)for(const d of this.drivers){
+      d.personBlocker=d.queueBlocker=d.vehicleBlocker=d.exitBlocker=d.safetyBlocker=null
+      d.approachNode=null
+    }
     if(!this.solo){const queues=this.queues();this.junctions(queues)}
     for(const d of this.drivers){
       d.step(members,nearby,pets,aircraft,this)
@@ -315,9 +349,10 @@ export class Traffic {
     if(!this.cars.length||!members.size||++this.ticks<120/trafficHz)return
     this.ticks=0
     const start=profile?performance.now():0
-    this.step(members,nearby,pets,aircraft)
+    this.step(members,nearby,pets,aircraft,profile)
     if(profile){const elapsed=performance.now()-start;this.ms+=elapsed;this.samples=(this.samples??0)+1;this.peakMs=Math.max(this.peakMs,elapsed)}
   }
+  inspector(selected){return inspectTraffic(this,selected)}
   debugJSON(){return this.previewJSON??=JSON.stringify(trafficPreview(this.graph))}
   stats(){
     const g=this.graph,car=this.car,d=this.drivers[0],reasons={}

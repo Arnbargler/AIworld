@@ -23,7 +23,7 @@ import { npcNameTagView } from './npc-name-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { carFleet } from './assets/vehicles/car.js'
-import { trafficDebug } from './assets/traffic-debug.js'
+import { trafficDebug,trafficLocator } from './assets/traffic-debug.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
 import * as T from 'three'
@@ -119,7 +119,7 @@ export function landscape(world) {
   const visitors = new Map(), vehicles = new Map()
   const models = {gyro}
   let movingCars
-  let trafficOverlay,trafficRequested=false,disposed=false
+  let trafficOverlay,selectedTraffic,trafficRequested=false,disposed=false
   function showVehicles(states,poses,p,dt) {
     if(!movingCars&&states.some(v=>v.type==='car')){
       movingCars=carFleet();lightFixtures.apply(movingCars.root);scene.add(movingCars.root)
@@ -405,6 +405,8 @@ export function landscape(world) {
       water.material.uniforms.overhead.value = overhead
       const camera = overhead ? map : eye
       activeCamera = camera
+      if(dev.trafficSelected!=null&&!selectedTraffic){selectedTraffic=trafficLocator();scene.add(selectedTraffic.root)}
+      if(selectedTraffic)selectedTraffic.update(dev.trafficSelected==null?null:movingCars?.pose(dev.trafficSelected),overhead,camera.position)
       const region=p.vehicleId&&!overhead?flightShadowRegion(camera,p,terrain,sun.shadow.camera.right-sun.shadow.camera.left):{anchor:p,width:130}
       shadowStatus=lightSky(worldTime,p,!overhead&&options.shadows>0,region.anchor,region.width,options.shadows)
       if(overhead)shadowStatus='map view'
@@ -508,6 +510,7 @@ export function landscape(world) {
       dormant.dispose()
       streamedActors.dispose()
       navigation.dispose()
+      selectedTraffic?.dispose()
       const disposed=new Set()
       scene.traverse(obj=>disposeObject(obj,disposed))
       terrainLod?.visitGeometries(geometry=>disposeObject({geometry},disposed))

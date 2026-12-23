@@ -437,7 +437,7 @@ function frame() {
 }
 try {
   renderer = createRenderer(canvas)
-  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}))
+  dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}),(id,revision)=>send?.({type:'trafficInspect',id,revision}),()=>setOverhead(true))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
   setInterval(()=>{roster.poll();inspector.poll()},400)
   window.onresize = resize

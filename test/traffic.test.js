@@ -4,9 +4,10 @@ import { buildTrafficNetwork,trafficPreview } from '../traffic-network.js'
 import { Traffic,trafficHz,carContains,carsOverlap } from '../traffic.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { car,carFleet } from '../client/assets/vehicles/car.js'
-import { trafficDebug } from '../client/assets/traffic-debug.js'
+import { trafficDebug,trafficLocator } from '../client/assets/traffic-debug.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 import { Island } from '../session.js'
+import { Vector3 } from 'three'
 import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
 
 const road=(x,z,length,angle,startMiter=0,endMiter=0)=>({x,z,length,angle,startMiter,endMiter})
@@ -235,4 +236,69 @@ test('50 cars keep progressing in a wonky procedural city with short road chords
     assert.ok(stats.crossings>1000)
     assert.ok(stats.moving>=40)
   } finally {island.pathfinding?.stop()}
+})
+
+test('inspector identifies the actual resident and traces an observed mutual wait without recovery',()=>{
+  const traffic=new Traffic(buildTrafficNetwork([site([road(50,0,100,0)])]))
+  const nearby=new NearbyResidents()
+  for(let i=0;i<50;i++)traffic.step(members,nearby)
+  const actor={id:42,record:{species:'human',name:'Test Walker'},p:{...traffic.ahead(6),grounded:true},state:'Waiting for car',
+    vehicleAvoidance:{waiting:true,car:traffic.car}}
+  nearby.refresh([actor])
+  for(let i=0;i<200;i++)traffic.step(members,nearby,undefined,undefined,true)
+  const {longest,selected}=traffic.inspector(traffic.car.id)
+  assert.equal(longest.length,1)
+  assert.deepEqual(longest[0],selected)
+  assert.equal(selected.nodes[0].reason,'pedestrian')
+  assert.equal(selected.nodes[0].blocker.id,42)
+  assert.equal(selected.nodes[0].blocker.name,'Test Walker')
+  assert.equal(selected.nodes[0].blocker.waitingForCar,traffic.car.id)
+  assert.equal(selected.cycle,true)
+  assert.ok(selected.nodes[0].wait>5)
+  nearby.refresh([])
+  for(let i=0;i<100;i++)traffic.step(members,nearby,undefined,undefined,true)
+  assert.equal(traffic.inspector(traffic.car.id).selected.nodes[0].blocker,null)
+  assert.equal(traffic.inspector(traffic.car.id).selected.nodes[0].reason,null)
+  traffic.step(members,nearby)
+  assert.equal(traffic.inspector(traffic.car.id),null)
+  assert.equal(traffic.drivers[0].personBlocker,null)
+})
+
+test('diagnostic fleet steps preserve decisions, poses, queues, counters and locks',()=>{
+  const graph=buildTrafficNetwork([site(square)])
+  const a=new Traffic(graph,50),b=new Traffic(graph,50)
+  const grid=new NearbyResidents()
+  grid.refresh([{id:10,record:{species:'human',name:'Walker'},p:{...a.ahead(10),grounded:true}}])
+  for(let i=0;i<1800;i++){
+    a.step(members,grid)
+    b.step(members,grid,undefined,undefined,true)
+    assert.deepEqual(a.cars,b.cars)
+  }
+  assert.deepEqual(a.stats(),b.stats())
+  assert.deepEqual([...a.locks].map(([node,l])=>[node,l.d.id,l.clearAt]),[...b.locks].map(([node,l])=>[node,l.d.id,l.clearAt]))
+  const sample=b.inspector(b.car.id)
+  assert.ok(sample.longest.length<=5)
+  assert.ok(sample.longest.every((c,i)=>i===0||c.nodes[0].wait<=sample.longest[i-1].nodes[0].wait))
+  assert.equal(sample.selected.nodes[0].id,b.car.id)
+  assert.ok(sample.longest.some(c=>c.nodes.length>1),'queues should reveal an upstream dependency')
+  assert.ok(sample.longest.some(c=>c.nodes.some(n=>n.reason==='pedestrian'&&n.blocker?.name==='Walker')))
+  assert.doesNotThrow(()=>JSON.stringify(sample))
+})
+
+
+test('car locator follows the rendered car pose and survives the map camera independently of lane debug',()=>{
+  const traffic=new Traffic(buildTrafficNetwork([site(square)]),50)
+  const fleet=carFleet(),locator=trafficLocator(),observer=new Vector3(0,130,0)
+  fleet.update(traffic.cars,.05)
+  const id=traffic.car.id
+  locator.update(fleet.pose(id),false,observer)
+  assert.equal(locator.root.visible,true)
+  assert.equal(locator.root.position.x,traffic.car.x)
+  assert.equal(locator.root.children[0].visible,true)
+  locator.update(fleet.pose(id),true,observer)
+  assert.equal(locator.root.children[0].visible,false)
+  assert.equal(locator.root.children[1].visible,true)
+  locator.update(null,true,observer)
+  assert.equal(locator.root.visible,false)
+  locator.dispose()
 })

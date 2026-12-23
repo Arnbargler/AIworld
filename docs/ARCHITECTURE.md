@@ -708,5 +708,20 @@ visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real
 traffic jams; they remain observable rather than being hidden by resets.
+The B traffic inspector is observational. While any viewer profiles,
+the existing queue, exit-space, pedestrian and local car overlap probes
+retain their actual blocking references for the last step. A selected
+car's lane, run, intended next lane, held junction reservations, immediate
+blocker, and up to 12 car nodes in a wait chain are reported; a downstream
+blocker represents the preferred exit when all exits are full. Resident
+blockers include names, current activity, observed car-refuge wait and
+waypoint. A repeated car in the chain indicates a possible circular wait
+(including an explicitly waiting pedestrian); no time threshold triggers
+recovery. The top five continuous waits plus the viewer's selection are
+sent only to B subscribers at 1 Hz, with immediate selection updates.
+The orange selected-car locator uses existing interpolated vehicle poses,
+independent of the lane overlay, and persists when B closes. No new
+collision queries, physics decisions, route searches or watchdogs.
+
 Parking ownership, resident driving routines and mode choice remain
 separate milestones.

@@ -61,6 +61,18 @@ export function connect(server,island) {
         packet.furnitureStats=island.furnitureStats
         packet.trafficStats=snapshot.trafficStats??island.fleet?.traffic.stats()
         if(snapshot.trafficPoses)packet.trafficStats={...packet.trafficStats,poseBytes:JSON.stringify(snapshot.trafficPoses).length}
+        // Send inspector samples only to B subscribers, once per second
+        // (or immediately on selection/revision change). Pose streaming is
+        // unchanged; the browser follows its marker with the existing poses.
+        const now=performance.now()
+        if(peer.trafficInspectRevision!==snapshot.revision){
+          peer.trafficInspectRevision=snapshot.revision
+          peer.trafficInspectId=null;peer.trafficInspectAt=-Infinity
+        }
+        if(now-(peer.trafficInspectAt??-Infinity)>=1000){
+          const inspector=island.fleet?.traffic.inspector(peer.trafficInspectId)
+          if(inspector){packet.trafficInspector=inspector;peer.trafficInspectAt=now}
+        }
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
       }
@@ -94,8 +106,17 @@ export function connect(server,island) {
         } else if(message?.type==='npcDelta') {
           delta.setEnabled(message.enabled)
         } else if(message?.type==='profiling'&&typeof message.enabled==='boolean') {
-          if(message.enabled)profilers.add(socket)
+          if(message.enabled){
+            profilers.add(socket);streams.get(socket).trafficInspectAt=-Infinity
+          }
           else profilers.delete(socket)
+        } else if(message?.type==='trafficInspect'){
+          const peer=streams.get(socket)
+          if(profilers.has(socket)&&message.revision===island.revision&&
+            (message.id===null||Number.isSafeInteger(message.id)&&message.id>=2)){
+            peer.trafficInspectRevision=island.revision;peer.trafficInspectId=message.id
+            peer.trafficInspectAt=-Infinity
+          }
         } else island.command(id,message)
       }
       catch (error) {

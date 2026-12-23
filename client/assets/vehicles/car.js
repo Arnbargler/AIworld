@@ -85,7 +85,7 @@ export function carFleet(capacity=50){
     local.makeRotationX(spin).setPosition(x,y,z);matrix.multiplyMatrices(world,local);mesh.setMatrixAt(index,matrix)
   }
   let count=0
-  return {root,update(states,dt){
+  return {root,pose:id=>tracks.get(id)?.shown,update(states,dt){
     let i=0,dirty=false,brakes=false
     for(const v of states){
       if(v.type!=='car'||i>=capacity)continue

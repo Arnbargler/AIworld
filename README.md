@@ -88,7 +88,14 @@ next waypoint is occupied, they can wait beside the car and resume as it clears.
 Press **B → Graphics settings → Show traffic lanes / test cars** to see
 cyan directions, amber turn connections and yellow car locators. B reports
 moving/stopped counts, wait reasons and duration, reservations, crossings,
-safety checks, pedestrian bypasses/refuges, pose payload size and fleet timing. Turn the overlay off
+safety checks, pedestrian bypasses/refuges, pose payload size and fleet timing.
+At the top of B, **Traffic inspector** shows the five longest current waits.
+Select a car for its actual blocker, lane/run, reservation, and bounded wait
+chain; click a car in the chain to locate it. The orange ring and distant
+beacon follow that car, including after closing B; **Show on map** opens
+the overhead map without moving anything. The inspector samples only
+while B is open and reports observed mutual waits, never resolves them.
+Turn the overlay off
 for rendering benchmarks. Cars share five instanced draws and do not
 alter building/street lighting. No resident owns or rides these test cars
 yet; personal transport and parking are future milestones.

@@ -65,8 +65,9 @@ test('profiling a real Island tick preserves NPC snapshots and does not change t
 
 test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops with the last viewer',async t=>{
   const members=new Map(),state={revision:1,players:[],npcs:[],vehicles:[]}
-  let sampled=0,all=0,next=1
-  const island={revision:1,world:{},members,npcActors:new Map(),worldTime:()=>0,routeRecoveryStats:{snapshot:()=>({stuck:2,pending:1,recovered:3,failed:4})},
+  let sampled=0,all=0,next=1,inspectorCalls=0
+  const island={revision:1,world:{},members,npcActors:new Map(),worldTime:()=>0,
+    fleet:{traffic:{stats:()=>({}),inspector(selected){inspectorCalls++;return {longest:[],selected}}}},routeRecoveryStats:{snapshot:()=>({stuck:2,pending:1,recovered:3,failed:4})},
     join(){const id=next++;members.set(id,true);state.players.push({id,x:0,y:0,z:0});return id},
     leave(id){members.delete(id);state.players=state.players.filter(p=>p.id!==id)},
     advance(p){all++;if(p){sampled++;p.controller=.1;p.movement=0;p.steering=0}},
@@ -97,6 +98,7 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   }
   const a=await join(),b=await join()
   assert.equal(sampled,0)
+  assert.equal(inspectorCalls,0)
   a.send(true)
   const packet=await waitFor(a,p=>p.profile)
   assert.ok(packet.profile.samples>0&&packet.profile.steps>packet.profile.samples)
@@ -107,6 +109,14 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(!b.packets.some(p=>p.recovery))
   assert.equal(packet.leisure.walking,0)
   assert.ok(!b.packets.some(p=>p.leisure))
+  assert.ok(a.packets.some(p=>p.trafficInspector))
+  assert.ok(!b.packets.some(p=>p.trafficInspector))
+  assert.ok(inspectorCalls<=3,'inspector uses a low-frequency sample')
+  a.socket.send(JSON.stringify({type:'trafficInspect',id:5,revision:1}))
+  await waitFor(a,p=>p.trafficInspector?.selected===5)
+  const beforeCalls=inspectorCalls
+  await new Promise(resolve=>setTimeout(resolve,180))
+  assert.equal(inspectorCalls,beforeCalls,'selection sampling does not run every snapshot')
   a.send(false)
   await new Promise(resolve=>setTimeout(resolve,120))
   const previous=sampled,ticks=all
@@ -119,17 +129,17 @@ test('B panel defaults to screenshot diagnostics, retains settings and keeps mea
   const original=globalThis.document
   const ids=new Map(),listeners=new Map()
   function element(id) {
-    if(!ids.has(id))ids.set(id,{id,hidden:id==='perf'||id==='perf-controls',disabled:false,value:'0',textContent:'',innerHTML:'',
+    if(!ids.has(id))ids.set(id,{id,children:[],replaceChildren(){this.children=[]},append(c){this.children.push(c)},hidden:id==='perf'||id==='perf-controls',disabled:false,value:'0',textContent:'',innerHTML:'',
       addEventListener(){},setAttribute(){},querySelector:sel=>sel==='canvas'?canvas:element('reset'),click(){this.onclick?.()},dispatchEvent(event){this['on'+event.type]?.({target:this})}})
     return ids.get(id)
   }
   const canvas={width:300,height:42,getContext:()=>({clearRect(){},fillRect(){}})}
-  const doc={getElementById:element,addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
+  const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz))
-    panel.enter({config:{spacing:4}})
+    const toggles=[],network=[],rates=[],selected=[],maps=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true))
+    panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     panel.toggle()
     assert.equal(panel.profiling(),true)
@@ -216,10 +226,24 @@ test('B panel defaults to screenshot diagnostics, retains settings and keeps mea
     assert.match(element('clientStats').innerHTML,/NPC geom LOD full \/ simple \/ tiny/)
     assert.match(element('clientStats').innerHTML,/Terrain LOD full \/ medium \/ far/)
     assert.match(element('clientStats').innerHTML,/6\.00 \/ 6\.00/)
-    panel.toggle()
+    const car={id:5,wait:120,speed:0,reason:'following',position:{x:1,y:18,z:2},lane:3,run:1,nextLane:4,held:[],blocker:{kind:'car',id:6}}
+    const leader={...car,id:6,reason:'pedestrian',blocker:{kind:'resident',name:'Test Sim',waitingForCar:6,position:car.position}}
+    panel.snapshot({npcHz:120,trafficInspector:{longest:[{nodes:[car,leader],cycle:true}],selected:null}})
+    element('traffic-waiters').children[0].onclick()
+    assert.equal(panel.options.trafficSelected,5)
+    assert.ok(element('traffic-detail').children.some(c=>c.textContent.includes('mutual wait / cycle')))
+    assert.ok(element('traffic-detail').children.some(c=>c.textContent==='Locate Car #6'))
+    element('traffic-map').click()
+    assert.deepEqual(maps,[true])
+    assert.equal(panel.options.trafficSelected,5,'locator persists with B closed')
     assert.equal(panel.profiling(),false)
     assert.equal(panel.beginFrame(),null)
     assert.deepEqual(toggles,[true,false])
+    panel.toggle()
+    element('traffic-clear').click()
+    assert.equal(panel.options.trafficSelected,null)
+    assert.deepEqual(selected.slice(-3),[5,5,null])
+
   } finally {globalThis.document=original}
 })
 

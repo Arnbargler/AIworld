@@ -31,6 +31,25 @@ are later work. A 50-car, 5×5 manual street grid test runs ten simulated
 minutes and checks physical overlap and throughput. Dense and unusually
 shaped procedural cities still need on-Colossus playtesting.
 
+### Follow-up: traffic inspector and jam diagnosis
+
+B now has a collapsible traffic inspector above the performance columns:
+the five longest currently waiting cars, with selectable orange locator,
+precise blocker identity, car lane/run and held junction reservations,
+plus a bounded dependency chain of up to 12 cars. When the offending Sim
+is specifically waiting for a car, the chain can expose a mutual wait.
+The blocker also includes the Sim's observed state, current position,
+avoidance waypoint and refuge. Click a car in the chain to locate the
+root of a queue; **Show on map** switches to overhead and closes B,
+keeping the locator active. **Clear locator** removes it. Selection resets
+on world replacement/disconnect. Server samples actual existing blocking
+checks only while B profiling is enabled and sends inspector samples to
+subscribed viewers at 1 Hz, with immediate selection changes. No traffic
+or pedestrian behavior was altered, no watchdogs or forced recovery.
+The screenshots of Sims waiting alongside queued cars are a suspected
+mutual-yield jam; use the inspector to identify the responsible chain
+before making any future behavioral change.
+
 ### Follow-up: pedestrian/car standoffs and browser startup
 
 Vehicle-aware pedestrian steering reuses the 10 Hz encounter cadence and

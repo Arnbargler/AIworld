@@ -91,6 +91,15 @@
       <div><small>Residents</small><div id="populationRate">—</div></div>
     </div>
     <div id="comparison"></div>
+    <details id="traffic-inspector" open>
+      <summary>Traffic inspector · longest current waits</summary>
+      <div id="traffic-waiters" aria-label="Longest waiting cars"></div>
+      <div id="traffic-detail" hidden></div>
+      <div id="traffic-inspector-actions" hidden>
+        <button type="button" id="traffic-map">Show on map</button>
+        <button type="button" id="traffic-clear">Clear locator</button>
+      </div>
+    </details>
     <div id="perf-columns">
       <section><h3>Server simulation</h3><div id="serverStats" class="perf-rows"></div></section>
       <section><h3>Routes &amp; network</h3><div id="workerStats" class="perf-rows"></div><canvas width="300" height="42" aria-label="Frame times, 33 ms budget"></canvas></section>

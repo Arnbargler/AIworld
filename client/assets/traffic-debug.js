@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { locatorTexture } from './npc-navigation-debug.js'
 
 // Generated only when requested in B; two static line batches, not a
 // separate mesh or draw call for each street or intersection.
@@ -22,4 +23,25 @@ export function trafficDebug(preview){
     }
     marker.count=i;marker.instanceMatrix.needsUpdate=true
   }}
+}
+
+
+// A single selected car, independent of the all-lanes overlay. Fixed pixel
+// ring is equally legible from ground and map; a tall line helps from afar.
+export function trafficLocator(){
+  const root=new T.Group();root.name='Selected traffic car';root.visible=false
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,0],3))
+  const marker=new T.Points(geometry,new T.PointsMaterial({map:locatorTexture([255,157,35]),size:54,sizeAttenuation:false,
+    transparent:true,alphaTest:.1,depthTest:false,depthWrite:false,fog:false,toneMapped:false}))
+  marker.renderOrder=940;marker.frustumCulled=false
+  const beam=new T.Line(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,30,0],3)),
+    new T.LineBasicMaterial({color:0xffa126,depthTest:false,depthWrite:false,fog:false,toneMapped:false}))
+  beam.renderOrder=939;root.add(beam,marker)
+  return {root,update(p,overhead,observer){
+    root.visible=!!p
+    if(!p)return
+    root.position.set(p.x,p.y+1.6,p.z)
+    marker.position.y=overhead?0:.8
+    beam.visible=!overhead&&!!observer&&root.position.distanceTo(observer)>25
+  },dispose(){marker.material.map.dispose()}}
 }
