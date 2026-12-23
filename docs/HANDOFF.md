@@ -2,7 +2,41 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: heritage fire hall
+## Latest milestone: mixed civic frontage and Generate preset
+
+The road-first allocator now checks complete driveway-edge contact against
+connected, similarly aligned street strips instead of requiring every
+driveway centre to fit inside one short road chord. Every supporting chord
+is retained during pruning and protected from corner trimming. Pavement,
+footprint, access corridor and dry-terrain checks are retained; parking
+aprons keep their authored dimensions. Different model groups preferentially
+infill alongside already placed lots on the same street verge; fallback
+is the original seeded round-robin scan. Duplicate-model workplace
+dispersion remains in place. Deep lots can increase preferred block pitch
+by up to 12%; if placement is incomplete, compare with the ordinary pitch.
+No geometry, lighting, NPC simulation, rural layout or API fallback
+changes. The user's Generate Defaults now requests 436 urban/32 rural,
+1,000 residents, 950 beds, 662–776 jobs and 80 students (full table below).
+Regeneration is required for existing islands.
+
+Paired deterministic layout checks at 4 m spacing, population zero and the
+new request counts: Meadow retained 436/436 urban sites; Harbour retained
+432/436 (four apartments did not fit in either version). Using a proximity
+proxy (unlike category, similar heading, within 35 m and 13 m local depth),
+civic neighbours increased 11→12 and 21→27 respectively; church neighbours
+changed 0→3 and 5→4. Not a guarantee for every seed. Legacy dense regression
+now bounds retained network length rather than requiring removal of an
+absolute number of loops from a changed candidate grid; exact synthetic
+vacant-loop removal is still tested. The dense six-apartment catalogue
+fixture retains about 10.4 km of roads versus 15.6 km previously, with all
+287 pedestrian frontages. Full suite first run: 502 passed, three
+assertions reflected old single-chord/300-second assumptions; the complete
+27-test village suite and 23-test navigation/frontage/defaults rerun passed
+after updating those checks to use actual sidewalk-edge coverage and a
+distance-proportional bounded trip budget. No remaining test failures
+across these runs. Live Colossus/browser rendering and FPS are untested.
+
+## Previous milestone: heritage fire hall
 
 Selected concept #1, narrowed to one apparatus bay and a taller clock
 tower. Shared `fire-station-specs.js` and `fire-station.js` define a red-brick
@@ -17,8 +51,7 @@ transform; server walking/aircraft collision, interaction/sight checks,
 snapshot state, light occluder and render pose are aligned. Door-closing
 checks prevent trapping occupants in its threshold. No emergency-call
 system, operational vehicle or animated clock. Set Generate → Fire
-Stations Urban/Rural to 1–5; zero by default for backwards-compatible
-presets. No changes to the church or other model detail.
+Stations Urban/Rural to 1–5; the legacy API fallback remains zero. No changes to the church or other model detail.
 Full suite: 502/502 passed (129.0 s), focused interactions/curtains/
 generator/fire hall tests 19/19. Offline Blender preview rendered the
 actual baked mesh and confirmed the exterior proportions. The Chromium
@@ -360,13 +393,13 @@ The desktop Generate dialog uses a three-column responsive layout for terrain, s
 | Group | Values |
 | --- | --- |
 | Island/terrain | radius 435 m, coast 100%, hills 15%, peak 35 m, roughness 10%, spacing 2 m, 1 lake (max size 1) |
-| Scenery | trees 60%, all tree subtypes 100%, rocks 35%, ground cover 100% |
-| City | 1, diameter 10, density 65%, randomness 71%, Wonky 65%, cul-de-sacs 7 |
-| Population | 1,000 humans, 58 parked cars |
-| Housing (urban/rural) | small 369/20, medium 32/8, apartments 15/0 |
-| Facilities (urban/rural) | restaurants 8/0, schools 8/0 (mixed School/High School), homeless shelters 0/0, hospitals 4/0, police 3/0, furniture store 1/0, churches 21/3, office buildings 2/0, prison 0/1, recreation 14/0 |
+| Scenery | trees 60%, live tree subtypes 100%, dead trees 0%, rocks 35%, ground cover 100% |
+| City | 1, diameter 10, density 53%, randomness 71%, Wonky 65%, cul-de-sacs 7 |
+| Population | 1,000 humans, 0 parked cars |
+| Housing (urban/rural) | small 320/20, medium 32/8, apartments 15/0 |
+| Facilities (urban/rural) | restaurants 8/0, schools 8/0 (mixed School/High School), homeless shelters 7/0, hospitals 4/0, fire stations 3/0, police 3/0, furniture store 1/0, churches 8/3, office buildings 12/0, prison 1/1, recreation 14/0 |
 
-Restaurants, schools, hospitals, police, furniture store, churches and office buildings have Per city enabled; housing, prison and recreation do not. Requested totals: 477 urban + 32 rural buildings, 1,048 estimated bed places, 321–395 jobs and 80 student places. Actual fitted counts and appointments can be smaller. `fixtures/generation-presets.js` freezes older regression fixtures separately.
+Restaurants, schools, shelters, hospitals, fire stations, police, furniture store, churches, prisons and office buildings have Per city enabled; housing and recreation do not. Requested totals: 436 urban + 32 rural buildings, 950 estimated bed places, 662–776 jobs and 80 student places. Actual fitted counts and appointments can be smaller. `fixtures/generation-presets.js` freezes older regression fixtures separately.
 
 Office Building 1 adds a 14.4 × 12 m seven-storey tower, eight marked side parking bays, six Cubicle workstations on each office floor, one Receptionist and one Security guard (38 jobs total). The Office Buildings category is dispersed with 0–20 Urban/Rural counts and Per city. Reuses the existing computer, workstation reservations, authored stair flights, occupancy lighting and job routine; modular commercial glass/steel panels and cubicles are reusable. The original tower has no lift. Office Building 2 (Art Deco) and 3 (charcoal/steel) use nine storeys including a lobby, 40 cubicles, reception and security (42 jobs per tower), the same side parking and much less glazing. The same category cycles through all three by seed. F calls the opaque-door virtual car; 1–9 selects a destination inside. NPC route edges wait for shared boarding, atomic closed-door transfer, and real exit; stair movement is independent. No physical lift, toilets or new driving/parking behavior. See [Office Buildings](BUILDINGS.md#office-buildings--office-building-1).
 

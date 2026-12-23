@@ -10,25 +10,25 @@ import { jobCapacity } from './workplace-shifts.js'
 // UI preset only. Do not change the server's low-level fallback settings
 // for legacy configurations, explicit fixtures or older clients.
 export const generateDefaults = Object.freeze({
-  population:1000, cars:58,
+  population:1000, cars:0,
   cities:1, citySize:10,
-  density:65, layoutRandomness:71, cityShape:65, culDeSacs:7,
+  density:53, layoutRandomness:71, cityShape:65, culDeSacs:7,
   hills:15, mountains:35, roughness:10, spacing:2,
   island:435, coast:100, lakes:1, lakeSize:1,
-  forest:60, pine:100, oak:100, birch:100, 'dead-tree':100, rocks:35, plants:100,
-  smallHouses:369, smallHousesRural:20,
+  forest:60, pine:100, oak:100, birch:100, 'dead-tree':0, rocks:35, plants:100,
+  smallHouses:320, smallHousesRural:20,
   mediumHouses:32, mediumHousesRural:8,
   smallApartments:15, smallApartmentsRural:0,
   restaurants:8, restaurantsRural:0, restaurantsPerVillage:true,
   schools:8, schoolsRural:0, schoolsPerVillage:true,
-  homelessShelters:0, homelessSheltersRural:0, homelessSheltersPerVillage:true,
+  homelessShelters:7, homelessSheltersRural:0, homelessSheltersPerVillage:true,
   hospitals:4, hospitalsRural:0, hospitalsPerVillage:true,
-  fireStations:0, fireStationsRural:0, fireStationsPerVillage:true,
+  fireStations:3, fireStationsRural:0, fireStationsPerVillage:true,
   policeStations:3, policeStationsRural:0, policeStationsPerVillage:true,
   furnitureStores:1, furnitureStoresRural:0, furnitureStoresPerVillage:true,
-  officeBuildings:2, officeBuildingsRural:0, officeBuildingsPerVillage:true,
-  churches:21, churchesRural:3, churchesPerVillage:true,
-  prisons:0, prisonsRural:1,
+  officeBuildings:12, officeBuildingsRural:0, officeBuildingsPerVillage:true,
+  churches:8, churchesRural:3, churchesPerVillage:true,
+  prisons:1, prisonsRural:1, prisonsPerVillage:true,
   recreation:14, recreationRural:0
 })
 

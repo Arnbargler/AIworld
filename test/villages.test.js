@@ -219,7 +219,7 @@ test('city roads, sidewalks and access paths stay level and dry on all terrain g
     const w=generate('Meadow',{...config,spacing})
     assert.equal(w.villages.length,5)
     for(const v of w.villages) {
-      assert.ok(v.paths.every(p=>v.roads.some(r=>serves(r,p))))
+      assert.ok(v.paths.every(p=>frontageServed(v.roads,p)))
       for(const r of v.roads)for(const [x,z] of roadStrip(r,roadWidth+2*sidewalkWidth)) {
         assert.ok(near(ground(w.heights,x,z),v.y))
         assert.equal(ground(w.levels,x,z),0)
@@ -279,6 +279,23 @@ function serves(road,path) {
     near(Math.abs(q.across)-path.length/2,roadWidth/2+sidewalkWidth) && Math.abs(q.along)<road.length/2
 }
 
+// A driveway can span connected short chords. Its entire road-end edge
+// must meet the sidewalk (not merely one collinear centreline segment).
+function frontageServed(roads,path) {
+  if(path.surface!=='asphalt')return roads.some(r=>serves(r,path))
+  const strips=roads.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
+  const inside=([x,z],poly)=>poly.every(([a,b],i)=>{
+    const [u,v]=poly[(i+1)%poly.length]
+    return (u-a)*(z-b)-(v-b)*(x-a)<=.0001
+  })
+  const c=Math.cos(path.angle),s=Math.sin(path.angle)
+  const joined=[-1,1].some(end=>Array.from({length:17},(_,i)=>{
+    const along=end*path.length/2,across=path.width*(i/16-.5)
+    return [path.x+c*along-s*across,path.z+s*along+c*across]
+  }).every(p=>strips.some(strip=>inside(p,strip))))
+  return joined&&roads.every(r=>separatePolygons(roadStrip(path,path.width),roadStrip(r,roadWidth)))
+}
+
 function checkStreetEnds(v) {
   const ends=r=>[-1,1].map(d=>[r.x+d*r.length/2*Math.cos(r.angle),r.z+d*r.length/2*Math.sin(r.angle)])
   const linked=(a,b)=>intersection(a,b)!==undefined||ends(a).some(p=>ends(b).some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.001))
@@ -296,7 +313,7 @@ test('small cities have a single street and larger cities share a connected netw
     assert.ok(city.streetCount>1)
     assert.ok(city.roads.length>small.roads.length)
     checkStreetEnds(city)
-    assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+    assert.ok(city.paths.every(p=>frontageServed(city.roads,p)))
     assert.deepEqual(new Set(actualJunctionAngles(city)),new Set(city.junctionAngles))
   }
 })
@@ -352,7 +369,7 @@ test('city allocates 300 houses, apartments and mixed public services on a conne
     assert.equal(siteAt(w,site.x,site.z),site)
     assert.ok(near(ground(w.heights,site.x,site.z),city.y))
   }
-  assert.ok(city.paths.every(path=>city.roads.some(road=>serves(road,path))))
+  assert.ok(city.paths.every(path=>frontageServed(city.roads,path)))
   for(const road of city.roads) for(const side of [-1,0,1]) for(let u=-road.length/2;u<=road.length/2;u+=4) {
     const offset=side*(roadWidth/2+sidewalkWidth)
     const x=road.x+Math.cos(road.angle)*u-Math.sin(road.angle)*offset
@@ -433,7 +450,7 @@ test('city shape slider preserves regular orthogonal streets and creates connect
       turns.push(totalTurn)
     }
     assert.ok(turns.some(t=>t>Math.PI/2-.01),'the road network includes gradual right-angle turns')
-    assert.ok(city.paths.every(path=>city.roads.some(road=>serves(road,path))))
+    assert.ok(city.paths.every(path=>frontageServed(city.roads,path)))
     assert.ok(city.paths.some(path=>city.roads.some(road=>serves(road,path)&&
       Math.abs(Math.sin(2*(road.angle-city.roads[0].angle)))>.05)),'some lots directly serve curved roads')
     geometries.push(city.roads)
@@ -479,7 +496,7 @@ test('cul-de-sac slider produces connected circular dead ends, clear rotated lot
   assert.equal(city.culDeSacs,new Set(city.roads.filter(r=>r.turnaround).map(r=>r.culDeSac)).size)
   const normal=city.roads.filter(r=>r.culDeSac===undefined)
   const paths=city.paths
-  assert.ok(paths.every(path=>city.roads.some(road=>serves(road,path))))
+  assert.ok(paths.every(path=>frontageServed(city.roads,path)))
   assert.ok(paths.some(path=>city.roads.some(road=>road.turnaround&&serves(road,path))),
     'at least one building faces a turnaround directly')
   for(let id=0;id<city.culDeSacs;id++) {
@@ -487,7 +504,11 @@ test('cul-de-sac slider produces connected circular dead ends, clear rotated lot
     const ring=city.roads.filter(r=>r.culDeSac===id&&r.turnaround)
     assert.equal(ring.length,24)
     const intersect=(a,b)=>intersection(a,b)!==undefined
-    assert.ok(normal.some(r=>intersect(r,spur)),'single access from the main network')
+    // A straight continuation can meet the spur at an endpoint without
+    // a non-parallel line intersection after vacant side roads are pruned.
+    const ends=r=>[-1,1].map(d=>[r.x+d*r.length/2*Math.cos(r.angle),r.z+d*r.length/2*Math.sin(r.angle)])
+    const touches=(a,b)=>ends(a).some(([x,z])=>ends(b).some(([u,v])=>near(x,u)&&near(z,v)))
+    assert.ok(normal.some(r=>intersect(r,spur)||touches(r,spur)),'single access from the main network')
     assert.ok(ring.every(r=>normal.every(n=>!intersect(r,n))),'turnaround has no second exit')
     assert.equal(ring.filter(r=>intersect(r,spur)).length,2)
     for(let i=0;i<ring.length;i++) {
@@ -622,7 +643,7 @@ test('large sparse city removes empty crossroads without losing buildings or nav
   assert.equal(city.culDeSacs,3)
   checkCornerJoints(city,w)
   checkStreetEnds(city)
-  assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+  assert.ok(city.paths.every(p=>frontageServed(city.roads,p)))
   for(const lamp of city.lamps)assert.ok(city.roads.some(r=>{
     const q=project(r,lamp.x,lamp.z)
     return near(Math.abs(q.across),roadWidth/2+sidewalkWidth+.35)&&Math.abs(q.along)<=r.length/2
@@ -677,13 +698,17 @@ test('dense size-10 city prunes additional empty blocks without sacrificing its 
   const w=generate('Meadow',{...previousCityPreset,cities:1,citySize:10,density:100,spacing:4,population:0})
   const [city]=w.villages
   assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,287)
-  assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000,'extra cleanup must remove vacant local grids')
+  // Pitch/infill can avoid creating many of the old empty loops at all.
+  // Demand-specific pruning is covered by the exact synthetic cleanup
+  // fixture; here bound the actual retained network (old: 15,553 m).
+  assert.ok(city.roadCleanup.emptyLoopLinksRemoved>0)
+  assert.ok(city.roads.reduce((sum,r)=>sum+r.length,0)<15553,'retained road length may not regress')
   // Different apartment footprints change the candidate grid. Require actual
-  // proportional pruning alongside the vacant-loop length and access checks.
+  // proportional pruning alongside retained road length and access checks.
   assert.ok(city.roadCleanup.crossroadsAfter<city.roadCleanup.crossroadsBefore*2/3)
   assert.equal(city.roadCleanup.deadEndsAfter,0)
   assert.equal(city.culDeSacs,3)
-  assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+  assert.ok(city.paths.every(p=>frontageServed(city.roads,p)))
   checkCornerJoints(city,w)
   checkStreetEnds(city)
 })
@@ -700,11 +725,12 @@ test('dense size-10 city preserves the original two-apartment road cleanup regre
     restaurants.models=restaurantModels.filter(type=>type!=='convenienceStore')
     const [city]=generate('Meadow',{...previousCityPreset,cities:1,citySize:10,density:100,spacing:4,population:0}).villages
     assert.equal(city.paths.filter(p=>p.surface!=='asphalt').length,287)
-    assert.ok(city.roadCleanup.emptyLoopLengthRemoved>=1000)
+    assert.ok(city.roadCleanup.emptyLoopLinksRemoved>0)
+    assert.ok(city.roads.reduce((sum,r)=>sum+r.length,0)<12800,'retained road length may not regress')
     assert.ok(city.roadCleanup.crossroadsAfter<190)
     assert.equal(city.roadCleanup.deadEndsAfter,0)
     assert.equal(city.culDeSacs,3)
-    assert.ok(city.paths.every(p=>city.roads.some(r=>serves(r,p))))
+    assert.ok(city.paths.every(p=>frontageServed(city.roads,p)))
   } finally {category.models=models;medium.models=mediumModels;restaurants.models=restaurantModels}
 })
 

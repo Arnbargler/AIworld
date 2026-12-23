@@ -122,7 +122,7 @@ aisles clear. Ten reusable oak pews provide three separate forward-facing
 seat approaches each. Two Priests, two Altar servers and one sweeping
 Custodian have separate job slots. Generate has its own Churches category,
 with 0–50 urban/rural lots, optional per-city counts, normal dispersion
-and a legacy API fallback of zero; Generate Defaults requests 21 Urban per city and 3 Rural. Stained glass has no curtain activators.
+and a legacy API fallback of zero; Generate Defaults requests 8 Urban per city and 3 Rural. Stained glass has no curtain activators.
 
 ### Heritage Fire Hall
 
@@ -143,8 +143,7 @@ existing room and façade emitters remain in the world light grid. Two
 Firefighter posts and one computer Dispatcher post are covered by shared
 day/night teams with the existing handover mechanism, six employment slots.
 No emergency dispatch/vehicle movement or clock-hand animation. Generate
-has independent 0–5 Urban/Rural Fire Stations counts; defaults request zero
-so existing world presets and performance baselines are not disturbed.
+has independent 0–5 Urban/Rural Fire Stations counts; Generate Defaults requests three Urban per city and zero Rural. The legacy API fallback remains zero.
 
 ### Outdoor public parks
 

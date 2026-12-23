@@ -85,7 +85,11 @@ for(const [name,config] of [['rotated village',village],['rural terrain',rural]]
   joinGround(island)
   let seatedTicks=0,everSeated=false,lateJoined=false,minY=Infinity
   const doors=new Set()
-  for(let i=0;i<120*300&&!actor.cycles;i++) {
+  // A new town layout can legitimately produce a longer commute. Keep
+  // the bounded completion check proportional to the actual round trip,
+  // plus time for the seated visit, doors and staircase movement.
+  const tripBudget=Math.max(300,Math.ceil((plan.length+plan.homeLength)/walkingSpeedFor(actor)+120))
+  for(let i=0;i<120*tripBudget&&!actor.cycles;i++) {
     const previous={...actor.p}
     island.advance()
     for(const d of island.openDoors) doors.add(d)

@@ -377,7 +377,7 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
       return true
     }
     plan=spreadCityWorkplaces(plan,template.requests,designs,fits)
-    const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.map(lot=>lot.roadIndex)),plan.lots,designs,template.shape,clear.road)
+    const cleanup=roundPrunedCorners(pruneUnusedRoads(plan.roads,plan.lots.flatMap(lot=>lot.frontageRoads??[lot.roadIndex])),plan.lots,designs,template.shape,clear.road)
     const {x,y,z,hx,hz} = pad
     function point(u,v) {
       const p = orientation.local(u,v)

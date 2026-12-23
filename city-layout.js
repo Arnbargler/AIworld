@@ -278,6 +278,7 @@ function index() {
     return false
   }
   return {add(p){visit(p,k=>{if(!cells.has(k))cells.set(k,[]);cells.get(k).push(p)})},
+    nearby(p){const seen=new Set();visit(p,k=>{for(const q of cells.get(k)??[])seen.add(q)});return seen},
     blocked(p){const seen=new Set();return visit(p,k=>{
       for(const q of cells.get(k)??[]) if(!seen.has(q)) {
         seen.add(q);if(overlaps(p,q))return true
@@ -293,11 +294,14 @@ function frontageCandidates(roads,seed) {
     const key=r.street+':'+side
     if(!lanes.has(key)) lanes.set(key,[])
     const lane=lanes.get(key),steps=Math.max(1,Math.floor(r.length/2))
-    for(let j=0;j<steps;j++) lane.push({r,side,along:-r.length/2+r.length*(j+.5)/steps,i})
+    for(let j=0;j<steps;j++) {
+      const along=-r.length/2+r.length*(j+.5)/steps
+      lane.push({r,side,along,i,lane,slot:lane.length,x:r.x+Math.cos(r.angle)*along,z:r.z+Math.sin(r.angle)*along})
+    }
   }
   const groups=[...lanes.values()].sort((a,b)=>noise(seed,a[0].i,a[0].side,21)-noise(seed,b[0].i,b[0].side,21))
   const candidates=[]
-  for(let i=0;i<Math.max(...groups.map(g=>g.length));i++) for(const g of groups) if(g[i]) candidates.push(g[i])
+  for(let i=0;i<Math.max(...groups.map(g=>g.length));i++) for(const g of groups) if(g[i]) {g[i].rank=candidates.length;candidates.push(g[i])}
   return candidates
 }
 
@@ -317,8 +321,17 @@ function lotGeometry(lot,request,design,road) {
 
 function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
   const full=index(),pavement=index(),profiles=new Map(requests.map(r=>[r.name,r]))
-  for(const r of roads) {
-    full.add(polygon(roadStrip(r,2*curb)))
+  // Identify actual connected pieces, not just identical street labels.
+  // Lake clipping can split one original street into disconnected runs.
+  const components=roads.map((_,i)=>i),ends=new Map()
+  function root(i){while(components[i]!==i){components[i]=components[components[i]];i=components[i]}return i}
+  for(const [i,r] of roads.entries())for(const sign of [-1,1]) {
+    const key=r.street+':'+endpointKey(endpoint(r,sign))
+    if(ends.has(key))components[root(i)]=root(ends.get(key))
+    else ends.set(key,i)
+  }
+  for(const [i,r] of roads.entries()) {
+    full.add({...polygon(roadStrip(r,2*curb)),i})
     pavement.add(polygon(roadStrip(r,roadWidth)))
   }
   const candidates=frontageCandidates(roads,seed)
@@ -336,18 +349,57 @@ function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
     return !full.blocked(placed.footprint)&&!occupied.blocked(placed.footprint)&&
       !placed.paths.some(p=>pavement.blocked(p)||occupied.blocked(p))&&accept(placed.lot)
   }
+  // The full sidewalk strip at a driveway's outer end must cover its
+  // width. Clip that line against nearby connected, similarly aligned
+  // street strips; merge their intervals across chord boundaries. The
+  // separate pavement test still forbids a driveway crossing asphalt.
+  function drivewayFrontage(lot,drives,paths,r) {
+    const c=Math.cos(r.angle),s=Math.sin(r.angle),supports=new Set([lot.roadIndex])
+    for(const [j,drive] of drives.entries()) {
+      const x=lot.x-c*lot.side*drive.x+s*lot.side*(lot.setback-curb)
+      const z=lot.z-s*lot.side*drive.x-c*lot.side*(lot.setback-curb)
+      const intervals=[]
+      for(const strip of full.nearby(paths[j+1])) {
+        if(root(strip.i)!==root(lot.roadIndex)||Math.abs(Math.cos(roads[strip.i].angle-r.angle))<.95)continue
+        const points=strip.points.map(([a,b])=>[(a-x)*c+(b-z)*s,-(a-x)*s+(b-z)*c])
+        const crossings=[]
+        for(let k=0;k<points.length;k++) {
+          const [u,v]=points[k],[U,V]=points[(k+1)%points.length]
+          if(Math.abs(v)<1e-6)crossings.push(u)
+          if(v*V<0)crossings.push(u+(U-u)*(-v)/(V-v))
+        }
+        if(crossings.length>=2)intervals.push([Math.min(...crossings),Math.max(...crossings),strip.i])
+      }
+      intervals.sort((a,b)=>a[0]-b[0])
+      const half=drive.width/2
+      let covered=-half
+      for(const [a,b,i] of intervals) {
+        if(b<=covered+1e-6)continue
+        if(a>covered+1e-6)break
+        covered=b;supports.add(i)
+        if(covered>=half-1e-6)break
+      }
+      if(covered<half-1e-6)return
+    }
+    return [...supports]
+  }
   function at(request,candidate,occupied,score=()=>0,best=Infinity) {
     const {name,reserved}=request,d=designs[name],drives=siteDriveways(d)
     const {r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
     const t=along+side*(d.entryX??0)
-    if(drives.length&&drives.some(drive=>Math.abs(t-side*drive.x)>r.length/2-.1))return
     for(const extra of d.frontGap!==undefined?[0]:r.turnaround?[0,2,4,6,8]:[0,2,4]) {
       const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
       const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i,reserved}
       const cost=score(lot)
       if(cost>=best)continue
       const placed=lotGeometry(lot,request,d,r)
-      if(fits(placed,occupied))return {...placed,cost}
+      if(!fits(placed,occupied))continue
+      if(drives.length) {
+        const supports=drivewayFrontage(lot,drives,placed.paths,r)
+        if(!supports)continue
+        if(supports.length>1)lot.frontageRoads=supports
+      }
+      return {...placed,cost,candidate}
     }
   }
   return {candidates,profiles,occupancy,occupy,at}
@@ -355,17 +407,43 @@ function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
 
 export function populate(roads,requests,designs,seed,accept) {
   const allocator=lotAllocator(roads,requests,designs,seed,accept),occupied=allocator.occupancy([])
-  const lots=[],nextCandidate=new Map(),exhausted=new Set()
+  const lots=[],placements=[],nextCandidate=new Map(),exhausted=new Set(),orders=new Map()
+  // Infill next to already fitted, unlike buildings before opening new
+  // frontage. Only nearby candidates on the same verge are considered;
+  // fall back to the original seeded city-wide order without losing lots.
+  function order(request) {
+    const scores=new Map(),d=designs[request.name]
+    for(const {lot,candidate} of placements) {
+      if(lot.name===request.name)continue
+      const other=designs[lot.name],lane=candidate.lane
+      const separation=d.halfWidth+other.halfWidth+.45*(request.gap+allocator.profiles.get(lot.name).gap)
+      const span=Math.ceil((separation+16)/1.5)
+      for(let i=Math.max(0,candidate.slot-span);i<Math.min(lane.length,candidate.slot+span+1);i++) {
+        const p=lane[i]
+        if(Math.cos(p.r.angle-candidate.r.angle)<.95)continue
+        const c=Math.cos(p.r.angle),s=Math.sin(p.r.angle)
+        const dx=p.x+c*p.side*(d.entryX??0)-lot.x,dz=p.z+s*p.side*(d.entryX??0)-lot.z
+        const gap=Math.abs(dx*c+dz*s)-separation
+        if(gap< -2||gap>12)continue
+        const score=Math.abs(gap)
+        if(score<(scores.get(p.rank)??Infinity))scores.set(p.rank,score)
+      }
+    }
+    const preferred=[...scores].sort((a,b)=>a[1]-b[1]||a[0]-b[0]).map(([i])=>allocator.candidates[i])
+    return preferred.concat(allocator.candidates.filter(p=>!scores.has(p.rank)))
+  }
   for(const request of requests) {
     const {name}=request
     if(exhausted.has(name))continue
     let chosen
-    for(let i=nextCandidate.get(name)??0;i<allocator.candidates.length;i++) {
-      chosen=allocator.at(request,allocator.candidates[i],occupied)
+    if(!orders.has(name))orders.set(name,order(request))
+    const candidates=orders.get(name)
+    for(let i=nextCandidate.get(name)??0;i<candidates.length;i++) {
+      chosen=allocator.at(request,candidates[i],occupied)
       if(chosen){nextCandidate.set(name,i+1);break}
     }
     if(!chosen){exhausted.add(name);continue}
-    lots.push(chosen.lot)
+    lots.push(chosen.lot);placements.push(chosen)
     allocator.occupy(occupied,chosen)
   }
   return lots
@@ -387,7 +465,14 @@ export function cityTemplate(names,config,designs,random,spacing,phase) {
   const meanDepth=requests.length?requests.reduce((sum,r)=>sum+r.setback+designs[r.name].back,0)/requests.length:22
   const meanWidth=requests.length?requests.reduce((sum,r)=>sum+2*designs[r.name].halfWidth+r.gap,0)/requests.length:15
   const pitch=Math.max(36,meanDepth*1.65+5,meanWidth*2.55)
-  return {shape,seed,requests,pitch:pitch*(1-.035*shape),meanDepth,culDeSacs:config.culDeSacs}
+  // A block needs room for the deeper civic frontage plus an ordinary
+  // opposing lot. Bound the adjustment to avoid excessive road loss.
+  const depths=requests.map(r=>r.setback+designs[r.name].back).sort((a,b)=>a-b)
+  const typical=depths[Math.floor(depths.length/2)]??meanDepth
+  const deep=depths.at(-1)??meanDepth
+  const basePitch=pitch*(1-.035*shape)
+  return {shape,seed,requests,basePitch,pitch:Math.max(basePitch,Math.min(basePitch*1.12,deep+typical+1)),
+    meanDepth,culDeSacs:config.culDeSacs}
 }
 
 // Move individual duplicated non-residential designs within the already
@@ -466,6 +551,14 @@ export function spreadCityWorkplaces(plan,requests,designs,accept) {
 // not a building or street quota. A broad oval is allowed for terrain fit.
 // Roads are laid out even when the user requests no buildings.
 export function cityPlan(template,designs,span,aspect=1,small=false) {
+  const preferred=fitCityPlan(template,designs,span,aspect,small)
+  if(small||!template.basePitch||template.pitch<=template.basePitch+.01||preferred?.lots.length===template.requests.length)return preferred
+  const fallback=fitCityPlan({...template,pitch:template.basePitch},designs,span,aspect,small)
+  const score=p=>p?p.lots.length+p.lots.filter(l=>l.reserved).length*.1:-Infinity
+  return score(fallback)>score(preferred)?fallback:preferred
+}
+
+function fitCityPlan(template,designs,span,aspect,small) {
   const {shape,seed,requests,meanDepth,culDeSacs}=template
   // Reserve space for outward-facing lots and roadside furnishings. A
   // narrow/small town has fewer blocks, not compressed roads or buildings.
@@ -559,9 +652,10 @@ function chainRoads(roads) {
 export function roundPrunedCorners(cleanup,lots,designs,shape,clear=()=>true) {
   if(!shape)return cleanup
   let roads=cleanup.roads.map((r,i)=>({...r,source:cleanup.sourceIndices[i]}))
-  const byRoad=new Map(),obstacles=index(),accessPaths=index(),stripCache=new WeakMap()
+  const byRoad=new Map(),sharedFrontage=new Set(),obstacles=index(),accessPaths=index(),stripCache=new WeakMap()
   for(const lot of lots) {
     const d=designs[lot.name],c=Math.cos(lot.angle),s=Math.sin(lot.angle)
+    for(const i of lot.frontageRoads??[])sharedFrontage.add(i)
     if(!byRoad.has(lot.roadIndex))byRoad.set(lot.roadIndex,[])
     byRoad.get(lot.roadIndex).push(lot)
     const shift=lot.side*(d.back-d.front)/2
@@ -581,6 +675,7 @@ export function roundPrunedCorners(cleanup,lots,designs,shape,clear=()=>true) {
     const remove=[],initial=outward(e)
     while(e&&e.r.culDeSac===undefined&&turnAngle(initial,outward(e))<.25) {
       const r=fromEnd(e),a=endpoint(r,-1),b=endpoint(r,1)
+      if(sharedFrontage.has(r.source))return
       const lotList=byRoad.get(r.source)??[]
       if(length>r.length+.01) {
         if(lotList.length)return
