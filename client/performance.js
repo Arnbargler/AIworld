@@ -270,6 +270,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Sim queue bypasses / forward rejoins / probes',trafficPair('pedestrianQueuePlans','pedestrianForwardRejoins','pedestrianQueueProbes')],
         ['Sim alternate bypass directions',trafficPair('pedestrianDirectionChanges')],
         ['Pet car bypass plans / cleared / refuges',trafficPair('petDetours','petRejoins','petRefuges')],
+        ['Pet queue bypasses / forward rejoins / probes',trafficPair('petQueuePlans','petForwardRejoins','petQueueProbes')],
+        ['Pet alternate bypass directions',trafficPair('petDirectionChanges')],
         ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],
         ['Profiled fleet tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']

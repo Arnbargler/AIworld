@@ -305,3 +305,90 @@ test('a newly obstructed bypass chooses another heading while the original car r
   assert.deepEqual({x:car.x,z:car.z},original)
   assert.ok(traffic.pedestrianDirectionChanges>0,'the actually obstructed leg causes a different direction')
 })
+
+for(const species of ['cat','dog']){
+  test(`${species} walks around a stationary queue and rejoins beyond a covered waypoint`,t=>{
+    const {island,traffic,car}=fixture(t)
+    car.speed=0
+    const cars=[car,addStoppedCar(island,traffic,car,5.4),addStoppedCar(island,traffic,car,-5.4)]
+    const start=carPoint(car,0,2.3),end=carPoint(car,0,-2.3)
+    const actor=petWalker(island,species,start,end)
+    const route=actor.route=[start,carPoint(car,0,0),end],before=JSON.stringify(route)
+    for(let n=0;n<60*30&&actor.cycles===0;n++){
+      petStep(island,actor,n)
+      for(const c of cars)assert.ok(!carContains(c,actor.p,species==='dog'?.5:.34),'pet stays outside its clearance')
+      if(actor.cycles===0)assert.equal(actor.index,0,'no early waypoint arrival')
+    }
+    assert.equal(actor.cycles,1)
+    assert.ok(distance(actor.p,end)<1e-5)
+    assert.equal(actor.state,'Napping in park')
+    assert.equal(JSON.stringify(route),before)
+    const stats=traffic.stats()
+    assert.equal(stats.petQueuePlans,1)
+    assert.equal(stats.petForwardRejoins,1)
+    assert.ok(stats.petQueueProbes>0&&stats.petQueueProbes<=32)
+    assert.equal(stats.pedestrianQueuePlans,0)
+  })
+
+  test(`${species} reconsiders a refuge when another car moves away from the route`,t=>{
+    const {island,traffic,car}=fixture(t)
+    car.speed=0
+    const other=addStoppedCar(island,traffic,car,0,-2.6)
+    const start=carPoint(car,0,2.3),end=carPoint(car,0,-2.6)
+    const actor=petWalker(island,species,start,end)
+    actor.route=[start,carPoint(car,0,0),end]
+    let n=0
+    for(;n<60*15&&!actor.vehicleAvoidance?.waiting;n++)petStep(island,actor,n)
+    assert.ok(actor.vehicleAvoidance?.waiting)
+    assert.equal(actor.index,0)
+    const probes=traffic.petQueueProbes
+    for(let until=n+60*2;n<until;n++)petStep(island,actor,n)
+    assert.equal(traffic.petQueueProbes,probes,'unchanged queue must not repeatedly search')
+    const cell=traffic.grid.set(other),original={x:car.x,z:car.z}
+    Object.assign(other,carPoint(car,8,-2.6));traffic.grid.set(other,cell)
+    for(let until=n+60*30;n<until&&actor.cycles===0;n++){
+      petStep(island,actor,n)
+      assert.ok(!carContains(car,actor.p)&&!carContains(other,actor.p))
+    }
+    assert.equal(actor.cycles,1)
+    assert.ok(distance(actor.p,end)<1e-5)
+    assert.deepEqual({x:car.x,z:car.z},original)
+    assert.equal(traffic.petForwardRejoins,1)
+  })
+
+  test(`${species} takes another heading if a committed detour becomes obstructed`,t=>{
+    const {island,traffic,car}=fixture(t,.72)
+    car.speed=0
+    const start=carPoint(car,3,0),end=carPoint(car,-4,0)
+    const actor=petWalker(island,species,start,end)
+    petStep(island,actor,0)
+    const plan=actor.vehicleAvoidance?.plan
+    assert.ok(plan&&!plan.refuge)
+    const side=Math.sign(carLocal(car,plan.points[0]).side)
+    const other=addStoppedCar(island,traffic,car,2.5,side*2.3)
+    for(let n=1;n<60*30&&actor.cycles===0;n++){
+      petStep(island,actor,n)
+      assert.ok(!carContains(car,actor.p)&&!carContains(other,actor.p))
+    }
+    assert.equal(actor.cycles,1)
+    assert.ok(distance(actor.p,end)<1e-5)
+    assert.ok(traffic.stats().petDirectionChanges>0)
+  })
+}
+
+test('pet waits rather than skipping a protected route edge or claiming an occupied final destination',t=>{
+  const {island,traffic,car}=fixture(t)
+  car.speed=0
+  const start=carPoint(car,0,2.3),covered=carPoint(car,0,0)
+  const actor=petWalker(island,'dog',start,covered)
+  actor.route=[start,covered,{...carPoint(car,0,-2.3),door:'protected'}]
+  for(let n=0;n<60*12;n++){
+    petStep(island,actor,n)
+    assert.equal(actor.index,0)
+    assert.equal(actor.cycles,0)
+    assert.ok(!carContains(car,actor.p))
+    if(actor.vehicleAvoidance?.waiting)break
+  }
+  assert.ok(actor.vehicleAvoidance?.waiting)
+  assert.equal(traffic.petForwardRejoins,0)
+})

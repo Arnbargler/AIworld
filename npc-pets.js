@@ -3,6 +3,7 @@ import { clearRouteTrace,traceRoute } from './npc-route-trace.js'
 // collision-checked walkPoint, without human schedule or reservation state.
 import { walkPoint } from './npc-actions.js'
 import { npcRandom } from './npc-personality.js'
+import { protectedEdge } from './npc-route-recovery.js'
 
 const retrySeconds=8
 export const petSpeeds={dog:1.55,cat:1.05}
@@ -91,15 +92,24 @@ export function advancePet(island,actor,now=island.worldTime()) {
     traceRoute(actor,actor.route,actor.index+1)
     if(now<(actor.retryAt??0))return
     actor.next=target
-    const result=walkPoint(island,actor,target)
+    // Use the shared car planner with the actual park route. It may
+    // rejoin a later ordinary waypoint, but never skip a protected edge
+    // or claim arrival at the nap destination without walking there.
+    const route=actor.route,index=actor.index,limit=route.length-1
+    const routeContext=protectedEdge(route,index,index+1)?undefined:{route,index,direction:1,limit}
+    const result=walkPoint(island,actor,target,1,{routeContext})
     if(result==='blocked') {
-      actor.state='Waiting for clear path'
-      actor.retryAt=now+1
+      // Keep a blocked car detour's state across ticks so the next
+      // grid revision can choose another heading rather than restart
+      // the same approach after the ordinary static-path retry delay.
+      actor.state=actor.vehicleAvoidance?.car?'Waiting for car':'Waiting for clear path'
+      if(!actor.vehicleAvoidance?.car)actor.retryAt=now+1
       return
     }
     actor.state=actor.vehicleAvoidance?.waiting?'Waiting for car':
       actor.vehicleAvoidance?.progress?'Walking around car':'Walking to park'
-    if(result==='reached'&&++actor.index===actor.route.length-1) {
+    if(result==='reached')actor.index=actor.vehicleAvoidance?.rejoinIndex??index+1
+    if(result==='reached'&&actor.index===limit) {
       actor.previousPark=actor.at.parkId
       actor.at=actor.destination
       actor.cycles++
