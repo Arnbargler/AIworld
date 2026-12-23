@@ -284,6 +284,8 @@ export class Island {
     if (this.world && msg.type==='interact') {
       if(member.manualWork) return this.stopManualWork(member)
       if(member.p.seated || member.p.lying) return this.standUp(member)
+      // An aboard player must be able to disembark even beside a door.
+      if(member.p.vehicleId)return this.fleet.interact(id,member)
       const target = nearbyDoor(this.world,member.p)
       if(target?.door.elevator||this.elevators?.locate(this.world,member.p)?.inside)return this.elevators.call(this,member)
       if (!target) return this.fleet.interact(id,member)

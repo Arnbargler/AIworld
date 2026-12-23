@@ -12,6 +12,7 @@ import { playerChatPanel } from './player-chat-panel.js'
 import { npcInspector } from './npc-inspector.js'
 import { npcRosterPanel } from './npc-roster-panel.js'
 import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
+import { proximityActivation,performanceShortcut } from './player-activation.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -107,7 +108,7 @@ function reset() {
 }
 function instructions() {
   if (!p) return
-  hint.textContent = overhead ? 'North up · M return · N residents' : 'Click the landscape to explore · N residents'
+  hint.textContent = overhead ? 'North up · M return · N residents' : 'Click the landscape to explore · N residents · B graphics'
 }
 function enter(world,initial) {
   const nextView = landscape(world)
@@ -195,7 +196,7 @@ function update(snapshot,id) {
   const followChanged=!!p.following!==!!following
   const seatChanged=!!p.seated!==!!seated || !!p.lying!==!!lying
   const workChanged=!!p.working!==!!work
-  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work,following,teleport,autoElevator})
+  Object.assign(p,{x,y,z,grounded,vehicleId,seated,lying,point,workPose,working:work,following,teleport,autoElevator,door,boardAs})
   if(work||following||autoElevator||jumped||self.chatting) {p.yaw=yaw;p.pitch=pitch}
   if(workChanged) {motion.reset(p);gait=locomotion()}
   if(seatChanged) {
@@ -214,12 +215,12 @@ function update(snapshot,id) {
     reset()
   }
   const flight = $('#flight')
-  let message = elevator || (door ? 'F · '+door+' '+(fixture??'door') : boardAs ? 'F · Board as '+boardAs : '')
+  let message = elevator || (door ? 'Click · '+door+' '+(fixture??'door') : boardAs ? 'Click · Board as '+boardAs : '')
   if (vehicleId) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
       'Pilot　 WASD · Move　 Mouse · Steer　 Space · Climb　 Shift · Descend　 '
-    message += grounded ? 'C · View　 F · Exit' : 'C · View　 Land to exit'
+    message += grounded ? 'C · View　 B · Graphics　 Click · Exit' : 'C · View　 B · Graphics　 Land to exit'
   }
   if (flight.textContent!==message) flight.textContent = message
   flight.hidden = !message
@@ -253,7 +254,12 @@ function leftClick(event) {
     if(document.pointerLockElement) {
       if(p.working) {send({type:'action',action:'stopWork'});return}
       if(p.seated||p.lying) {send({type:'action',action:p.lying?'getUp':'standUp'});return}
+      const activation=proximityActivation(p)
+      if(activation==='exitVehicle') {send({type:'interact'});return}
       const hit=!p.vehicleId&&walkingView===0?aimedInteraction(currentWorld,p,openDoors):null
+      // A real aimed fixture takes priority over the nearby door or vehicle.
+      // Otherwise honour the proximity prompt before an NPC behind it.
+      if(!hit&&activation){transmit();send({type:'interact'});return}
       const npc=view.pickNpc(0,0)
       if(npc&&(!hit||npc.distance<Math.hypot(hit.slot.anchor[0]-p.x,hit.slot.anchor[1]-p.y-1.7,hit.slot.anchor[2]-p.z))&&inspector.select(npc.id,activeNpcStates))return
       if(p.vehicleId || walkingView!==0) return
@@ -316,7 +322,7 @@ document.onmousemove = event => {
 document.onkeydown = event => {
   if(chatPanel.engaged) {
     if(event.code==='Escape'){event.preventDefault();chatPanel.finish()}
-    else if(event.code==='F3'){event.preventDefault();dev.toggle()}
+    else if(performanceShortcut(event)){event.preventDefault();dev.toggle()}
     return
   }
   if(chatPanel.contains(event.target)){
@@ -336,7 +342,7 @@ document.onkeydown = event => {
   }
   if (event.code==='KeyN') {event.preventDefault();roster.show();return}
   if (event.code==='KeyX') {inspector.close();return}
-  if (event.code==='F3') {
+  if (performanceShortcut(event)) {
     event.preventDefault()
     dev.toggle()
     return
@@ -357,10 +363,6 @@ document.onkeydown = event => {
   }
   if (!p || !document.pointerLockElement || overhead || followPending || p.following || p.autoElevator) return
   if(p.elevator&&/^Digit[1-9]$/.test(event.code)){send({type:'elevatorFloor',floor:Number(event.code.slice(-1))-1});return}
-  if (event.code==='KeyF') {
-    send({type:'interact'})
-    return
-  }
   if ((p.vehicleId && event.code==='Space') || ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) {
     keys.add(event.code)
     transmit()
@@ -399,7 +401,7 @@ function frame() {
   const prompt=$('#action-hint')
   let actionText=''
   if(document.pointerLockElement && !chatPanel.engaged && !overhead && !p.vehicleId && !p.following && !followPending) {
-    if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click, F or move to stop'
+    if(p.working) actionText=p.working.role+' · '+p.working.state+' · Click or move to stop'
     else if(p.lying) actionText=p.lying.sleeping?'Sleeping · Click or move to wake up':'Click or move · Get up'
     else if(p.seated) actionText=p.seated.exercise?'Working out · Click or move to stop':'Click or move · Stand up'
     else if(walkingView===0) {

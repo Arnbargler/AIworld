@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { proximityActivation,performanceShortcut } from '../client/player-activation.js'
+import { optimizationKeys,selectOptimizations } from '../client/graphics.js'
+
+test('left click proximity activation uses the same door and vehicle prompts, only exits when landed',()=>{
+  assert.equal(proximityActivation({door:'Open'}),'fixture')
+  assert.equal(proximityActivation({door:'Locked'}),'fixture')
+  assert.equal(proximityActivation({elevator:'Click · Call elevator',boardAs:'pilot'}),'fixture')
+  assert.equal(proximityActivation({boardAs:'pilot'}),'boardVehicle')
+  assert.equal(proximityActivation({boardAs:'passenger'}),'boardVehicle')
+  assert.equal(proximityActivation({vehicleId:1,grounded:true,door:'Open'}),'exitVehicle')
+  assert.equal(proximityActivation({vehicleId:1,grounded:false,door:'Open'}),null)
+  assert.equal(proximityActivation({}),null)
+})
+test('B is the sole benchmark shortcut and does not steal text or browser shortcut keys',()=>{
+  const event={code:'KeyB',target:{tagName:'BODY'}}
+  assert.ok(performanceShortcut(event))
+  for(const code of ['KeyF','F3','KeyN'])assert.equal(performanceShortcut({...event,code}),false)
+  for(const target of [{tagName:'INPUT',type:'text'},{tagName:'TEXTAREA'},{tagName:'SELECT'},{isContentEditable:true}])
+    assert.equal(performanceShortcut({...event,target}),false)
+  assert.equal(performanceShortcut({...event,target:{tagName:'INPUT',type:'checkbox'}}),true)
+  for(const key of ['repeat','ctrlKey','metaKey','altKey'])assert.equal(performanceShortcut({...event,[key]:true}),false)
+})
+test('bulk selection affects every real optimization exactly once without touching diagnostic or quality controls',()=>{
+  const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8')
+  const bench=html.slice(html.indexOf('<div id="bench">'),html.indexOf('<dialog'))
+  const ids=[...bench.matchAll(/id="([^"]+)" type="checkbox"/g)].map(m=>m[1])
+  assert.deepEqual(new Set(ids.filter(id=>!['uncapped','npcDetail','nav'].includes(id))),new Set(optimizationKeys))
+  const fields=new Map(),events=[]
+  for(const id of [...ids,'hideNpcModels','contactShadows','clouds']){
+    const el=new EventTarget();el.checked=false
+    el.addEventListener('change',()=>events.push([id,el.checked]))
+    fields.set(id,el)
+  }
+  selectOptimizations(id=>fields.get(id),true)
+  assert.equal(events.length,optimizationKeys.length)
+  assert.ok(optimizationKeys.every(id=>fields.get(id).checked))
+  for(const id of ['uncapped','npcDetail','nav','hideNpcModels','contactShadows','clouds'])assert.equal(fields.get(id).checked,false)
+  selectOptimizations(id=>fields.get(id),true)
+  assert.equal(events.length,optimizationKeys.length)
+  selectOptimizations(id=>fields.get(id),false)
+  assert.equal(events.length,2*optimizationKeys.length)
+  assert.ok(optimizationKeys.every(id=>!fields.get(id).checked))
+})

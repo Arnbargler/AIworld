@@ -5,7 +5,7 @@ with an object, and **where** to do it. Executable actions include doors, light 
 
 All 30 shared furniture factories provide it, and existing furniture placements inherit it
 automatically. Existing doors (including apartment, sliding and prison doors) are exposed
-through the same query API; their current F-key behavior and multiplayer door IDs are unchanged.
+through the same query API; their proximity interaction and multiplayer door IDs are unchanged; activate with left-click.
 Generated residential beds expose stable sleeping slots; apartment beds also carry the unit number and residence ID.
 
 ## Object and slot format
@@ -140,7 +140,7 @@ const seats = objects.flatMap(object => object.slots
 Aim at a mattress from a clear approach and click **Sleep** (or **Lie down**
 for medical exam beds). The server validates aim and range, reserves that
 lying slot and publishes `lying:{target,slot,height,yaw,approach,sleeping}`.
-Double beds have two independent slots. Click, F or movement wakes the
+Double beds have two independent slots. Click or movement wakes the
 actor and places them at the validated **foot** exit, never inside the
 adjacent wall. A blocked exit is rechecked rather than bypassed. This uses
 a simple shared supine pose, not a timed sleep simulation or clock skip.
@@ -155,8 +155,7 @@ In first person, capture the pointer, approach a switch or seat and aim the cros
 it. The prompt shows **Click · Turn lights on/off** or **Click · Sit**. Left-click sends
 a revision-scoped `{type:'action',action:'turnOff',target:object.id,slot:slot.id}` (or `turnOn` / `sit`).
 The server independently checks the actor's aim and range, supported action, same-storey
-approach and collision clearance. Turning on or off is idempotent. Click while seated, press F,
-or move to stand up; the server picks a collision-clear exit. F continues to open doors or board
+approach and collision clearance. Turning on or off is idempotent. Click while seated or move to stand up; the server picks a collision-clear exit. Left-click also opens doors or boards
 vehicles when standing. Occupied seats cannot be taken by another player; disconnect or
 regeneration releases them. The authoritative occupancy query is
 `Island.seatOccupied(targetId,slotId)`.
@@ -233,7 +232,7 @@ required by `workplaceRoute` and verify the commute in both directions.
 NPCs reserve dedicated slots before walking to them (shared shift stations are claimed on arrival); players can aim at a free slot and
 left-click **Work as [role]**. Both use the same authoritative reservation and
 work routine. A seat/bed used for work is also unavailable to ordinary sit/lie
-actions. Click, F, movement or disconnection releases player work; NPC release
+actions. Click, movement or disconnection releases player work; NPC release
 happens at shift end. A player taking a reserved NPC's job is rejected. Do not
 put work metadata on showroom copies of furniture or invent new furniture mesh
 parts solely for station logic. Test both aim and the complete route, including

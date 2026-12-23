@@ -1,5 +1,5 @@
 import { gpuTimer } from './gpu-timer.js'
-import { presetOptimizationKeys } from './graphics.js'
+import { presetOptimizationKeys,optimizationKeys,selectOptimizations } from './graphics.js'
 
 const byId=id=>document.getElementById(id)
 const number=n=>Math.round(n).toLocaleString()
@@ -98,12 +98,20 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
   byId('graphics').addEventListener('graphicschange',resetSamples)
-  for(const key of ['lod','chunks','uncapped','nav','npcBatching','npcDetail','npcCulling','npcInterpolationLod','hideNpcModels','npcStreaming','npcDelta','buildingSpatial','buildingComponents','staticMatrices','npcVisibilityCache','npcDistantInterpolation','dirtyGpuBuffers','staticTraversal','opaqueSortCache','sleepingNpcCache','buildingMixed','buildingInterior','buildingGeometryLod','npcGeometryLod','terrainGeometryLod','npcAnimationLod','npcNameCulling'])byId(key).onchange=event=>{
+  let bulkChange=false
+  for(const key of [...optimizationKeys,'uncapped','nav','npcDetail','hideNpcModels'])byId(key).onchange=event=>{
     options[key]=event.target.checked
     if(key==='npcStreaming')stream(options[key])
     if(key==='npcDelta')delta(options[key])
-    resetSamples()
+    if(!bulkChange)resetSamples()
   }
+  function bulkOptimizations(enabled) {
+    bulkChange=true
+    try {selectOptimizations(byId,enabled)}
+    finally {bulkChange=false;resetSamples()}
+  }
+  byId('optimizations-all').onclick=()=>bulkOptimizations(true)
+  byId('optimizations-none').onclick=()=>bulkOptimizations(false)
   byId('npcHz').onchange=event=>{
     if(!event.target.disabled)setNpcHz(Number(event.target.value))
   }
@@ -247,10 +255,10 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
 
       const cpu=(name,key)=>[name,pair(read(frameRows,key,frames))]
       byId('clientStats').innerHTML=group('Browser frame · CPU wall time avg / peak (ms)')+rows([
-        cpu('Frame work (excl. F3 refresh)','total'),cpu('NPC interpolation','interpolate'),
+        cpu('Frame work (excl. panel refresh)','total'),cpu('NPC interpolation','interpolate'),
         cpu('NPC model / stream sync','npcSync'),cpu('NPC cull + pose + labels','npcPose'),
         cpu('Building visibility','buildingCull'),cpu('WebGL render submission','submit'),
-        cpu('Other frame work','other'),['Last F3 refresh',fmt(refreshCost,1)+' ms']
+        cpu('Other frame work','other'),['Last panel refresh',fmt(refreshCost,1)+' ms']
       ])+group('Snapshot message · avg / peak (ms)')+rows([
         ['JSON parse + NPC delta decode',pair(read(messageRows,'decode',messages))],
         ['Apply snapshot / scene state',pair(read(messageRows,'apply',messages))],

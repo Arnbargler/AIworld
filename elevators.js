@@ -133,7 +133,7 @@ export class Elevators {
       return 'Elevator · Floor '+(n+1)+' · Press 1–9 to select floor'
     }
     return c.floor===n&&c.phase==='open'?'Elevator · Enter cabin · 1–9 inside':
-      'F · Call elevator · Floor '+(n+1)+(c.calls.has(n)?' · Requested':'')
+      'Click · Call elevator · Floor '+(n+1)+(c.calls.has(n)?' · Requested':'')
   }
   call(island,member) {
     const h=this.locate(island.world,member.p)

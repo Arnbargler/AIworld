@@ -3,6 +3,23 @@
 const storageKey='aiworld.graphics.v1'
 const qualityKeys=['scale','aa','shadows','distance','frameCap','lighting','waterQuality','clouds','contactShadows','npcTags']
 export const presetOptimizationKeys=['npcDetail','lod','chunks','npcBatching','npcCulling','npcInterpolationLod','npcAnimationLod','npcNameCulling']
+// Bulk benchmarking should not change visual quality, uncapped rendering,
+// extra trees, hide-models or route display. Detail is a quality setting.
+export const optimizationKeys=[
+  'npcBatching','npcCulling','npcInterpolationLod','npcStreaming','npcDelta',
+  'buildingSpatial','buildingComponents','buildingInterior','buildingGeometryLod',
+  'npcGeometryLod','npcAnimationLod','npcNameCulling','lod','terrainGeometryLod','chunks',
+  'staticMatrices','npcVisibilityCache','npcDistantInterpolation','dirtyGpuBuffers',
+  'staticTraversal','opaqueSortCache','sleepingNpcCache','buildingMixed'
+]
+export function selectOptimizations(getField,enabled) {
+  for(const key of optimizationKeys) {
+    const field=getField(key)
+    if(field.checked===enabled)continue
+    field.checked=enabled
+    field.dispatchEvent(new Event('change'))
+  }
+}
 const optimizations={npcDetail:false,lod:true,chunks:true,npcBatching:true,npcCulling:true,npcInterpolationLod:true,npcAnimationLod:true,npcNameCulling:true}
 export const qualityPresets={
   low:{scale:75,aa:'Off',shadows:512,distance:500,frameCap:60,lighting:1,waterQuality:0,clouds:false,contactShadows:false,npcTags:true,...optimizations},

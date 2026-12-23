@@ -96,7 +96,7 @@ remain unchanged. Protected door, stair and elevator edges are never
 bypassed. If the obstacle persists, the actor remains visibly blocked
 and retries with backoff; no teleport or pretend completion. Existing
 higher-level command/seat/unhoused fallbacks still apply on exhausted
-attempts. F3 shows global active/pending recoveries, outcomes, fan/grid/outdoor/bridge rejoins, escape moves and worker cost.
+attempts. B shows global active/pending recoveries, outcomes, fan/grid/outdoor/bridge rejoins, escape moves and worker cost.
 
 ## Daily timetables
 
@@ -779,7 +779,7 @@ may finish but its result is ignored). Failed/cancelled jobs settle normally;
 unavailable workers defer optional trips rather than freezing simulation.
 Keep retries clock-gated; a result of null is a completed unreachable route,
 not a pending job. Regeneration terminates the old worker, cancels its tickets
-and clears all worker caches. A worker failure is visible in F3 as offline
+and clears all worker caches. A worker failure is visible in B as offline
 until regeneration. No worker-owned reservations, teleports or live AI.
 
 ## Idle inspection (v98)
@@ -1037,7 +1037,7 @@ are descriptive associations, not inferred family. Each person retains 32
 recent detailed contacts × three recaps; compact recognition and feelings
 survive eviction. Recalled shared entries are deduplicated and labeled by
 remembering speaker. The graph is ephemeral to this generated world; no
-extra AI call/routing/tick, no database yet. F3 reports known pairs/name
+extra AI call/routing/tick, no database yet. B reports known pairs/name
 knowledge/recap references and repeat/recall requests. The expanded inspector
 reads only selected recent memories, independent of streaming.
 
@@ -1058,7 +1058,7 @@ return trip. A blocked/partial return uses the established asynchronous
 route recovery with retry backoff. Failed plans release both participants.
 At most three outings run at once; they continue outside the player's
 vicinity. No outing during post-command waits, work, sleep, medical admission
-or unsafe transient routines. F3 tracks active, completed and cancelled outings. Failure cancels the encounter and backs off rather than replaying
+or unsafe transient routines. B tracks active, completed and cancelled outings. Failure cancels the encounter and backs off rather than replaying
 or stopping the simulation. See README's local service configuration.
 
 ### Direct player-to-resident chat

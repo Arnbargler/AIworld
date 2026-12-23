@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { WebSocket } from 'ws'
 import { serverProfile,profileLocalSearch,stepProfileKeys } from '../server-profile.js'
 import { workerRates,workerBreakdown,performancePanel } from '../client/performance.js'
+import { optimizationKeys } from '../client/graphics.js'
 import { connect } from '../network.js'
 import { Island } from '../session.js'
 import { joinGround } from '../fixtures/players.js'
@@ -114,12 +115,12 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(all>ticks,'normal simulation must continue')
 })
 
-test('F3 defaults to screenshot diagnostics, retains settings and keeps measurements off while hidden',()=>{
+test('B panel defaults to screenshot diagnostics, retains settings and keeps measurements off while hidden',()=>{
   const original=globalThis.document
   const ids=new Map(),listeners=new Map()
   function element(id) {
     if(!ids.has(id))ids.set(id,{id,hidden:id==='perf'||id==='perf-controls',disabled:false,value:'0',textContent:'',innerHTML:'',
-      addEventListener(){},setAttribute(){},querySelector:sel=>sel==='canvas'?canvas:element('reset'),click(){this.onclick?.()}})
+      addEventListener(){},setAttribute(){},querySelector:sel=>sel==='canvas'?canvas:element('reset'),click(){this.onclick?.()},dispatchEvent(event){this['on'+event.type]?.({target:this})}})
     return ids.get(id)
   }
   const canvas={width:300,height:42,getContext:()=>({clearRect(){},fillRect(){}})}
@@ -152,6 +153,21 @@ test('F3 defaults to screenshot diagnostics, retains settings and keeps measurem
       element(key).onchange({target:{checked:false}})
     }
     assert.deepEqual(network,[],'all geometry controls are entirely local')
+    // Model actual checkbox state before exercising the real buttons.
+    for(const key of [...optimizationKeys,'uncapped','nav','npcDetail','hideNpcModels'])
+      element(key).checked=panel.options[key]
+    const excluded=Object.fromEntries(['uncapped','nav','npcDetail','hideNpcModels'].map(key=>[key,panel.options[key]]))
+    element('optimizations-none').click()
+    for(const key of optimizationKeys)assert.equal(panel.options[key],false,key)
+    assert.deepEqual(network,[false,false])
+    element('optimizations-all').click()
+    for(const key of optimizationKeys)assert.equal(panel.options[key],true,key)
+    assert.deepEqual(network,[false,false,true,true])
+    for(const [key,value] of Object.entries(excluded))assert.equal(panel.options[key],value,key)
+    // Restore original toggles for the remaining diagnostic expectations.
+    for(const key of optimizationKeys)if(!['npcBatching','npcCulling','npcInterpolationLod','npcStreaming','npcDelta','npcAnimationLod','npcNameCulling'].includes(key)){
+      element(key).checked=false;element(key).onchange({target:element(key)})
+    }
     element('perfTab').click()
     assert.equal(element('perf-controls').hidden,false)
     assert.equal(element('perf-metrics').hidden,true)

@@ -77,7 +77,7 @@ waiting leg and follows the clear two-corner approach back to the cabin.
 No additional pathfinding requests. Stair labels have been removed and the
 stairwell ceiling bulbs replaced by shallow, rear-wall-mounted sconces on
 both enclosed designs, including every floor. Human players may ride along; human capacity is
-not a strict enforced maximum. Press F to call; inside the cabin press 1–9.
+not a strict enforced maximum. Left-click to call; inside the cabin press 1–9.
 The worker planner marks two landing waypoints as an explicit reversible
 elevator edge; `walkRoute` waits for the controller instead of treating it as
 a walk segment. All eight authored emergency stair flights retain the
@@ -164,7 +164,7 @@ Use explicit semantic placement IDs for interactive modules. The shared assembly
 
 - Run `npm test`. Use `test/medium-house.test.js` and `test/burger-world.test.js` as patterns for a design-specific test. Check Rural placement, an Urban entrance path and doors in a rotated placement. Cover floor heights for stairs and any aircraft landing or clearance behavior the design exposes.
 - Generate seed **Meadow** at **4 m** spacing for quick inspection. Try the category with villages off and a Rural count, then an Urban count with Rural set to zero. For a single-design fixture, use its explicit model key in a server test. Check the door, sidewalks, stairs, windows and lights after dusk. Add a guest tab and verify the same door opens in both clients and stays open for a late joiner.
-- Inspect the widest rotation of the building, including signs, awnings and other projections. Current Rural grading uses fixed pad sizes. Larger designs may need changes to `lots.js`, `world.js` scenery and car clearance, and `siteRadius` in `client/buildings.js`. Reuse existing finishes and batches, then compare triangles and calls with **F3** at representative counts.
+- Inspect the widest rotation of the building, including signs, awnings and other projections. Current Rural grading uses fixed pad sizes. Larger designs may need changes to `lots.js`, `world.js` scenery and car clearance, and `siteRadius` in `client/buildings.js`. Reuse existing finishes and batches, then compare triangles and calls with **B** at representative counts.
 
 ## Authoring a plan
 
@@ -415,7 +415,7 @@ routes and private door rather than a special routine per design.
 Add future variations through the specifications and compiler, with a
 bed-route test at every floor, rather than copying the NPC systems.
 
-Building resident hovertext is a local developer option in F3 (default on).
+Building resident hovertext is a local developer option in B (default on).
 `client/building-tags.js` indexes the generated address/home/job roster once,
 then positions labels above the highest authored model part (cached per
 design). Building-volume selection allows a 35-degree cone (65 degrees

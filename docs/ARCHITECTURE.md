@@ -102,7 +102,7 @@ state in `elevators.js`; the ordinary door API cannot open its opaque sliding
 landing doors. While every landing is closed, an arrival atomically updates
 the supported Y position of every occupant, then opens only the destination
 door. Client interpolation resets on a floor-sized Y discontinuity rather
-than displaying movement through the building. Players call with F and
+than displaying movement through the building. Players call with left-click and
 select with digit keys; the server validates proximity, cabin/floor and
 destination bounds. NPC work routes carry matching elevator IDs on the two
 non-adjacent-floor landing waypoints. The walk action hands that edge to the
@@ -170,7 +170,7 @@ submissions, using 8,192 saved triangles per added draw as an initial heuristic.
 It selects the global representation in broad views, but never hides individual
 instances based on a previous camera test. Native Three.js camera and shadow
 frusta cull the active mesh bounds, so objects outside the eye view can still
-cast shadows. Both representations are cached for independent F3 A/B tests.
+cast shadows. Both representations are cached for independent B A/B tests.
 World lamps, collision, IDs, simulation, and networking are unchanged.
 Since v66 this experiment defaults off (still independently toggleable).
 
@@ -201,31 +201,31 @@ worker or inference work is required.
 
 Four independent session-local, default-off graphics experiments operate on the client only. `static-matrices.js` registers immutable terrain/road/scenery/building roots, caches already evaluated local/world matrices and suspends their automatic updates; child add/remove events handle lazy variants and toggling off restores original flags. Mutable scene nodes, lights and instance data are not frozen. This avoids matrix math but not scene traversal.
 
-`npc-visibility.js` optionally retains exact body and label classifications, and amortizes conservative frustum/opaque-blocker tests for moving hidden bodies with an expanded 0.35 m bounds guard. A guard must have its own complete occlusion/frustum proof, contain the current body, and match the exact camera/door revision. Changed label bounds and uncertain geometry get fresh tests. The existing visibility culling switch remains independent. F3 exposes query, exact-hit, guard-hit and proof counts.
+`npc-visibility.js` optionally retains exact body and label classifications, and amortizes conservative frustum/opaque-blocker tests for moving hidden bodies with an expanded 0.35 m bounds guard. A guard must have its own complete occlusion/frustum proof, contain the current body, and match the exact camera/door revision. Changed label bounds and uncertain geometry get fresh tests. The existing visibility culling switch remains independent. B exposes query, exact-hit, guard-hit and proof counts.
 
-`npc-distant-interpolation.js` filters safely distant ordinary residents (both camera and player beyond 80 m, previous/current/held positions included) and `shared.js` staggers costly gait-velocity samples at 15 Hz. The normal root interpolation and continuous stride phase still update every visible frame; explicit action poses, selection, passengers, near actors and vertical transitions are excluded. Offscreen interpolation and limb animation LOD retain their independent paths. F3 reports fresh distant gait evaluations and previews, not a reduced server/snapshot rate.
+`npc-distant-interpolation.js` filters safely distant ordinary residents (both camera and player beyond 80 m, previous/current/held positions included) and `shared.js` staggers costly gait-velocity samples at 15 Hz. The normal root interpolation and continuous stride phase still update every visible frame; explicit action poses, selection, passengers, near actors and vertical transitions are excluded. Offscreen interpolation and limb animation LOD retain their independent paths. B reports fresh distant gait evaluations and previews, not a reduced server/snapshot rate.
 
-`gpu-buffer-writes.js` compares Float32-exact writes to shared NPC LOD instance matrices/colors and building door matrices so unchanged buffers need not increment Three.js attribute versions. Bounds/count changes and changed buffers still propagate through spatial/component/LOD variants, and lighting updates bypass the optimization. Counters accumulate since toggling; avoided bytes are an estimate from skipped version marks, not a measurement of actual transfer. F3 also reports frozen transforms and roots. No change to geometry, light sources, materials, collision, simulation, or networking. The distant gait option approximates far-away gait velocity between samples, not root transforms.
+`gpu-buffer-writes.js` compares Float32-exact writes to shared NPC LOD instance matrices/colors and building door matrices so unchanged buffers need not increment Three.js attribute versions. Bounds/count changes and changed buffers still propagate through spatial/component/LOD variants, and lighting updates bypass the optimization. Counters accumulate since toggling; avoided bytes are an estimate from skipped version marks, not a measurement of actual transfer. B also reports frozen transforms and roots. No change to geometry, light sources, materials, collision, simulation, or networking. The distant gait option approximates far-away gait velocity between samples, not root transforms.
 
 ### Additional traversal, ordering, and sleeping caches
 
 The independent **Static subtree traversal** option extends the immutable matrix cache: registered root `updateMatrixWorld` recursion is bypassed while the ancestor transform stays unchanged, and restored if a parent changes. Explicit `updateWorldMatrix` calls, new-child evaluation and removal/thaw still work. The switch implicitly enables static matrix caching even if the earlier option is off. It does not bypass camera/shadow projection traversal, visibility, material updates or scene synchronization.
 
-**Opaque material sort cache** wraps only the stock main-scene render list's opaque array sort via Three r180's exposed `renderer.renderLists`. It never changes Three source, the comparator, depth testing, materials or transparent/transmissive sorting. Cache the previous permutation of original array indices; reconstruct it for the current frame only if length/comparator match and all adjacent pairs satisfy the native comparator, with stable original-index ordering for ties. Otherwise perform the original full sort and refresh the permutation. A different/custom comparator uses the stock path. F3 reports hits, full sorts and item count; performance depends on camera/material/visibility stability and the browser's native sort cost.
+**Opaque material sort cache** wraps only the stock main-scene render list's opaque array sort via Three r180's exposed `renderer.renderLists`. It never changes Three source, the comparator, depth testing, materials or transparent/transmissive sorting. Cache the previous permutation of original array indices; reconstruct it for the current frame only if length/comparator match and all adjacent pairs satisfy the native comparator, with stable original-index ordering for ties. Otherwise perform the original full sort and refresh the permutation. A different/custom comparator uses the stock path. B reports hits, full sorts and item count; performance depends on camera/material/visibility stability and the browser's native sort cost.
 
-**Sleeping NPC cache** leaves the simulation and visual classification live. Exact settled grounded lying tracks with matching previous/current/held coordinates, angles and bed pose skip root/gait sampling; refresh current metadata at snapshot changes. During this static pose gait velocity is unused; flush accumulated stationary exponential damping before the next normal sample (wake, movement, teleport, option off). Full human rigs reuse previously evaluated exact lying joint transforms, invalidated at pose, visibility, tier, boarding or model changes. Existing simple-body LOD reuses exact Float32 box matrices/colors by resident and lying pose, still writes current compact slots and recomputes bounds on membership changes. Walking, gestures, passengers, labels/speech, lighting and network cadence are unchanged. F3 reports each cache separately.
+**Sleeping NPC cache** leaves the simulation and visual classification live. Exact settled grounded lying tracks with matching previous/current/held coordinates, angles and bed pose skip root/gait sampling; refresh current metadata at snapshot changes. During this static pose gait velocity is unused; flush accumulated stationary exponential damping before the next normal sample (wake, movement, teleport, option off). Full human rigs reuse previously evaluated exact lying joint transforms, invalidated at pose, visibility, tier, boarding or model changes. Existing simple-body LOD reuses exact Float32 box matrices/colors by resident and lying pose, still writes current compact slots and recomputes bounds on membership changes. Walking, gestures, passengers, labels/speech, lighting and network cadence are unchanged. B reports each cache separately.
 
 ### Exact opaque building component batching
 
-[Component batching](../client/assets/buildings/component-batching.js) is a session-local, independently toggleable F3 experiment (default off). Building door and living-fixture factories explicitly mark eligible opaque components. The client verifies exact geometry attributes, indices, groups, draw range, material factory shader/cache key, material render state, shadows/layers and component type before pooling. Transparent/glazed and circuit-attribute geometry, morph targets and instance colors are ineligible. Each selected pool uses a single existing geometry and material with concatenated authoritative instance matrices; original transforms and logical IDs are unchanged. Source matrix versions trigger only changed ranges to copy and bounds to invalidate; identical camera/source/spatial state skips reselection. The native frustum representation comparison selects a pool only if at least two eye-frustum draws become one without increasing submitted triangles. All original slots remain in the pool, including offscreen shadow casters and zero-scale switches. Spatial batching remains independent: suppression has separate component and shell-geometry owners, and the selected spatial representation is the reference when enabled. Nothing changes the authoritative light emitters, circuits, curtain passes, occluders or gameplay. The original render path returns immediately when disabled. F3 reports eligible original batches and pools, active pools, camera-frustum draws before/after and saved. Extra memory is limited to the pooled instance buffers; vertex/index/material buffers are shared. This is not mixed-geometry merging or a multi-draw extension requirement. Shadow-camera submissions may differ because the same full geometry is batched with more conservative aggregate bounds; shadow casters and shading remain the same.
+[Component batching](../client/assets/buildings/component-batching.js) is a session-local, independently toggleable B experiment (default off). Building door and living-fixture factories explicitly mark eligible opaque components. The client verifies exact geometry attributes, indices, groups, draw range, material factory shader/cache key, material render state, shadows/layers and component type before pooling. Transparent/glazed and circuit-attribute geometry, morph targets and instance colors are ineligible. Each selected pool uses a single existing geometry and material with concatenated authoritative instance matrices; original transforms and logical IDs are unchanged. Source matrix versions trigger only changed ranges to copy and bounds to invalidate; identical camera/source/spatial state skips reselection. The native frustum representation comparison selects a pool only if at least two eye-frustum draws become one without increasing submitted triangles. All original slots remain in the pool, including offscreen shadow casters and zero-scale switches. Spatial batching remains independent: suppression has separate component and shell-geometry owners, and the selected spatial representation is the reference when enabled. Nothing changes the authoritative light emitters, circuits, curtain passes, occluders or gameplay. The original render path returns immediately when disabled. B reports eligible original batches and pools, active pools, camera-frustum draws before/after and saved. Extra memory is limited to the pooled instance buffers; vertex/index/material buffers are shared. This is not mixed-geometry merging or a multi-draw extension requirement. Shadow-camera submissions may differ because the same full geometry is batched with more conservative aggregate bounds; shadow casters and shading remain the same.
 
 ### Mixed opaque component geometry (phase 2)
 
-`mixed-batching.js` is a separate F3 experiment layered over spatial selection and phase 1. Explicitly marked opaque components are grouped by compatible native render state, material shader key and exact Float32 vertex attribute layout; only nonindexed position/color/surface geometry (plus normalized signed-byte shadow normals) with flat shading (or unlit basic) and no per-instance circuit/color/morph attributes is eligible. A group must contain different geometry, cost at most 150,000 vertices, and fit a 32 MiB world budget for extra expanded buffers and matrix copies. Bake the original Float32 affine instance matrices into positions and transform the packed shadow normals with the inverse-transpose normal matrix without changing any triangular topology, surface coordinates, colors, original material reference, shadow flags or emitters. Source meshes remain authoritative. Track instance-matrix versions and per-slot values; update the affected position/normal ranges and bounds only when state changes. Adaptive selection requires all pool source triangles to be selected by the eye frustum and at least two source submissions. This avoids extra eye geometry and preserves all geometry for whatever shadow camera is active; transparent, per-circuit shell, and other unsupported surfaces remain outside the merger. Merged sources use an independent spatial suppression owner; phase 1 skips pools intersecting a selected mixed group and otherwise runs normally. Disabling disposes the merged vertex buffers and restores original selection. No changes to collisions, network state, lamps, switches or light blockers. CPU-baked positions have Float32 world precision; extra memory/CPU costs and driver FPS require live testing. F3 distinguishes source-draw savings from actual total calls and reports retained buffer bytes and changed vertices.
+`mixed-batching.js` is a separate B experiment layered over spatial selection and phase 1. Explicitly marked opaque components are grouped by compatible native render state, material shader key and exact Float32 vertex attribute layout; only nonindexed position/color/surface geometry (plus normalized signed-byte shadow normals) with flat shading (or unlit basic) and no per-instance circuit/color/morph attributes is eligible. A group must contain different geometry, cost at most 150,000 vertices, and fit a 32 MiB world budget for extra expanded buffers and matrix copies. Bake the original Float32 affine instance matrices into positions and transform the packed shadow normals with the inverse-transpose normal matrix without changing any triangular topology, surface coordinates, colors, original material reference, shadow flags or emitters. Source meshes remain authoritative. Track instance-matrix versions and per-slot values; update the affected position/normal ranges and bounds only when state changes. Adaptive selection requires all pool source triangles to be selected by the eye frustum and at least two source submissions. This avoids extra eye geometry and preserves all geometry for whatever shadow camera is active; transparent, per-circuit shell, and other unsupported surfaces remain outside the merger. Merged sources use an independent spatial suppression owner; phase 1 skips pools intersecting a selected mixed group and otherwise runs normally. Disabling disposes the merged vertex buffers and restores original selection. No changes to collisions, network state, lamps, switches or light blockers. CPU-baked positions have Float32 world precision; extra memory/CPU costs and driver FPS require live testing. B distinguishes source-draw savings from actual total calls and reports retained buffer bytes and changed vertices.
 
 ### Independent geometry LOD experiments
 
-Three session-local F3 switches default off. [Building geometry LOD](../client/assets/buildings/geometry-lod.js) uses the actual camera focal pixel height and distance to each site's transformed bounding sphere, with hysteresis and a 25 m full-detail guard band. Full, medium and far instanced representations share baked attributes/materials; compacted transforms and circuit attributes copy by source version. Medium removes nonstructural interior furnishings, far also omits tiny trim or retains only the broad faces of thin nonstructural boxes. Lamp/emissive and light-blocking parts are protected; glazing, curtains, door animation and living fixtures stay in their existing batches. Authoritative lamp lists, light blockers, switches and collision remain exactly unchanged. Building geometry LOD takes precedence over the alternative occlusion-based interior representation; spatial batching still handles unaffected sources. The independent depth-map refresh uses full source casters without changing the main camera selection. The overhead map uses full geometry.
+Three session-local B switches default off. [Building geometry LOD](../client/assets/buildings/geometry-lod.js) uses the actual camera focal pixel height and distance to each site's transformed bounding sphere, with hysteresis and a 25 m full-detail guard band. Full, medium and far instanced representations share baked attributes/materials; compacted transforms and circuit attributes copy by source version. Medium removes nonstructural interior furnishings, far also omits tiny trim or retains only the broad faces of thin nonstructural boxes. Lamp/emissive and light-blocking parts are protected; glazing, curtains, door animation and living fixtures stay in their existing batches. Authoritative lamp lists, light blockers, switches and collision remain exactly unchanged. Building geometry LOD takes precedence over the alternative occlusion-based interior representation; spatial batching still handles unaffected sources. The independent depth-map refresh uses full source casters without changing the main camera selection. The overhead map uses full geometry.
 
 [NPC geometry LOD](../client/npc-geometry-lod.js) uses screen-space size with a 35 m camera/player guard band, and preserves full selected and passenger rigs. Visible distant humans share one world-lit instanced box mesh (84 triangles each), with authored palette and approximate gait/seated/lying stance. The original rig is detached and joint sampling skipped; on return it immediately poses at the current snapshot. Tiny humans/pets may be hidden; pets otherwise keep their full model. This is subsequent to existing visibility classification, independent of animation/interpolation, and does not modify streaming, simulation or contact shadows.
 
@@ -241,7 +241,7 @@ AA work. MSAA 2/4 selects supported sample count on a disposable
 multisampled Three.js target; FXAA uses a single-sample target and the
 existing shader. The resolve/presentation shader converts linear output to
 display colour. Changing modes disposes old buffers and retains camera,
-simulation and connection. F3 reports the chosen/effective sample mode
+simulation and connection. B reports the chosen/effective sample mode
 and local render cap. A deadline-based render limiter gates per-frame work
 at 30/60/120 FPS (uncapped benchmark overrides), not snapshot/input timers.
 Low resolution, shorter frustum/fog, a 512 shadow map or no map, and
@@ -287,7 +287,7 @@ All roles use the same assignment/activation cap and route rules; no
 hospital-specific activation or shift scheduling path remains. Hospitals, police
 stations and prisons use two overlapping shift teams by default; police and
 prison staff reuse the same physical workstations.
-The authoritative physics loop remains 120 Hz; human NPC and pet routines run every second physics tick by default (60 Hz). The host may switch to 120 Hz live in F3. The session accumulates elapsed base ticks so changing cadence does not discard a half-step; NPC walking, relative waits, retries and point/patrol counters consume those ticks. Manual player actions and elevator door/travel/transfer timing remain at 120 Hz; NPC elevator walking uses the NPC cadence, while vehicle passenger poses remain attached to physics. The nearby resident spatial grid still rebuilds at 10 Hz. No render-distance simulation LOD is applied.
+The authoritative physics loop remains 120 Hz; human NPC and pet routines run every second physics tick by default (60 Hz). The host may switch to 120 Hz live in B. The session accumulates elapsed base ticks so changing cadence does not discard a half-step; NPC walking, relative waits, retries and point/patrol counters consume those ticks. Manual player actions and elevator door/travel/transfer timing remain at 120 Hz; NPC elevator walking uses the NPC cadence, while vehicle passenger poses remain attached to physics. The nearby resident spatial grid still rebuilds at 10 Hz. No render-distance simulation LOD is applied.
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations and continuous replanning remain future work. Unhoused residents use bounded worker trips to shelter beds, parks and jobs, with no permanent residence assignment.
 The human population is generated independently of the avatar catalogue, with
@@ -445,7 +445,7 @@ without HTML interpretation. The panel releases pointer lock and gates normal
 gameplay input while chatting; server input is also gated. The visible speech log resets with the player connection or world revision.
 Completed direct transcripts remain in the world-local graph across reconnects.
 
-F3 AI metrics are opt-in, like existing detailed profiling. Inference
+B AI metrics are opt-in, like existing detailed profiling. Inference
 in-flight time measures the full request, not GPU hardware utilization.
 `server-gpu.js` samples available read-only DRM counters asynchronously
 every five seconds, selecting the Intel card by default or an explicit
@@ -524,23 +524,23 @@ walked through the normal live collision checks, without mutating route
 geometry, reserving extra slots or advancing across protected edges.
 Four accepted recovery tickets at most coexist across the island; rejected
 requests back off, failed cycles remain visible and periodically retry, and
-interruptions cancel stale work. F3-only counters reset on regeneration;
-recovery search time is attributed to its own worker job kind. F3 separately counts physically completed fan/grid/outdoor/bridge rejoins and temporary escapes. Planned
+interruptions cancel stale work. B-only counters reset on regeneration;
+recovery search time is attributed to its own worker job kind. B separately counts physically completed fan/grid/outdoor/bridge rejoins and temporary escapes. Planned
 seat/local point detours use the same follower and retain their existing
 goal/occupancy fallback. Normal player and pet movement is unchanged.
 
-A* caches vertex costs and checks a candidate score before attempting a swept edge, without relaxing any collision checks on accepted edges. Exact ordered outdoor endpoints, search mode and smoothing mode share a bounded 2,048-entry LRU cache for the immutable world (including negative results). The worker reports per-job-kind cumulative search elapsed milliseconds, searches, no-route results, rejected and cancelled requests plus cache counters; F3 displays deltas and the last/peak job kind. Generation-time commute/lunch preplanning runs in the generation thread;
+A* caches vertex costs and checks a candidate score before attempting a swept edge, without relaxing any collision checks on accepted edges. Exact ordered outdoor endpoints, search mode and smoothing mode share a bounded 2,048-entry LRU cache for the immutable world (including negative results). The worker reports per-job-kind cumulative search elapsed milliseconds, searches, no-route results, rejected and cancelled requests plus cache counters; B displays deltas and the last/peak job kind. Generation-time commute/lunch preplanning runs in the generation thread;
 short interactive local detours remain synchronous on the server. Same-city outdoor journeys of 200 m or more reuse the existing coarser, wider long-distance grid if both fine-grid searches fail; the per-search visit cap and swept collision tests remain unchanged. See [authoring route jobs](BEHAVIOURS.md#background-pathfinding-v71)
 for the reusable interface for future destinations and AI intentions.
-F3 reports recent (approximately 10 seconds) peak single simulation step,
+B reports recent (approximately 10 seconds) peak single simulation step,
 whole main-thread network update (including snapshot serialization/sends),
 inter-update start gap, map-lifetime peak update, and independent worker
 work/queue timings. Generation elapsed, worker preparation and main-thread installation times
-are reported separately in F3. Message transfer/deserialization and browser
+are reported separately in B. Message transfer/deserialization and browser
 scene rebuild still have a cost; generation is not guaranteed to finish faster. The network
 update publishes completed previous-callback samples, not unfinished timing.
 
-F3 now opts a peer into detailed profiling using a connection-local
+B now opts a peer into detailed profiling using a connection-local
 `profiling` preference (no authority or simulation changes). While any
 peer requests it, `server-profile.js` aggregates one-second windows of
 every complete network update and one rotating sample per eight simulation
@@ -549,12 +549,12 @@ controller timings subtract walking and steering subsets; sampled movement
 and posture counts clarify stationary load. Local seat and walk planning
 attempts are measured on all profiled ticks independently. Profile windows
 are sent only to opted-in viewers, once per second, reset on Generate or a change of NPC rate and
-stop when the last viewer closes F3/disconnects. Route worker statistics
+stop when the last viewer closes B/disconnects. Route worker statistics
 report dispatch-to-reply duty and search/request counter deltas, not OS
 CPU usage. Client-side timings distinguish frame CPU wall time, NPC
 interpolation/model sync/culling/pose/labels, building visibility, WebGL
 submission, WebSocket decoding/application and NPC occupancy/track-update
-subsets. GPU time uses the existing asynchronous WebGL timer. F3 displays measured physics and NPC updates/sec independently. Phase timings are averaged across physics ticks, whereas NPC population counts are averaged only over sampled NPC updates. Changing the host-controlled rate does not affect the client render or network snapshot rate; use F3 data before considering simulation LOD.
+subsets. GPU time uses the existing asynchronous WebGL timer. B displays measured physics and NPC updates/sec independently. Phase timings are averaged across physics ticks, whereas NPC population counts are averaged only over sampled NPC updates. Changing the host-controlled rate does not affect the client render or network snapshot rate; use B data before considering simulation LOD.
 
 The first busy/quiet playtest (831 active residents in each) showed 52 vs
 303 FPS, 570 vs 151 streamed tracks and 185 vs 12 visible actors. Browser
@@ -566,9 +566,9 @@ uses an O(n) ID-set pass per snapshot. After the actual render camera is
 positioned, a conservative padded frustum test against both snapshot endpoints
 and the held pose permits staggered 10 Hz offscreen interpolation while
 keeping full-rate sampling for near/visible residents, riders and the
-selected route. Arrival/turn/transfer refreshes are immediate. F3 exposes
+selected route. Arrival/turn/transfer refreshes are immediate. B exposes
 an independent interpolation A/B toggle and frame sampling/reuse counts.
-The F3 hide-models test suppresses the NPC render subtrees (including riders
+The B hide-models test suppresses the NPC render subtrees (including riders
 parented to aircraft seats) and picking while preserving track, pose and
 tag preparation, simulation, networking and roster/route data. This is
 not simulation LOD, and does not require changes to the world schema.
@@ -581,7 +581,7 @@ The per-pose visibility flag is retained independently from the distance
 check so approaching a held animation pose restores its disc immediately
 without drawing a seated, sleeping or passenger disc. Static/dormant
 residents use the same range rule; the player avatar is unchanged.
-The F3 counter counts enabled discs before camera-frustum culling.
+The B counter counts enabled discs before camera-frustum culling.
 
 Directional shadow projection is explicit and updated when coverage
 changes. Flat-shaded baked model, ground, road, dirt-path and static NPC
@@ -598,7 +598,7 @@ coverage stays 130 m; flight uses stepped 130/260/520/1040 m coverage
 with altitude hysteresis, terrain-centred view-directed anchor and
 light-plane texel alignment. The same 512/1024/2048 maps are retained.
 Wider footprints trade distant shadow resolution and refresh cost
-for coverage. F3 reports active map memory, status, light-space span,
+for coverage. B reports active map memory, status, light-space span,
 texel size, cumulative refreshes and last CPU submission ms. No
 artificial lamp or simulation change, and no new permanent shadow lights.
 

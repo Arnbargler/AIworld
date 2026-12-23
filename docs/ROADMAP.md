@@ -52,7 +52,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Size-aware seating (up to three places per bench) and nearby reachable seat fallback when the preferred seat is occupied.
 - [x] Collision- and surface-preserving outdoor path simplification; retain door/stair transitions.
 - [x] Soft local pedestrian avoidance between nearby active human residents without route replanning.
-- [x] Bounded global walking-route stall recovery via the shared worker, protected edge preservation and F3 outcomes/costs; directional fan detours, near-wall clearance bridges, bounded temporary escape/replan moves and method counters.
+- [x] Bounded global walking-route stall recovery via the shared worker, protected edge preservation and B outcomes/costs; directional fan detours, near-wall clearance bridges, bounded temporary escape/replan moves and method counters.
 - [ ] General indoor navigation for all buildings, dynamic replanning and full crowd simulation.
 - [x] Nearby paired dialogue based on combined chattiness greater than 98, with availability and cooldown checks; friendliness drives dialogue tone.
 - [x] Validated shared outings to restaurants, churches, parks, pubs and gyms, with real navigation and resumed routines.
@@ -69,7 +69,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
 - [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.
-- [x] Two original higher-detail residents among 22 seeded-shuffled humanoid templates; independent F3 detail switch for the pair with legacy-budget fallback geometry. Female11 later redesigned with a 3,575-triangle economy mesh, focusing on the sculpted face and swept ponytail.
+- [x] Two original higher-detail residents among 22 seeded-shuffled humanoid templates; independent B detail switch for the pair with legacy-budget fallback geometry. Female11 later redesigned with a 3,575-triangle economy mesh, focusing on the sculpted face and swept ponytail.
 - [x] Reusable action/activity runner, seeded personal preferences and weighted eligible-activity selection; pub, workplace visit, walk and overnight sleep use the catalogue.
 - [x] Real furniture-slot bed ownership, live Generate capacity counter and a bounded group of active residents.
 - [x] Individual seeded clock-based wake, work, leisure and sleep timetables for the bounded active group.
@@ -85,14 +85,14 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Raise the total active limit to 1,000 and add a shared seated checkpoint guard workstation.
 - [x] NPC field-level snapshot deltas layered over proximity streaming, independent live A/B toggle and byte-count regression.
 - [x] Adaptive spatial building batches with shared geometry/materials and independent live performance toggle.
-- [x] Global exact opaque component instancing across building designs (doors, signs, refrigerators and their lamp meshes), frustum-adaptive selection and independent F3 A/B diagnostics; no geometry/lighting reductions.
-- [x] Independently switchable static matrix caching, conservative moving-hidden NPC visibility reuse, distant gait sampling and unchanged instance-buffer suppression with F3 work counters; preserve geometry, root transforms and lighting.
-- [x] Independent static subtree matrix-traversal pruning, validated native opaque order reuse, exact sleeping track/joint/simple-body reuse, and bounded mixed opaque component geometry batching (phase 2) with F3 work/draw/memory counters.
+- [x] Global exact opaque component instancing across building designs (doors, signs, refrigerators and their lamp meshes), frustum-adaptive selection and independent B A/B diagnostics; no geometry/lighting reductions.
+- [x] Independently switchable static matrix caching, conservative moving-hidden NPC visibility reuse, distant gait sampling and unchanged instance-buffer suppression with B work counters; preserve geometry, root transforms and lighting.
+- [x] Independent static subtree matrix-traversal pruning, validated native opaque order reuse, exact sleeping track/joint/simple-body reuse, and bounded mixed opaque component geometry batching (phase 2) with B work/draw/memory counters.
 - [ ] Consider additional mixed-geometry categories and transparent-window/curtain batching separately after measuring phase 2; preserve independent circuits and transparent depth ordering.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
-- [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; F3 hide-models and interpolation A/B controls, no server tick changes.
-- [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz F3 selector, independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.
-- [x] Local 15 m NPC/pet contact-shadow culling, valid packed receiver normals, separate full-caster sun refresh without visible LOD flicker, altitude-scaled texel-aligned aerial coverage; F3 shadow diagnostics.
+- [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; B hide-models and interpolation A/B controls, no server tick changes.
+- [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz B selector, independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.
+- [x] Local 15 m NPC/pet contact-shadow culling, valid packed receiver normals, separate full-caster sun refresh without visible LOD flicker, altitude-scaled texel-aligned aerial coverage; B shadow diagnostics.
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.
 - [x] Compact Art Deco apartment tower, five two-person homes above a shared lobby.
@@ -111,7 +111,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Recreation employees, janitors and reusable slow cleaning patrols with a low-poly broom pose (v101).
 - [x] Stairwell window geometry audit for all apartment designs and seeded per-home/common/workplace curtain colours with 95% closed opacity (v100).
 - [x] Dedicated reusable worker for dynamic park/hospital pathfinding, bounded queue and main-thread peak update metrics (v71).
-- [x] Skip losing A* collision sweeps, share bounded static outdoor routes, stagger backpressure/failed-command retries, reserve urgent queue capacity, and profile route job kinds in F3. Unhoused park visitors use real bench interactions.
+- [x] Skip losing A* collision sweeps, share bounded static outdoor routes, stagger backpressure/failed-command retries, reserve urgent queue capacity, and profile route job kinds in B. Unhoused park visitors use real bench interactions.
 - [x] Background world/city generation and initial routine planning; atomic revision swap and reuse of generation thread for runtime routes (v72).
 - [x] City shape control with road-first irregular blocks, rounded turns, shorter streets and footprint-checked building placement on curves (v81; supersedes v80).
 - [x] Remove spawn land reserve, aerial host spawn and requested/actual employment capacity (v84).
@@ -120,13 +120,13 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Post-placement road pruning, connected occupied frontage clusters, and removal of the road-to-buildings control (v87).
 - [x] Whole-city tapered and shifted footprints, 0–10 cul-de-sacs per city, curved frontage priority and shape-aware terrain/scenery reservations (v82).
 - [x] Conservative building interior/floor visibility and integrated two-column graphics/performance panel with independent A/B toggle (v73).
-- [x] Independent screen-space building, streamed human and terrain geometry LOD experiments, shared distant NPC batch, unchanged light circuits/emitters, F3 tier/triangle and baseline diagnostics.
+- [x] Independent screen-space building, streamed human and terrain geometry LOD experiments, shared distant NPC batch, unchanged light circuits/emitters, B tier/triangle and baseline diagnostics.
 - [x] Client low-power quality presets, true AA Off/2×/4×/FXAA, fractional rendering scales, shorter view distance, low/off sunlight, local lighting/water/effects controls, FPS limit and remembered browser settings.
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [x] Seeded laziness trait and probabilistic door/fridge closing after use or inspection; retain collision, security and fixture ownership rules.
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
-- [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
+- [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, B inference and available hardware stats.
 - [x] Ground pair dialogue at chat start in actual day/night/twilight, nearby visible residents/pets and counts, real leisure/retail venues and individual interests/next scheduled activity.
 - [x] One-on-one player dialogue as the selected embodied resident with personality, actual local observations and bounded conversational history.
 - [ ] Autonomous Big Boss with goals and validated action selection.
@@ -138,7 +138,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 ## v0.6+ — Living world
 
 - [ ] Multiple AI characters, human/AI group interactions and persistent memories.
-- [x] Sparse world-local social memory: recognition, introduced names, three recent recaps across 32 detailed contacts per resident, directional familiarity/affection/trust, N inspection and F3 counters.
+- [x] Sparse world-local social memory: recognition, introduced names, three recent recaps across 32 detailed contacts per resident, directional familiarity/affection/trust, N inspection and B counters.
 - [x] Visitor identity across same-browser reconnects and shared NPC-to-player relationship/name/recap and recent transcript memory; right-click Chat within existing command reach. Disk persistence remains future work.
 - [ ] Goal selection, family/household relationships, persistent world storage and bounded background activity.
 - [ ] Optional spoken interaction (Whisper.cpp and Piper), subject to secure browser microphone access.

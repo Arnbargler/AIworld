@@ -13,7 +13,7 @@
 </aside>
 <div class="toolbar">
 
-<button id="devToggle" hidden>Graphics &amp; Perf · F3</button>
+<button id="devToggle" hidden>Graphics &amp; Perf · B</button>
 <span id="session">Connecting…</span>
 <button id="generate" hidden>Generate</button>
 </div>
@@ -74,7 +74,7 @@
 <aside id="npc-command-status" role="status" hidden></aside>
 <aside id="perf" hidden>
   <div class="bar perf-head">
-    <strong>Performance · F3</strong>
+    <strong>Performance · B</strong>
     <div class="perf-actions">
       <label title="Host-controlled NPC simulation rate (player and vehicles remain at 120 Hz)">NPC Hz <select id="npcHz" disabled><option value="60">60</option><option value="120">120</option></select></label>
       <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
@@ -126,6 +126,11 @@
   </div>
   <div id="bench">
     <strong>Optimization tests</strong>
+    <div class="quality-buttons">
+      <button id="optimizations-all" type="button">Select all</button>
+      <button id="optimizations-none" type="button">Deselect all</button>
+    </div>
+    <small>Optimization switches only · quality and diagnostic tests unchanged</small>
     <label>Extra trees (local test)
       <select id="extraTrees">
         <option value="0">Off</option><option value="1000">1,000</option>
@@ -271,7 +276,7 @@
 <div id="hint" role="status">Connecting…</div>
 <div id="flight" hidden></div>
 <div id="action-hint" hidden></div>
-<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 T &nbsp; Talk　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
+<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 T &nbsp; Talk　 B &nbsp; Graphics　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <script type="module" src="/main.js"></script>
 </html>

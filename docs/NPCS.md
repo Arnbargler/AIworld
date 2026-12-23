@@ -123,11 +123,11 @@ New human parts should use the existing opaque flat-shaded piece helper,
 under one of the articulated pivots. If a future model needs transparent or
 textured materials or separately moving attachments, extend the batching
 contract/tests before using those materials or pivots. For A/B profiling, use
-**Perf (F3) → NPC mesh batching** (on by default). Changing it replaces only
+**Perf (B) → NPC mesh batching** (on by default). Changing it replaces only
 the render rigs, not the actors, labels, schedule or shared world; wait for
 shader compilation to settle before comparing frame times.
 
-**Perf (F3) → NPC detailed avatars** defaults on. Female11 and Male11 use
+**Perf (B) → NPC detailed avatars** defaults on. Female11 and Male11 use
 optional original procedural detail geometry in [professional-head.js](../client/assets/people/professional-head.js) and [detail-residents.js](../client/assets/people/detail-residents.js),
 with 3,575 and 4,692 triangles respectively including contact shadows.
 Their simplified variants use 1,558 and 1,504 triangles, with the same palette,
