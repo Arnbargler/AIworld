@@ -16,9 +16,12 @@ if (!isIPv4(host) || !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
 const files = new Map()
 files.set('/FXAAShader.js',['text/javascript',await readFile(new URL(
   './node_modules/three/examples/jsm/shaders/FXAAShader.js',import.meta.url))])
-const assets = await readdir(new URL('./client/assets/',import.meta.url),{recursive:true})
-for (const file of ['index.html','style.css','main.js','generation.js','city-editor.js','city-blueprint.js','shared.js','npc-delta.js','avatar.js','camera.js','graphics.js','render-quality.js','performance.js','gpu-timer.js','stress.js','npcs.js','npc-animation-lod.js','npc-geometry-lod.js','static-matrices.js','opaque-sort-cache.js','gpu-buffer-writes.js','npc-distant-interpolation.js','geometry-lod.js','terrain-geometry-lod.js','npc-name-tags.js','npc-speech.js','player-chat-panel.js','npc-visibility.js','npc-inspector.js','npc-roster-panel.js','npc-command-menu.js','player-activation.js','interaction-ranges.js','npc-picking.js','world-tags.js','showroom-tags.js','building-tags.js','detail.js','ground.js','buildings.js','movement.js','render.js','water.js','settings.js','workplace-shifts.js','job-capacity.js','day-cycle.js','night-lighting.js','light-occlusion.js','shadow-normals.js','sun-shadow.js',
-  'three.module.js','three.core.js', ...assets.filter(name=>name.endsWith('.js')).map(name=>'assets/'+name)]) {
+// Serve only the authored browser tree and explicit Three.js resources.
+// Enumerate client modules so a newly added import cannot be omitted from
+// a second, hand-maintained allowlist and prevent browser startup.
+const modules=(await readdir(new URL('./client/',import.meta.url),{recursive:true}))
+  .filter(name=>name.endsWith('.js'))
+for (const file of ['index.html','style.css','three.module.js','three.core.js',...modules]) {
   const dir = file.startsWith('three.') ? 'node_modules/three/build' : 'client'
   const mime = file.endsWith('.js') ? 'javascript' : file.split('.').pop()
   files.set(file==='index.html'?'/':'/'+file, ['text/'+mime, await readFile(new URL('./'+dir+'/'+file,import.meta.url))])
