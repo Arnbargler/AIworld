@@ -1,6 +1,6 @@
 // Small live panel, updated only when a sampled inspector packet arrives.
 const label={following:'Following',vehicle:'Vehicle clearance',junction:'Junction reservation',
-  downstream:'All exits full',pedestrian:'Yielding to person / obstacle'}
+  downstream:'All exits full',pedestrian:'Yielding to person / obstacle',road:'Steering pavement clearance'}
 const reason=n=>label[n.reason]??(n.speed>0?'Moving':'Stopped, no recorded wait')
 const position=p=>p?'X '+p.x+' · Y '+p.y+' · Z '+p.z+' m':'—'
 const car=id=>'Car #'+id
@@ -42,6 +42,8 @@ export function trafficInspectorPanel({onSelect,onMap}){
     line(car(n.id)+' · '+reason(n)+' · '+n.wait.toFixed(1)+' s · '+n.speed.toFixed(1)+' km/h · '+position(n.position))
     line('Lane '+n.lane+' / run '+n.run+(n.turning?' · turning':'')+' → lane '+n.nextLane+
       ' · junction '+(n.approachNode??'—')+' · held: '+(n.held.map(r=>r.node+' ('+r.phase+')').join(', ')||'none'))
+    if(n.steering)line('Local steering: '+n.steering.offset.toFixed(2)+' m → '+n.steering.target.toFixed(2)+' m ('+
+      (n.steering.target===0?'returning to lane':n.steering.target>0?'right':'left')+')')
     if(n.reason)line('Immediate blocker: '+blockerText(n.blocker))
     if(chain.nodes.length>1||n.blocker?.waitingForCar!=null){
       line('Wait chain: '+chain.nodes.map(c=>car(c.id)+' ['+reason(c)+']'+

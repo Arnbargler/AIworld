@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildTrafficNetwork,trafficPreview } from '../traffic-network.js'
+import { buildTrafficNetwork,trafficPreview,pavedCarPose } from '../traffic-network.js'
 import { Traffic,trafficHz,carContains,carsOverlap } from '../traffic.js'
+import { steeringState } from '../traffic-steering.js'
 import { NearbyResidents } from '../npc-nearby.js'
 import { car,carFleet } from '../client/assets/vehicles/car.js'
 import { trafficDebug,trafficLocator } from '../client/assets/traffic-debug.js'
@@ -301,4 +302,86 @@ test('car locator follows the rendered car pose and survives the map camera inde
   locator.update(null,true,observer)
   assert.equal(locator.root.visible,false)
   locator.dispose()
+})
+
+test('a car gently steers past an offset opposing car, then rejoins its own route',()=>{
+  const graph=buildTrafficNetwork([site([road(50,0,100,0)])])
+  const traffic=new Traffic(graph),original=traffic.car
+  // A stopped car angled on an opposing approach, close enough to clip
+  // the ordinary lane centre but with usable pavement to its right.
+  const blocker={...original,id:99,x:original.x+7,z:-.2,yaw:original.yaw+Math.PI}
+  traffic.grid.set(blocker)
+  const start=original.x
+  let previous={...original},maxOffset=0,observed=false
+  for(let i=0;i<180;i++){
+    traffic.step(members,undefined,undefined,undefined,true)
+    const d=traffic.drivers[0],node=traffic.inspector(original.id).selected.nodes[0]
+    assert.ok(!carsOverlap(original,blocker,0))
+    assert.ok(pavedCarPose(graph,0,original))
+    assert.ok(Math.hypot(original.x-previous.x,original.z-previous.z)<=7/trafficHz+.001)
+    assert.equal(d.lane.id,0)
+    if(d.steering){
+      observed=true
+      assert.ok(node.steering)
+      maxOffset=Math.max(maxOffset,Math.abs(original.z-1.5))
+    }
+    previous={...original}
+  }
+  assert.ok(observed&&maxOffset>=.24&&maxOffset<=1.000001)
+  assert.ok(original.x>start+12)
+  assert.ok(Math.abs(original.z-1.5)<1e-6)
+  assert.ok(traffic.stats().steeringStarts>0&&traffic.stats().steeringRejoins>0)
+})
+
+test('unchanged impossible clearance is not repeatedly searched or cleared by a watchdog',()=>{
+  const graph=buildTrafficNetwork([site([road(50,0,100,0)])])
+  const t=new Traffic(graph),car=t.car,blocker={...car,id:99,x:car.x+7}
+  t.grid.set(blocker)
+  for(let i=0;i<trafficHz*20;i++)t.step(members)
+  assert.equal(car.speed,0)
+  assert.equal(t.stats().steeringStarts,0)
+  const before=t.stats(),position={...car}
+  for(let i=0;i<trafficHz*120;i++)t.step(members)
+  assert.deepEqual(car,position)
+  assert.equal(t.stats().steeringAttempts,before.steeringAttempts)
+  assert.ok(t.stats().maxWait>=120)
+  assert.ok(!carsOverlap(car,blocker,0))
+  // A changed encounter enables another decision without a cooldown
+  // that tries to move the car out of a stationary jam.
+  const oldCell=t.grid.set(blocker)
+  blocker.z=-1.5;t.grid.set(blocker,oldCell)
+  for(let i=0;i<trafficHz*4;i++)t.step(members)
+  assert.ok(car.x>position.x+3)
+})
+
+test('local steering breaks a real cul-de-sac reservation cycle without bypassing lane queues',()=>{
+  const p=(x,z)=>({x,z}),blueprint=emptyBlueprint()
+  blueprint.roads=[
+    {id:'stem',kind:'straight',points:[p(0,-130),p(0,0)]},
+    {id:'end',kind:'turnaround',points:[p(0,0),p(0,26)]}
+  ]
+  const graph=buildTrafficNetwork([{...compileCity(blueprint,{x:0,z:0,hx:200,hz:200}),y:18}])
+  const baseline=new Traffic(graph,8),traffic=new Traffic(graph,8)
+  baseline.trySteering=()=>false
+  let cyclesObserved=false
+  for(let i=0;i<trafficHz*300;i++){
+    baseline.step(members,undefined,undefined,undefined,true)
+    traffic.step(members)
+    if(i%trafficHz===0&&baseline.inspector().longest.some(c=>c.cycle))cyclesObserved=true
+    for(let j=0;j<traffic.cars.length;j++){
+      const d=traffic.drivers[j],car=d.car
+      assert.ok(pavedCarPose(graph,d.lane.village,car))
+      if(d.steering)assert.ok(Math.abs(steeringState(d.steering,d.travelled).offset)<=1.000001)
+      // Any car actually on an external turn must still own its reservation.
+      if(d.turning&&traffic.external(d.lane,d.next))assert.equal(traffic.locks.get(d.lane.to)?.d,d)
+      for(let k=j+1;k<traffic.cars.length;k++)assert.ok(!carsOverlap(car,traffic.cars[k],0))
+    }
+  }
+  assert.ok(cyclesObserved)
+  assert.equal(baseline.stats().moving,0)
+  assert.ok(baseline.stats().maxWait>200)
+  assert.ok(traffic.stats().steeringStarts>=1&&traffic.stats().steeringRejoins>=1)
+  assert.ok(traffic.stats().travelled>baseline.stats().travelled*3)
+  assert.ok(traffic.stats().moving>=6)
+  assert.ok(traffic.stats().grants>=traffic.stats().crossings)
 })

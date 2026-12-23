@@ -82,13 +82,16 @@ hatchbacks. **Generate → Shared island → Moving test cars** (0–50, default
 configs without the new field retain the original one-car test. Small networks spawn only as many as
 fit safely. Cars drive on the right, follow each other, reserve
 intersections one at a time, avoid entering blocked exits and yield to
-people. Pedestrians locally skirt the actual car rectangle; when their
+people. Cars may gently steer 0.25–1 m sideways around a nearby car when
+their existing route is physically blocked; the original lane/turn remains
+in force and they merge back as soon as the pavement and traffic allow.
+Normal following and junction reservations still apply. Pedestrians locally skirt the actual car rectangle; when their
 next waypoint is occupied, they can wait beside the car and resume as it clears. The same network builder works for procedural and manual cities.
 
 Press **B → Graphics settings → Show traffic lanes / test cars** to see
 cyan directions, amber turn connections and yellow car locators. B reports
 moving/stopped counts, wait reasons and duration, reservations, crossings,
-safety checks, pedestrian bypasses/refuges, pose payload size and fleet timing.
+safety checks, car steering starts/rejoins/rejected decisions and pavement probes, pedestrian bypasses/refuges, pose payload size and fleet timing.
 At the top of B, **Traffic inspector** shows the five longest current waits.
 Select a car for its actual blocker, lane/run, reservation, and bounded wait
 chain; click a car in the chain to locate it. The orange ring and distant

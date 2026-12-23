@@ -1,13 +1,20 @@
 // Phase 2: non-boardable autonomous test fleet. No resident schedule,
 // physics engine, per-tick route search, parking, or watchdog.
-import { carLength,carWidth,lanePose,trafficPreview } from './traffic-network.js'
+import { carLength,carWidth,lanePose,trafficPreview,pavedCarPose } from './traffic-network.js'
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { carGap as gap,carContains } from './vehicle-footprint.js'
+import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,steeringSpeed } from './traffic-steering.js'
 
 export const trafficHz=20
 const dt=1/trafficHz,cruise=7,turnSpeed=3.4,brake=4
 export { carContains }
+const personBlocks=(pose,p,clearance,pad)=>{
+  const nextGap=gap(pose,p)
+  // A pedestrian already alongside may let the car separate or pass
+  // parallel, but the car must never enter their body.
+  return nextGap<=pad&&(clearance<0||nextGap<clearance-.005)
+}
 
 class Driver {
   constructor(graph,id,lane,distance,solo=false){
@@ -40,7 +47,7 @@ class Driver {
 
   // Probe the current path and committed next connector/road, without
   // mutating the route or planning again. Used only at the traffic tick.
-  ahead(s){
+  centerAhead(s){
     let progress=this.distance+s,lane=this.lane,next=this.next,turning=this.turning,p=this.path,virtual
     // A short curve chord can be shorter than braking distance. Preview
     // successive deterministic turns with temporary visit counts, without
@@ -59,7 +66,8 @@ class Driver {
     }
     return {...lanePose(p,progress),y:lane.y}
   }
-  publish(){Object.assign(this.car,{...lanePose(this.path,this.distance),y:this.lane.y})}
+  ahead(s,plan=this.steering){return steerPose(this.centerAhead(s),plan,this.travelled+s)}
+  publish(){Object.assign(this.car,steerPose({...lanePose(this.path,this.distance),y:this.lane.y},this.steering,this.travelled))}
 
   step(members,nearby,pets,aircraft,traffic){
     const car=this.car
@@ -78,27 +86,31 @@ class Driver {
     if(aircraft?.grounded&&Math.hypot(aircraft.x-car.x,aircraft.z-car.z)<range){
       obstacles.push(aircraft);if(sources)sources.push({actor:{p:aircraft},id:aircraft.id,kind:'aircraft'})
     }
-    let free=Infinity
     const horizon=car.speed**2/(2*brake)+1.3
     const clearances=obstacles.map(p=>gap(car,p))
-    for(let s=.25;obstacles.length&&s<=horizon+.5;s+=.25){
-      const pose=this.ahead(s)
-      if(obstacles.some((p,i)=>{
-        const nextGap=gap(pose,p),pad=p===aircraft?1.4:.48
-        // A pedestrian already beside/behind the car must not pin it in
-        // place forever. Permit separation or parallel motion only if the
-        // physical body is not being entered; never drive toward them.
-        const blocked=nextGap<=pad&&(clearances[i]<0||nextGap<clearances[i]-.005)
-        if(blocked&&sources)this.personBlocker=sources[i]
-        return blocked
-      })){free=s;break}
+    const personBlocked=(pose,diagnose=false)=>obstacles.some((p,i)=>{
+      const blocked=personBlocks(pose,p,clearances[i],p===aircraft?1.4:.48)
+      if(blocked&&diagnose&&sources)this.personBlocker=sources[i]
+      return blocked
+    })
+    const personClearance=()=>{
+      for(let s=.25;obstacles.length&&s<=horizon+.5;s+=.25)
+        if(personBlocked(this.ahead(s),true))return s
+      return Infinity
+    }
+    let free=personClearance()
+    const queueFree=this.queueFree??Infinity,junctionFree=this.junctionFree??Infinity
+    let vehicleFree=traffic.vehicleClearance(this,horizon)
+    if(traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)){
+      // Re-evaluate the same braking limits on the newly selected curve.
+      this.personBlocker=this.vehicleBlocker=null
+      free=personClearance()
+      vehicleFree=traffic.vehicleClearance(this,horizon)
     }
     const pedestrianFree=free
-    const queueFree=this.queueFree??Infinity,junctionFree=this.junctionFree??Infinity
-    const vehicleFree=traffic.vehicleClearance(this,horizon)
     const trafficFree=Math.min(queueFree,junctionFree,vehicleFree)
     const remaining=this.path.length-this.distance
-    const desired=this.turning?turnSpeed:Math.min(cruise,Math.sqrt(turnSpeed**2+2*brake*remaining))
+    const desired=Math.min(this.steering?steeringSpeed:cruise,this.turning?turnSpeed:Math.min(cruise,Math.sqrt(turnSpeed**2+2*brake*remaining)))
     const target=Math.min(desired,Math.sqrt(2*brake*Math.max(0,free-.55)),Math.sqrt(2*brake*Math.max(0,trafficFree)))
     const speed=Math.max(0,Math.min(car.speed+2*dt,Math.max(car.speed-brake*dt,target)))
     // Final swept clearance bound: never advance into a person during
@@ -108,13 +120,14 @@ class Driver {
       const receiving=traffic.byLane.get(this.next.to).run
       if(!receiving.loop)movement=Math.min(movement,remaining+Math.max(0,receiving.length-Math.min(3.2,receiving.length*.85)))
     }
-    movement=traffic.safeMovement(this,movement)
+    this.steeringPersonVeto=false
+    movement=traffic.safeMovement(this,movement,personBlocked)
     car.braking=speed<car.speed||movement<speed*dt||Number.isFinite(free)&&speed<.05
     car.speed=movement/dt
     this.yielding=Number.isFinite(pedestrianFree)
-    this.reason=car.speed>=.05?null:pedestrianFree-.5<=trafficFree&&Number.isFinite(pedestrianFree)?'pedestrian':
+    this.reason=car.speed>=.05?null:this.steeringPersonVeto||pedestrianFree-.5<=trafficFree&&Number.isFinite(pedestrianFree)?'pedestrian':
       junctionFree<=queueFree&&junctionFree<=vehicleFree&&Number.isFinite(junctionFree)?this.junctionReason:
-      queueFree<=vehicleFree&&Number.isFinite(queueFree)?'following':Number.isFinite(vehicleFree)||speed>.05?'vehicle':null
+      queueFree<=vehicleFree&&Number.isFinite(queueFree)?'following':this.roadBlocked?'road':Number.isFinite(vehicleFree)||speed>.05?'vehicle':null
     if(this.reason){this.wait+=dt;this.maxWait=Math.max(this.maxWait??0,this.wait)}else this.wait=0
     if(this.yielding&&car.speed<.05)this.yieldSeconds+=dt
     this.travelled+=movement
@@ -135,6 +148,9 @@ class Driver {
       }
     }
     this.publish()
+    if(this.steering?.to===0&&this.travelled>=this.steering.start+this.steering.span){
+      this.steering=null;traffic.steeringRejoins++
+    }
   }
 }
 
@@ -177,6 +193,8 @@ export class Traffic {
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
     this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
+    this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
+    this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
     if(!count||graph?.start==null)return
     const spawn=(lane,distance,turn=null)=>{
@@ -302,14 +320,20 @@ export class Traffic {
     }
   }
   vehicleClearance(d,horizon){
-    const car=d.car,range=horizon+5
+    const car=d.car,permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
+    const lookahead=car.speed<=3.5&&permitted>=2.25?Math.max(horizon,3.5):horizon
+    const range=lookahead+5
     d.nearCars=[...this.grid.near(car.x,car.z,range)].filter(c=>c!==car&&Math.abs(c.y-car.y)<1.5&&Math.hypot(c.x-car.x,c.z-car.z)<range)
-    if(!d.nearCars.length)return Infinity
+    d.roadBlocked=false
+    if(!d.nearCars.length&&!d.steering)return Infinity
     // Limit previews to the actual permitted approach; an unreserved turn
     // must not brake indefinitely for vehicles on the perpendicular road.
-    const end=Math.min(horizon+.5,d.junctionFree+.15,d.queueFree+.5)
+    const end=Math.min(lookahead+.5,(d.junctionFree??Infinity)+.15,(d.queueFree??Infinity)+.5)
     for(let s=.25;s<=end;s+=.25){
       const p=d.ahead(s)
+      if(d.steering&&!pavedCarPose(this.graph,d.lane.village,p)){
+        this.steeringRoadVetoes++;d.roadBlocked=true;return Math.max(0,s-.35)
+      }
       if(d.nearCars.some(c=>{
         this.probes++;const blocked=carsOverlap(p,c,.18)
         if(blocked&&this.diagnosing)d.vehicleBlocker=c
@@ -318,15 +342,79 @@ export class Traffic {
     }
     return Infinity
   }
-  safeMovement(d,s){
-    if(!s||!d.nearCars.length)return s
-    // At 20 Hz the maximum step is 35 cm. Check midpoint and endpoint
-    // against live positions, not stale beginning-of-tick poses.
-    const safe=distance=>!d.nearCars.some(c=>{
-      const blocked=carsOverlap(d.ahead(distance),c,.08)
-      if(blocked&&this.diagnosing)d.safetyBlocker=c
-      return blocked
-    })
+  trySteering(d,vehicleFree,pedestrianFree,personBlocked,obstacles){
+    const plan=d.steering
+    const permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
+    const blocked=vehicleFree<Math.min(permitted,pedestrianFree-.5,3.25)
+    const returning=plan?.to===0
+    const finished=plan&&d.travelled>=plan.start+plan.span
+    // Ordinary following, waiting for reservations and yielding to people
+    // are not reasons to overtake. Prefer rejoining as soon as there is
+    // room. A new obstruction may interrupt an active maneuver at rest.
+    if(!(finished&&!returning||blocked&&(!plan||finished||d.car.speed<.05)))return false
+    if(d.car.speed>3.5||permitted<2.25||this.steps<(d.nextSteeringCheck??0))return false
+    // Local encounter polling, not a stuck-car watchdog. A fixed budget
+    // throttles failed geometry probes; wait duration is never consulted.
+    d.nextSteeringCheck=this.steps+4
+    const range=9,car=d.car
+    const neighbors=[...this.nearCars(car,range)].filter(c=>c!==car)
+    // Cache failures at unchanged encounter geometry instead of running
+    // eight identical searches for a stationary traffic jam every tick.
+    const poseKey=p=>[Math.round(p.x*10),Math.round(p.z*10),Math.round(p.y*10),Math.round((p.yaw??0)*20)].join(',')
+    const signature=[poseKey(car),d.lane.id,d.next.to,Math.round(permitted*10),Math.round(vehicleFree*10),
+      ...neighbors.map(c=>c.id+':'+poseKey(c)).sort(),...obstacles.map(poseKey).sort()].join('|')
+    if(d.failedSteering===signature)return false
+    this.steeringAttempts++
+    const offset=steeringState(plan,d.travelled).offset
+    const end=Math.min(4.5,permitted)
+    const targets=plan?[0,...(blocked?steeringOffsets.map(v=>(Math.sign(plan.to||offset)||1)*v):[])]:steeringOffsets.flatMap(v=>[v,-v])
+    const clear=(candidate,s)=>{
+      this.steeringProbes++
+      const state=steeringState(candidate,d.travelled+s)
+      if(Math.abs(state.offset)>steeringLimit+1e-6||Math.abs(state.rate)>.75)return false
+      const pose=d.ahead(s,candidate)
+      if(neighbors.some(c=>carsOverlap(pose,c,.18))||personBlocked(pose))return false
+      if(!pavedCarPose(this.graph,d.lane.village,pose)){this.steeringRoadVetoes++;return false}
+      return true
+    }
+    for(const to of targets){
+      if(Math.abs(to-offset)<.05||plan&&to===plan.to)continue
+      const candidate=steeringPlan(plan,d.travelled,car.yaw,to)
+      const required=Math.max(candidate.span+.25,blocked?vehicleFree+.6:0)
+      if(required>end)continue
+      this.steeringCandidates++
+      // A stationary car cannot swivel through its neighbor. Validate the
+      // entire outward/return ramp, sampled at quarter-metre intervals,
+      // before committing it; extra lookahead beyond the ramp is optional.
+      let safe=true
+      for(let s=0;s<required;s+=.25)if(!clear(candidate,s)){safe=false;break}
+      if(!safe||!clear(candidate,required))continue
+      d.steering=candidate;d.failedSteering=null
+      if(to!==0)this.steeringStarts++
+      return true
+    }
+    d.failedSteering=signature;this.steeringRejected++
+    return false
+  }
+  safeMovement(d,s,personBlocked){
+    if(!s||!d.nearCars.length&&!d.steering)return s
+    // At 20 Hz check midpoint and endpoint against live positions. An
+    // offset never bypasses the pedestrian or paved-road clearance guard.
+    const safe=distance=>{
+      const p=d.ahead(distance)
+      if(d.steering){
+        const state=steeringState(d.steering,d.travelled+distance)
+        if(Math.abs(state.offset)>steeringLimit+1e-6||!pavedCarPose(this.graph,d.lane.village,p)){
+          this.steeringRoadVetoes++;d.roadBlocked=true;return false
+        }
+        if(personBlocked(p,true)){d.steeringPersonVeto=true;return false}
+      }
+      return !d.nearCars.some(c=>{
+        const blocked=carsOverlap(p,c,.08)
+        if(blocked&&this.diagnosing)d.safetyBlocker=c
+        return blocked
+      })
+    }
     if(safe(s/2)&&safe(s))return s
     this.safetyStops++;return 0
   }
@@ -356,8 +444,9 @@ export class Traffic {
   debugJSON(){return this.previewJSON??=JSON.stringify(trafficPreview(this.graph))}
   stats(){
     const g=this.graph,car=this.car,d=this.drivers[0],reasons={}
-    let moving=0,speed=0,turns=0,crossings=0,yieldSeconds=0,maxWait=0,longestWait=0
+    let moving=0,speed=0,turns=0,crossings=0,yieldSeconds=0,maxWait=0,longestWait=0,steeringActive=0
     for(const d of this.drivers){
+      steeringActive+=Number(!!d.steering)
       moving+=Number(d.car.speed>=.05);speed+=d.car.speed;turns+=d.turns
       crossings+=d.crossings??0;yieldSeconds+=d.yieldSeconds
       maxWait=Math.max(maxWait,d.wait);longestWait=Math.max(longestWait,d.maxWait??0)
@@ -368,6 +457,9 @@ export class Traffic {
       pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
       travelled:this.travelled,turns,visited:this.visited.size,yieldSeconds,
+      steeringActive,steeringAttempts:this.steeringAttempts,steeringStarts:this.steeringStarts,steeringRejoins:this.steeringRejoins,
+      steeringRejected:this.steeringRejected,steeringCandidates:this.steeringCandidates,steeringProbes:this.steeringProbes,
+      steeringRoadVetoes:this.steeringRoadVetoes,
       steps:this.steps,hz:trafficHz,avgMs:this.samples?this.ms/this.samples:0,peakMs:this.peakMs}
   }
 }

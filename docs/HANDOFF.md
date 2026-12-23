@@ -2,7 +2,28 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 76, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: residential driveway models
+## Latest milestone: local car avoidance
+
+At 20 Hz a car physically blocked by another car may choose a small (0.25,
+0.5, 0.75 or 1 m) left/right offset relative to its current route. The
+Hermite steering ramp follows forward progress, never wall-clock wait
+duration; the car slows to a 2.5 m/s target and rejoins when a checked
+return ramp is safe. Existing lanes, route choices, queue following, exit-space
+checks, reservations and rear-clearance release are unchanged. No overtaking
+of ordinary queues, crossing a reservation stop line, teleporting, reversing
+or watchdog. Candidate and final offset poses use the worker's existing
+asphalt polygon buckets, live car rectangles and pedestrian clearance.
+Failed geometry checks are cached until the encounter changes and limited
+to five evaluations per second per eligible car. Only offset cars pay the
+extra runtime pavement checks. The B inspector reports local offset/target;
+fleet B reports car steering active/starts/rejoins, decisions/rejections,
+candidate/pose probes and pavement vetoes/stopped. No extra wire pose fields,
+lights, graphics or LLM work. A deterministic eight-car manual turnaround
+that locks up without steering progresses with it; more tightly packed
+turnarounds may still jam. Accident physics, resident driving traits and
+emergency calls remain future milestones.
+
+## Previous milestone: residential driveway models
 
 All eight Small Houses and six Medium Houses (including the legacy bungalow)
 now have one 2.8 × 4.6 m asphalt parking pad beside the front door. The shared
@@ -23,7 +44,7 @@ Prop and random parked-car placement excludes parking pads. The changed city
 layout also exposed a seated shift-relief fallback measuring from the route
 goal rather than the chair; it now checks the chair clearance along the
 existing approach. Ownership,
-parking reservations, vehicle trip planning and traffic rules are unchanged.
+parking reservations and vehicle trip planning remain future milestones.
 
 ## Previous milestone: autonomous traffic, phase 2
 

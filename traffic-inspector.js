@@ -1,5 +1,6 @@
 // Read-only dependency view of the last profiled traffic step. All blocker
 // references come from existing queue, reservation or collision decisions.
+import { steeringState } from './traffic-steering.js'
 const round=n=>Math.round(n*10)/10
 const pose=p=>({x:round(p.x),y:round(p.y),z:round(p.z)})
 const maxChain=12
@@ -33,7 +34,8 @@ export function inspectTraffic(traffic,selected){
     const run=traffic.byLane.get(d.lane.id)?.run
     return {id:d.id,wait:round(d.wait),speed:round(d.car.speed*3.6),reason:d.reason,
       position:pose(d.car),lane:d.lane.id,run:run?.id,turning:!!d.turning,
-      nextLane:d.next?.to,approachNode:d.approachNode,held:held.get(d.id)??[],blocker:cause(d)}
+      nextLane:d.next?.to,approachNode:d.approachNode,held:held.get(d.id)??[],blocker:cause(d),
+      steering:d.steering?{offset:Math.round(steeringState(d.steering,d.travelled).offset*100)/100,target:d.steering.to}:null}
   }
   function chain(d){
     const nodes=[],seen=new Set()

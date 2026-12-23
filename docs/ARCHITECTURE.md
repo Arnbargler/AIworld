@@ -669,13 +669,27 @@ position; a car brakes for its nearest leader. A single reservation per
 junction is granted in waiting-arrival order only when the receiving run has
 space. If the preferred exit is full, another legal available exit may be
 chosen at that decision point. The reservation lasts until the car's rear
-clears the connector. No traffic lights, lane changes or priority classes yet.
+clears the connector. No traffic lights, dedicated overtaking lanes or priority classes yet.
 A spatial vehicle grid gives local swept rectangle checks and pedestrian
 collision queries, avoiding global car-pair or resident scans. Existing
 nearby-resident grid and small player/pet/aircraft sets provide pedestrian
 yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s cruise and
 3.4 m/s turn targets. They pause on an empty island. No watchdog, reset,
 forced recovery, rigid-body engine or teleport.
+
+Local car steering in `traffic-steering.js` preserves the immutable lane
+route, following gap and junction reservation. A physical vehicle obstruction,
+not the duration of a wait, triggers a bounded search of 0.25/0.5/0.75/1 m
+left/right offsets. Hermite ramps over forward travel produce a continuous
+position and tangent (2.5 m/s target while offset). Candidate probes reuse the
+local vehicle grid, pedestrian clearance and the worker's existing pavement
+polygon buckets, which remain server-side. Only a safe forward ramp that
+improves the clearance is admitted. Offset cars still brake and check their
+live midpoint/endpoint footprints, including pedestrians and pavement; they
+return to the centreline when a safe ramp exists. Failed decisions are throttled
+to five checks per second and cached until local geometry changes; time alone
+does not cause a new maneuver, reservation release or position reset. Dense
+traffic can still jam. This is not a physical crash/injury system.
 
 Human pedestrians also query the live vehicle grid at the existing 10 Hz
 encounter cadence. `npc-vehicle-avoidance.js` uses the shared oriented
@@ -703,7 +717,7 @@ do not cast frozen sun shadows or add projected headlights.
 
 B reports requested/spawned cars, moving/stopped, mean speed, waiting
 reasons, current/longest waits, junction reservations and crossings,
-cumulative local safety probes/vetoes, pedestrian bypass/clear/refuge counts, fleet distance, actual lanes
+cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, pedestrian bypass/clear/refuge counts, fleet distance, actual lanes
 visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real
@@ -712,7 +726,7 @@ The B traffic inspector is observational. While any viewer profiles,
 the existing queue, exit-space, pedestrian and local car overlap probes
 retain their actual blocking references for the last step. A selected
 car's lane, run, intended next lane, held junction reservations, immediate
-blocker, and up to 12 car nodes in a wait chain are reported; a downstream
+blocker, current steering offset/target, and up to 12 car nodes in a wait chain are reported; a downstream
 blocker represents the preferred exit when all exits are full. Resident
 blockers include names, current activity, observed car-refuge wait and
 waypoint. A repeated car in the chain indicates a possible circular wait

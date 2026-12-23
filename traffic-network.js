@@ -6,6 +6,7 @@ import { roadStrip } from './client/assets/road-surface.js'
 import { carLength,carWidth } from './vehicle-footprint.js'
 export { carLength,carWidth }
 const offset=roadWidth/4
+const bucketSize=12,bucket=(x,z)=>x+','+z
 const key=(x,z)=>Math.round(x*1e4)+','+Math.round(z*1e4)
 const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 const shift=(p,d,k)=>[p[0]+d[0]*k,p[1]+d[1]*k]
@@ -52,7 +53,7 @@ function fits(p,polys) {
 }
 
 export function buildTrafficNetwork(villages=[]) {
-  const lanes=[],nodes=[]
+  const lanes=[],nodes=[],pavementIndex=[]
   let rejected=0
   for(const [village,site] of villages.entries()){
     const index=new Map(),roads=[],joins=site.roadJoins??[]
@@ -72,8 +73,8 @@ export function buildTrafficNetwork(villages=[]) {
     }
     // Local pavement lookup includes adjacent chords; no city-wide scan per
     // sample, even for long segmented curves and complex manual junctions.
-    const bucketSize=12,buckets=new Map()
-    const bucket=(x,z)=>x+','+z
+    const buckets=new Map()
+    pavementIndex.push(buckets)
     for(const poly of [...roads.map(r=>r.poly),...joins.map(j=>j.asphalt)]){
       const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
       for(let x=Math.floor(Math.min(...xs)/bucketSize);x<=Math.floor(Math.max(...xs)/bucketSize);x++)
@@ -134,7 +135,22 @@ export function buildTrafficNetwork(villages=[]) {
   const totals=new Map()
   for(const l of lanes)if(live.has(l.id))totals.set(l.village,(totals.get(l.village)??0)+l.length)
   const start=lanes.filter(l=>live.has(l.id)).sort((a,b)=>(totals.get(b.village)-totals.get(a.village))||b.length-a.length||a.id-b.id)[0]?.id??null
-  return {lanes,nodes:nodes.length,junctions:nodes.filter(n=>n.edges.length>2).length,rejected,usable:live.size,start}
+  return {lanes,pavementIndex,nodes:nodes.length,junctions:nodes.filter(n=>n.edges.length>2).length,rejected,usable:live.size,start}
+}
+
+// Runtime steering may use pavement beyond the lane centre, but never
+// sidewalks, grass or the island in a turnaround. Reuse the generation
+// buckets without modifying the lane network or testing distant roads.
+export function pavedCarPose(graph,village,{x,z,yaw}){
+  const buckets=graph?.pavementIndex?.[village]
+  if(!buckets)return false
+  const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
+  for(const f of [-carLength/2,0,carLength/2])for(const side of [-carWidth/2,0,carWidth/2]){
+    const q=[x+dx*f-dz*side,z+dz*f+dx*side]
+    const polys=buckets.get(bucket(Math.floor(q[0]/bucketSize),Math.floor(q[1]/bucketSize)))
+    if(!polys?.some(poly=>contains(poly,q)))return false
+  }
+  return true
 }
 
 // Compact optional debug view. Do not send the routing graph, cumulative
