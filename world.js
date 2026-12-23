@@ -70,8 +70,8 @@ export function generate(seed,options,workplaceRoles,manual) {
   const random = randomStream(seed)
   const {heights,levels,lakes,b,c}=terrainFor(seed,config,random)
   const lots=buildingLots(heights,levels,manual?designSettings(config):config,randomStream(seed+"-bungalows"),lakes,manual)
-  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,bungalows,apartments,apartments2,prisons} = lots
-  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...fireStations,...furnitureStores,...pocketParks,...gyms,...churches,...officeBuildings1,...officeBuildings2,...officeBuildings3]
+  const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,busStops,churches,officeBuildings1,officeBuildings2,officeBuildings3,bungalows,apartments,apartments2,prisons} = lots
+  const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...fireStations,...furnitureStores,...pocketParks,...gyms,...busStops,...churches,...officeBuildings1,...officeBuildings2,...officeBuildings3]
   for (const site of buildings) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
     if (beds.length) {
@@ -135,7 +135,7 @@ export function generate(seed,options,workplaceRoles,manual) {
     }
   }
   const scenery = buildings.length||villages.length ? props.filter(p=>!onPath(p.x,p.z,p.radius) && !villages.some(v=>inSettlement(v,p.x,p.z,p.radius)) && !buildings.some(b=>onHomeDriveway(b,p.x,p.z,p.radius)||
-    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type?.startsWith('officeBuilding')?23:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius:b.type==='church'?lowRiseSites.church.oldRadius:b.type==='gym'?13:b.type==='pocketPark'?9:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
+    Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<(b.type?.startsWith('officeBuilding')?23:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius:b.type==='church'?lowRiseSites.church.oldRadius:b.type==='gym'?13:b.type==='pocketPark'?9:b.type==='busStop'?lowRiseSites.busStop.oldRadius:(b.type==='prison'||b.type==='furnitureStore')?19:(b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation')?16:houseSites[b.type]?6:12))) : props
   for (const village of villages) {
     for (const lamp of village.lamps)
       scenery.push({...lamp,y:village.y,type:'streetlight',size:1,radius:catalogue.streetlight.radius,variant:0})
@@ -145,7 +145,7 @@ export function generate(seed,options,workplaceRoles,manual) {
       scenery.push({...tree,y:village.y,type:'birch',size,radius:size*catalogue.birch.radius,angle:appearance()*Math.PI,variant:0})
     }
   }
-  const world = {version:78, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
+  const world = {version:78, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, busStops, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
   if(manual)world.manualCity={width:manual.width}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   generateCrosswalks(villages,world.props)
@@ -175,7 +175,7 @@ function placeCars(world,sites,random,onPath) {
   const pitch = sites.length ? 12 : 13
   for (let x=-480;x<=480;x+=pitch) for (let z=-480;z<=480;z+=pitch) {
     if (world.villages.some(v=>Math.abs(x-v.x)<v.hx+4 && Math.abs(z-v.z)<v.hz+4)) continue
-    if (sites.some(b=>onHomeDriveway(b,x,z,catalogue.car.radius)||Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius+2:b.type==='church'?lowRiseSites.church.oldRadius+2:b.type==='gym'?16:b.type==='pocketPark'?11:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
+    if (sites.some(b=>onHomeDriveway(b,x,z,catalogue.car.radius)||Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<(b.type?.startsWith('officeBuilding')?25:b.type==='fireStation'?lowRiseSites.fireStation.oldRadius+2:b.type==='church'?lowRiseSites.church.oldRadius+2:b.type==='gym'?16:b.type==='pocketPark'?11:b.type==='busStop'?lowRiseSites.busStop.oldRadius+2:(b.type==='prison'||b.type==='furnitureStore') ? 24 : (b.type==='hospital'||b.type==='homelessShelter'||b.type==='policeStation') ? 20 : houseSites[b.type] ? 9 : b.type ? 17 : 15))) continue
     const y = ground(heights,x,z)
     if (y<=ground(levels,x,z)) continue
     let slope = 0

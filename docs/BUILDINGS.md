@@ -12,6 +12,29 @@ Use [House2](../client/assets/buildings/house2.js) for a compact home with an of
 4. **Connect rendering, collision and door state.** Include the list in the building-scene check in `client/render.js`. `client/assets/buildings/render.js` reads both low-rise registries and creates instance batches for the shell, glazing and working doors. Include the list in the spatial index in `client/buildings.js` and give `doorId` a unique type prefix. Check that the site lookup radius covers the entrance and exterior fixtures. Include the list in the `openDoors` snapshot gate in `session.js`. Keep `site.id` stable within its type and equal to its position in that type's array, which also indexes its render instance. Keep the door opening order stable across placements. For multistorey designs, use the `storeys` interface in Medium house 1 and check the upper-floor movement rule in `client/movement.js`.
 5. **Set any population capacity.** Add the type and its world list to `population.js` if it provides homes or jobs. Choose a residence capacity or define the named roles and their slot counts. For individual units, give each unit its own stable residence ID. Add coverage in `test/population.test.js` when the new type contributes assignments.
 
+### Classic bus stop — transport
+
+The selected green steel-and-glass flat-roof shelter reserves a **6.5 ×
+4.5 m** paved lot. Two reusable 2.45 m cedar benches provide three individual
+seats apiece. Eight marked-by-data standing slots occupy the open forecourt
+with a central access aisle; the sign pole and glazed panels have physical
+collision. The entrance faces local +Z, with a fixed 0.8 m urban setback and
+the normal automatic pedestrian frontage path. Each placed stop records a
+world-space `boarding` pose in the adjacent sidewalk, facing the street.
+The editor validates a road-facing access within 2 m of the sidewalk.
+
+Generate offers 0–100 Bus Stops, optionally per city; the existing presets
+remain unchanged (zero stops). Rural is disabled because the rural links
+are pedestrian dirt paths, not traffic roads. The Transport catalogue
+section has an actual-model thumbnail. Six seat approaches and eight
+standing approaches reuse existing collision-tested outdoor routing. The
+open shelter is not a park leisure destination, residence, job site or
+indoor occupancy region. Glazing has no curtains or night-window glow;
+the static exterior geometry uses the existing instanced building batches.
+No bus routes, vehicle service, scheduled waiting, fares or additional
+simulation loop yet. See `test/bus-stop.test.js` for generation, manual
+placement, model registration and route accessibility.
+
 ### Residential driveways
 
 All small and medium houses use `withHomeDriveway` and `addHomeDriveway`

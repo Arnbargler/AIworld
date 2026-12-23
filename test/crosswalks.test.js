@@ -189,7 +189,7 @@ test('secure prison yard guards never close nearby junctions; pedestrians outsid
 
 test('ground-floor authored indoor interaction approaches across the building catalogue are sheltered',()=>{
   for(const type of [...Object.keys(lowRiseDesigns),'apartments1','bungalow']){
-    if(type==='pocketPark')continue
+    if(lowRiseDesigns[type]?.plan.outdoor)continue
     const site={id:1,type,x:10,y:18,z:-20,yaw:Math.PI/3}
     const key=lowRiseSites[type]?.key??({apartments1:'apartments',bungalow:'bungalows'})[type]
     assert.ok(key,type)
@@ -204,6 +204,13 @@ test('ground-floor authored indoor interaction approaches across the building ca
       }
     }
   }
+})
+
+test('bus stop waiting passengers are outdoors and can trigger pedestrian junction closures',()=>{
+  const site={id:0,type:'busStop',x:10,y:18,z:-20,yaw:Math.PI/3},world={busStops:[site]}
+  for(const object of siteInteractions(site))for(const slot of object.slots)
+    for(const [x,y,z] of slot.approaches)
+      assert.ok(!shelteredFromTraffic(world,{x,y,z}),slot.id)
 })
 
 test('closure inspector identifies an actual outdoor trigger with sampled distance and replaces it when the pedestrian leaves',t=>{

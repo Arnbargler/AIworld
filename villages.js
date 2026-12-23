@@ -1,6 +1,7 @@
 import { roadStrip } from './client/assets/road-surface.js'
 import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners,populate } from './city-layout.js'
 import { pruneUnusedRoads,dryRoadNetwork } from './road-cleanup.js'
+import { busStopBoarding } from './client/assets/buildings/bus-stop-specs.js'
 import { lowRiseSites,siteDriveways,bungalowSite } from './client/assets/buildings/low-rise-sites.js'
 import { homeDrivewayGap,homeDrivewaySlack } from './client/assets/buildings/home-driveways.js'
 import { edge, grid } from './client/ground.js'
@@ -412,6 +413,7 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
         return point(lot.x+offset.x,lot.z+offset.z)
       }
       const length = setback-doorZ-curb
+      if(type==='busStop')sites.at(-1).boarding=busStopBoarding(sites.at(-1),length,sidewalkWidth)
       const entrance = -side*entryX
       paths.push({...frontage(entrance,curb+length/2),length,angle:heading+Math.PI/2})
       const lampSide = entrance<0 ? 1 : -1

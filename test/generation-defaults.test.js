@@ -11,7 +11,7 @@ test('Generate startup and Defaults share the specified city preset, with 436 ur
   assert.deepEqual(categoryKeys.map(key=>[key,config[key],config[ruralKey(key)],config[perVillageKey(key)]]),[
     ['smallHouses',320,20,false],['mediumHouses',32,8,false],['smallApartments',15,0,false],
     ['restaurants',8,0,true],['schools',8,0,true],['homelessShelters',7,0,true],['hospitals',4,0,true],
-    ['fireStations',3,0,true],['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',1,1,true],['churches',8,3,true],['officeBuildings',12,0,true],['recreation',14,0,false]
+    ['fireStations',3,0,true],['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',1,1,true],['churches',8,3,true],['officeBuildings',12,0,true],['recreation',14,0,false],['busStops',0,0,false]
   ])
   assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?config.cities:1),0),436)
   assert.deepEqual(requestedResidentialBeds(config),{singles:0,doubles:0,smallSpaces:680,mediumSpaces:120,apartmentSpaces:150,spaces:950})

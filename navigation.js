@@ -557,7 +557,7 @@ export function buildingEntry(site,point) {
   if(plan?.outdoor) {
     const front=plan.depth/2
     const path=parkRoute(site,worldPoint(site,0,.0625,front-.1),point)
-    if(path) return [worldPoint(site,0,0,front+1.2),...path]
+    if(path) return [site.type==='busStop'&&site.boarding?{x:site.boarding.x,y:site.boarding.y,z:site.boarding.z}:worldPoint(site,0,0,front+1.2),...path]
     return
   }
   const door=site.type==='prison'?prison.doors[0]:lowRiseDesigns[site.type]?.model.doors[0]
@@ -644,7 +644,7 @@ export function workplaceStation(site,role,index) {
 }
 // Open air parks use their actual paved rectangles, not the indoor grid
 // (no door to open). Cache each design-local route across all instances.
-const parkPathCache=new Map(),parkTypes=Object.keys(lowRiseDesigns).filter(type=>lowRiseDesigns[type].plan.outdoor)
+const parkPathCache=new Map(),parkTypes=Object.keys(lowRiseDesigns).filter(type=>lowRiseDesigns[type].plan.outdoor&&type!=='busStop')
 const parkSeats=new WeakMap()
 const onParkPath=(plan,x,z)=>plan.paths.some(([u,v,w,d])=>Math.abs(x-u)<=w/2+1e-6&&Math.abs(z-v)<=d/2+1e-6)
 function parkRoute(site,start,end) {

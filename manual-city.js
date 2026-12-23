@@ -2,6 +2,8 @@
 // same site, road, access and lamp records used by procedural generation.
 import { grid,edge,ground } from './client/ground.js'
 import { settings,buildingCountKeys,categoryKeys,usesBuildingCategories,ruralKey,perVillageKey } from './client/settings.js'
+import { busStopBoarding } from './client/assets/buildings/bus-stop-specs.js'
+import { sidewalkWidth } from './client/settings.js'
 import { compileCity,cityModels } from './client/city-blueprint.js'
 import { gradeBuildingTerrain } from './grading.js'
 
@@ -71,11 +73,12 @@ export function placeManualCity(result,heights,levels,pads,manual) {
   const scene=compileCity(manual.blueprint,pad)
   const {spacing}=grid(heights)
   const id=result.villages.length
-  for(const {site} of scene.buildings) {
+  for(const {site,paths} of scene.buildings) {
     const d=cityModels[site.model],key=site.model==='apartments1'?'apartments':d.key
     const list=result[key]
     list.push({x:site.x,y:pad.y,z:site.z,yaw:site.yaw,id:list.length,village:id,
       ...(site.model!=='bungalow'?{type:site.model}:{}),designId:site.id})
+    if(site.model==='busStop')list.at(-1).boarding=busStopBoarding(list.at(-1),paths[0].length,sidewalkWidth)
   }
   const paths=scene.buildings.flatMap(b=>b.paths)
   const roads=scene.roads

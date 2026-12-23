@@ -249,7 +249,7 @@ function frontagePath(site,d,roads,entry,front,width,surface,roadShapes) {
   for(const road of roads) {
     const c=Math.cos(road.angle),s=Math.sin(road.angle),dx=start.x-road.x,dz=start.z-road.z
     const across=-s*dx+c*dz,side=Math.sign(across),slope=-s*dir.x+c*dir.z
-    if(!side||side*slope>-.65||Math.abs(across)<curb-.01)continue
+    if(!side||side*slope>(site.model==='busStop'?-.95:-.65)||Math.abs(across)<curb-.01)continue
     const length=(side*curb-across)/slope
     if(length<.05||length>35||best&&length>=best.length)continue
     const end={x:start.x+dir.x*length,z:start.z+dir.z*length}
@@ -276,6 +276,7 @@ export function buildingGeometry(site,roads,roadShapes) {
   const footprint=shape(buildingPolygon(site,.25))
   const entrance=frontagePath(site,d,roads,d.entryX??0,d.doorZ??d.front,1.55)
   if(!entrance)fail(modelLabel(site.model)+' needs a clear road-facing entrance within 35 m.')
+  if(site.model==='busStop'&&entrance.length>2)fail('Bus Stop must face and be within 2 m of the sidewalk.')
   const paths=[entrance]
   for(const drive of siteDriveways(d)) {
     const path=frontagePath(site,d,roads,drive.x,d.front,drive.width,'asphalt',roadShapes)

@@ -1,3 +1,4 @@
+import { busStopLot } from './bus-stop-specs.js'
 import { officeLot } from './office-specs.js'
 import { fireStationLot } from './fire-station-specs.js'
 import { churchLot } from './church-specs.js'
@@ -23,6 +24,7 @@ export const lowRiseSites = Object.freeze({
   ...Object.fromEntries(mediumHouseTypes.map(type=>[type,mediumHouseSite(type)])),
   ...Object.fromEntries(apartmentVariantTypes.map(type=>[type,variantSite(type)])),
   apartments2:{key:"apartments2",label:"apartments2",halfWidth:6.3,front:8,back:6.8,doorZ:6.5,oldRadius:12,entryX:.2,footprint:[6.3,8,6.8]},
+  busStop:busStopLot,
   pocketPark:{key:"pocketParks",label:"pocket-park",halfWidth:6,front:6,back:6,oldRadius:9,entryX:0,footprint:[6,6,6]},
   officeBuilding2:{key:'officeBuildings2',label:'office-building-2',...officeLot,doorZ:6},
   officeBuilding3:{key:'officeBuildings3',label:'office-building-3',...officeLot,doorZ:6},

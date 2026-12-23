@@ -24,6 +24,7 @@ import { mediumHouse1, mediumHouse1Plan, mediumHouse1Door, mediumHouse1Storeys }
 import { fireStation,fireStationPlan,fireStationDoor } from './fire-station.js'
 import { church,churchPlan,churchDoor } from './church.js'
 import { gym,gymPlan,gymDoor } from "./gym.js"
+import { busStop } from "./bus-stop.js"
 import { pocketPark } from "./parks.js"
 
 import { apartments2,apartments2Plan,apartments2Door,apartments2Storeys } from "./apartments2.js"
@@ -33,7 +34,7 @@ export const lowRiseDesigns = Object.freeze({
   officeBuilding1:{model:officeBuilding1,plan:officeBuilding1Plan,door:officeBuilding1Door,storeys:officeBuilding1Storeys,stairRoutes:officeStairRoutes},
   fireStation:{model:fireStation,plan:fireStationPlan,door:fireStationDoor},
   church:{model:church,plan:churchPlan,door:churchDoor},
-  pocketPark,gym:{model:gym,plan:gymPlan,door:gymDoor},
+  busStop,pocketPark,gym:{model:gym,plan:gymPlan,door:gymDoor},
   ...apartmentVariantDesigns,
   ...mediumHouseDesigns,
   ...smallHouseDesigns,

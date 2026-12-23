@@ -35,7 +35,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)
-    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows',switched,alwaysOn,unitCircuits,porchCircuits,curtains,curtains?'open':'both')
+    const material = geometry.attributes.surface ? buildingMaterial(lighting.level,label==='windows'&&!lowRiseDesigns[type]?.plan.outdoor,switched,alwaysOn,unitCircuits,porchCircuits,curtains,curtains?'open':'both')
       : new T.MeshStandardMaterial({flatShading:true,vertexColors:true})
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name = label

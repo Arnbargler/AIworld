@@ -18,7 +18,7 @@ export const sidewalkWidth = 1.5
 export const dirtPathWidth = 1.25
 export const ruralLinkDistance = 50
 export const flightCeiling = 250
-export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','highSchools','homelessShelters','hospitals','policeStations','fireStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1','officeBuildings2','officeBuildings3']
+export const buildingCountKeys = ['bungalows','apartments1','apartments2',...apartmentVariantTypes,'houses','houses2','houses3','houses4',...smallHouseKeys,'mediumHouses1',...mediumHouseKeys,'burgerWorlds','pubs',...restaurantTypes,'schools','highSchools','homelessShelters','hospitals','policeStations','fireStations','furnitureStores','prisons','pocketParks','gyms','churches','officeBuildings1','officeBuildings2','officeBuildings3','busStops']
 export const perVillageKey = key=>key+'PerVillage'
 export const ruralKey = key=>key+'Rural'
 export const buildingCategories = {
@@ -35,7 +35,8 @@ export const buildingCategories = {
   prisons:{disperse:true,label:'Prisons',models:['prisons']},
   churches:{disperse:true,label:'Churches',models:['churches'],max:50},
   officeBuildings:{disperse:true,mixEvenly:true,label:'Office Buildings',models:['officeBuildings2','officeBuildings3','officeBuildings1'],max:20},
-  recreation:{disperse:true,mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50}
+  recreation:{disperse:true,mixEvenly:true,label:'Recreation',models:['pocketParks','gyms'],max:50},
+  busStops:{disperse:true,label:'Bus Stops',models:['busStops'],roadsideOnly:true}
 }
 export const categoryKeys = Object.keys(buildingCategories)
 // Generation spacing is per exact non-residential model, not per category.
@@ -61,7 +62,7 @@ export function buildingPicker(random) {
 }
 export const urbanCount = (config,key)=>
   key==='prisons' && config[ruralKey(key)]===undefined && !config[perVillageKey(key)] ? 0 : config[key]
-export const ruralCount = (config,key,villageCount,placedUrban)=>config[ruralKey(key)] ??
+export const ruralCount = (config,key,villageCount,placedUrban)=>key==='busStops'?0:config[ruralKey(key)] ??
   Math.max(0,config[key]*(config[perVillageKey(key)] ? Math.max(1,villageCount) : 1)-placedUrban)
 
 // Label, minimum, maximum, default and step. The server accepts only these values.
@@ -94,6 +95,7 @@ export const controls = {
   fireStations: ['Fire Station',0,5,0,1],
   policeStations: ['Police Station',0,5,0,1],
   furnitureStores: ['Furniture Store',0,5,0,1],
+  busStops: ['Classic Bus Stop',0,100,0,1],
   pocketParks: ['Pocket Park',0,30,0,1],
   gyms: ['Deco Fitness Gym',0,25,0,1],
   churches: ['Churches',0,50,0,1],
@@ -169,13 +171,13 @@ export function settings(values={}) {
     result[key] = slider(key,spec,building && !legacy ? 0 : spec[3])
     if (building && !legacy) {
       const rural = ruralKey(key)
-      result[rural] = slider(rural,spec,Object.hasOwn(values,key) ? 0 : spec[3])
+      result[rural] = slider(rural,key==='busStops'?[spec[0],0,0,0,1]:spec,Object.hasOwn(values,key) ? 0 : spec[3])
     }
   }
   result.citySize=Math.min(result.citySize,maxCitySize(result.cities))
   if (categorical) for (const [key,spec] of Object.entries(categoryControls)) {
     result[key] = slider(key,spec)
-    result[ruralKey(key)] = slider(ruralKey(key),spec)
+    result[ruralKey(key)] = slider(ruralKey(key),key==='busStops'?[spec[0],0,0,0,1]:spec)
   }
   for (const count of categorical ? categoryKeys : buildingCountKeys) {
     const key = perVillageKey(count)

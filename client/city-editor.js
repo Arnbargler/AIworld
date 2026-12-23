@@ -10,7 +10,7 @@ import { thumbnailPixels } from './assets/buildings/catalogue-thumbnail.js'
 const colors={smallHouses:'#d0ab82',mediumHouses:'#c68f75',smallApartments:'#788eaa',restaurants:'#dbb96c',
   schools:'#92baca',homelessShelters:'#c5a5c8',hospitals:'#dee1d9',fireStations:'#cb786c',
   policeStations:'#7b9ec2',furnitureStores:'#c8ac9c',prisons:'#8e9197',churches:'#dab8a0',
-  officeBuildings:'#83afb6',recreation:'#91bd88'}
+  officeBuildings:'#83afb6',recreation:'#91bd88',busStops:'#559c91'}
 const modelColors=new Map(modelGroups.flatMap(g=>g.models.map(m=>[m,colors[g.category]??'#b8aa95'])))
 const roadTypes=[['straight','Straight road'],['curve','Curved road'],['turnaround','Turnaround']]
 const isRoadTool=tool=>roadTypes.some(([kind])=>kind===tool)
@@ -24,6 +24,7 @@ const catalogueSections=[
   ['restaurants','Restaurants',['restaurants']],
   ['commerce','Shops & offices',['furnitureStores','officeBuildings']],
   ['religious','Religious',['churches']],
+  ['transport','Transport',['busStops']],
   ['other','Other',[]]
 ].map(([id,label,categories])=>({id,label,categories,models:[]}))
 for(const group of modelGroups)for(const model of group.models){

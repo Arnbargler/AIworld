@@ -14,7 +14,7 @@ function catalogueParts(type) {
     type==='apartments1'?{model:{...apartmentModel(),doors:apartmentDoors},door:unitDoor}:
     type==='prison'?{model:prison,door:checkpointDoor}:lowRiseDesigns[type]
   if(!entry)throw new RangeError('Unknown catalogue model '+type)
-  const parts=[...entry.model.parts.filter(p=>!p.interior||type==='pocketPark'),...entry.model.panes]
+  const parts=[...entry.model.parts.filter(p=>!p.interior||entry.plan?.outdoor),...entry.model.panes]
   for(const d of entry.model.doors??[]){
     const kind=d.leaf??(d.slide?'gate':'door')
     const leaf=kind==='elevator'?[part('box','brushed-steel',d.width,d.height,.09,d.width/2,d.height/2,0)]:

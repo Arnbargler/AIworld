@@ -29,7 +29,8 @@ export const generateDefaults = Object.freeze({
   officeBuildings:12, officeBuildingsRural:0, officeBuildingsPerVillage:true,
   churches:8, churchesRural:3, churchesPerVillage:true,
   prisons:1, prisonsRural:1, prisonsPerVillage:true,
-  recreation:14, recreationRural:0
+  recreation:14, recreationRural:0,
+  busStops:0, busStopsRural:0
 })
 
 // Live estimates come from the same capacity calculators as the existing
@@ -96,7 +97,7 @@ export function generationMenu(send,design=()=>{}) {
   buildings.className = 'building-controls'
   buildings.innerHTML = '<strong>Buildings</strong><div class="building-grid"></div>'
   const buildingGrid = buildings.lastElementChild
-  for (const [key,{label,models}] of Object.entries(buildingCategories)) {
+  for (const [key,{label,models,roadsideOnly}] of Object.entries(buildingCategories)) {
     const group = document.createElement('div')
     const name = document.createElement('h3')
     name.textContent = label
@@ -115,7 +116,11 @@ export function generationMenu(send,design=()=>{}) {
     checkbox.setAttribute('aria-label',name.textContent+' Urban per city')
     scope.append(checkbox,'Per city')
     group.append(scope)
-    slider(group,ruralKey(key),categoryControls[key],'Rural')
+    if(roadsideOnly) {
+      slider(group,ruralKey(key),[label,0,0,0,1],'Rural')
+      group.lastElementChild.title='Requires a city road; rural dirt paths do not support buses.'
+      group.lastElementChild.querySelector('input').disabled=true
+    } else slider(group,ruralKey(key),categoryControls[key],'Rural')
     buildingGrid.append(group)
   }
   panel.append(buildings)
@@ -260,14 +265,14 @@ export function generationMenu(send,design=()=>{}) {
         else if(wasPending&&!failed) notice.textContent=host?'Create the first island for everyone in this session.':'Waiting for the host to create an island…'
       }
     },
-    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],highSchools=[],homelessShelters=[],hospitals=[],policeStations=[],fireStations=[],furnitureStores=[],pocketParks=[],gyms=[],churches=[],officeBuildings1=[],officeBuildings2=[],officeBuildings3=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
+    enter({seed,config,villages,houses,houses2=[],houses3=[],houses4=[],mediumHouses1=[],burgerWorlds=[],pubs=[],schools=[],highSchools=[],homelessShelters=[],hospitals=[],policeStations=[],fireStations=[],furnitureStores=[],pocketParks=[],gyms=[],busStops=[],churches=[],officeBuildings1=[],officeBuildings2=[],officeBuildings3=[],prisons=[],bungalows,apartments,apartments2=[],population,hospitalBedCapacity,...other}) {
       const requested = settings(config)
       const categorical = usesBuildingCategories(requested)
       const villageSummary=villages.length+' '+(villages.length===1?'city':'cities')
       const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
       const note=other.manualCity?'':(villages.length<requested.cities?' Some requested cities could not fit.':'')+
         (reduced?' Dry land limited the size of '+reduced+' cities.':'')
-      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons}
+      const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,busStops,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
       for (const [key,{models}] of Object.entries(buildingCategories)) {
         const sites = models.flatMap(model=>lists[model])
