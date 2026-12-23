@@ -22,7 +22,7 @@ export function conversationEligible(island,a,b,seconds,existing=false) {
   // Ambient pairs alone pause routines. Never reserve either walker on
   // actual road asphalt, including painted crossings and corner joins.
   // Reuse the existing city road index (present even with zero test cars).
-  const roads=island.fleet?.traffic?.crosswalks?.roads
+  const roads=island.fleet?.traffic?.roads
   if(roads?.onPavement(a.p)||roads?.onPavement(b.p))return false
   const site=siteAt(island.world,a.p.x,a.p.z),other=siteAt(island.world,b.p.x,b.p.z)
   return site===other&&(!site||!curtainSightBlocked(site,eye(a.p),eye(b.p),island.openDoors))

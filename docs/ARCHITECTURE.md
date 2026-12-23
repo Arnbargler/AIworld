@@ -702,9 +702,7 @@ rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
 It chooses a bounded one- or two-corner bypass with real movement collision
 probes, retaining the original route waypoint. If that waypoint is under
 the vehicle, an accessible side refuge lets the driver proceed before the
-walker resumes. At an admitted marked crossing, the human route follower can
-also check a forward rejoin before falling back to that refuge (see Pedestrian
-crossings below). The cat uses a tighter refuge and the longer dog a wider
+walker resumes. The cat uses a tighter refuge and the longer dog a wider
 one, both outside the driver's yielding envelope. Their existing park route,
 walking speed, naps and normal collision guard are unchanged; the same
 cached local planner is used only during walking. No new worker job or
@@ -773,58 +771,37 @@ an absolute ban on unmarked roads, when markings are absent or a long
 detour is uneconomical. Pets use the original cheaper-road policy.
 The route may still use a crossing even on a shortcut draw.
 
-`pedestrian-crossings.js` maintains local road and crossing buckets.
-Walking humans probe the curb at the traffic/encounter cadence. For a
-marked crossing, both drivers and walking humans distinguish actual
-oriented rectangle/stripe overlap (four separating axes) from the
-conservative padded braking rectangle. Pedestrians take priority if
-neither is committed, including stationary cars in that padded buffer.
-A car physically occupying the stripe or on a forward heading that
-cannot brake short of it gets precedence over a curbside walker. The
-latter waits or steps back to the existing sidewalk waiting point.
-An admission at the curb yields to actual car occupancy before the
-walker enters; a walker already inside (including a new route starting
-in the stripe) retains the claim, even during a pause. A car already
-on the stripe may depart subject to the existing person collision
-guard; any other car still yields to its admitted crossing group.
-A change of route direction before entry cancels the claim immediately.
-Unmarked
-crossings check gaps but do not claim a marked reservation. Ordinary
-vehicle and pedestrian collision are unchanged. Crossing waits are not
-route stalls and do not initiate recovery jobs. Entries are removed
-based on actual position, loss of walking intent or posture rather than
-a stuck-time reset. Cars only inspect nearby active stripes, using their
-existing lookahead poses and braking budget. At construction, each
-continuous approach run checks its corner stripe against the car's
-footprint and stores a bumper-clear stop margin. Junction reservations
-and exit-run movement caps reuse it instead of doing geometry scans
-every traffic tick. The existing short-run bound remains; a vehicle
-already over a stripe is allowed to clear, never forced to reverse.
+The experiment replaces marked and unmarked curb/gap admission,
+crossing reservations, pedestrian right-of-way and the crossing-specific
+forward rejoin. `traffic-network.js` exports plain junction points for actual
+three-or-more-arm nodes, excluding turnaround attachments, regardless of
+whether stripes were successfully painted. `junction-stops.js` indexes them
+into 20 m cells. Each new 10 Hz resident-grid revision scans the occupied
+resident buckets and tests the nine nearby junction cells with squared
+distance. Upright grounded human residents on foot within 20 m horizontally
+and 1.5 m vertically activate the node; seated, lying, vehicle occupants,
+pets and players do not. Standing residents inside ground-floor buildings
+can activate a stop too. No visibility or building query is required.
 
-An admitted marked-crossing walker whose next intermediate outdoor
-waypoint is covered by a car may instead keep walking around the rectangle.
-The route follower supplies its current immutable route edge and direction
-to the existing vehicle avoidance planner. It examines at most three
-successive ordinary outdoor edges, keeps candidate anchors within 8 m
-of the walker and 9 m of forward route distance, and validates up to three
-anchors with the shared normal movement and car clearance probes (maximum
-12 m local bypass). Anchors can be actual later waypoints or points partway
-along a long subsequent edge. The walker retains the selected bypass
-until walking reaches its anchor or a real collision veto invalidates it;
-no original route arrays are edited, and no index advances merely because
-a candidate was found. Mid-edge rejoins resume the following waypoint, not
-the end of the edge. Final goals, door/stair/elevator transitions, unmarked
-crossings, pets, crosswalk admission priority and the existing refuge
-fallback remain unchanged. Plan failures use the existing encounter-cache
-behaviour, not a timed escape. B shows attempts, accepted plans and actual
-rejoins separately from general car bypass counters.
+On activation the existing continuous-approach stop margin becomes
+mandatory. The car must be at the stop line and effectively stationary
+before requesting its ordinary reservation; arrival time at that stop
+determines request order. Existing granted reservations are retained:
+an approach still short of the line must stop, but a car already past it
+or turning clears normally. A full stop is sufficient; the junction is
+not closed while a pedestrian is nearby. No dwell timer or timed
+reservation release is introduced. When the zone deactivates, ordinary
+junction reservations and exit capacity resume without a mandatory stop.
+The normal pedestrian and car collision guards and local avoidance still
+apply everywhere, including jaywalks and midblock encounters. Static
+painted-stripe bumper margins are calculated once per approach at
+construction as before.
 
-B crossing counters report completed observed marked/unmarked crossings
-(the latter includes necessary unmarked routes), intentional shortcuts
-as a subset, active waiting/crossing actors and reserved stripes, cars
-yielding/stopped, mean wait over admitted entries and direct pedestrian/car
-mutual-wait pairs from the existing diagnostics references. No new per-frame
-client work, inference, worker type, collision bypass or watchdog.
+B displays active/total stop junctions, current stop-reason vehicles,
+cumulative mandatory stops and profiled zone-scan average/peak; the
+inspector identifies the pedestrian-activated stop reason. Paint and
+Scofflaw routing are unchanged. No new worker, per-frame client work,
+collision bypass or watchdog; real mutual waits can still occur.
 
 Parking ownership, resident driving routines and mode choice remain
 separate milestones.

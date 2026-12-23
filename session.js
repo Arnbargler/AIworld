@@ -657,9 +657,7 @@ export class Island {
           const {x,y,z}=actor.p
           let t=profile?performance.now():0
           beginRecoveryTick(actor)
-          if(actor.crossingState)this.fleet.traffic.crosswalks.beginWalkerTick(actor)
           advanceNpc(this,actor)
-          if(actor.crossingState)this.fleet.traffic.crosswalks.endWalkerTick(actor)
           endRecoveryTick(this,actor)
           if(profile){const now=performance.now();profile.controller+=now-t;t=now}
           const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z

@@ -2,7 +2,33 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: no ambient road conversations
+## Latest milestone: pedestrian-activated 20 m all-way stops
+
+This experiment **supersedes** the previous marked-crosswalk priority,
+admission and local crossing-rejoin milestones below. The runtime
+`pedestrian-crossings.js` system is removed. Painted crosswalks, the
+existing static bumper-clear stop margins, Scofflaw routing, ordinary
+car/walker avoidance and the ambient road-chat restriction are retained.
+
+The traffic graph exports true intersection centres. A 20 m spatial
+index in `junction-stops.js` refreshes only on a new nearby-resident grid
+revision (10 Hz). Any upright grounded on-foot human resident, at most
+20 m horizontally and 1.5 m vertically from a junction, activates its
+all-way stop (including a standing ground-floor indoor resident). A car
+must stop at its approach line before entering the existing reservation
+queue in arrival order. A previously granted approach still stops
+before the line; a car already past it clears normally. The stop is
+removed when no qualifying residents remain; no timer-based reset,
+special pedestrian reservation, watchdog or new LLM work is used.
+B reports active/total junctions, stopped/completed mandatory stops and
+zone-scan time. Inspector reason: Pedestrian-activated stop.
+
+Local regression tests cover range/elevation/posture, topology without
+paint, solo and four-car all-way stops, prior reservations and
+deactivation. Actual Colossus stress test and visual verification remain
+for the next pull.
+
+## Previous milestone: no ambient road conversations
 
 NPC-to-NPC dialogue eligibility rejects pairs if either participant is
 standing on actual road pavement at road elevation. The conversation

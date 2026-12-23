@@ -7,7 +7,7 @@ import { NpcConversations } from '../npc-conversations.js'
 import { LocalInference,parsePlayerReply,parsePlayerTurn } from '../ai-inference.js'
 import { createNpcActor,advanceNpc } from '../npc-controller.js'
 import { NearbyResidents } from '../npc-nearby.js'
-import { PedestrianCrossings } from '../pedestrian-crossings.js'
+import { roadIndex } from '../crosswalks.js'
 import { playerChatEligible,chatLogLimit } from '../player-chat.js'
 import { playerHistoryLimit,playerSocialActor } from '../npc-social-memory.js'
 import { residentCommandRange } from '../client/interaction-ranges.js'
@@ -67,8 +67,8 @@ test('the ambient road restriction never blocks a direct player-to-resident chat
   const f=fixture(),{a,actor,island,command,advance,complete}=f
   const villages=[{y:0,roads:[{x:0,z:0,angle:0,length:40}]}]
   island.world.villages=villages
-  island.fleet={traffic:{crosswalks:new PedestrianCrossings(villages),cars:[]}}
-  assert.ok(island.fleet.traffic.crosswalks.roads.onPavement(actor.p))
+  island.fleet={traffic:{roads:roadIndex(villages),cars:[]}}
+  assert.ok(island.fleet.traffic.roads.onPavement(actor.p))
   assert.equal(command(a,'start',{target:actor.id}),true)
   assert.equal(command(a,'say',{text:'Hello from the road'}),true)
   advance();complete()

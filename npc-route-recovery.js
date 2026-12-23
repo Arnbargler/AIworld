@@ -107,9 +107,9 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
   const next=index+direction,target=route[next],p=actor.p
   if(actor.record?.species!=='human')return {result:move(target,direct),index:next}
   let r=memory.routeProgress
-  if(!r||r.route!==route||r.index!==index||r.direction!==direction||r.limit!==limit) {
+  if(!r||r.route!==route||r.index!==index||r.direction!==direction) {
     clearRecovery(island,actor)
-    r=memory.routeProgress={route,index,direction,limit,best:distance(p,target),still:0,elapsed:0,stage:0,retry:0}
+    r=memory.routeProgress={route,index,direction,best:distance(p,target),still:0,elapsed:0,stage:0,retry:0}
   }
   const dt=npcStepTicks(island),protectedMove=protectedEdge(route,index,next)
   if(r.active) {
@@ -150,7 +150,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
           return {result:rejoin===index?'moving':'reached',index:rejoin}
         }
         d.best=distance(p,d.route[d.index]);d.still=0
-      } else if(actor.crossingState?.waiting||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting||distance(p,goal)<d.best-progressDistance) {
+      } else if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting||distance(p,goal)<d.best-progressDistance) {
         d.best=distance(p,goal);d.still=0
       } else if((d.still+=dt)>=hz) {
         if(d.kind==='escape') {
@@ -187,19 +187,15 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     }
   }
 
-  const moved=move(target,direct||r.active,!direct&&!protectedMove&&!r.active?r:undefined)
-  // A local crossing bypass can reconnect on a later ordinary segment.
-  // The movement action reports that index only upon physical arrival;
-  // the immutable route and every subsequent protected edge stay intact.
-  const result=typeof moved==='string'?moved:moved.result
+  const result=move(target,direct||r.active)
   if(result==='reached') {
     if(r.active)clearRecovery(island,actor,true)
     else if(r.hadRecovery)counts(island).recovered++
     memory.routeProgress=null
-    return {result,index:typeof moved==='string'?next:moved.index}
+    return {result,index:next}
   }
   const remaining=distance(p,target)
-  if(actor.crossingState?.waiting||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
+  if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
     // A side step can temporarily increase distance to the original
     // waypoint. Actual vehicle bypass movement (or a verified refuge)
     // is not a stalled route. Cancel obsolete background recovery.

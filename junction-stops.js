@@ -1,0 +1,79 @@
+// Experimental all-way stops activated by nearby on-foot Sims. Reuse
+// the resident index refresh; no per-car scans or timed recovery.
+import { crossingLocal,curb } from './crosswalks.js'
+import { carLength,carWidth } from './vehicle-footprint.js'
+import { lanePose } from './traffic-network.js'
+
+export const stopRadius=20
+const cell=n=>Math.floor(n/stopRadius),key=(x,z)=>x*4096+z
+export class JunctionStops {
+  constructor(points=[]){
+    this.total=points.length;this.buckets=new Map();this.active=new Set()
+    this.completed=0;this.scans=0;this.ms=0;this.peakMs=0
+    for(const p of points){
+      const k=key(cell(p.x),cell(p.z))
+      if(!this.buckets.has(k))this.buckets.set(k,[])
+      this.buckets.get(k).push(p)
+    }
+  }
+  refresh(nearby,profile=false){
+    if(!this.total||!nearby?.cells){
+      this.active.clear();this.source=null;return
+    }
+    if(this.source===nearby&&this.revision===nearby.revision)return
+    this.source=nearby;this.revision=nearby.revision
+    const start=profile?performance.now():0
+    this.active.clear()
+    for(const bucket of nearby.cells.values())for(const a of bucket){
+      const p=a.p
+      if(a.record?.species!=='human'||!p.grounded||p.vehicleId||p.seated||p.lying)continue
+      const x=cell(p.x),z=cell(p.z)
+      for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+        const points=this.buckets.get(key(i,j))
+        if(!points)continue
+        for(const n of points)
+          if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=stopRadius**2)
+            this.active.add(n.id)
+      }
+    }
+    if(profile){const ms=performance.now()-start;this.scans++;this.ms+=ms;this.peakMs=Math.max(this.peakMs,ms)}
+  }
+  stats(){
+    return {stopJunctions:this.total,activeStopJunctions:this.active.size,mandatoryStops:this.completed,
+      stopScanAvgMs:this.ms/Math.max(1,this.scans),stopScanPeakMs:this.peakMs}
+  }
+}
+
+// Static geometry only: keep bumpers clear of painted crosswalks.
+function carBox(c,car){
+  if(Math.abs(c.y-car.y)>1.5)return null
+  const q=crossingLocal(c,car),dx=-Math.sin(car.yaw),dz=-Math.cos(car.yaw)
+  const h=Math.cos(c.angle),s=Math.sin(c.angle),along=dx*h+dz*s,across=-dx*s+dz*h
+  return {...q,heading:along,transverse:across,
+    length:Math.abs(along)*carLength/2+Math.abs(across)*carWidth/2,
+    width:Math.abs(across)*carLength/2+Math.abs(along)*carWidth/2}
+}
+export function overlapsCrosswalk(c,car){
+  const b=carBox(c,car)
+  return b&&Math.abs(b.across)<curb+b.width+.15&&Math.abs(b.along)<c.depth/2+b.length+.2
+}
+export function stopMargin(run,markedIndex){
+  const base=Math.min(3.2,run.length*.85)
+  if(run.loop)return base
+  const terminal=run.parts.at(-1).lane,marked=markedIndex.junction(terminal.toKey)
+  if(!marked.length)return base
+  let margin=base
+  // Walk backward over the last few metres of the actual continuous
+  // lane, including any internal curved connectors. Find the earliest
+  // front-bumper conflict and leave an additional clearance buffer.
+  const limit=Math.min(14,run.length)
+  for(let d=0;d<=limit;d+=.25){
+    const s=run.length-d,part=run.parts.findLast(p=>p.offset<=s)
+    const pose={...lanePose(part.turn??part.lane,s-part.offset),y:terminal.y}
+    if(marked.some(c=>overlapsCrosswalk(c,pose)))margin=Math.max(margin,d+.65)
+  }
+  // Very short approaches may not have a full car-length of storage.
+  // Preserve the existing bounded allowance; normal collision/priority
+  // checks still apply, without reversing or forcing a vehicle away.
+  return Math.min(run.length*.85,margin)
+}

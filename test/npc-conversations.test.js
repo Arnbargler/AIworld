@@ -9,7 +9,7 @@ import * as T from 'three'
 import { LocalInference,parseDialogue,parseConversation,defaultAiUrl,defaultAiModel } from '../ai-inference.js'
 import { NpcConversations,conversationEligible,dialoguePrompt } from '../npc-conversations.js'
 import { NearbyResidents } from '../npc-nearby.js'
-import { PedestrianCrossings } from '../pedestrian-crossings.js'
+import { roadIndex } from '../crosswalks.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 import { chatTime } from '../npc-chat-context.js'
 import { daySeconds,cycleSeconds } from '../client/day-cycle.js'
@@ -62,7 +62,7 @@ test('conversation threshold is strictly over 98; sleepers, pets, obstacles to a
 function installRoad(f,villages=[{y:0,roads:[{x:0,z:0,length:40,angle:0}],
   crosswalks:[{x:0,z:0,y:0,angle:0,depth:1.5}]}]){
   f.island.world.villages=villages
-  f.island.fleet={traffic:{crosswalks:new PedestrianCrossings(villages),cars:[]}}
+  f.island.fleet={traffic:{roads:roadIndex(villages),cars:[]}}
 }
 test('ambient chats exclude either resident on the roadway or crosswalk, even without test cars',()=>{
   const f=fixture(),{a,b,island,manager}=f
@@ -91,7 +91,7 @@ test('ambient chats also exclude asphalt bevels between manually drawn roads',()
     {id:'two',kind:'straight',points:[{x:0,z:0},{x:-20,z:10}]}]
   const compiled=compileCity(design,{x:0,z:0,hx:100,hz:100})
   installRoad(f,[{y:0,roads:compiled.roads,roadJoins:compiled.roadJoins}])
-  const roads=island.fleet.traffic.crosswalks.roads
+  const roads=island.fleet.traffic.roads
   const join=compiled.roadJoins.find(j=>{
     const p={x:j.asphalt.reduce((s,q)=>s+q[0],0)/3,y:0,z:j.asphalt.reduce((s,q)=>s+q[1],0)/3}
     return !roads.at(p)&&roads.onPavement(p)
