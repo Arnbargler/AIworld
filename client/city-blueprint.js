@@ -4,6 +4,7 @@ import { roadWidth,sidewalkWidth,controls,buildingCategories,requestedResidentia
 import { lowRiseSites,siteDriveways,bungalowSite } from './assets/buildings/low-rise-sites.js'
 import { roadStrip } from './assets/road-surface.js'
 import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
+import { homeDrivewayGap } from './assets/buildings/home-driveways.js'
 
 export const curb=roadWidth/2+sidewalkWidth
 export const blueprintVersion=1
@@ -232,7 +233,7 @@ export function snapBuilding(model,point,roads) {
   const d=cityModels[model],nearest=projectRoad(point,roads)
   if(!d||!nearest)return null
   const {road,p,side}=nearest
-  const setback=d.front+curb+Math.max(.8,d.frontGap??(d.homeParking ? .8 : 1.5))
+  const setback=d.front+curb+(d.homeParking?homeDrivewayGap:Math.max(.8,d.frontGap??1.5))
   return {model,x:p.x-Math.sin(road.angle)*side*setback,z:p.z+Math.cos(road.angle)*side*setback,
     yaw:(side<0?0:Math.PI)-road.angle}
 }

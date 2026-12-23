@@ -2,6 +2,7 @@ import { roadStrip } from './client/assets/road-surface.js'
 import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners,populate } from './city-layout.js'
 import { pruneUnusedRoads,dryRoadNetwork } from './road-cleanup.js'
 import { lowRiseSites,siteDriveways,bungalowSite } from './client/assets/buildings/low-rise-sites.js'
+import { homeDrivewayGap,homeDrivewaySlack } from './client/assets/buildings/home-driveways.js'
 import { edge, grid } from './client/ground.js'
 import { categoryKeys, buildingPicker, usesBuildingCategories, citySpan, perVillageKey, urbanCount, roadWidth, sidewalkWidth } from './client/settings.js'
 
@@ -34,12 +35,15 @@ function frontageSpacing(config) {
     const draw=random()
     // A design may author a fixed frontage rather than a density-based apron.
     if(design.frontGap!==undefined) return design.front+curb+design.frontGap
+    // A full residential bay already supplies the front-yard depth.
+    // Do not retain the old lawn setback on top of the new driveway.
+    if(design.homeParking)return design.front+curb+homeDrivewayGap+homeDrivewaySlack*(1-compact)
     const originalSetback = design.oldRadius+6+gap*.4
     const front=design.baseFront??design.front
     const excess = Math.max(1.2,(originalSetback-front-curb)/2)
     const previous=front+curb+1.2+(excess-1.2)*(1-compact)
       +1.5*variation*draw*openness
-    return Math.max(previous,design.front+curb+.8+(design.homeParking ? .6*(1-compact) : 0))
+    return Math.max(previous,design.front+curb+.8)
   }
   return {variation,setback,spacing:random=>2+gap*.5+variation*random()*6*openness,
     lotGap:random=>averageGap+(random()*2-1)*gapVariation}

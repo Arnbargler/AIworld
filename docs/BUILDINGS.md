@@ -19,8 +19,10 @@ in [home-driveways.js](../client/assets/buildings/home-driveways.js).
 `homeParking` is one local 2.8 × 4.6 m bay, with a separate entrance path.
 The lot's `front` includes the pad; `baseFront`, `doorZ` and `footprint`
 retain the original shell/front approach data. The existing asphalt
-frontage connector joins the pad to the sidewalk, and the manual editor
-validates and displays both approaches. Rural generation grades the
+frontage connector joins the pad to the sidewalk. For procedural houses
+it is 0.5–0.75 m long, with up to 0.25 m of additional fitting clearance;
+large lawn setbacks and deep curve fallbacks are not applied. The manual
+editor snaps at 0.5 m and validates and displays both approaches. Rural generation grades the
 whole pad before scattering scenery. No apartments, vehicle ownership
 or parking behavior are changed.
 

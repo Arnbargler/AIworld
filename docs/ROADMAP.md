@@ -172,6 +172,6 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Local pedestrian car avoidance with rectangular footprint bypasses, side refuges for occupied waypoints and matching recovery-worker clearance. Active cats and dogs share the local planner with species-adjusted refuge clearances and separate B stats.
 - [x] Read-only B traffic inspector: longest waits, actual blockers and reservation/queue chains, selected-car locator in 3D and map; no watchdog.
 - [x] Local car steering: bounded pavement-contained offsets, safe lane rejoin, preserved queues/reservations, B counters and cul-de-sac deadlock regression.
-- [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots.
+- [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots; compact residential frontage retains full parking length.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [ ] Later traffic features only after measuring phase 1/2.

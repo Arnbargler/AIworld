@@ -60,6 +60,7 @@ test('procedural urban and rural homes have level clear driveways, with urban ac
         })
         assert.ok(drive,type)
         assert.equal(drive.width,p.width)
+        assert.ok(drive.length>=.5-1e-5&&drive.length<=1+1e-5,type+' '+drive.length)
         const [x,z]=worldPoint(site,p.x,d.front+drive.length)
         assert.ok(village.roads.some(r=>{
           const u=x-r.x,v=z-r.z,c=Math.cos(r.angle),s=Math.sin(r.angle)
@@ -83,6 +84,7 @@ test('manual editor snaps every house with a pedestrian approach and separate dr
     const d=definition(b.site.model),drive=b.paths[1]
     assert.equal(drive.surface,'asphalt')
     assert.equal(drive.width,d.homeParking.width)
+    assert.ok(close(drive.length,.5),b.site.model+' '+drive.length)
     const q=localPoint(b.site,drive.x,drive.z)
     assert.ok(close(q.x,d.homeParking.x)&&close(q.z-drive.length/2,d.front))
   }
@@ -98,4 +100,25 @@ test('compact rural plots stay level across the full parking bay in a constraine
       assert.ok(close(ground(w.heights,u,v),site.y),JSON.stringify({u,v,site:site.id}))
     }
   }
+})
+
+test('wonky streets and low density still keep home driveways within one metre of the sidewalk',()=>{
+  const counts=Object.fromEntries(types.map(type=>[definition(type).key,4]))
+  const w=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:7,cityShape:100,
+    density:10,layoutRandomness:100,culDeSacs:7,...counts,population:0})
+  let checked=0
+  for(const type of types) {
+    const d=definition(type),p=d.homeParking
+    for(const site of w[d.key]) {
+      if(site.village===undefined)continue
+      const drive=w.villages[site.village].paths.find(path=>{
+        const q=localPoint(site,path.x,path.z)
+        return path.surface==='asphalt'&&close(q.x,p.x)&&close(q.z-path.length/2,d.front)
+      })
+      assert.ok(drive,type)
+      assert.ok(drive.length>=.5-1e-5&&drive.length<=1+1e-5,type+' '+drive.length)
+      checked++
+    }
+  }
+  assert.ok(checked>=40,'exercise a substantial number of fitted street frontages: '+checked)
 })

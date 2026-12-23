@@ -1,5 +1,10 @@
 import { part } from '../shapes.js'
 
+// The parking pad provides a full car space; only a short connector
+// between it and the sidewalk is needed. Keep the lot's .35 m generator
+// footprint margin and .25 m editor margin clear of the sidewalk.
+export const homeDrivewayGap=.5,homeDrivewaySlack=.25
+
 // One ordinary car space beside the pedestrian entrance. Local +Z is
 // the street-facing side. Keep the original shell dimensions separate.
 export function withHomeDriveway(site,x,wallZ=site.doorZ??site.front) {

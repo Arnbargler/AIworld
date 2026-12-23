@@ -3,6 +3,7 @@
 import { roadWidth,sidewalkWidth,dispersedBuildingTypes } from './client/settings.js'
 import { roadStrip } from './client/assets/road-surface.js'
 import { siteDriveways } from './client/assets/buildings/low-rise-sites.js'
+import { homeDrivewaySlack } from './client/assets/buildings/home-driveways.js'
 
 const curb=roadWidth/2+sidewalkWidth
 const directions=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -387,7 +388,7 @@ function lotAllocator(roads,requests,designs,seed,accept=()=>true) {
     const {name,reserved}=request,d=designs[name],drives=siteDriveways(d)
     const {r,side,along}=candidate,c=Math.cos(r.angle),s=Math.sin(r.angle)
     const t=along+side*(d.entryX??0)
-    for(const extra of d.frontGap!==undefined?[0]:r.turnaround?[0,2,4,6,8]:[0,2,4]) {
+    for(const extra of d.frontGap!==undefined?[0]:d.homeParking?[0,homeDrivewaySlack]:r.turnaround?[0,2,4,6,8]:[0,2,4]) {
       const setback=request.setback+extra,x=r.x+c*t-s*side*setback,z=r.z+s*t+c*side*setback
       const lot={name,x,z,angle:r.angle,side,setback,roadIndex:candidate.i,reserved}
       const cost=score(lot)
