@@ -12,9 +12,13 @@ car/walker avoidance and the ambient road-chat restriction are retained.
 
 The traffic graph exports true intersection centres. A 20 m spatial
 index in `junction-stops.js` refreshes only on a new nearby-resident grid
-revision (10 Hz). Any upright grounded on-foot human resident, at most
-20 m horizontally and 1.5 m vertically from a junction, activates its
-all-way stop (including a standing ground-floor indoor resident). A car
+revision (10 Hz). Any **outdoor** upright grounded on-foot human resident,
+at most 20 m horizontally and 1.5 m vertically from a junction, activates
+its all-way stop. Indoor residents are excluded via the existing indexed
+building lookup and actual enclosed shell dimensions, including rotated
+sites and offset office shells; parking, porches, parks and open yards
+remain eligible. The lookup is lazy, at most once per candidate Sim per
+refresh. No new polling cadence or per-car building checks. A car
 must stop at its approach line before entering the existing reservation
 queue in arrival order. A previously granted approach still stops
 before the line; a car already past it clears normally. The stop is
@@ -23,7 +27,7 @@ special pedestrian reservation, watchdog or new LLM work is used.
 B reports active/total junctions, stopped/completed mandatory stops and
 zone-scan time. Inspector reason: Pedestrian-activated stop.
 
-Local regression tests cover range/elevation/posture, topology without
+Local regression tests cover range/elevation/posture, indoor/outdoor transitions, topology without
 paint, solo and four-car all-way stops, prior reservations and
 deactivation. Actual Colossus stress test and visual verification remain
 for the next pull.

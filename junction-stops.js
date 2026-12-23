@@ -3,11 +3,13 @@
 import { crossingLocal,curb } from './crosswalks.js'
 import { carLength,carWidth } from './vehicle-footprint.js'
 import { lanePose } from './traffic-network.js'
+import { insideBuilding } from './client/buildings.js'
 
 export const stopRadius=20
 const cell=n=>Math.floor(n/stopRadius),key=(x,z)=>x*4096+z
 export class JunctionStops {
-  constructor(points=[]){
+  constructor(points=[],world){
+    this.world=world
     this.total=points.length;this.buckets=new Map();this.active=new Set()
     this.completed=0;this.scans=0;this.ms=0;this.peakMs=0
     for(const p of points){
@@ -28,12 +30,17 @@ export class JunctionStops {
       const p=a.p
       if(a.record?.species!=='human'||!p.grounded||p.vehicleId||p.seated||p.lying)continue
       const x=cell(p.x),z=cell(p.z)
+      let outdoors
       for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
         const points=this.buckets.get(key(i,j))
         if(!points)continue
         for(const n of points)
-          if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=stopRadius**2)
-            this.active.add(n.id)
+          if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=stopRadius**2){
+            // Only query buildings once, and only for a Sim who could
+            // activate a not-yet-active junction this refresh.
+            outdoors??=!insideBuilding(this.world,p)
+            if(outdoors)this.active.add(n.id)
+          }
       }
     }
     if(profile){const ms=performance.now()-start;this.scans++;this.ms+=ms;this.peakMs=Math.max(this.peakMs,ms)}

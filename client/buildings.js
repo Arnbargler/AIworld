@@ -5,7 +5,7 @@ import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry, sightBox } from './assets/buildings/collision.js'
-import { prison, prisonLift } from './assets/buildings/prison.js'
+import { prison, prisonLift,guardPost,tower } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentUnitsFor, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
@@ -75,6 +75,34 @@ export function siteAt(world,x,z,margin=0) {
 
 export function inside(x,z,plan=bungalowPlan) {
   return Math.abs(x)<plan.width/2 && Math.abs(z)<plan.depth/2
+}
+
+// Exact enclosed footprint rather than the broader lot/interaction range.
+// Keep driveways, porches, parking, parks and the prison yard outdoors.
+export function insideBuilding(world,p) {
+  if(!world)return false
+  for(const site of nearbySites(world,p.x,p.z)??[]){
+    const feet=p.y-site.y
+    if(feet<-.15)continue
+    const {x,z}=localPoint(site,p.x,p.z)
+    if(site.type==='prison'){
+      const u=x-guardPost.x,v=z-guardPost.z,y=feet-prisonLift
+      // Enclosed stair core and elevated checkpoint, not the open court.
+      if(y>=-.15&&y<tower.top&&(
+        Math.abs(u)<2.4&&v>-5&&v<(y>=3.5?4:0)||
+        y>=3&&y<6.4&&Math.abs(u)<3&&Math.abs(v)<3))return true
+      continue
+    }
+    if(site.type==='apartments1'){
+      if(Math.abs(x)<halfWidth&&Math.abs(z)<halfDepth&&feet<slab+levels*rise)return true
+      continue
+    }
+    const design=lowRiseDesigns[site.type],plan=design?.plan??bungalowPlan
+    if(plan.outdoor||!(design?.storeys?.contains?.(x,z,feet)??inside(x,z,plan)))continue
+    const floor=design?.storeys?.floorY(feet)??0
+    if(feet<floor+plan.height)return true
+  }
+  return false
 }
 
 export function floorOffset(x,z) {

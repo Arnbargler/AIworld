@@ -175,7 +175,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Local car steering: bounded pavement-contained offsets, safe lane rejoin, preserved queues/reservations, B counters and cul-de-sac deadlock regression.
 - [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots; compact residential frontage retains full parking length.
 - [x] Generated sidewalk-aligned intersection-only marked crossings, bumper-clear junction approach margins and Scofflaw route preference; procedural and manual roads.
-- [x] Replace crossing-specific admissions, gap checks, priority and bypass with experimental pedestrian-activated all-way stops within 20 m of real junctions; reuse 10 Hz resident grid, normal reservations and collision avoidance; B stop counters/timing, no watchdog.
+- [x] Replace crossing-specific admissions, gap checks, priority and bypass with experimental pedestrian-activated all-way stops for outdoor Sims within 20 m of real junctions; reuse 10 Hz resident grid, normal reservations and collision avoidance; B stop counters/timing, no watchdog.
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.

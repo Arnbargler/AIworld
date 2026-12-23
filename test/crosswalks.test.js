@@ -9,6 +9,8 @@ import { JunctionStops,overlapsCrosswalk } from '../junction-stops.js'
 import { sidewalkWidth } from '../client/settings.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { NearbyResidents } from '../npc-nearby.js'
+import { insideBuilding } from '../client/buildings.js'
+import { Fleet } from '../vehicles.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 
@@ -128,6 +130,48 @@ test('20 metre stop zones refresh with the resident grid, excluding non-pedestri
   nearby.refresh([walker(0,0,21),walker(0,0,18,{seated:true}),walker(0,0,18,{vehicleId:9}),
     {...walker(0,0),record:{species:'cat'}},walker(0,0,18,{lying:true}),walker(0,0,18,{grounded:false})])
   stops.refresh(nearby,true);assert.equal(stops.active.size,0);assert.equal(stops.scans,3)
+})
+
+test('only enclosed shells exclude outdoor stop candidates, not neighboring lots',()=>{
+  const house={id:1,type:'house',x:0,y:18,z:0,yaw:Math.PI/3}
+  const office={id:2,type:'officeBuilding2',x:40,y:18,z:0,turn:1}
+  const world={houses:[house],officeBuildings2:[office],
+    pocketParks:[{id:3,type:'pocketPark',x:80,y:18,z:0}],
+    apartments:[{id:4,type:'apartments1',x:110,y:18,z:0}],
+    prisons:[{id:5,type:'prison',x:150,y:18,z:0}]}
+  const local=(site,x,z,y=18.065)=>{
+    const angle=site.yaw??(site.turn??0)*Math.PI/2
+    return walker(site.x+x*Math.cos(angle)+z*Math.sin(angle),site.z-x*Math.sin(angle)+z*Math.cos(angle),y).p
+  }
+  assert.ok(insideBuilding(world,local(house,0,3.95)),'rotated house interior')
+  assert.ok(!insideBuilding(world,local(house,0,4.05)),'outside house door, still on lot')
+  assert.ok(!insideBuilding(world,local(house,2.6,6)),'driveway')
+  assert.ok(insideBuilding(world,local(office,-8,0)),'offset office shell')
+  assert.ok(!insideBuilding(world,local(office,7.75,0)),'same office lot, parking outdoors')
+  assert.ok(!insideBuilding(world,walker(80,0).p),'open park')
+  assert.ok(insideBuilding(world,walker(110,0).p),'apartment interior')
+  assert.ok(!insideBuilding(world,walker(110,9).p),'outside apartment entrance')
+  assert.ok(!insideBuilding(world,walker(150,0).p),'prison court')
+  assert.ok(insideBuilding(world,walker(156,3).p),'prison stair enclosure')
+})
+
+test('Fleet suppresses pedestrian-activated stops indoors and updates on exiting and reentering',()=>{
+  const w={...flat(),houses:[{id:1,type:'house',x:12,y:18,z:12}],
+    pocketParks:[{id:1,type:'pocketPark',x:-12,y:18,z:12}]}
+  const traffic=new Fleet(w,new Set(),buildTrafficNetwork(w.villages)).traffic
+  const nearby=new NearbyResidents(),a=walker(12,12,18.065),b=walker(-12,12,18.065)
+  nearby.refresh([a]);traffic.step(members,nearby)
+  assert.equal(traffic.stats().activeStopJunctions,0,'indoors within 20 m')
+  a.p.z=16.01;a.p.x=11.8 // just outside the shell and within 20 m
+  assert.ok(Math.hypot(a.p.x,a.p.z)<20)
+  traffic.step(members,nearby)
+  assert.equal(traffic.stats().activeStopJunctions,0,'no extra polling between grid revisions')
+  nearby.refresh([a]);traffic.step(members,nearby)
+  assert.equal(traffic.stats().activeStopJunctions,1)
+  a.p.z=15.9;nearby.refresh([a]);traffic.step(members,nearby)
+  assert.equal(traffic.stats().activeStopJunctions,0,'returning inside clears stop')
+  nearby.refresh([a,b]);traffic.step(members,nearby)
+  assert.equal(traffic.stats().activeStopJunctions,1,'outdoor park walker still qualifies')
 })
 
 test('stop zones follow real road topology even without paint, excluding bends and turnarounds',()=>{

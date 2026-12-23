@@ -190,10 +190,10 @@ export function carsOverlap(a,b,pad=.08){
 }
 
 export class Traffic {
-  constructor(graph,count=1,villages=[]){
+  constructor(graph,count=1,villages=[],world){
     this.graph=graph;this.requested=count;this.solo=count===1
     this.roads=roadIndex(villages)
-    this.stops=new JunctionStops(graph?.junctionPoints)
+    this.stops=new JunctionStops(graph?.junctionPoints,world)
     const marked=crossingIndex(villages);this.crosswalkCount=marked.crossings.length
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]

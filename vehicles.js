@@ -65,7 +65,7 @@ export class Fleet {
     this.world = world
     this.nearbyProps=player(world).nearby
     this.vehicles = [types.gyro.create(world,1)]
-    this.traffic=new Traffic(trafficNetwork,world.config?.trafficCars??1,world.villages)
+    this.traffic=new Traffic(trafficNetwork,world.config?.trafficCars??1,world.villages,world)
     this.vehicles.push(...this.traffic.cars)
   }
 

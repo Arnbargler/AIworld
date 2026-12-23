@@ -780,8 +780,12 @@ into 20 m cells. Each new 10 Hz resident-grid revision scans the occupied
 resident buckets and tests the nine nearby junction cells with squared
 distance. Upright grounded human residents on foot within 20 m horizontally
 and 1.5 m vertically activate the node; seated, lying, vehicle occupants,
-pets and players do not. Standing residents inside ground-floor buildings
-can activate a stop too. No visibility or building query is required.
+pets, players and residents inside buildings do not. A potentially activating
+Sim is checked once per grid refresh against the existing local building
+index and authored enclosed footprints (including offset office shells
+and rotated buildings), not lot extents. Driveways, sidewalks, parking,
+parks and open courtyards remain eligible. No per-car building scan or
+visibility query is required.
 
 On activation the existing continuous-approach stop margin becomes
 mandatory. The car must be at the stop line and effectively stationary
