@@ -188,11 +188,75 @@
       <div id="controls"></div>
       <div class="actions generation-footer">
         <button type="button" id="defaults">Defaults</button>
+        <button type="button" id="design-island">Design island</button>
         <button type="button" id="cancel">Cancel</button>
         <button type="submit">Generate island</button>
       </div>
     </fieldset>
   </form>
+</dialog>
+<dialog id="city-editor" aria-label="City layout editor">
+  <div class="city-editor-head">
+    <div><h1>Design island</h1><small id="city-editor-seed"></small></div>
+    <div class="city-editor-file">
+      <button type="button" id="city-load">Load design</button>
+      <input type="file" id="city-file" accept=".json,application/json" hidden>
+      <button type="button" id="city-save" disabled>Save design</button>
+      <button type="button" id="city-close">Close</button>
+      <button type="button" id="city-start" disabled>Start simulation</button>
+    </div>
+  </div>
+  <section id="city-setup">
+    <h2>Prepare development area</h2>
+    <p>Colossus will find dry land, flatten it and smooth the surrounding terrain. Buildings and roads must fit inside the prepared area.</p>
+    <label>City width <input type="range" id="city-width" min="100" max="600" step="20" value="400"> <output id="city-width-value">400 m</output></label>
+    <p>Terrain, rural building counts and population come from Generate settings. Urban counts are ignored; everything inside the city is placed manually.</p>
+    <button type="button" id="city-prepare">Prepare terrain</button>
+  </section>
+  <div id="city-workspace" hidden>
+    <div class="city-edit-tools" aria-label="Editing tools">
+      <div class="city-tools-row">
+        <button type="button" data-city-tool="select" aria-pressed="true">Select</button>
+        <button type="button" data-city-tool="straight">Road</button>
+        <button type="button" data-city-tool="curve">Curve</button>
+        <button type="button" data-city-tool="turnaround">Turnaround</button>
+        <button type="button" data-city-tool="building">Building</button>
+        <button type="button" data-city-tool="lamp">Streetlight</button>
+      </div>
+      <div class="city-tools-row">
+        <button type="button" id="city-move" disabled>Move</button>
+        <button type="button" id="city-duplicate" disabled>Duplicate</button>
+        <button type="button" id="city-rotate">Rotate · R</button>
+        <button type="button" id="city-delete" disabled>Delete</button>
+        <button type="button" id="city-undo" disabled>Undo</button>
+        <button type="button" id="city-redo" disabled>Redo</button>
+        <button type="button" id="city-fit">Fit area</button>
+      </div>
+    </div>
+    <div class="city-design-body">
+      <aside class="city-catalogue">
+        <h2>Building catalogue</h2>
+        <label class="city-check"><input id="city-grid" type="checkbox" checked> 2 m grid snap</label>
+        <label class="city-check"><input id="city-autoface" type="checkbox" checked> Snap to road frontage</label>
+        <label class="city-angle-row">Rotation <input type="number" id="city-angle" min="-360" max="360" step="15" value="0">°</label>
+        <input type="search" id="city-search" placeholder="Find a building" aria-label="Find a building">
+        <div id="city-models" role="group" aria-label="Building models"></div>
+      </aside>
+      <div class="city-drawing"><canvas id="city-canvas" aria-label="North-up city layout plan" tabindex="0"></canvas>
+        <div id="city-map-info"></div>
+      </div>
+      <aside class="city-details">
+        <h2>City blueprint</h2>
+        <dl id="city-totals"></dl>
+        <h2>Selection</h2>
+        <div id="city-selection">Nothing selected</div>
+        <p class="city-tip" id="city-tool-tip">Click a road, building or streetlight to select it.</p>
+        <p class="city-tip">Wheel: zoom · Right or middle drag: pan · Esc: cancel operation.</p>
+        <button type="button" id="city-new-area">Change development area</button>
+      </aside>
+    </div>
+  </div>
+  <p id="city-status" role="status" aria-live="polite"></p>
 </dialog>
 <div id="hint" role="status">Connecting…</div>
 <div id="flight" hidden></div>

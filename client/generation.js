@@ -44,7 +44,7 @@ export function generationCapacity(config) {
   return {residents,beds,balance:beds.spaces-residents,jobs,urban,rural}
 }
 
-export function generationMenu(send) {
+export function generationMenu(send,design=()=>{}) {
   const dialog = document.querySelector('dialog')
   const form = dialog.querySelector('form')
   const fields = form.querySelector('fieldset')
@@ -190,12 +190,20 @@ export function generationMenu(send) {
   form.querySelector('#random').onclick = ()=>{
     seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
   }
+  function readConfig() {
+    const config=Object.fromEntries(new FormData(form))
+    config.spacing=gridSpacings[config.spacing]
+    return config
+  }
+  form.querySelector('#design-island')?.addEventListener('click',()=>{
+    if(fields.disabled||pending||!form.reportValidity())return
+    design({seed:seed.value.trim(),config:readConfig()})
+  })
   form.onsubmit = event=>{
     event.preventDefault()
     if (fields.disabled || pending) return
     if (current && !confirm('Replace the island for everyone and return all players to spawn?')) return
-    const config = Object.fromEntries(new FormData(form))
-    config.spacing = gridSpacings[config.spacing]
+    const config=readConfig()
     if(!send({type:'generate',seed:seed.value.trim(),config})) {
       notice.textContent='Connection busy. Please try again.'
       return
@@ -240,7 +248,7 @@ export function generationMenu(send) {
       pending=false
       launch.disabled=false
       const failed=job?.state==='failed'
-      const message='Island generation failed. '+(current?'Current island unchanged. ':'')+'Try Generate again.'
+      const message='Island generation failed. '+(current?'Current island unchanged. ':'')+(job?.message?job.message+' ':'')+'Try Generate again.'
       if(current) {
         status.hidden=!failed
         if(failed&&status.textContent!==message) status.textContent=message
@@ -257,7 +265,7 @@ export function generationMenu(send) {
       const categorical = usesBuildingCategories(requested)
       const villageSummary=villages.length+' '+(villages.length===1?'city':'cities')
       const reduced=villages.filter(v=>v.span!==undefined&&v.span<v.targetSpan*.9).length
-      const note=(villages.length<requested.cities?' Some requested cities could not fit.':'')+
+      const note=other.manualCity?'':(villages.length<requested.cities?' Some requested cities could not fit.':'')+
         (reduced?' Dry land limited the size of '+reduced+' cities.':'')
       const lists = {bungalows,apartments1:apartments,apartments2,...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(type=>[type,other[type]??[]])),houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons}
       let urban = 0, rural = 0, missingUrban = 0, missingRural = 0
@@ -282,7 +290,7 @@ export function generationMenu(send) {
       const diameters=villages.map(v=>Math.round(v.diameter??v.span)).filter(Number.isFinite)
       const actualSize=diameters.length?' · '+Math.min(...diameters)+(Math.max(...diameters)!==Math.min(...diameters)?'–'+Math.max(...diameters):'')+' m diameter':''
       const summary = 'Current island · '+villageSummary+actualSize+' · '+urban+' Urban · '+rural+' Rural.'
-      const scope = (missingUrban ? ' '+missingUrban+' Urban buildings could not fit.' : '')+
+      const scope = (!other.manualCity&&missingUrban ? ' '+missingUrban+' Urban buildings could not fit.' : '')+
         (missingRural ? ' '+missingRural+' Rural buildings could not fit.' : '')
       let people = ''
       if (population) {

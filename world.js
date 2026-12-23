@@ -9,6 +9,7 @@ import { homeSpawns } from './resident-homes.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
 import { houseSites,lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
+import { designSettings,designTerrainPreview } from './manual-city.js'
 import { connectStandaloneBuildings, pathClearance } from './dirt-paths.js'
 import { catalogue } from './client/assets/catalogue.js'
 import { settings } from './client/settings.js'
@@ -28,9 +29,7 @@ export function inSettlement(v,x,z,radius=0) {
   return false
 }
 
-export function generate(seed,options,workplaceRoles) {
-  const config = settings(options)
-  const random = randomStream(seed)
+function terrainFor(seed,config,random) {
   const {heights,b,c} = relief(config,random)
   const {levels,lakes} = carve(heights,config,randomStream(seed+"-lakes"))
   // Keep lake surfaces and beds aligned when setting the summit elevation.
@@ -45,7 +44,19 @@ export function generate(seed,options,workplaceRoles) {
     }
     for (const lake of lakes) lake.elevation=Math.fround(lake.elevation*scale)
   }
-  const lots=buildingLots(heights,levels,config,randomStream(seed+"-bungalows"),lakes)
+  return {heights,levels,lakes,b,c}
+}
+
+export function previewDesignTerrain(seed,options,width) {
+  const config=settings(options),{heights,levels}=terrainFor(seed,config,randomStream(seed))
+  return designTerrainPreview(heights,levels,width)
+}
+
+export function generate(seed,options,workplaceRoles,manual) {
+  const config = settings(options)
+  const random = randomStream(seed)
+  const {heights,levels,lakes,b,c}=terrainFor(seed,config,random)
+  const lots=buildingLots(heights,levels,manual?designSettings(config):config,randomStream(seed+"-bungalows"),lakes,manual)
   const {villages,houses,houses2,houses3,houses4,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,bungalows,apartments,apartments2,prisons} = lots
   const buildings = [...bungalows,...apartments,...apartments2,...apartmentVariantTypes.flatMap(type=>lots[type]),...prisons,...houses,...houses2,...houses3,...houses4,...smallHouseKeys.flatMap(key=>lots[key]),...mediumHouses1,...mediumHouseKeys.flatMap(key=>lots[key]),...burgerWorlds,...pubs,...restaurantTypes.flatMap(type=>lots[type]),...schools,...highSchools,...homelessShelters,...hospitals,...policeStations,...fireStations,...furnitureStores,...pocketParks,...gyms,...churches,...officeBuildings1,...officeBuildings2,...officeBuildings3]
   for (const site of buildings) {
@@ -117,6 +128,7 @@ export function generate(seed,options,workplaceRoles) {
     }
   }
   const world = {version:75, villages, houses, houses2, houses3, houses4, mediumHouses1, burgerWorlds, pubs, schools, highSchools, homelessShelters, hospitals, policeStations, fireStations, furnitureStores, pocketParks, gyms, churches, officeBuildings1, officeBuildings2, officeBuildings3, bungalows, apartments, apartments2, ...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,lots[key]])), prisons, dirtPaths, seed, config, biomes, levels, lakes, heights, water:0, props:scenery}
+  if(manual)world.manualCity={width:manual.width}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.spawn = groundSpawn(world)
   assignAddresses(world)

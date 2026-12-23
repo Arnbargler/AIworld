@@ -9,7 +9,7 @@ const task=workerData.generation
 // it for later route requests rather than cloning the island back into a
 // second worker. An uncaught generation error is handled by the main thread.
 let prepared=task&&prepareIsland(task.seed,task.config,task.workplaceRoles,task.revision,
-  stage=>parentPort.postMessage({stage}))
+  stage=>parentPort.postMessage({stage}),task.manual)
 const world=prepared?.world??workerData.world
 const jobs=routeJobs(world,prepared?.residents??workerData.residents)
 parentPort.on('message',({id,kind,data})=>{

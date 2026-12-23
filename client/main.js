@@ -5,6 +5,7 @@ import { session, remotePlayers } from './shared.js'
 import { cameraMotion } from './camera.js'
 import { graphics, frameMeter, frameLimiter } from './graphics.js'
 import { generationMenu } from './generation.js'
+import { cityEditor } from './city-editor.js'
 import { createRenderer, landscape } from './render.js'
 import { curtainClosed } from './assets/buildings/curtains.js'
 import { playerChatPanel } from './player-chat-panel.js'
@@ -28,7 +29,8 @@ function showCommandStatus(message,ok=false) {
   clearTimeout(commandStatusTimer)
   commandStatusTimer=setTimeout(()=>status.hidden=true,3500)
 }
-const menu = generationMenu(message=>send(message))
+const editor=cityEditor()
+const menu = generationMenu(message=>send(message),source=>{document.exitPointerLock();reset();editor.open(source)})
 let vehicles = [], currentWorld, openDoors=new Set(), offLights=new Set(), occupiedSeats=new Set()
 let curtainMasks=new Map(),openFridges=new Set()
 let dormantOccupied=new Set(),activeNpcStates=[]
@@ -132,6 +134,7 @@ function enter(world,initial) {
   npcTracks = remotePlayers()
   activeNpcStates = []
   seed = world.seed
+  editor.enter()
   menu.enter(world)
   dev.enter(world)
   reset()
@@ -139,6 +142,7 @@ function enter(world,initial) {
 }
 function update(snapshot,id) {
   host = snapshot.host===id
+  editor.sync({host,id,revision:snapshot.revision,job:snapshot.generation})
   menu.update(host,snapshot.generation)
   if (!snapshot.revision) {
     $('#session').textContent = host ? 'Host' : 'Waiting for host'
@@ -233,6 +237,7 @@ function offline(full) {
   document.body.classList.remove('flying')
   host = false
   document.exitPointerLock()
+  editor.offline()
   menu.offline()
   dev.offline()
   $('#session').textContent = 'Offline'

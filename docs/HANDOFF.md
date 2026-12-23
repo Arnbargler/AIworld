@@ -2,7 +2,31 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: purposeful free time without watchdogs
+## Latest milestone: optional manual city editor
+
+Generate → Design island is a separate host-only workflow. Keep procedural
+Generate island and its defaults intact. Choose a 100–600 m square, prepare
+seeded preflattened terrain on Colossus, manually draw straight/curved roads
+and turnarounds, select exact catalogue models, and place streetlights one
+at a time. Snap, collision/access checks, automatic door walks and driveways,
+pan/zoom, move/rotate/duplicate/delete, 120-entry undo/redo, capacity estimates
+and JSON blueprint save/load are implemented. Road junctions are split at
+actual intersections; colocated road overlaps and inaccessible lots/lamps
+are rejected. No auto-population, terrain paint or live-city editing.
+Rural buildings/scenery remain procedural outside the reserved development
+area. The existing simulation, navigation and lighting consume standard
+world structures; no new runtime renderer or NPC behavior.
+
+The server preview worker and bounded, same-origin host/revision HTTP
+requests are separate from gameplay messages. Final generation revalidates
+the blueprint in the existing replacement worker and keeps the current
+world on failure. A seeded procedural world fixture was byte-identical
+before and after the manual pipeline was added. The full native test suite
+passed 515/515, and the new editor event-flow test checks preparation,
+placement, undo/redo, save/load and submission. Live browser appearance
+and Colossus playtesting remain outstanding.
+
+## Previous milestone: purposeful free time without watchdogs
 
 Remove the scheduled ten-metre walk and long outdoor wait. Housed residents retain home exit routes and choose fresh, preference/need-weighted walks or venue visits through the existing bounded worker. Walks seek sidewalk destinations 30–150 m away, pause briefly and return normally. Unemployed residents get shorter home/leisure intervals. Unhoused residents share the leisure weights, visit actual parks, gym equipment, church pews and restaurant/pub seats, and continue choosing from their live location; work and shelter sleep still take precedence. Existing route recovery and seat/door handling are unchanged. No inactivity watchdog, teleport or forced change of routine. F3 samples global free-time activity and outdoor inactivity once per second only when subscribed; the sampler never modifies an actor. The longest standing duration is measured only while F3 is active. No rendering or lighting changes.
 

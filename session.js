@@ -132,7 +132,7 @@ export class Island {
     Object.assign(this,next)
   }
 
-  requestGeneration(seed,config) {
+  requestGeneration(seed,config,manual) {
     if(this.generationJob) return false
     const started=performance.now()
     const id=(this.generation?.id??0)+1
@@ -141,7 +141,7 @@ export class Island {
       let worker
       try {
         worker=new Worker(new URL('./pathfinding-worker.js',import.meta.url),{
-          workerData:{generation:{seed,config,workplaceRoles:this.workplaceRoles,revision:this.revision+1}}})
+          workerData:{generation:{seed,config,workplaceRoles:this.workplaceRoles,revision:this.revision+1,manual}}})
       } catch(error) {
         this.generation={id,state:'failed',elapsedMs:performance.now()-started}
         console.error('Island generation failed:',error.message)
@@ -162,7 +162,7 @@ export class Island {
         cleanup()
         if(!success) worker.terminate()
         this.generation=success?{id,state:'ready',elapsedMs:performance.now()-started,...result}:
-          {id,state:'failed',elapsedMs:performance.now()-started}
+          {id,state:'failed',elapsedMs:performance.now()-started,...(manual&&error?{message:error.message.slice(0,240)}:{})}
         resolve(success)
       }
       const fail=error=>finish(false,error)

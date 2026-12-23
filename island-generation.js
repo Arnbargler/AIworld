@@ -8,9 +8,9 @@ import { hospitalAdmissions } from './npc-admissions.js'
 import { unhousedPlans,shelterBeds } from './npc-unhoused.js'
 import { petParkPlans } from './pet-routes.js'
 
-export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{}) {
+export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{},manual) {
   progress('terrain')
-  const world=generate(seed,config,workplaceRoles)
+  const world=generate(seed,config,workplaceRoles,manual)
   progress('routes')
   const residents=residentHomes(world),plans=[...planResidentRoutines(world,residents),...unhousedPlans(world)]
   world.shelterBedCapacity=shelterBeds(world).length

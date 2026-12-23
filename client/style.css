@@ -284,3 +284,47 @@ body.following #hint { display:none }
 body.chatting #hint,body.chatting #flight { display:none }
 body.chatting #nearby-chat { z-index:3 }
 @media(max-width:800px) { #nearby-chat { bottom:72px; width:min(320px,calc(100vw - 32px)) } }
+
+/* Manual blueprint designer lives in its own modal; the original Generate
+   dialog and the live 3D scene stay intact behind it. */
+#city-editor { width:calc(100vw - 24px); max-width:none; height:calc(100dvh - 24px); max-height:none; border-radius:14px; overflow:hidden; }
+#city-editor[open] { display:flex; flex-direction:column; }
+.city-editor-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-bottom:1px solid #39565c; }
+.city-editor-head h1 { font-size:23px; }
+.city-editor-head small { color:#a9c6c5; }
+.city-editor-file,.city-tools-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+#city-editor #city-start { background:#c4f5ac; color:#123535; font-weight:700; }
+#city-editor button:disabled { opacity:.42; cursor:not-allowed; }
+#city-setup { margin:auto; width:min(630px,90%); border:1px solid #34565a; border-radius:12px; background:#19363a; padding:26px; box-sizing:border-box; }
+#city-setup h2 { margin-top:0; font-size:21px; color:#c4f5ac; }
+#city-setup p { color:#c5d6d6; line-height:1.5; }
+#city-setup label { display:flex; align-items:center; gap:12px; margin:22px 0; }
+#city-width { flex:1; }
+#city-width-value { min-width:60px; color:#c4f5ac; }
+#city-prepare { background:#c4f5ac; color:#173333; }
+#city-workspace:not([hidden]) { display:flex; flex-direction:column; flex:1; min-height:0; }
+.city-edit-tools { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 12px; border-bottom:1px solid #34565a; }
+#city-editor button[aria-pressed=true],#city-models button.selected { background:#c4f5ac; color:#132d30; font-weight:700; }
+.city-design-body { display:grid; grid-template-columns:230px minmax(0,1fr) 240px; flex:1; min-height:0; }
+.city-catalogue,.city-details { padding:12px; min-height:0; overflow:auto; background:#142f34; }
+.city-catalogue { border-right:1px solid #3a565b; }
+.city-details { border-left:1px solid #3a565b; }
+.city-design-body h2 { color:#c4f5ac; font-size:15px; margin:4px 0 12px; }
+.city-check { display:flex; align-items:center; gap:6px; margin:8px 0; font-size:13px; }
+.city-check input { width:auto; margin:0; accent-color:#c4f5ac; }
+.city-angle-row { display:flex; align-items:center; gap:4px; margin:8px 0; }
+.city-angle-row input { width:70px; background:#243e42; color: white; }
+#city-search { width:100%; box-sizing:border-box; margin:8px 0; background:#254145; color:white; }
+#city-models h3 { color:#bcd4d4; margin:12px 0 5px; font-size:12px; }
+#city-models button { display:block; text-align:left; width:100%; margin:2px 0; padding:6px 8px; font-size:13px; border-radius:5px; }
+.city-drawing { position:relative; min-width:0; min-height:0; background:#2d4651; overflow:hidden; }
+#city-canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+#city-canvas:focus { outline:none; }
+#city-map-info { pointer-events:none; position:absolute; bottom:12px; left:12px; background:#10272edb; border-radius:6px; padding:8px 10px; font-size:12px; font-variant-numeric:tabular-nums; }
+#city-totals { display:grid; grid-template-columns:1fr auto; gap:8px; margin:0 0 23px; font-size:13px; }
+#city-totals dt { color:#bcd4d4; } #city-totals dd { margin:0; color:#c4f5ac; font-weight:700; }
+#city-selection { background:#203b40; padding:10px; border-radius:6px; overflow-wrap:anywhere; }
+.city-tip { color:#b4cccc; font-size:12px; line-height:1.4; }
+#city-status { margin:0; min-height:20px; padding:10px 16px; color:#c4f5ac; background:#10292c; border-top:1px solid #34565a; }
+#city-status[data-error=true] { color:#ffb6ad; }
+@media(max-width:1000px) { .city-design-body { grid-template-columns:175px minmax(0,1fr) 180px; } .city-edit-tools button { padding:6px 7px; } }

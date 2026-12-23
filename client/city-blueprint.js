@@ -1,0 +1,252 @@
+// Serializable, renderer-independent manual city geometry. The editor and
+// generation worker validate the very same footprints, road strips and access.
+import { roadWidth,sidewalkWidth,controls,buildingCategories,requestedResidentialBeds } from './settings.js'
+import { lowRiseSites,siteDriveways } from './assets/buildings/low-rise-sites.js'
+import { roadStrip } from './assets/road-surface.js'
+import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
+
+export const curb=roadWidth/2+sidewalkWidth
+export const blueprintVersion=1
+export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200})
+export const cityModels=Object.freeze({
+  bungalow:{key:'bungalows',halfWidth:9,front:8.4,back:6.8,oldRadius:12},
+  apartments1:{key:'apartments1',halfWidth:11,front:11.8,back:8.3,oldRadius:12},
+  prison:{key:'prisons',halfWidth:17,front:14.25,back:13,doorZ:11.52,oldRadius:20},
+  ...lowRiseSites
+})
+export const modelLabel=model=>controls[cityModels[model]?.key]?.[0]??model
+export const modelGroups=Object.entries(buildingCategories).map(([category,{label,models}])=>({category,label,
+  models:models.map(key=>Object.keys(cityModels).find(model=>cityModels[model].key===key)).filter(Boolean)}))
+const fail=message=>{throw new RangeError(message)}
+const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=500&&Math.abs(p.z)<=500
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const cross=(a,b)=>a.x*b.z-a.z*b.x
+const sub=(a,b)=>({x:a.x-b.x,z:a.z-b.z})
+const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t})
+export const emptyBlueprint=()=>({version:blueprintVersion,roads:[],buildings:[],lamps:[]})
+function bounds(poly) {
+  return [Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))]
+}
+function shape(poly) {return {poly,bounds:bounds(poly)}}
+const boxesOverlap=(a,b)=>a[0]<b[2]-.001&&a[2]>b[0]+.001&&a[1]<b[3]-.001&&a[3]>b[1]+.001
+function overlaps(a,b) {
+  if(!boxesOverlap(a.bounds,b.bounds))return false
+  for(const poly of [a.poly,b.poly])for(let i=0;i<poly.length;i++) {
+    const p=poly[i],q=poly[(i+1)%poly.length],x=q[1]-p[1],z=p[0]-q[0]
+    const A=a.poly.map(p=>p[0]*x+p[1]*z),B=b.poly.map(p=>p[0]*x+p[1]*z)
+    if(Math.max(...A)<=Math.min(...B)+.001||Math.max(...B)<=Math.min(...A)+.001)return false
+  }
+  return true
+}
+const inPad=(a,pad)=>a.bounds[0]>=pad.x-pad.hx+.01&&a.bounds[2]<=pad.x+pad.hx-.01&&
+  a.bounds[1]>=pad.z-pad.hz+.01&&a.bounds[3]<=pad.z+pad.hz-.01
+function pointIn(p,poly) {
+  let sign=0
+  for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length],s=Math.sign((b[0]-a[0])*(p.z-a[1])-(b[1]-a[1])*(p.x-a[0]))
+    if(s&&sign&&s!==sign)return false
+    if(s)sign=s
+  }
+  return true
+}
+export function cityPoint(site,x,z) {
+  const c=Math.cos(site.yaw),s=Math.sin(site.yaw)
+  return {x:site.x+x*c+z*s,z:site.z-x*s+z*c}
+}
+export function buildingPolygon(site,margin=0) {
+  const d=cityModels[site.model],w=d.halfWidth+margin,f=d.front+margin,b=d.back+margin
+  return [[-w,-b],[-w,f],[w,f],[w,-b]].map(([x,z])=>{const p=cityPoint(site,x,z);return [p.x,p.z]})
+}
+function segment(a,b,street) {
+  return {x:(a.x+b.x)/2,z:(a.z+b.z)/2,length:dist(a,b),angle:Math.atan2(b.z-a.z,b.x-a.x),street}
+}
+function chain(points,street,closed=false) {
+  const pieces=points.slice(1).map((p,i)=>segment(points[i],p,street))
+  if(pieces.some(p=>p.length<.2))fail('Road points are too close together.')
+  for(let i=0;i<pieces.length-(closed?0:1);i++) {
+    const a=pieces[i],b=pieces[(i+1)%pieces.length],m=-Math.tan((b.angle-a.angle)/2)
+    if(!Number.isFinite(m)||Math.abs(m)*curb>=Math.min(a.length,b.length)*.95)fail('Road bend is too tight.')
+    a.endMiter=m;b.startMiter=-m
+  }
+  return pieces
+}
+export function roadPieces(road) {
+  const {kind,points,id}=road
+  if(!Array.isArray(points)||!points.every(finitePoint))fail('Invalid road points.')
+  if(kind==='straight'&&points.length===2) {
+    if(dist(...points)<2)fail('Road must be at least 2 m long.')
+    return chain(points,id)
+  }
+  if(kind==='curve'&&points.length===3) {
+    const [a,c,b]=points
+    if(dist(a,c)<4||dist(c,b)<4||dist(a,b)<5)fail('Curve needs longer leads.')
+    const steps=Math.max(6,Math.ceil((dist(a,c)+dist(c,b))/5))
+    const line=Array.from({length:steps+1},(_,i)=>lerp(lerp(a,c,i/steps),lerp(c,b,i/steps),i/steps))
+    return chain(line,id)
+  }
+  if(kind==='turnaround'&&points.length===2) {
+    const [a,c]=points,r=12,d=dist(a,c)
+    if(d<r+2)fail('Allow 14 m or more for the turnaround.')
+    const angle=Math.atan2(a.z-c.z,a.x-c.x)
+    const ring=Array.from({length:25},(_,i)=>({x:c.x+r*Math.cos(angle+i*2*Math.PI/24),z:c.z+r*Math.sin(angle+i*2*Math.PI/24)}))
+    return [...chain([a,ring[0]],id+'-access'),...chain(ring,id,true).map(p=>({...p,turnaround:true,culDeSac:id}))]
+  }
+  fail('Unknown road type.')
+}
+const endpoints=r=>[{x:r.x-Math.cos(r.angle)*r.length/2,z:r.z-Math.sin(r.angle)*r.length/2},
+  {x:r.x+Math.cos(r.angle)*r.length/2,z:r.z+Math.sin(r.angle)*r.length/2}]
+export function projectRoad(point,roads) {
+  let best
+  for(const road of roads) {
+    const c=Math.cos(road.angle),s=Math.sin(road.angle),dx=point.x-road.x,dz=point.z-road.z
+    const along=clamp(dx*c+dz*s,-road.length/2,road.length/2),side=dx*(-s)+dz*c<0?-1:1
+    const p={x:road.x+c*along,z:road.z+s*along},distance=dist(point,p)
+    if(!best||distance<best.distance)best={road,p,along,side,distance}
+  }
+  return best
+}
+// Split road centre lines at actual crossings. Preserve the outer miters of
+// authored curves and reject duplicate/overlapping centre lines.
+function junctions(pieces) {
+  const lines=pieces.map(r=>{const [a,b]=endpoints(r);return {a,b,d:sub(b,a),cuts:[0,1],bounds:bounds([[a.x,a.z],[b.x,b.z]])}})
+  for(let i=0;i<lines.length;i++)for(let j=0;j<i;j++) {
+    const A=lines[i],B=lines[j],a=A.bounds,b=B.bounds
+    if(a[0]>b[2]+.001||a[2]<b[0]-.001||a[1]>b[3]+.001||a[3]<b[1]-.001)continue
+    const d=sub(B.a,A.a),v=cross(A.d,B.d)
+    if(Math.abs(v)<1e-6) {
+      if(Math.abs(cross(d,A.d))>1e-5)continue
+      const t=p=>((p.x-A.a.x)*A.d.x+(p.z-A.a.z)*A.d.z)/(pieces[i].length**2)
+      const x=t(B.a),y=t(B.b)
+      if(Math.min(1,Math.max(x,y))-Math.max(0,Math.min(x,y))>1e-5)fail('Overlapping road centre lines.')
+      continue
+    }
+    const t=cross(d,B.d)/v,u=cross(d,A.d)/v
+    if(t>=-1e-7&&t<=1+1e-7&&u>=-1e-7&&u<=1+1e-7) {
+      if(t>1e-5&&t<1-1e-5)A.cuts.push(t)
+      if(u>1e-5&&u<1-1e-5)B.cuts.push(u)
+    }
+  }
+  const roads=pieces.flatMap((r,i)=>{
+    const {a,b,cuts}=lines[i],ts=cuts.sort((x,y)=>x-y).filter((t,j,arr)=>!j||t-arr[j-1]>1e-6)
+    return ts.slice(1).map((t,j)=>({...r,...segment(lerp(a,b,ts[j]),lerp(a,b,t),r.street),
+      startMiter:j?0:r.startMiter,endMiter:j===ts.length-2?r.endMiter:0}))
+  })
+  if(roads.length>cityLimits.segments||roads.some(r=>r.length<.05))fail('Too many or too closely spaced road segments.')
+  return roads
+}
+export function snapRoadPoint(point,roads,radius=5) {
+  const nearest=projectRoad(point,roads)
+  if(nearest&&nearest.distance<=radius) {
+    const end=endpoints(nearest.road).find(p=>dist(p,point)<radius)
+    return end??nearest.p
+  }
+  return point
+}
+export function snapBuilding(model,point,roads) {
+  const d=cityModels[model],nearest=projectRoad(point,roads)
+  if(!d||!nearest)return null
+  const {road,p,side}=nearest
+  const setback=d.front+curb+Math.max(.8,d.frontGap??1.5)
+  return {model,x:p.x-Math.sin(road.angle)*side*setback,z:p.z+Math.cos(road.angle)*side*setback,
+    yaw:(side<0?0:Math.PI)-road.angle}
+}
+export function snapLamp(point,roads) {
+  const near=projectRoad(point,roads)
+  if(!near)return null
+  const {road,p,side}=near
+  return {x:p.x-Math.sin(road.angle)*side*(curb+.55),z:p.z+Math.cos(road.angle)*side*(curb+.55),angle:side*Math.PI/2-road.angle}
+}
+function frontagePath(site,d,roads,entry,front,width,surface) {
+  const start=cityPoint(site,entry,front),dir=cityPoint({...site,x:0,z:0},0,1)
+  let best
+  for(const road of roads) {
+    const c=Math.cos(road.angle),s=Math.sin(road.angle),dx=start.x-road.x,dz=start.z-road.z
+    const across=-s*dx+c*dz,side=Math.sign(across),slope=-s*dir.x+c*dir.z
+    if(!side||side*slope>-.65||Math.abs(across)<curb-.01)continue
+    const length=(side*curb-across)/slope
+    if(length<.05||length>35||best&&length>=best.length)continue
+    const end={x:start.x+dir.x*length,z:start.z+dir.z*length}
+    const t=(end.x-road.x)*c+(end.z-road.z)*s
+    if(Math.abs(t)>road.length/2+.01)continue
+    const path={...segment(start,end),width,...(surface?{surface}:{})}
+    // A driveway must meet sidewalk across its entire width, not hang off
+    // a road end. Connected curve chords may provide the extra support.
+    if(surface) {
+      const sideVec={x:Math.cos(site.yaw),z:-Math.sin(site.yaw)}
+      const supported=[-.49,0,.49].every(f=>{
+        const p={x:end.x+sideVec.x*width*f+dir.x*.35,z:end.z+sideVec.z*width*f+dir.z*.35}
+        return roads.some(r=>pointIn(p,roadStrip(r,2*curb)))
+      })
+      if(!supported)continue
+    }
+    best=path
+  }
+  return best
+}
+export function buildingGeometry(site,roads) {
+  const d=cityModels[site.model]
+  if(!d||!finitePoint(site)||!Number.isFinite(site.yaw))fail('Invalid building.')
+  const footprint=shape(buildingPolygon(site,.25))
+  const entrance=frontagePath(site,d,roads,d.entryX??0,d.doorZ??d.front,1.55)
+  if(!entrance)fail(modelLabel(site.model)+' needs a clear road-facing entrance within 35 m.')
+  const paths=[entrance]
+  for(const drive of siteDriveways(d)) {
+    const path=frontagePath(site,d,roads,drive.x,d.front,drive.width,'asphalt')
+    if(!path)fail(modelLabel(site.model)+' driveway needs full sidewalk contact.')
+    paths.push(path)
+  }
+  return {site,footprint,paths,pathShapes:paths.map(p=>shape(roadStrip(p,p.width)))}
+}
+export function validateBuilding(site,scene,pad,ignoreId) {
+  const g=buildingGeometry(site,scene.roads)
+  if(!inPad(g.footprint,pad)||g.pathShapes.some(p=>!inPad(p,pad)))fail('Building or access lies outside the prepared area.')
+  if(scene.roadShapes.some(r=>overlaps(r,g.footprint)))fail('Building overlaps a road or sidewalk.')
+  if(scene.roadSurfaces.some(r=>g.pathShapes.some(p=>overlaps(r,p))))fail('Entrance crosses a roadway.')
+  for(const b of scene.buildings) {
+    if(b.site.id===ignoreId)continue
+    if(overlaps(g.footprint,b.footprint)||g.pathShapes.some(p=>overlaps(p,b.footprint))||
+       b.pathShapes.some(p=>overlaps(p,g.footprint)))fail('Building or entrance overlaps another lot.')
+  }
+  for(const lamp of scene.lamps??[])if(pointIn(lamp,g.footprint.poly)||g.pathShapes.some(p=>pointIn(lamp,p.poly)))fail('Building or access overlaps a streetlight.')
+  return g
+}
+export function validateLamp(lamp,scene,pad) {
+  if(!finitePoint(lamp)||!Number.isFinite(lamp.angle))fail('Invalid streetlight.')
+  const s=shape([[lamp.x-.25,lamp.z-.25],[lamp.x-.25,lamp.z+.25],[lamp.x+.25,lamp.z+.25],[lamp.x+.25,lamp.z-.25]])
+  if(!inPad(s,pad)||scene.roadShapes.some(p=>overlaps(s,p))||scene.buildings.some(b=>overlaps(s,b.footprint)||b.pathShapes.some(p=>overlaps(s,p))))fail('Streetlight is obstructing a road, sidewalk, building or entrance.')
+  if(scene.lamps.some(p=>dist(p,lamp)<1))fail('Streetlights are too close.')
+}
+export function compileCity(blueprint,pad) {
+  if(blueprint?.version!==blueprintVersion)fail('Unsupported city blueprint version.')
+  const ids=new Set()
+  for(const key of ['roads','buildings','lamps']) {
+    if(!Array.isArray(blueprint[key])||blueprint[key].length>cityLimits[key])fail('Invalid or excessive '+key+'.')
+    for(const item of blueprint[key]) {
+      if(!item||typeof item.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(item.id)||ids.has(item.id))fail('Invalid or duplicate design ID.')
+      ids.add(item.id)
+    }
+  }
+  const pieces=blueprint.roads.flatMap(roadPieces)
+  if(pieces.length>cityLimits.segments)fail('Too many road segments.')
+  const roadShapes=pieces.map(r=>shape(roadStrip(r,2*curb)))
+  if(roadShapes.some(s=>!inPad(s,pad)))fail('Road or sidewalk lies outside the prepared area.')
+  const scene={roads:junctions(pieces),roadShapes,roadSurfaces:pieces.map(r=>shape(roadStrip(r,roadWidth))),buildings:[],lamps:[]}
+  for(const site of blueprint.buildings)scene.buildings.push(validateBuilding(site,scene,pad))
+  for(const lamp of blueprint.lamps){validateLamp(lamp,scene,pad);scene.lamps.push(lamp)}
+  return scene
+}
+export function cityCapacity(blueprint) {
+  const config={cities:1}
+  let jobs=0,students=0,hospitalBeds=0,shelterBeds=0
+  for(const b of blueprint.buildings) {
+    const d=cityModels[b.model]
+    if(!d)continue
+    config[d.key]=(config[d.key]??0)+1
+    const capacity=jobCapacity(workplaceRoles[b.model]??[])
+    jobs+=capacity.jobs;students+=capacity.students
+    if(b.model==='hospital')hospitalBeds+=6
+    if(b.model==='homelessShelter')shelterBeds+=24
+  }
+  return {beds:requestedResidentialBeds(config).spaces,jobs,students,hospitalBeds,shelterBeds}
+}

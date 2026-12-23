@@ -144,3 +144,16 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Further map features only as needed.
 
 Avoid combat, complex physics, infinite streaming, public hosting and mandatory external services unless later requirements explicitly justify them.
+
+
+## Optional manual city design
+
+- [x] Separate Design island workflow; keep normal procedural generation and defaults.
+- [x] Server-prepared dry, flat development area with width slider and blended edges.
+- [x] North-up editor with roads, curves, connected junctions, turnarounds,
+  catalogue placement, individually placed streetlights and automatic access paths.
+- [x] Placement validation, object edits, undo/redo, capacity estimates and portable JSON blueprints.
+- [x] Reuse rural generation, world/navigation preparation, lighting and runtime
+  simulation when starting a manual layout; no live-city editing.
+- [x] Native geometry, generation, host-authorization and editor event-flow tests.
+- [ ] Manual Colossus browser playtest, from a blank plan through a populated city.

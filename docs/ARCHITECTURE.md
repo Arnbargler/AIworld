@@ -37,6 +37,38 @@ The server owns the live world, connection-scoped player identities and position
 
 Use plain modules with no dependency on Three.js in the world-generation and simulation layers. Model world data as serializable values, using a consistent coordinate convention: Y up, X/Z horizontal, one unit = one metre. Bounds initially -500 to +500 m for X and Z. The prototype defaults to 2 m height samples (501 × 501), with 1 m (1001 × 1001) and 4 m (251 × 251) options. The entire grid loads at once.
 
+## Manual city blueprints
+
+The optional Design island workflow leaves procedural Generate intact. The
+client editor (`client/city-editor.js`) is a north-up canvas plan, with an
+in-memory undo/redo history and explicit local JSON file export/import. The
+version-1 blueprint stores uniquely identified road primitives (straight,
+quadratic curve or turnaround), exact model placements and individual lamps.
+`client/city-blueprint.js` is shared by the editor and generation worker:
+it compiles realistic road strips, splits connected intersections, checks
+full lot footprints and access routes, validates lamp positions and calculates
+capacity. The editor previews static geometry and does not change the active
+world or run another WebGL renderer.
+
+`manual-city.js` fits a requested 100–600 m square to dry inland terrain with
+a margin, using the same grade/blend routine as the generator. A dedicated
+preview worker uses the same seeded terrain stage as final generation.
+`design-http.js` exposes same-origin POST preview/start requests for the
+current host's browser identity and revision, with a 1 MiB body limit and
+bounded object/segment counts, separate from the existing small gameplay
+WebSocket. The generation worker independently revalidates the design and
+atomically installs the result via the normal island replacement pipeline.
+The previous island survives preview or generation failure.
+
+Manual placements compile to the existing roads, villages, lots, paths and
+streetlamp arrays; chosen urban models are never randomly substituted or
+pruned. The entire development pad is reserved from procedural rural
+placement and scenery. Existing rural generation, population assignment,
+navigation, collisions, lighting and rendering are reused. The optional
+manual argument is only used for Design island. No schema change is needed
+for the existing runtime geometry. Blueprint saves are not game-state saves;
+there is no live editing, terrain paint or automatic street population.
+
 ## Virtual elevators
 
 The enclosed office designs share a static cabin at each landing. The server

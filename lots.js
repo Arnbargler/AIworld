@@ -5,15 +5,16 @@ import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs
 import { houseSites } from './client/assets/buildings/low-rise-sites.js'
 import { placeVillages, villageApron, maskHitsRect } from './villages.js'
 import { gradeBuildingTerrain } from './grading.js'
+import { placeManualCity } from './manual-city.js'
 import { buildingCountKeys, categoryKeys, buildingPicker, dispersedBuildingTypes, usesBuildingCategories, ruralCount, ruralKey, perVillageKey, ruralLinkDistance } from './client/settings.js'
 import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
-export function buildingLots(heights,levels,config,random,lakes=[]) {
+export function buildingLots(heights,levels,config,random,lakes=[],manual) {
   const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],highSchools:[],homelessShelters:[],hospitals:[],policeStations:[],fireStations:[],furnitureStores:[],pocketParks:[],gyms:[],churches:[],officeBuildings1:[],officeBuildings2:[],officeBuildings3:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
-  if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
+  if (!manual&&!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
   const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons} = result
   const pads = [],cityPads=[]
   const clusterPads = [],recreationPads=[]
@@ -134,7 +135,8 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
   }
   // Cities have first claim on land; rural prisons no longer reserve the centre.
   if (villagesEnabled) {
-    placeVillages(result,heights,levels,config,random,pads,lakes)
+    if(manual)placeManualCity(result,heights,levels,pads,manual)
+    else placeVillages(result,heights,levels,config,random,pads,lakes)
     cityPads.push(...pads)
   }
   if (ruralPrisons) placePrisons(villages.length ? [] : [[-40,0]],ruralPrisons)
@@ -323,7 +325,8 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
   // architecture after grading so this addition cannot perturb the seeded
   // terrain, school dispersion, road layout or other building choices.
   if(categorical&&schools.length) {
-    const first=Math.floor(random()*2),placed=schools.splice(0)
+    const first=Math.floor(random()*2),start=manual?schools.findIndex(s=>s.village===undefined):0
+    const placed=schools.splice(start<0?schools.length:start)
     for(const [i,site] of placed.entries()) {
       const high=(i+first)%2===1,list=high?highSchools:schools
       list.push({...site,id:list.length,type:high?'highSchool':'school'})

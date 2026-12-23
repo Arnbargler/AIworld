@@ -20,6 +20,44 @@ Open the server URL in a desktop WebGL 2 browser. Click the landscape to capture
 
 Open the same URL in another browser or tab to join the current island as another player. The first connection is host. The first player starts flying at the map centre (Y=130 m, raised if needed for clearance). Later arrivals spawn on safe ground near the map centre, independent of the host’s location. After server startup, the host creates the first island in the generation window. Other players wait there until the island is ready. During play the host can reopen the window with Generate. Confirming starts a background generation job. Keep playing on the current island until the new one is ready; then the host starts in the aircraft and other players return to safe ground near the centre. Progress appears during generation. A failed job leaves the current island unchanged. When the host disconnects, controls pass to the longest connected player. Refreshing or reconnecting creates a new connection and spawn, but the same browser identity retains resident relationships in the current island. The island stays in memory even when empty, until Node restarts. Coordinates are in metres at the player's feet. Lakes are shallow enough to wade through. Trees and rocks use solid horizontal collision circles, so jumping cannot clear them. Shadows cover the area around the player.
 
+## Design your own city
+
+The host can choose **Generate → Design island** instead of **Generate island**.
+Use the existing Generate settings for the seed, terrain, scenery, population and
+rural buildings. Urban counts, layout randomness and procedural city-road controls
+do not populate the manual city. The original Generate island option still runs the
+unchanged procedural pipeline.
+
+1. Choose a 100–600 m development-area width and click **Prepare terrain**.
+   Colossus finds an inland dry square and flattens it with a blended apron.
+   The actual width is grid-aligned; if no suitable square fits, reduce the width
+   or change the terrain settings.
+2. In the north-up plan, draw roads with two clicks, curves with three (start,
+   control, end), and round turnarounds by choosing an access point and centre.
+   Intersections become connected road junctions. Use the mouse wheel to zoom,
+   right/middle drag (or Shift-drag) to pan, and **Fit area** to reset the view.
+3. Pick any available building model in the catalogue and place its footprint.
+   Frontage snap aligns the building to the street; disable it for custom
+   positioning and rotation. Entrance walks and driveways are generated
+   automatically. Streetlights are individually placed with the Streetlight tool.
+   There is no automatic urban infill or lighting placement.
+4. Select objects to move, duplicate, rotate or delete; undo/redo edits using the
+   buttons or Ctrl+Z/Ctrl+Y. A change that would leave a building or lamp without
+   valid street access is rejected; move/delete the dependent objects first.
+   The capacity panel estimates beds, jobs and other places using the actual
+   selected models.
+5. **Save design** downloads a JSON blueprint (seed, settings, area and placements);
+   **Load design** recreates the terrain and validates it. Save before leaving
+   the browser to preserve your design. It is not a save of live residents.
+6. **Start simulation** submits the blueprint to Colossus. The same generation
+   worker builds the roads, buildings, navigation and rural scenery and houses
+   outside the reserved area. The current island is replaced only after the
+   new one is successfully prepared. There is no editing of the live simulation.
+
+The editor is a 2D plan, not a second 3D renderer. All placed models, building
+lighting, switches, streetlight illumination and NPC behaviour use the existing
+simulation and rendering systems.
+
 ## Run on Colossus
 
 Use Node.js 22 LTS (tested on 22.22.1) with npm. From the repository root run
