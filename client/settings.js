@@ -3,6 +3,7 @@ import { smallHouseTypes,smallHouseKeys,smallHouseKey,smallHouseSpecs } from './
 import { mediumHouseTypes,mediumHouseKeys,mediumHouseSpecs,mediumHouseKey } from './assets/buildings/medium-house-specs.js'
 import { apartmentVariantTypes,variantBedCounts } from './assets/buildings/apartment-specs.js'
 export const gridSpacings = [1,2,4]
+export const maxTrafficCars = 1000
 
 // Requested city diameter, before terrain or other cities limit it.
 export const citySpan=(size,radius)=>Math.round(96+(radius*1.8-96)*(size-1)/9)
@@ -98,7 +99,7 @@ export const controls = {
   officeBuildings1: ['Office Building 1',0,20,0,1],
   population: ['Population',0,1000,20,1],
   cars: ['Parked cars',0,100,0,1],
-  trafficCars: ['Moving test cars',0,50,1,1],
+  trafficCars: ['Moving test cars',0,maxTrafficCars,1,1],
   hills: ['Flat ↔ Hilly', 0, 100, 50, 5],
   mountains: ['Highest peak (m)', 0, 120, 100, 5],
   roughness: ['Roughness', 0, 100, 55, 5],

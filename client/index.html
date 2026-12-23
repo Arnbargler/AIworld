@@ -13,7 +13,8 @@
 </aside>
 <div class="toolbar">
 
-<button id="devToggle" hidden>Graphics &amp; Perf · B</button>
+<button id="settingsToggle" type="button" aria-controls="settings-panel" aria-expanded="false" hidden>Graphics · G</button>
+<button id="devToggle" type="button" aria-controls="perf" aria-expanded="false" hidden>Performance · B</button>
 <span id="session">Connecting…</span>
 <button id="generate" hidden>Generate</button>
 </div>
@@ -72,15 +73,13 @@
   <button id="npc-command-stop" data-command="stopFollowing">Stop following</button>
 </aside>
 <aside id="npc-command-status" role="status" hidden></aside>
-<aside id="perf" hidden>
+<div id="diagnostic-panels">
+<aside id="perf" aria-label="Performance statistics" hidden>
   <div class="bar perf-head">
     <strong>Performance · B</strong>
     <div class="perf-actions">
-      <label title="Host-controlled NPC simulation rate (player and gyro remain at 120 Hz; test traffic at 20 Hz)">NPC Hz <select id="npcHz" disabled><option value="60">60</option><option value="120">120</option></select></label>
-      <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
       <button id="baseline" type="button">Record baseline</button>
-      <button id="perfTab" type="button" aria-expanded="false">Graphics settings</button>
-      <button id="closePerf" aria-label="Close graphics and performance">×</button>
+      <button id="closePerf" aria-label="Close performance statistics">×</button>
     </div>
   </div>
   <div id="perf-metrics">
@@ -107,7 +106,14 @@
     </div>
     <small class="perf-note">1 s windows · 1 in 8 ticks sampled · avg / peak in ms · worker busy = time in flight · GPU time separate · ¹ camera frustum, incl. instance batches.</small>
   </div>
-  <div id="perf-controls" hidden>
+</aside>
+<aside id="settings-panel" aria-label="Graphics and simulation settings" hidden>
+  <div class="bar"><strong>Graphics &amp; settings · G</strong><button id="closeSettings" type="button" aria-label="Close settings">×</button></div>
+  <div id="perf-controls">
+    <div id="simulation-settings"><strong>Simulation &amp; render tests</strong>
+      <label title="Host-controlled NPC simulation rate (player and gyro remain at 120 Hz; test traffic at 20 Hz)">NPC Hz <select id="npcHz" disabled><option value="60">60</option><option value="120">120</option></select></label>
+      <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
+    </div>
   <div id="graphics">
     <div class="quality-presets"><strong>Quality presets</strong>
       <div class="quality-buttons"><button id="graphics-low" type="button">Low power</button><button id="graphics-minimum" type="button">Very low</button><button id="graphics-reset" type="button">Reset graphics</button></div>
@@ -124,7 +130,7 @@
     <label>Sun shadows <select id="shadows"><option value="2048">High</option><option value="1024">Medium</option><option value="512">Low</option><option value="0">Off</option></select></label>
     <label>View distance <select id="distance"><option value="1800">1,800 m</option><option value="900">900 m</option><option value="500">500 m</option><option value="250">250 m</option><option value="125">125 m</option></select></label>
     <label title="Local render limit; uncapped benchmark mode overrides this">Frame-rate cap <select id="frameCap"><option value="0">Display refresh</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>
-    <label>Frame graph (G) <input id="graph" type="checkbox"></label>
+    <label>Frame graph <input id="graph" type="checkbox"></label>
     </div><div><strong>Lighting &amp; effects</strong>
     <label title="Simple disables lamp occlusion, so light may bleed through walls. Off removes local surface lighting, but keeps the day/night cycle.">Local lighting <select id="lighting"><option value="2">Full</option><option value="1">Simple</option><option value="0">Off</option></select></label>
     <label>Water quality <select id="waterQuality"><option value="1">Animated</option><option value="0">Simple</option></select></label>
@@ -176,6 +182,7 @@
   </div>
   </div>
 </aside>
+</div>
 <dialog aria-labelledby="title">
   <form>
     <div class="generation-top">
@@ -286,7 +293,7 @@
 <div id="hint" role="status">Connecting…</div>
 <div id="flight" hidden></div>
 <div id="action-hint" hidden></div>
-<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 T &nbsp; Talk　 B &nbsp; Graphics　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
+<footer>V &nbsp; View　 WASD &nbsp; Move　 Shift &nbsp; Sprint　 Space &nbsp; Jump　 M &nbsp; Map　 N &nbsp; Residents　 T &nbsp; Talk　 G &nbsp; Settings　 B &nbsp; Stats　 Click &nbsp; Interact　 Esc &nbsp; Release</footer>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <script type="module" src="/main.js"></script>
 </html>

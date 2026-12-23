@@ -9,8 +9,11 @@ export function proximityActivation(p) {
 }
 
 // Do not consume a letter intended for chat, a search or a form control.
-export function performanceShortcut(event) {
-  return event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&
+function panelShortcut(event,code) {
+  return event.code===code&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&
     !event.target?.isContentEditable&&!['TEXTAREA','SELECT'].includes(event.target?.tagName)&&
     (event.target?.tagName!=='INPUT'||['checkbox','radio','button','range'].includes(event.target.type))
 }
+
+export const performanceShortcut=event=>panelShortcut(event,'KeyB')
+export const settingsShortcut=event=>panelShortcut(event,'KeyG')

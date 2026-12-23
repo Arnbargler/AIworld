@@ -56,7 +56,7 @@ export function inferenceRates(previous,current) {
 }
 
 export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{}) {
-  const panel=byId('perf'),toggle=byId('devToggle')
+  const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
   let frameRows=bucket(frameKeys),messageRows=bucket(['decode','apply']),npcMessageRows=bucket(['occupancy','tracks']),frames=0,messages=0,npcMessages=0
@@ -80,15 +80,16 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     latest=null
     byId('baseline').disabled=true
   }
-  function settings(open) {
-    byId('perf-metrics').hidden=open
-    byId('perf-controls').hidden=!open
-    byId('perfTab').textContent=open?'Show diagnostics':'Graphics settings'
-    byId('perfTab').setAttribute('aria-expanded',String(open))
+  function toggleSettings() {
+    settingsPanel.hidden=!settingsPanel.hidden
+    settingsToggle.setAttribute('aria-expanded',String(!settingsPanel.hidden))
+    // Settings require a cursor; opening them releases mouse capture without
+    // closing the stats panel or resetting the profiling window.
+    if(!settingsPanel.hidden&&document.pointerLockElement)document.exitPointerLock?.()
   }
   function togglePanel() {
     panel.hidden=!panel.hidden
-    settings(false)
+    toggle.setAttribute('aria-expanded',String(!panel.hidden))
     serverProfile=null;previousPath=null;previousAi=null
     byId('rate').textContent='Sampling…'
     byId('serverRate').textContent='Sampling…'
@@ -104,8 +105,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   gl.canvas.addEventListener('webglcontextrestored',resetSamples)
   toggle.onclick=togglePanel
   byId('closePerf').onclick=togglePanel
-  byId('perfTab').onclick=()=>settings(byId('perf-controls').hidden)
-  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)settings(false)})
+  settingsToggle.onclick=toggleSettings
+  byId('closeSettings').onclick=toggleSettings
   byId('graphics').addEventListener('graphicschange',resetSamples)
   let bulkChange=false
   for(const key of [...optimizationKeys,'uncapped','nav','trafficNav','npcDetail','hideNpcModels'])byId(key).onchange=event=>{
@@ -140,13 +141,18 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       return options.frameProfile
     },
     toggle:()=>toggle.click(),
+    toggleSettings:()=>settingsToggle.click(),
     enter(w) {
-      world=w;carInspector.reset();toggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
+      world=w;carInspector.reset();toggle.hidden=settingsToggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       byId('extraTrees').value='0'
       resetSamples()
     },
-    offline(){panel.hidden=toggle.hidden=true;carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()},
+    offline(){
+      panel.hidden=toggle.hidden=settingsPanel.hidden=settingsToggle.hidden=true
+      toggle.setAttribute('aria-expanded','false');settingsToggle.setAttribute('aria-expanded','false')
+      carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()
+    },
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz) {
         serverProfile=null;previousPath=null;previousAi=null

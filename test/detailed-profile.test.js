@@ -125,26 +125,35 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(all>ticks,'normal simulation must continue')
 })
 
-test('B panel defaults to screenshot diagnostics, retains settings and keeps measurements off while hidden',()=>{
+test('B and G panels toggle independently, retain settings and profile only while B is open',()=>{
   const original=globalThis.document
   const ids=new Map(),listeners=new Map()
   function element(id) {
-    if(!ids.has(id))ids.set(id,{id,children:[],replaceChildren(){this.children=[]},append(c){this.children.push(c)},hidden:id==='perf'||id==='perf-controls',disabled:false,value:'0',textContent:'',innerHTML:'',
+    if(!ids.has(id))ids.set(id,{id,children:[],replaceChildren(){this.children=[]},append(c){this.children.push(c)},hidden:['perf','settings-panel','devToggle','settingsToggle'].includes(id),disabled:false,value:'0',textContent:'',innerHTML:'',
       addEventListener(){},setAttribute(){},querySelector:sel=>sel==='canvas'?canvas:element('reset'),click(){this.onclick?.()},dispatchEvent(event){this['on'+event.type]?.({target:this})}})
     return ids.get(id)
   }
   const canvas={width:300,height:42,getContext:()=>({clearRect(){},fillRect(){}})}
-  const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null}
+  const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
     const toggles=[],network=[],rates=[],selected=[],maps=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
     const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
+    assert.equal(element('devToggle').hidden,false)
+    assert.equal(element('settingsToggle').hidden,false)
+    doc.pointerLockElement={}
+    panel.toggleSettings()
+    assert.equal(doc.pointerLockElement,null,'G releases mouse capture for its controls')
+    assert.equal(element('settings-panel').hidden,false)
+    assert.equal(element('perf').hidden,true)
+    assert.equal(panel.profiling(),false)
+    assert.deepEqual(toggles,[])
     panel.toggle()
     assert.equal(panel.profiling(),true)
     assert.equal(element('perf-metrics').hidden,false)
-    assert.equal(element('perf-controls').hidden,true)
+    assert.equal(element('settings-panel').hidden,false)
     assert.deepEqual(toggles,[true])
     assert.equal(panel.options.hideNpcModels,false)
     assert.equal(panel.options.npcInterpolationLod,true)
@@ -178,11 +187,15 @@ test('B panel defaults to screenshot diagnostics, retains settings and keeps mea
     for(const key of optimizationKeys)if(!['npcBatching','npcCulling','npcInterpolationLod','npcStreaming','npcDelta','npcAnimationLod','npcNameCulling'].includes(key)){
       element(key).checked=false;element(key).onchange({target:element(key)})
     }
-    element('perfTab').click()
-    assert.equal(element('perf-controls').hidden,false)
-    assert.equal(element('perf-metrics').hidden,true)
-    doc.pointerLockElement={};listeners.get('pointerlockchange')()
+    const currentProfile=panel.beginFrame()
+    element('closeSettings').click()
+    assert.equal(element('settings-panel').hidden,true)
+    assert.equal(element('perf').hidden,false)
+    assert.equal(panel.options.frameProfile,currentProfile,'closing G leaves active profiling alone')
+    panel.toggleSettings()
+    assert.equal(element('settings-panel').hidden,false)
     assert.equal(element('perf-metrics').hidden,false)
+    assert.deepEqual(toggles,[true])
     panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:60},false)
     assert.equal(element('npcHz').disabled,true)
     element('npcHz').onchange({target:element('npcHz')})
@@ -239,10 +252,14 @@ test('B panel defaults to screenshot diagnostics, retains settings and keeps mea
     assert.equal(panel.profiling(),false)
     assert.equal(panel.beginFrame(),null)
     assert.deepEqual(toggles,[true,false])
+    assert.equal(element('settings-panel').hidden,false,'traffic map closes B only')
     panel.toggle()
     element('traffic-clear').click()
     assert.equal(panel.options.trafficSelected,null)
     assert.deepEqual(selected.slice(-3),[5,5,null])
+    panel.offline()
+    assert.equal(panel.profiling(),false)
+    for(const id of ['perf','settings-panel','devToggle','settingsToggle'])assert.equal(element(id).hidden,true)
 
   } finally {globalThis.document=original}
 })

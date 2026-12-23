@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { proximityActivation,performanceShortcut } from '../client/player-activation.js'
+import { proximityActivation,performanceShortcut,settingsShortcut } from '../client/player-activation.js'
 import { optimizationKeys,selectOptimizations } from '../client/graphics.js'
 
 test('left click proximity activation uses the same door and vehicle prompts, only exits when landed',()=>{
@@ -14,14 +14,16 @@ test('left click proximity activation uses the same door and vehicle prompts, on
   assert.equal(proximityActivation({vehicleId:1,grounded:false,door:'Open'}),null)
   assert.equal(proximityActivation({}),null)
 })
-test('B is the sole benchmark shortcut and does not steal text or browser shortcut keys',()=>{
-  const event={code:'KeyB',target:{tagName:'BODY'}}
-  assert.ok(performanceShortcut(event))
-  for(const code of ['KeyF','F3','KeyN'])assert.equal(performanceShortcut({...event,code}),false)
-  for(const target of [{tagName:'INPUT',type:'text'},{tagName:'TEXTAREA'},{tagName:'SELECT'},{isContentEditable:true}])
-    assert.equal(performanceShortcut({...event,target}),false)
-  assert.equal(performanceShortcut({...event,target:{tagName:'INPUT',type:'checkbox'}}),true)
-  for(const key of ['repeat','ctrlKey','metaKey','altKey'])assert.equal(performanceShortcut({...event,[key]:true}),false)
+test('B toggles statistics and G toggles settings without stealing text or browser shortcuts',()=>{
+  for(const [shortcut,code] of [[performanceShortcut,'KeyB'],[settingsShortcut,'KeyG']]){
+    const event={code,target:{tagName:'BODY'}}
+    assert.ok(shortcut(event))
+    for(const other of ['KeyB','KeyG','KeyF','F3','KeyN'].filter(k=>k!==code))assert.equal(shortcut({...event,code:other}),false)
+    for(const target of [{tagName:'INPUT',type:'text'},{tagName:'TEXTAREA'},{tagName:'SELECT'},{isContentEditable:true}])
+      assert.equal(shortcut({...event,target}),false)
+    assert.equal(shortcut({...event,target:{tagName:'INPUT',type:'checkbox'}}),true)
+    for(const key of ['repeat','ctrlKey','metaKey','altKey'])assert.equal(shortcut({...event,[key]:true}),false)
+  }
 })
 test('bulk selection affects every real optimization exactly once without touching diagnostic or quality controls',()=>{
   const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8')

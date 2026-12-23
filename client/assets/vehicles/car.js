@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { model } from '../models.js'
 import { part } from '../shapes.js'
+import { maxTrafficCars } from '../../settings.js'
 
 const box=(...args)=>part('box',...args)
 
@@ -67,7 +68,7 @@ export function car(){
 
 // All test cars share the exact phase-1 geometry and materials: five scene
 // draws for the entire fleet, including spinning wheels and brake lenses.
-export function carFleet(capacity=50){
+export function carFleet(capacity=maxTrafficCars){
   const root=new T.Group(),template=car().root
   const [body,shadow,wheels,front,rear]=template.children
   const batch=(source,n)=>{

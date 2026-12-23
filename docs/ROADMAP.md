@@ -168,11 +168,13 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 
 - [x] Phase 1: right-hand lane graph from final procedural and manual road geometry, sampled asphalt-contained turns, one autonomous test hatchback, pedestrian yielding, B diagnostics and optional lane preview.
 - [ ] Validate real browser driving through dense/wonky city layouts, pedestrian crossings and cul-de-sacs.
-- [x] Phase 2: up to 50 autonomous test cars, continuous lane queues, following distances, exclusive junction reservations, local swept collision guards, compact pose packets, shared five-draw rendering and B fleet diagnostics.
+- [x] Phase 2: up to 1,000 autonomous test cars, continuous lane queues, following distances, exclusive junction reservations, local swept collision guards, compact pose packets, shared five-draw rendering and B fleet diagnostics.
 - [x] Local pedestrian car avoidance with rectangular footprint bypasses, side refuges for occupied waypoints and matching recovery-worker clearance. Active cats and dogs share the local planner with species-adjusted refuge clearances and separate B stats.
 - [x] Read-only B traffic inspector: longest waits, actual blockers and reservation/queue chains, selected-car locator in 3D and map; no watchdog.
 - [x] Local car steering: bounded pavement-contained offsets, safe lane rejoin, preserved queues/reservations, B counters and cul-de-sac deadlock regression.
 - [x] Physical one-car driveways and road frontage at all small/medium house models, including manual-city plots; compact residential frontage retains full parking length.
 - [x] Generated sidewalk-aligned intersection-only marked crossings, bumper-clear junction approach margins, curb admission and right-of-way, Scofflaw trait, and crossing diagnostics; procedural and manual roads.
+- [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
+- [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [ ] Later traffic features only after measuring phase 1/2.

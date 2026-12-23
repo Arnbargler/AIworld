@@ -235,7 +235,7 @@ Initially use ground-height interpolation, a finite boundary, and simple static 
 
 ### Local rendering quality
 
-Graphics settings are per-browser, not world configuration. The canvas is
+G toggles the settings panel independently of B performance diagnostics; desktop panels sit side by side and narrow screens stack. NPC Hz and the render-only hide-models test also live in G. B alone owns opt-in detailed profiling and the traffic inspector. The per-browser graphics controls are not world configuration. The canvas is
 created with antialias false, so Off has no secondary target or fullscreen
 AA work. MSAA 2/4 selects supported sample count on a disposable
 multisampled Three.js target; FXAA uses a single-sample target and the
@@ -657,10 +657,10 @@ use the renderer's miters; short curve chords retain positive lane length.
 Cubic connectors and straight lanes are sampled against nearby asphalt
 polygons with a 3.6 × 1.65 m footprint; invalid connections and terminal
 chains with no continuous exit are excluded from autonomous routing.
-The Generate control requests 0–50 autonomous cars (browser default 50; legacy direct configs retain one), independent
+The Generate control requests 0–1,000 autonomous cars (browser default 50; legacy direct configs retain one), independent
 of parked cars and resident population. Spawn locations are distributed across
 viable directed runs at 16 m intervals with clearance at junctions; sparse maps
-may spawn fewer. Each car chooses a least-visited legal continuation, with
+may spawn fewer. Instanced fleet meshes and optional debug beacons allocate to the requested world count, not the old 50-car ceiling. Each car chooses a least-visited legal continuation, with
 individual tie-breaking to spread routes. There is no global A* in the loop.
 
 `traffic-runs.js` collapses unambiguous degree-two road chords into continuous

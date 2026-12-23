@@ -12,7 +12,7 @@ import { playerChatPanel } from './player-chat-panel.js'
 import { npcInspector } from './npc-inspector.js'
 import { npcRosterPanel } from './npc-roster-panel.js'
 import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
-import { proximityActivation,performanceShortcut } from './player-activation.js'
+import { proximityActivation,performanceShortcut,settingsShortcut } from './player-activation.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -221,7 +221,7 @@ function update(snapshot,id) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
       'Pilot　 WASD · Move　 Mouse · Steer　 Space · Climb　 Shift · Descend　 '
-    message += grounded ? 'C · View　 B · Graphics　 Click · Exit' : 'C · View　 B · Graphics　 Land to exit'
+    message += grounded ? 'C · View　 G · Settings　 B · Stats　 Click · Exit' : 'C · View　 G · Settings　 B · Stats　 Land to exit'
   }
   if (flight.textContent!==message) flight.textContent = message
   flight.hidden = !message
@@ -324,6 +324,7 @@ document.onkeydown = event => {
   if(chatPanel.engaged) {
     if(event.code==='Escape'){event.preventDefault();chatPanel.finish()}
     else if(performanceShortcut(event)){event.preventDefault();dev.toggle()}
+    else if(settingsShortcut(event)){event.preventDefault();dev.toggleSettings()}
     return
   }
   if(chatPanel.contains(event.target)){
@@ -348,6 +349,7 @@ document.onkeydown = event => {
     dev.toggle()
     return
   }
+  if (settingsShortcut(event)) {event.preventDefault();dev.toggleSettings();return}
   if (event.code==='KeyC' && !overhead) {
     if (p.vehicleId) flightView = flightView===0 ? 1 : 0
     else walkingView = walkingView===0 ? 1 : 0
@@ -358,7 +360,6 @@ document.onkeydown = event => {
     $('#interpolate').click()
     if (!options.graph) $('#graph').click()
   }
-  if (event.code==='KeyG') $('#graph').click()
   if (event.code==='KeyM') {
     setOverhead(!overhead)
   }

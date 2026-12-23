@@ -10,6 +10,8 @@ import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 import { Island } from '../session.js'
 import { Vector3 } from 'three'
 import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
+import { settings,controls,maxTrafficCars } from '../client/settings.js'
+import { generateDefaults } from '../client/generation.js'
 
 const road=(x,z,length,angle,startMiter=0,endMiter=0)=>({x,z,length,angle,startMiter,endMiter})
 const square=[road(20,0,40,0,1,-1),road(40,20,40,Math.PI/2,1,-1),road(20,40,40,Math.PI,1,-1),road(0,20,40,-Math.PI/2,1,-1)]
@@ -218,6 +220,44 @@ test('traffic wire poses are compact, accurate and leave authoritative vehicles 
     assert.ok(Math.abs(a.yaw-b.yaw)<=.000501)
   }
   assert.ok(JSON.stringify(packed).length<JSON.stringify(state).length*.5)
+})
+
+test('1000-car request reaches simulation, compact wire, all five render batches and debug beacons',()=>{
+  assert.equal(maxTrafficCars,1000)
+  assert.equal(controls.trafficCars[2],1000)
+  assert.equal(settings({trafficCars:'1000'}).trafficCars,1000)
+  assert.equal(settings({trafficCars:0}).trafficCars,0)
+  assert.equal(settings().trafficCars,1)
+  assert.equal(generateDefaults.trafficCars,50)
+  assert.throws(()=>settings({trafficCars:1001}),RangeError)
+  // Dense, connected synthetic grid with adequate safe space for the cap.
+  const roads=[]
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+    if(i<9)roads.push(road((i+.5)*90,j*90,90,0))
+    if(j<9)roads.push(road(i*90,(j+.5)*90,90,Math.PI/2))
+  }
+  const villages=[site(roads)],graph=buildTrafficNetwork(villages)
+  const traffic=new Traffic(graph,settings({trafficCars:1000}).trafficCars,villages)
+  assert.equal(traffic.cars.length,1000)
+  for(let tick=0;tick<trafficHz;tick++)traffic.step(members)
+  const stats=traffic.stats()
+  assert.equal(stats.requested,1000)
+  assert.equal(stats.spawned,1000)
+  assert.equal(stats.steps,trafficHz)
+  assert.ok(stats.travelled>0)
+  for(let i=0;i<traffic.cars.length;i++)for(let j=i+1;j<traffic.cars.length;j++)
+    assert.ok(!carsOverlap(traffic.cars[i],traffic.cars[j],0))
+  const wire=unpackTraffic(JSON.parse(JSON.stringify(packTraffic({vehicles:traffic.cars}))))
+  assert.equal(wire.vehicles.length,1000)
+  assert.equal(wire.vehicles.at(-1).id,1001)
+  const fleet=carFleet(),debug=trafficDebug(trafficPreview(graph))
+  fleet.update(wire.vehicles,.05)
+  assert.deepEqual(fleet.root.children.map(mesh=>mesh.count),[1000,1000,4000,2000,2000])
+  assert.equal(fleet.pose(1001).x,wire.vehicles.at(-1).x)
+  debug.update(wire.vehicles)
+  assert.equal(debug.root.children[2].count,1000)
+  const small=new Traffic(buildTrafficNetwork([site(square)]),1000)
+  assert.ok(small.cars.length<1000,'do not overfill a short road network')
 })
 
 test('50 cars keep progressing in a wonky procedural city with short road chords',()=>{

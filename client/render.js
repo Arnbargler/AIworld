@@ -122,7 +122,7 @@ export function landscape(world) {
   let trafficOverlay,selectedTraffic,trafficRequested=false,disposed=false
   function showVehicles(states,poses,p,dt) {
     if(!movingCars&&states.some(v=>v.type==='car')){
-      movingCars=carFleet();lightFixtures.apply(movingCars.root);scene.add(movingCars.root)
+      movingCars=carFleet(world.config?.trafficCars??1);lightFixtures.apply(movingCars.root);scene.add(movingCars.root)
     }
     movingCars?.update(states,dt)
     for (const v of states) {
@@ -309,7 +309,7 @@ export function landscape(world) {
           return response.json()
         }).then(preview=>{
           if(disposed)return
-          trafficOverlay=trafficDebug(preview)
+          trafficOverlay=trafficDebug(preview,world.config?.trafficCars??1)
           trafficOverlay.root.visible=false
           scene.add(trafficOverlay.root)
         }).catch(error=>{if(!disposed)console.warn(error)})

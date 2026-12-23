@@ -128,15 +128,18 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 .flying #flight { bottom:18px }
 .flying.locked::after { display:none }
 
-#perf { position:fixed; z-index:2; right:16px; top:80px; width:min(1180px,calc(100vw - 32px));
-  max-height:calc(100vh - 132px); box-sizing:border-box; overflow:auto; background:#0c242af5;
-  border:1px solid #416064; padding:12px 14px; border-radius:14px; font:12.5px system-ui; font-variant-numeric:tabular-nums }
-#perf [hidden] { display:none !important }
-#perf .bar,#perf label,.perf-rows>div { display:flex; align-items:center; justify-content:space-between; gap:8px }
-#perf .bar { margin:0 0 8px }
-#perf .perf-head { flex-wrap:wrap }
+#diagnostic-panels { position:fixed; z-index:2; inset:80px 16px 52px; display:flex; flex-direction:row-reverse;
+  justify-content:space-between; align-items:flex-start; gap:12px; pointer-events:none }
+#perf,#settings-panel { box-sizing:border-box; max-height:100%; overflow:auto; background:#0c242af5;
+  border:1px solid #416064; padding:12px 14px; border-radius:14px; font:12.5px system-ui;
+  font-variant-numeric:tabular-nums; pointer-events:auto; min-width:0 }
+#perf { width:min(1180px,100%); flex:0 1 1180px; container-type:inline-size }
+#settings-panel { width:min(410px,100%); flex:0 0 min(410px,38%); margin-right:auto }
+#diagnostic-panels [hidden] { display:none !important }
+#diagnostic-panels .bar,#diagnostic-panels label,.perf-rows>div { display:flex; align-items:center; justify-content:space-between; gap:8px }
+#diagnostic-panels .bar { margin:0 0 8px; flex-wrap:wrap }
 .perf-actions { display:flex; gap:6px; align-items:center }
-#perf button { font-size:12px; font-weight:600; padding:5px 9px }
+#diagnostic-panels button { font-size:12px; font-weight:600; padding:5px 9px }
 #perf canvas { width:100%; height:42px; cursor:default; margin:7px 0 0; background:#061a20 }
 .perf-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px }
 .perf-summary>div { border:1px solid #34565b; border-radius:7px; padding:7px; background:#19373d; min-width:0 }
@@ -151,24 +154,28 @@ body:not(.locked) #flight, .map #flight, .flying footer { display:none }
 .perf-rows b { display:block; color:#b1cacb; font-size:11px; margin:7px 0 3px; border-bottom:1px solid #345158; padding-bottom:2px }
 .perf-note { display:block; color:#bcd4d5; margin-top:7px; font-size:11px }
 #comparison { font-size:12px; color:#c4f5ac; margin-top:4px }
-#perf-controls { display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start }
-#graphics { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+#perf-controls { display:grid; gap:12px; align-items:start }
+#graphics { display:grid; grid-template-columns:1fr; gap:12px }
 #graphics .quality-presets { grid-column:1 / -1 }
 .quality-buttons { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:5px }
-#graphics>div,#bench { padding:8px; border:1px solid #345158; border-radius:8px; min-width:0 }
-#graphics strong,#bench strong { display:block; font-size:14px; margin:3px 0 8px }
+#graphics>div,#bench,#simulation-settings { padding:8px; border:1px solid #345158; border-radius:8px; min-width:0 }
+#graphics strong,#bench strong,#simulation-settings strong { display:block; font-size:14px; margin:3px 0 8px }
 #graphics output { width:28px; flex:none }
 #graphics input[type=range] { margin-left:auto; width:100px; min-width:55px }
-#perf label { margin:3px 0; min-height:22px }
-#perf select { max-width:135px; font:inherit; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
-#perf input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#c4f5ac }
-.locked #perf { pointer-events:none; opacity:.95 }
+#diagnostic-panels label { margin:3px 0; min-height:22px }
+#diagnostic-panels select { max-width:135px; font:inherit; border-radius:5px; padding:3px; background:#23444c; color:white; border:1px solid #45656b }
+#diagnostic-panels input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#c4f5ac }
+.locked #perf,.locked #settings-panel { pointer-events:none; opacity:.95 }
 .locked .perf-actions { display:none }
-@media(max-width:1000px) { #perf-columns { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  #perf-controls { grid-template-columns:1fr 1fr } #graphics { grid-template-columns:1fr } }
-@media(max-width:650px) { #perf-columns,#perf-controls { grid-template-columns:1fr }
+@container (max-width:950px) { #perf-columns { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@container (max-width:580px) { #perf-columns { grid-template-columns:1fr }
   .perf-summary { grid-template-columns:repeat(2,minmax(0,1fr)) } }
-@media(max-width:1080px) { body:not(.locked) #perf { top:145px; max-height:calc(100vh - 165px) } }
+@media(max-width:1080px) { body:not(.locked) #diagnostic-panels { top:145px } }
+@media(max-width:760px) {
+  #diagnostic-panels { flex-direction:column; justify-content:flex-start; align-items:stretch }
+  #perf,#settings-panel { width:100%; flex:0 1 auto; min-height:0 }
+  #diagnostic-panels:has(#perf:not([hidden])):has(#settings-panel:not([hidden]))>aside { max-height:calc((100% - 12px)/2) }
+}
 
 #action-hint { position:fixed; left:50%; top:calc(50% + 19px); transform:translateX(-50%);
   padding:6px 10px; color:white; background:rgba(10,28,32,.8); border-radius:6px;
