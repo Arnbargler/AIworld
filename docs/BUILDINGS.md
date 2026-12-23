@@ -124,6 +124,28 @@ Custodian have separate job slots. Generate has its own Churches category,
 with 0–50 urban/rural lots, optional per-city counts, normal dispersion
 and a legacy API fallback of zero; Generate Defaults requests 21 Urban per city and 3 Rural. Stained glass has no curtain activators.
 
+### Heritage Fire Hall
+
+Selected concept 1: single-storey red brick, limestone pilasters/arched
+apparatus entrance, dark red sectional leaf, and a much taller clock tower
+with four clock faces, louvres and pyramidal roof. The shell is 13.6 × 13 m,
+tower 16.7 m high; the shared site envelope is 14.6 × 17.75 m with a 5 m
+driveway and separate pedestrian approach. The bay contains one stationary
+low-poly fire engine; it is part of the static collision/render model,
+not a registered vehicle. The crew room has a desk/terminal, table, bench,
+galley and two rest beds that do not count as permanent housing.
+The shared roll-up door mechanism compresses the open leaf into the header
+without moving it sideways or above the roof. Door 0 is the pedestrian
+entry; door 1 is the 4.4 × 3.95 m bay, with collision, interaction reach,
+multiplayer state, aircraft clearance and analytical light blocker matching
+both poses. The hall uses continuous safety-facility lighting (like police);
+existing room and façade emitters remain in the world light grid. Two
+Firefighter posts and one computer Dispatcher post are covered by shared
+day/night teams with the existing handover mechanism, six employment slots.
+No emergency dispatch/vehicle movement or clock-hand animation. Generate
+has independent 0–5 Urban/Rural Fire Stations counts; defaults request zero
+so existing world presets and performance baselines are not disturbed.
+
 ### Outdoor public parks
 
 `parks.js` demonstrates a doorless outdoor design. Register its real

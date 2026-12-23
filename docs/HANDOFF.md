@@ -2,7 +2,30 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: compact church lot
+## Latest milestone: heritage fire hall
+
+Selected concept #1, narrowed to one apparatus bay and a taller clock
+tower. Shared `fire-station-specs.js` and `fire-station.js` define a red-brick
+13.6 × 13 m hall (14.6 × 17.75 m lot), four clock faces, 16.7 m tower,
+4.4 × 3.95 m sectional roll-up door, and a separate, routable pedestrian
+door. One stationary fire engine, furnished break/rest room and dispatch
+terminal. Six employable slots cover two Firefighter and one Dispatcher
+post across two shared day/night shifts; rest beds are not homes. All
+geometry uses the shared renderer and ordinary safety-facility night lamps.
+A new roll-up leaf type retracts into the lintel via compressed instance
+transform; server walking/aircraft collision, interaction/sight checks,
+snapshot state, light occluder and render pose are aligned. Door-closing
+checks prevent trapping occupants in its threshold. No emergency-call
+system, operational vehicle or animated clock. Set Generate → Fire
+Stations Urban/Rural to 1–5; zero by default for backwards-compatible
+presets. No changes to the church or other model detail.
+Full suite: 502/502 passed (129.0 s), focused interactions/curtains/
+generator/fire hall tests 19/19. Offline Blender preview rendered the
+actual baked mesh and confirmed the exterior proportions. The Chromium
+wrapper cannot launch its missing executable here; live browser pixels,
+interactive multiplayer and FPS remain for the Colossus test.
+
+## Previous milestone: compact church lot
 
 St. Michael's Church retains its 15 × 18 m chapel, bell tower, stained
 glass, lighting, thirty pew seats and five jobs. Its parking has two
@@ -22,8 +45,7 @@ or pathfinding changes. Full suite: 499/500 (119.6 s) before the
 redirect test duration adjustment; corrected church suite: 5/5. All
 other full-suite tests passed; full suite was not repeated after the
 test-only adjustment. Exterior concept images are not in the repository.
-Four exterior fire hall concepts were offered;
-no fire hall asset or fire-service behavior has been implemented yet.
+Four exterior fire hall concepts were offered before the heritage hall milestone.
 
 ## Previous milestone: sunlight shadows and aerial flicker
 

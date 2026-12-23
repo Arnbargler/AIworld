@@ -5,7 +5,7 @@ import { apartmentVariantTypes } from './apartment-specs.js'
 import { lowRiseDesigns } from './low-rise-designs.js'
 import { lowRiseSites } from './low-rise-sites.js'
 import { part } from '../shapes.js'
-import { sliderParts, barredDoorParts } from './kit.js'
+import { rollupParts,sliderParts, barredDoorParts } from './kit.js'
 import { hasCurtains,initialCurtainMask,initialCurtainColors,curtainSiteId,curtainWords,curtainColorWords } from './curtains.js'
 import { buildingMaterial } from './surface.js'
 import { buildingGeometryLod } from './geometry-lod.js'
@@ -31,7 +31,7 @@ import { emitters, placeEmitters } from '../../night-lighting.js'
 // stays local to the batch while its network ID is unique across designs.
 function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const type=sites[0].type??'bungalow'
-  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','gym','church','homelessShelter'].includes(type)
+  const sw=buildingSwitch(type), aptUnits=apartmentUnitsFor(type), apartments=!!aptUnits, alwaysOn=apartments||['hospital','policeStation','fireStation','gym','church','homelessShelter'].includes(type)
   const porch=!!porchCircuit(sites[0])
   function batch(label,parts,count=sites.length,switched=false,unitCircuits=false,porchCircuits=false,curtains=false) {
     const geometry = model(label,0,parts)
@@ -105,14 +105,14 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
   const fixtures = []
   for (const list of groups.values()) {
     const first = list[0], kind = kindOf(first), count = sites.length*list.length
-    const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door',barred:'barred-door',elevator:'elevator-door'}[kind]
-    const mesh = batch(name,kind==='elevator' ? [part('box','brushed-steel',first.width,first.height,.09,first.width/2,first.height/2,0)] : kind==='slider' ? sliderParts(first) : kind==='barred' ? barredDoorParts(first) : leaves[kind],count)
+    const name = {gate:'sliding-gate',slider:'patio-door',door:'front-door',barred:'barred-door',elevator:'elevator-door',rollup:'garage-door'}[kind]
+    const mesh = batch(name,kind==='elevator' ? [part('box','brushed-steel',first.width,first.height,.09,first.width/2,first.height/2,0)] : kind==='rollup' ? rollupParts(first) : kind==='slider' ? sliderParts(first) : kind==='barred' ? barredDoorParts(first) : leaves[kind],count)
     // Only opaque, separately animated leaves; patio glass is a distinct
     // transparent circuit-controlled pass and must never enter these pools.
-    mesh.userData.componentBatch=name
+    if(kind!=='rollup')mesh.userData.componentBatch=name
     const poses = list.map(d=>{
       const closed = new T.Matrix4().makeRotationY((d.turn??0)*Math.PI/2).setPosition(d.x,doorElevation(d),d.z)
-      const motion = d.slide ? new T.Matrix4().makeTranslation(d.slide,0,0)
+      const motion = d.rollup ? new T.Matrix4().makeScale(1,d.rollup/d.height,1).setPosition(0,d.height-d.rollup,0) : d.slide ? new T.Matrix4().makeTranslation(d.slide,0,0)
         : new T.Matrix4().makeRotationY(Math.PI/2)
       return {index:hinges.indexOf(d),closed,opened:closed.clone().multiply(motion)}
     })
@@ -147,7 +147,7 @@ function addDesign(root,sites,name,design,hinges,leaves,lighting,lift=0) {
     for(const p of design.parts) if(p.blocksLight)
       lighting.occluders.push(occluder(p,site,yaw,lift))
     hinges.forEach((d,i)=>{
-      if(kindOf(d)==='door'||d.elevator)
+      if(kindOf(d)==='door'||d.elevator||d.rollup)
         lighting.occluders.push(doorOccluder(d,site,yaw,lift,doorId(site,i),doorElevation(d)))
     })
     lighting.siteBoxes.set(site,lighting.occluders.slice(start))

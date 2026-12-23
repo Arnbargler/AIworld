@@ -8,7 +8,7 @@ import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 const designs={...Object.fromEntries(restaurantTypes.map(type=>[type,restaurantSpecs[type].name])),...Object.fromEntries(smallHouseTypes.map(type=>[type,"House "+type.slice(-1)])),...Object.fromEntries(mediumHouseTypes.map(type=>[type,'Medium House '+type.slice(-1)])),...Object.fromEntries(apartmentVariantTypes.map((type,i)=>[type,'Apartments '+(i+3)])),house:'House 1',house2:'House 2',house3:'House 3',house4:'House 4',
   mediumHouse1:'Medium House 1',bungalow:'Medium House 2',apartments1:'Apartments 1',apartments2:'Apartments 2',
   burgerWorld:'Burger World',pub:'Pub',school:'School',highSchool:'High School',homelessShelter:'Homeless Shelter',hospital:'Hospital',
-  policeStation:'Police Station',furnitureStore:'Furniture Store',prison:'Prison',pocketPark:'Pocket Park',gym:'Deco Fitness',church:"St. Michael's Church",officeBuilding1:'Office Building 1',officeBuilding2:'Office Building 2',officeBuilding3:'Office Building 3'}
+  policeStation:'Police Station',fireStation:'Fire Hall',furnitureStore:'Furniture Store',prison:'Prison',pocketPark:'Pocket Park',gym:'Deco Fitness',church:"St. Michael's Church",officeBuilding1:'Office Building 1',officeBuilding2:'Office Building 2',officeBuilding3:'Office Building 3'}
 const groups={...Object.fromEntries(Object.entries(lowRiseSites).map(([type,v])=>[type,v.key])),
   bungalow:'bungalows',apartments1:'apartments',prison:'prisons'}
 export function* buildingSites(world) {

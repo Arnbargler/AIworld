@@ -27,7 +27,7 @@ const cell = value=>Math.floor(value/16)
 const key = (i,j)=>i*128+j
 function buildingLists(world) {
   return [world.houses,world.houses2,world.houses3,world.houses4,...smallHouseKeys.map(key=>world[key]),world.mediumHouses1,...mediumHouseKeys.map(key=>world[key]),
-    world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.highSchools,world.homelessShelters,world.hospitals,world.policeStations,
+    world.burgerWorlds,world.pubs,...restaurantTypes.map(type=>world[type]),world.schools,world.highSchools,world.homelessShelters,world.hospitals,world.policeStations,world.fireStations,
     world.furnitureStores,world.pocketParks,world.gyms,world.churches,world.officeBuildings1,world.officeBuildings2,world.officeBuildings3,world.prisons,world.apartments,world.apartments2,...apartmentVariantTypes.map(type=>world[type]),world.bungalows]
 }
 function nearbySites(world,x,z) {
@@ -51,7 +51,7 @@ function nearbySites(world,x,z) {
 }
 
 function siteRadius(site) {
-  return site.type?.startsWith("officeBuilding")?22:site.type==="church"?lowRiseSites.church.oldRadius:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='homelessShelter'||site.type==='furnitureStore') ? 16 : 12
+  return site.type?.startsWith("officeBuilding")?22:site.type==="fireStation"?lowRiseSites.fireStation.oldRadius:site.type==="church"?lowRiseSites.church.oldRadius:site.type==="gym"?13:site.type==="pocketPark"?9:houseSites[site.type] ? 6 : site.type==='prison' ? 20 : (site.type==='hospital'||site.type==='homelessShelter'||site.type==='furnitureStore') ? 16 : 12
 }
 
 export function siteAt(world,x,z,margin=0) {
@@ -85,6 +85,7 @@ export function floorOffset(x,z) {
 // Door swings inward around its left jamb. Keep both poses solid.
 export function doorHit(x,z,open,radius=.3,door=entry) {
   const {x:u,z:v} = localPoint(door,x,z)
+  if (door.rollup) return !open && u>-radius && u<door.width+radius && Math.abs(v)<radius+.09
   if (door.slide) {
     const start = open?door.slide:0
     return u>start-radius && u<start+door.width+radius && Math.abs(v)<radius+.09
@@ -104,6 +105,7 @@ export function doorId(site,index) {
   if (site.type==='mediumHouse1'||mediumHouseTypes.includes(site.type)) return 'mh'+site.type.slice(-1)+'/'+site.id+':'+index
   if (houseSites[site.type]) return 'h'+site.type.slice(5)+'/'+site.id+':'+index
   if (site.type?.startsWith('officeBuilding')) return 'office'+site.type.slice(-1)+'/'+site.id+':'+index
+  if (site.type==='fireStation') return 'fire/'+site.id+':'+index
   if (site.type==='church') return 'church/'+site.id+':'+index
   if (site.type==='pub') return 'pub/'+site.id+':'+index
   if (site.type==='furnitureStore') return 'furniture/'+site.id+':'+index
@@ -180,7 +182,7 @@ export function nearbyDoor(world,p,wantedId) {
     if(wantedId!==undefined&&wantedId!==doorId(site,index))return
     const point = localPoint(door,x,z)
     const dx = Math.abs(point.x-door.width/2)
-    const distance = Math.hypot(door.slide ? Math.max(0,dx-door.width/2) : dx,point.z)
+    const distance = Math.hypot((door.slide||door.rollup) ? Math.max(0,dx-door.width/2) : dx,point.z)
     if (distance<range && Math.abs(p.y-site.y-doorElevation(door))<1.3) {
       nearest = {site,door,id:doorId(site,index)}
       range = distance
@@ -222,6 +224,11 @@ export function curtainSightBlocked(site,origin,end,openDoors) {
     const boxes=model.parts.filter(p=>p.blocksLight).map(p=>sightBox({...p,
       position:[p.position[0],p.position[1]+lift,p.position[2]]}))
     const doors=model.doors.flatMap((door,i)=>{
+      if(door.rollup) {
+        const turn=(door.turn??0)*Math.PI/2
+        const pose=(height,bottom)=>sightBox({position:[door.x+Math.cos(turn)*door.width/2,lift+doorElevation(door)+bottom+height/2,door.z-Math.sin(turn)*door.width/2],scale:[door.width,height,.12],yaw:turn})
+        return [{i,closed:pose(door.height,0),opened:pose(door.rollup,door.height-door.rollup)}]
+      }
       if(door.slide&&!door.elevator||door.leaf&&door.leaf!=='door'&&!door.elevator) return []
       const turn=(door.turn??0)*Math.PI/2
       const pose=yaw=>sightBox({position:[door.x+Math.cos(yaw)*door.width/2,
@@ -248,6 +255,10 @@ function hitsBuilding(site,x,y,z,openDoors) {
   const height = y-site.y-design.lift
   if (design.blocks(q.x,height,q.z) || homeBedFlightBlocked(site,q.x,y-site.y,q.z)) return true
   return design.doors.some((door,i)=>{
+    if(door.rollup){
+      const point=localPoint(door,q.x,q.z),open=openDoors?.has(doorId(site,i))
+      return aircraftHit({x:door.width/2,z:0,hx:door.width/2,hz:.09,bottom:open?door.height-door.rollup:0,top:door.height},point.x,height-doorElevation(door),point.z)
+    }
     if (!door.slide) return false
     const shift = openDoors?.has(doorId(site,i)) ? door.slide : 0
     const point = localPoint(door,q.x,q.z)

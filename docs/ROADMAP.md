@@ -64,6 +64,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Human/pet ownership pairs and owner-related pet routines.
 - [x] Thirteen seeded personality traits (12 original + Religious), shared trait-aware decisions and future AI-readable profile (v105–107).
 - [x] Click-to-inspect resident traits, live needs and activity (v106).
+- [x] Heritage Fire Hall: one apparatus bay, tall clock tower, synchronized roll-up door, static fire engine, crew facilities and three shared day/night posts.
+- [ ] Fire engine driving, emergency calls and response routines.
 - [x] St. Michael’s Church, reusable pews, religious trait and comfort-restoring leisure visits (v107).
 - [x] Venue-specific restaurant hours, closed entrance leisure redirects and seeded seat preferences (v108).
 - [x] Independent population setting (0–1,000), reusable avatar colours and home-based spawns.

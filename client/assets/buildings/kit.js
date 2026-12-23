@@ -72,13 +72,14 @@ export function compilePlan(plan) {
       solid(t,w)
     }
     let cursor = start
-    for (const {center:t,width:w,kind,style='standard'} of openings) {
+    for (const {center:t,width:w,kind,style='standard',height:openingHeight} of openings) {
       const a = t-w/2,b = t+w/2
       if (!(w>0 && a>=cursor && b<=end)) throw new RangeError('Invalid opening')
       const window = kind==='window'
       if (window && !Object.hasOwn(windowStyles,style)) throw new RangeError('Unknown window style')
       const sash = window ? windowStyles[style] : null
-      const top = sash?.top??2.55, bottom = sash?.bottom??.065
+      const top = sash?.top??openingHeight??2.55, bottom = sash?.bottom??.065
+      if(!(top>bottom&&top<=height)) throw new RangeError('Invalid opening height')
       span(cursor,a)
       if (window) {
         const [x,z] = position(t)
@@ -108,7 +109,7 @@ export function compilePlan(plan) {
           for (const u of [a,b,t]) panel(u,.075,bottom,top-bottom,thickness+.04,frame)
           for (const y of [bottom,top-.07,top-sash.transom]) panel(t,w,y,.07,thickness+.04,frame)
         }
-      } else if (kind==='door' || kind==='sliding') {
+      } else if (kind==='door' || kind==='sliding' || kind==='rollup') {
         const [x,z] = position(a)
         const door = {x,z,width:w,height:top}
         if (!alongX) door.turn = 3
@@ -118,6 +119,7 @@ export function compilePlan(plan) {
           door[alongX?'z':'x'] += thickness/2+.12
           panel(t+w/2,w*2,.02,.04,thickness+.32,frame)
         }
+        if(kind==='rollup') {door.leaf='rollup';door.rollup=.18}
         doors.push(door)
       } else if (kind!=='passage') throw new RangeError('Unknown opening')
       panel(t,w,top,height-top,thickness,color,true)
@@ -176,6 +178,20 @@ export function compilePlan(plan) {
     }
   }
   return {parts,panes,walls,doors}
+}
+
+// Sectional garage leaf; the retracted pose is compressed into its
+// overhead housing, not through a neighbouring wall or above the roof.
+export function rollupParts({width:w,height:h}) {
+  const red=0x922f2c,parts=[part('box',red,w,h,.12,w/2,h/2,0)]
+  for(let i=1;i<5;i++)for(const s of [-1,1])
+    parts.push(part('box',0x6c2521,w-.09,.035,.014,w/2,h*i/5,s*.064))
+  for(let i=0;i<4;i++)for(const s of [-1,1]){
+    const x=w*(i+.5)/4
+    parts.push(part('box','steel',w/4-.13,.55,.035,x,h*.7,s*.074),
+      part('box',0x384956,w/4-.23,.43,.024,x,h*.7,s*.097))
+  }
+  return parts
 }
 
 export function sliderParts({width:w,height:h},frame='steel') {

@@ -69,6 +69,7 @@ export const workplaceRoles = {
   prison:[sharedDayNight('Guard',[0,1,2,3])],
   highSchool:[{role:'Teacher',capacity:2},{role:'Receptionist',capacity:1},{role:'Student',capacity:10}],
   school:[{role:'Teacher',capacity:2},{role:'Student',capacity:10},janitor],
+  fireStation:[sharedDayNight('Firefighter',[0,1]),sharedDayNight('Dispatcher',[0])],
   policeStation:[sharedDayNight('Receptionist',[0]),sharedDayNight('Officer',[0,1])],
   officeBuilding2:[{role:'Office worker',capacity:enclosedOfficeJobs},{role:'Receptionist',capacity:1},{role:'Security guard',capacity:1}],
   officeBuilding3:[{role:'Office worker',capacity:enclosedOfficeJobs},{role:'Receptionist',capacity:1},{role:'Security guard',capacity:1}],

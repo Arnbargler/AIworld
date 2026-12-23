@@ -1,4 +1,5 @@
 import { officeLot } from './office-specs.js'
+import { fireStationLot } from './fire-station-specs.js'
 import { churchLot } from './church-specs.js'
 import { restaurantTypes,restaurantSite } from './restaurant-specs.js'
 import { smallHouseTypes,smallHouseSite } from './small-house-specs.js'
@@ -23,6 +24,7 @@ export const lowRiseSites = Object.freeze({
   officeBuilding2:{key:'officeBuildings2',label:'office-building-2',...officeLot,doorZ:6},
   officeBuilding3:{key:'officeBuildings3',label:'office-building-3',...officeLot,doorZ:6},
   officeBuilding1:{key:'officeBuildings1',label:'office-building-1',...officeLot},
+  fireStation:{key:'fireStations',label:'fire-station',...fireStationLot},
   church:{key:'churches',label:'church',...churchLot},
   gym:{key:"gyms",label:"gym",halfWidth:8.25,front:7.1,back:6.25,doorZ:6.24,oldRadius:13,entryX:0,footprint:[8.25,7.1,6.25]},
   burgerWorld:{

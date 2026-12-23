@@ -10,11 +10,11 @@ import { grid,edge } from './client/ground.js'
 
 // Reserve dry lots before grading the shared terrain and placing props.
 export function buildingLots(heights,levels,config,random,lakes=[]) {
-  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],highSchools:[],homelessShelters:[],hospitals:[],policeStations:[],furnitureStores:[],pocketParks:[],gyms:[],churches:[],officeBuildings1:[],officeBuildings2:[],officeBuildings3:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
+  const result = {villages:[],houses:[],houses2:[],houses3:[],houses4:[],mediumHouses1:[],burgerWorlds:[],pubs:[],schools:[],highSchools:[],homelessShelters:[],hospitals:[],policeStations:[],fireStations:[],furnitureStores:[],pocketParks:[],gyms:[],churches:[],officeBuildings1:[],officeBuildings2:[],officeBuildings3:[],bungalows:[],apartments:[],apartments2:[],...Object.fromEntries([...apartmentVariantTypes,...mediumHouseKeys,...smallHouseKeys,...restaurantTypes].map(key=>[key,[]])),prisons:[]}
   const categorical = usesBuildingCategories(config)
   const countKeys = categorical ? categoryKeys : buildingCountKeys
   if (!config.cities&&!countKeys.some(key=>config[key] || config[ruralKey(key)])) return result
-  const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons} = result
+  const {villages,bungalows,apartments,apartments2,mediumHouses1,burgerWorlds,pubs,schools,highSchools,homelessShelters,hospitals,policeStations,fireStations,furnitureStores,pocketParks,gyms,churches,officeBuildings1,officeBuildings2,officeBuildings3,prisons} = result
   const pads = [],cityPads=[]
   const clusterPads = [],recreationPads=[]
   let nextCluster = 0
@@ -164,7 +164,7 @@ export function buildingLots(heights,levels,config,random,lakes=[]) {
       furnitureStores.push({...lot,id:furnitureStores.length,type:'furnitureStore'})
   }
 
-  for(const [key,type,sites,radius] of [["officeBuildings1","officeBuilding1",officeBuildings1,20],["officeBuildings2","officeBuilding2",officeBuildings2,20],["officeBuildings3","officeBuilding3",officeBuildings3,20],["churches","church",churches,20],["gyms","gym",gyms,16],["pocketParks","pocketPark",pocketParks,12]]) {
+  for(const [key,type,sites,radius] of [["officeBuildings1","officeBuilding1",officeBuildings1,20],["officeBuildings2","officeBuilding2",officeBuildings2,20],["officeBuildings3","officeBuilding3",officeBuildings3,20],["churches","church",churches,20],["fireStations","fireStation",fireStations,16],["gyms","gym",gyms,16],["pocketParks","pocketPark",pocketParks,12]]) {
     const count=target(key)-sites.length
     if(count<=0) continue
     for(const lot of candidates(radius,[],count,false,true)) {

@@ -80,6 +80,11 @@ export function attachJobStations(type,objects) {
       slot.clinical={bed:roundBeds[id],roundBeds,examinePatients:level===1}
     }
   }
+  if(type==='fireStation') {
+    rest('dispatch/chair/officeChair','Dispatcher',0)
+    find('dispatch/chair/officeChair').slots[0].workPose='computer'
+    for(const [i,x] of [-5.55,-1.15].entries())objects.push(mobileWork('Firefighter',i,[[x,0,1.4]]))
+  }
   if(type==='policeStation') {
     standing('reception/counter/receptionCounter','Receptionist',0,null,[-5.9,0,-1.085])
     for(let i=0;i<2;i++) rest('officer-'+(i+1)+'/chair/officeChair','Officer',i)

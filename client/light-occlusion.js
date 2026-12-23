@@ -20,6 +20,11 @@ export function occluder(part,site,yaw=0,lift=0) {
 
 export function doorOccluder(door,site,yaw,lift,id,elevation) {
   const turn=(door.turn??0)*Math.PI/2
+  if(door.rollup) {
+    const pose=(height,bottom)=>occluder({position:[door.x+Math.cos(turn)*door.width/2,elevation+bottom+height/2,door.z-Math.sin(turn)*door.width/2],scale:[door.width,height,.12],yaw:turn},site,yaw,lift)
+    const closed=pose(door.height,0),opened=pose(door.rollup,door.height-door.rollup)
+    return {...closed,bounds:closed.bounds.clone().union(opened.bounds),opened,doorId:id}
+  }
   // Match doorParts and the instance's hinge rotation exactly. Glass and
   // barred doors are intentionally not opaque shadow blockers.
   function pose(angle) {
