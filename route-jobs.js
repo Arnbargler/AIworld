@@ -1,11 +1,10 @@
 // Pure route computations for the worker. No actor, clock, reservation or
 // interaction state is mutated here. Register new serializable jobs here.
 import { socialTrip } from './social-routes.js'
-import { groundSpawn } from './ground-spawn.js'
 import { inspectionPlanner } from './inspection-routes.js'
 import { petTrip } from './pet-routes.js'
 import { buildingSites } from './addresses.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute,wanderCandidates } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
@@ -51,9 +50,7 @@ export function routeJobs(world,residents) {
       return commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
     },
     unhousedWander({residentId,start,angle,reach,openDoors=[]}) {
-      for(let i=0;i<3;i++) {
-        const a=angle+i*2.39996
-        const end=groundSpawn(world,{origin:{x:start.x+Math.cos(a)*reach,z:start.z+Math.sin(a)*reach}})
+      for(const end of wanderCandidates(world,start,angle,reach)) {
         const route=commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
         if(route?.length>1)return route
       }

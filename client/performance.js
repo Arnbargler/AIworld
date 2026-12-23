@@ -163,6 +163,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const ai=info.ai,gpu=info.serverGpu,aiRates=inferenceRates(previousAi,ai)
       previousAi=ai
       const recovery=info.recovery,recoveryJobs=path?.kinds?.recoverRoute
+      const leisure=info.leisure
+      const leisurePair=(...keys)=>leisure?keys.map(key=>number(leisure[key]??0)).join(' / '):'—'
       const nc=stats.npcCounts
       latest={avg,triangles,calls,spacing:world.config.spacing}
       byId('baseline').disabled=false
@@ -188,6 +190,16 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Update avg / peak (10s)',fmt(p?.updateAvgMs)+' / '+fmt(timing?.updatePeakMs)],
         ['Update gap / map peak',fmt(timing?.gapPeakMs)+' / '+fmt(timing?.mapPeakMs)],
         ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
+      ])+group('Resident free time · global')+rows([
+        ['Walking / scenery pauses',leisurePair('walking','scenery')],
+        ['Leisure visits / at venue',leisurePair('visits','atVenue')],
+        ['Park / gym / church',leisure?['visitPark','visitGym','visitChurch'].map(k=>number(leisure.venues[k]??0)).join(' / '):'—'],
+        ['Restaurant / pub',leisure?['visitRestaurant','visitPub'].map(k=>number(leisure.venues[k]??0)).join(' / '):'—'],
+        ['Unemployed on leisure',leisurePair('joblessLeisure')],
+        ['Planning / last choice no trip',leisurePair('planning','noTrip')],
+        ['Failed leisure choices (total)',leisurePair('failedChoices')],
+        ['Intentional outdoor idle',leisurePair('idleOutside')],
+        ['Longest standing outside (observed)',leisure?fmt(leisure.longestOutside,1)+' s':'—']
       ])
 
       byId('workerStats').innerHTML=group('Background path worker')+rows([

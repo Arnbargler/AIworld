@@ -11,7 +11,6 @@ export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(see
     .5*(1-traitValue(record,'punctuality')/100)))
   const wake=pick('wake',360,440)
   const bed=pick('bed',1320,1410)
-  const walk=pick('walk',630,840)
   const window=hours??(role==='Bartender'?{depart:[810,870],end:[1245,1290]}:
     {depart:[465,540],end:[945,1050]})
   const work=role?{depart:depart(...window.depart),end:pick('workEnd',...window.end)}:null
@@ -27,10 +26,9 @@ export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(see
   // Explicit shifts use generic civil-minute ranges, including overnight.
   if(shift) {
     const work={depart:depart(...shift.depart),end:pick('workEnd',...shift.end)}
-    return {shift:shift.id,wake:pick('wake',...shift.wake),bed:pick('bed',...shift.bed),work,lunch:lunchFor(work),
-      walk:{depart:walk,end:walk+pick('walkDuration',45,90)}}
+    return {shift:shift.id,wake:pick('wake',...shift.wake),bed:pick('bed',...shift.bed),work,lunch:lunchFor(work)}
   }
-  return {wake,bed,work,lunch:lunchFor(work),walk:{depart:walk,end:walk+pick('walkDuration',45,90)}}
+  return {wake,bed,work,lunch:lunchFor(work)}
 }
 
 // The game's day number rolls at dawn (06:00), not midnight. Extend
@@ -44,7 +42,6 @@ export function scheduleClock(seconds) {
 
 export function scheduleWindow(schedule,activity) {
   if(activity==='workShift') return schedule.work
-  if(activity==='goForWalk') return schedule.walk
 }
 
 

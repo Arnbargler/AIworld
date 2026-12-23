@@ -27,7 +27,7 @@ export function residentDetails(record,job,home,state,previous,active) {
       ['Job station',record.job?.station??record.job?.slot],['Appearance',record.appearance]],
     schedule:record.schedule?[
       ['Wake',clock(record.schedule.wake)],['Bedtime',clock(record.schedule.bed)],['Shift',record.schedule.shift],
-      ['Work',windowText(record.schedule.work)],['Lunch',windowText(record.schedule.lunch)],['Walk',windowText(record.schedule.walk)]
+      ['Work',windowText(record.schedule.work)],['Lunch',windowText(record.schedule.lunch)]
     ]:[],
     live:[['Position (X, Y, Z)',coords(value)],['Current action',value?.action],['Routine',value?.activityLabel],
       ['Destination',value?.leisureAddress],['Next waypoint',coords(value?.next)],

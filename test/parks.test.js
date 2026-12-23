@@ -126,7 +126,7 @@ test('park fallback respects work, sleep, medical overrides, and the next obliga
   })
   assert.equal(chooseScheduledActivity(make(),secondsAtMinute(450)).option.activity,'visitPark')
   const ordinary=make();ordinary.needs.comfort=0
-  assert.equal(chooseScheduledActivity(ordinary,secondsAtMinute(500)).option.activity,'goForWalk')
+  assert.equal(chooseScheduledActivity(ordinary,secondsAtMinute(500)).option.activity,'visitPark')
   assert.equal(chooseScheduledActivity(make(),secondsAtMinute(600)).option.activity,'workShift')
   assert.equal(chooseScheduledActivity(make(),secondsAtMinute(1330)).option.activity,'sleepAtHome')
   const late=make();late.leisureOpportunity=Object.assign(()=>({...park,length:200,homeLength:200}),{activities:['visitPark']})

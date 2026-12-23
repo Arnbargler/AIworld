@@ -13,7 +13,7 @@ import { npcRandom,activityWeight,traitRange } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
 import { chooseHomeTask,resetHomeTask } from './npc-home-tasks.js'
 import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
-import { chooseLeisure,cancelLeisurePlanning,leisureRestMinutes } from './npc-leisure.js'
+import { chooseLeisure,cancelLeisurePlanning,leisureRestMinutes,jobless } from './npc-leisure.js'
 import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './npc-schedule.js'
 
 // The persistent resident record (including preferences) is never mutated by
@@ -75,8 +75,9 @@ function chooseHomeRest(actor,seconds,deadline,catalogue,actions) {
   const now=scheduleClock(seconds).absolute
   const travel=Math.max(...seats.map(s=>s.length))/walkingSpeedFor(actor)+3
   // Leave time to walk back to the home-route origin before the next event.
-  const untilMinute=Math.min(now+Math.round(Math.max(20,Math.min(90,(30+Math.min(100,weight)*.6)*traitRange(actor.record,'restlessness',1.33,.67)))),
-    scheduleClock(Math.max(seconds,secondsAtMinute(deadline)-travel)).absolute)
+  const untilMinute=Math.min(now+Math.round(Math.max(20,Math.min(jobless(actor)?45:90,(30+Math.min(100,weight)*.6)*traitRange(actor.record,'restlessness',1.33,.67)))),
+    scheduleClock(Math.max(seconds,secondsAtMinute(deadline)-travel)).absolute,
+    actor.leisureNextCheck>now?actor.leisureNextCheck:Infinity)
   if(secondsAtMinute(untilMinute)-seconds<2*travel+10) return null
   const bindings={...option.bindings,untilMinute}
   if(!activity?.steps?.every(step=>validAction(step,bindings,actions))) return null
@@ -259,7 +260,7 @@ export function npcSnapshots(actors) {
       ...(actor.work?{work:actor.work}:{}),
       ...(actor.needs?{needs:needsSnapshot(actor)}:{}),
       ...(actor.lunch?{lunch:actor.lunch}:{}),
-      ...(actor.activity?.activity.leisure?{leisureAddress:actor.actionState.trip?.address??actor.activity.bindings.visit.address}:{}),
+      ...(actor.activity?.activity.leisure?{leisureAddress:actor.actionState.trip?.address??actor.activity.bindings.visit.address}:actor.unhoused?.venue?{leisureAddress:actor.unhoused.venue.address}:{}),
       ...(actor.override?{override:overrideSnapshot(actor)}:{}),
       ...(actor.command?{command:commandSnapshot(actor)}:{}),...(actor.p.vehicleId?{vehicleId:actor.p.vehicleId}:{}),
       ...(['waitUntil','doWork','relax','restAtSeat'].includes(actor.action)?{untilMinute:actor.activity.bindings[actor.activity.activity.steps[actor.stepIndex].until]}:{}),

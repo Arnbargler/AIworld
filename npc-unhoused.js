@@ -3,10 +3,12 @@
 import { siteInteractions } from './client/buildings.js'
 import { buildingSites } from './addresses.js'
 import { groundSpawn } from './ground-spawn.js'
-import { worldPoint,workplaceStation,parkEntry } from './navigation.js'
-import { npcRandom } from './npc-personality.js'
+import { worldPoint,workplaceStation,parkEntry,leisureDestinationProviders,destinationEntries } from './navigation.js'
+import { npcRandom,traitRange } from './npc-personality.js'
 import { recurringWindow,scheduleClock } from './npc-schedule.js'
 import { satisfyNeed } from './npc-needs.js'
+import { leisureRequest,leisureOutcome } from './npc-leisure.js'
+import { npcActivities } from './npc-activities.js'
 
 const pose=({x,y,z})=>({x,y,z})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -39,10 +41,19 @@ export function unhousedPlans(world) {
   })
 }
 export function unhousedDestinations(world) {
-  return {beds:shelterBeds(world),parks:(world.pocketParks??[]).map(site=>{
+  const parks=(world.pocketParks??[]).map(site=>{
     const entry=parkEntry(site)
-    return entry&&{address:site.address,point:worldPoint(site,0,.0625,2.3),seat:entry.seat,seats:entry.seats}
-  }).filter(Boolean)}
+    return entry&&{activity:'visitPark',address:site.address,point:worldPoint(site,0,.0625,2.3),seat:entry.seat,seats:entry.seats}
+  }).filter(Boolean)
+  const entryFor=destinationEntries()
+  const venues=leisureDestinationProviders.filter(provider=>provider.preference!=='visitPark').flatMap(provider=>
+    (world[provider.key]??[]).flatMap(site=>{
+      const entry=entryFor({site,provider})
+      if(!entry?.route?.length||!entry.seats?.length)return []
+      return [{activity:provider.preference,address:site.address,point:entry.route[0],entry:entry.route.slice(1),
+        seat:entry.seat,seats:entry.seats}]
+    }))
+  return {beds:shelterBeds(world),parks,venues:[...parks,...venues]}
 }
 export function initializeUnhoused(actor,plan,now) {
   actor.unhoused={phase:'idle',count:0,next:now+2+45*npcRandom(actor.seed,actor.id,'shelter-start'),
@@ -56,7 +67,7 @@ function release(island,actor) {
   if(u.job)island.pathfinding?.cancel(u.job)
   if(u.bed)island.releaseOverrideSlot(actor,u.bed)
   if(actor.work)island.releaseWork(actor)
-  Object.assign(u,{job:null,bed:null,park:null,route:null,memory:{},blocked:null,kind:null})
+  Object.assign(u,{job:null,bed:null,park:null,venue:null,entryIndex:null,route:null,memory:{},blocked:null,kind:null})
   actor.next=null
 }
 export function interruptUnhoused(island,actor) {
@@ -68,7 +79,7 @@ export function interruptUnhoused(island,actor) {
 function idle(island,actor,now,delay=5) {
   release(island,actor)
   Object.assign(actor.unhoused,{phase:'idle',next:now+delay+draw(actor,'retry')*12})
-  actor.state='Unhoused · Outside';actor.activityId='unhoused';actor.activityLabel='Unhoused';actor.action=null
+  actor.state='Unhoused · Free time';actor.activityId='unhoused';actor.activityLabel='Unhoused';actor.action=null
 }
 function failure(island,actor,now) {
   const u=actor.unhoused
@@ -76,22 +87,22 @@ function failure(island,actor,now) {
   if(u.kind==='work')u.workRetry=now+45
   idle(island,actor,now,12)
 }
-function request(island,actor,now,kind,destination,bed,park) {
+function request(island,actor,now,kind,destination,bed,park,venue) {
   const u=actor.unhoused
   if(bed&&!island.reserveOverrideSlots(actor,[bed]))return false
   if(kind==='work'&&!island.reserveWork(actor,u.station))return false
   const params={residentId:actor.id,start:pose(actor.p),openDoors:[...island.openDoors]}
   const job=destination?island.pathfinding?.request('unhousedTrip',{...params,end:destination}):
-    island.pathfinding?.request('unhousedWander',{...params,angle:draw(actor,'angle')*Math.PI*2,reach:12+draw(actor,'reach')*32})
+    island.pathfinding?.request('unhousedWander',{...params,angle:draw(actor,'angle')*Math.PI*2,reach:30+draw(actor,'reach')*120})
   if(!job) {
     if(bed)island.releaseOverrideSlot(actor,bed)
     if(kind==='work')island.releaseWork(actor)
     u.queueRetryAt=now+3+draw(actor,'queue-retry')*5
     return false
   }
-  Object.assign(u,{phase:'planning',job,kind,bed,park,requested:now,memory:{}})
-  actor.activityId=kind==='bed'?'shelterSleep':kind==='work'?'workShift':kind==='park'?'visitPark':'goForWalk'
-  actor.activityLabel=kind==='bed'?'Sleep at shelter':kind==='work'?'Attend assigned job':kind==='park'?'Visit park':'Go for a walk'
+  Object.assign(u,{phase:'planning',job,kind,bed,park,venue,requested:now,memory:{}})
+  actor.activityId=kind==='bed'?'shelterSleep':kind==='work'?'workShift':kind==='park'?'visitPark':kind==='venue'?venue.activity:'goForWalk'
+  actor.activityLabel=kind==='bed'?'Sleep at shelter':kind==='work'?'Attend assigned job':kind==='park'?'Visit park':kind==='venue'?npcActivities[venue.activity].label:'Go for a walk'
   actor.action='unhousedPlanning';actor.state='Calculating route'
   return true
 }
@@ -116,22 +127,34 @@ export function advanceUnhoused(island,actor,actions) {
     else u.workRetry=now+45
     idle(island,actor,now);return
   }
-  if(u.phase==='parkSeat') {
-    // Use the same live seat-occupancy checks and collision-checked local
-    // detour as housed visitors. A full park is still a valid visit.
+  if(u.phase==='parkSeat'||u.phase==='venueSeat') {
+    const park=u.kind==='park',venue=park?u.park:u.venue
+    const policy=npcActivities[venue.activity??'visitPark'].leisure
+    // Use the same live seat occupancy and local movement checks as housed
+    // visitors. Indoor venues need a real activation slot, while a full
+    // park can still be enjoyed standing.
     const result=due||now>=u.seatUntil+10||now>=u.seatUntil&&!u.memory.detour?'done':
-      actions.sit.run({island,actor,step:{seat:'seat',seats:'seats',direct:true},
-        bindings:{seat:u.park.seat,seats:u.park.seats},memory:u.memory})
+      actions.sit.run({island,actor,step:{seat:'seat',seats:'seats',direct:park,range:policy.seatRequired?20:undefined,verb:policy.verb},
+        bindings:{seat:venue.seat,seats:venue.seats},memory:u.memory})
     if(result==='running')return
-    u.phase='resting';u.memory={};u.next=now+15+draw(actor,'rest')*45
+    if(!actor.p.seated&&policy.seatRequired){idle(island,actor,now);return}
+    u.phase='resting';u.memory={};u.next=now+(park?15+draw(actor,'rest')*45:
+      Math.round((45+draw(actor,'rest')*30)*traitRange(actor.record,'restlessness',1.25,.75)))
     actor.next=null;actor.action=null
-    actor.state=actor.p.seated?'Relaxing in park':'Relaxing in park · Standing'
+    actor.state=park?(actor.p.seated?'Relaxing in park':'Relaxing in park · Standing'):
+      (policy.stayLabel??(policy.effect==='eat'?'Eating at ':policy.effect==='exercise'?'Working out at ':'Visiting '))+venue.address
   }
   if(u.phase==='resting') {
     if(now<u.next&&!due)return
     const seated=!!actor.p.seated
     if(seated&&!island.standUp(actor))return
-    satisfyNeed(actor,'comfort',seated?18:8);idle(island,actor,now,1);return
+    if(u.kind==='park'||u.kind==='wander')satisfyNeed(actor,'comfort',seated?18:8)
+    else if(u.kind==='venue'&&seated&&now>=u.next) {
+      const effect=npcActivities[u.venue.activity].leisure.effect
+      if(effect==='eat')satisfyNeed(actor,'hunger')
+      if(effect==='relax')satisfyNeed(actor,'comfort',18)
+    }
+    idle(island,actor,now,1);return
   }
   if(u.phase==='planning') {
     if(u.job.state==='pending') {
@@ -140,13 +163,21 @@ export function advanceUnhoused(island,actor,actions) {
     }
     const result=u.job.state==='ready'?u.job.result:null
     u.job=null
-    if(!result?.length){failure(island,actor,now);return}
+    if(!result?.length){
+      if(['park','venue','wander'].includes(u.kind))leisureOutcome(actor,'noTrip')
+      failure(island,actor,now);return
+    }
+    if(['park','venue','wander'].includes(u.kind))leisureOutcome(actor,'planned')
     u.route=result.length===1?[result[0],result[0]]:result
+    if(u.venue?.entry?.length) {
+      u.entryIndex=u.route.length-1
+      u.route=[...u.route,...u.venue.entry]
+    }
     u.phase='walking';u.memory={};actor.action='unhousedTravel'
   }
   if(u.phase==='walking') {
-    const label={bed:'Walking to shelter',park:'Walking to park',wander:'Walking around town',work:'Walking to work'}[u.kind]
-    const status=actions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label},bindings:{trip:u.route},memory:u.memory})
+    const label={bed:'Walking to shelter',park:'Walking to park',wander:'Walking around town',work:'Walking to work',venue:'Walking to '+(u.venue?.address??'venue')}[u.kind]
+    const status=actions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,...(u.kind==='venue'?{allowClosed:true,closedAt:u.entryIndex}:{})},bindings:{trip:u.route},memory:u.memory})
     if(status==='running') {
       if(['Route blocked','Waiting for door'].includes(actor.state)) {
         u.blocked??=now;if(now-u.blocked>12)failure(island,actor,now)
@@ -168,8 +199,12 @@ export function advanceUnhoused(island,actor,actions) {
       u.phase='parkSeat';u.seatUntil=now+10;u.memory={}
       actor.state='Finding park seat';actor.action='sit';return
     }
-    u.phase='resting';u.next=now+15+draw(actor,'rest')*45
-    actor.state=u.kind==='park'?'Relaxing in park · Standing':'Outside';actor.action=null
+    if(u.kind==='venue') {
+      u.phase='venueSeat';u.seatUntil=now+10;u.memory={}
+      actor.state='Finding a place at '+u.venue.address;actor.action='sit';return
+    }
+    u.phase='resting';u.next=now+(u.kind==='wander'?3+draw(actor,'rest')*12:15+draw(actor,'rest')*45)
+    actor.state=u.kind==='park'?'Relaxing in park · Standing':'Enjoying the scenery';actor.action=null
     return
   }
   if(now<u.next||now<(u.queueRetryAt??0))return
@@ -185,11 +220,20 @@ export function advanceUnhoused(island,actor,actions) {
     if(bed&&request(island,actor,now,'bed',bed.point,bed))return
   }
   if(now<(u.queueRetryAt??0))return
-  if(catalog.parks.length&&draw(actor,'park')<.6) {
-    const parks=[...catalog.parks].sort((a,b)=>distance(actor.p,a.point)-distance(actor.p,b.point))
-    const park=parks[Math.floor(draw(actor,'park-choice')*Math.min(3,parks.length))]
-    if(request(island,actor,now,'park',park.point,undefined,park))return
+  // Same personality/need-weighted preferences as housed leisure, but
+  // from the live position, without requiring a permanent home.
+  const venues=catalog.venues??catalog.parks
+  const available=[...new Set([...venues.map(v=>v.activity??'visitPark'),'goForWalk'])]
+  const preferences=leisureRequest(actor,{available})
+  for(const activity of preferences.activities) {
+    if(activity==='goForWalk')break
+    const nearest=venues.filter(v=>(v.activity??'visitPark')===activity)
+      .sort((a,b)=>distance(actor.p,a.point)-distance(actor.p,b.point)).slice(0,3)
+    if(!nearest.length)continue
+    const venue=nearest[Math.floor(draw(actor,'venue-choice')*nearest.length)]
+    const park=activity==='visitPark'
+    if(request(island,actor,now,park?'park':'venue',venue.point,undefined,park?venue:undefined,park?undefined:venue))return
     if(now<(u.queueRetryAt??0))return
   }
-  if(!request(island,actor,now,'wander'))idle(island,actor,now,6)
+  if(!preferences.activities.includes('goForWalk')||!request(island,actor,now,'wander'))idle(island,actor,now,6)
 }

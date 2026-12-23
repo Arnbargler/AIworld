@@ -121,7 +121,7 @@ Only the active actors (up to 1,000 total reachable housed residents, including 
 dormant for now. The island clock pauses when the last player leaves. Use
 **N** to see every resident's current activity and select their remaining
 movement route. Timetable and wait-deadline data remain server-side. Work routes are limited to the existing provider;
-ordinary hospitality hours, workplace opening/closing and reusable role-specific rounds are implemented; general crowd navigation is not. A missing work route may yield a walk instead. All active residents can
+ordinary hospitality hours, workplace opening/closing and reusable role-specific rounds are implemented; general crowd navigation is not. A missing work route retains a valid home exit and permits voluntary leisure instead. All active residents can
 choose registered leisure visits during gaps between obligations.
 
 ### Residential leisure
@@ -138,7 +138,7 @@ arrival, it returns rather than teleporting or wandering to a different unit.
 No opportunity is supplied if there is no reachable seat.
 
 After work, sleep and leisure checks, the scheduler fills free time with
-30–90 civil minutes of relaxation based on the resident's existing
+up to 90 civil minutes of relaxation (up to 45 for unemployed residents), based on the resident's existing
 `stayHome` preference. It shortens the session to allow a walk back before
 the next scheduled commitment and leaves a brief idle interval between
 sessions so temporary routine providers can admit residents at their home
@@ -660,7 +660,7 @@ The original Unit 502 pub route and fixed pub evening slot have been removed.
 effect on activity selection.
 
 Add a leisure activity using the shared `leisure(label,seatRequired,effect,verb)`
-recipe in npc-activities.js. The effect is wait, eat, relax or exercise. Register
+recipe in npc-activities.js. The effect is wait, eat, relax, exercise or wander. Register
 its venue in `leisureDestinationProviders` with the world array key, preference
 ID, kind and validated entry resolver. Only lunch-eligible providers belong
 in `mealDestinationProviders` (automatically included in leisure). The same worker planner and
@@ -687,11 +687,8 @@ At most two redirects are allowed in a single outing. If a replacement
 cannot be planned within five running-world seconds or fits no remaining
 free-time budget, the resident walks home normally.
 
-Initial checks are staggered across a sociability-dependent 60–180 civil-minute window, pending requests
-are polled at civil-minute intervals, and visits are followed by a
-sociability-adjusted cooldown (base 30–90 civil minutes). Work, sleep, prescribed walks and temporary
-overrides retain precedence. Visits use real walking speeds, a restlessness-adjusted base 45–75 seconds
-of dwell and conservative round-trip time budgets. Parks permit standing
+Initial checks are staggered across a sociability-dependent window (employed 60–180, unemployed 20–65 civil minutes); pending requests are polled at civil-minute intervals, and visits are followed by a sociability-adjusted cooldown (base 30–90 employed, 12–40 unemployed civil minutes). Hunger increases meal interest and comfort deprivation increases relaxing interests. Work, sleep and temporary overrides retain precedence. No scheduled fixed walks remain: `goForWalk` is a weighted free-time choice using up to three fresh collision-checked outdoor candidates 30–150 m away, preferably on sidewalks, with a brief scenery pause and a physically walked return. No feasible trip is an ordinary outcome; inactivity does not trigger a watchdog. Visits use real walking speeds, a restlessness-adjusted base 45–75 seconds
+of venue dwell and conservative round-trip time budgets. Parks permit standing
 relaxation and restaurant visits use the shared hunger relief effect.
 
 

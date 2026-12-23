@@ -1,10 +1,5 @@
 // Data-only behaviour catalogue. A definition with no steps is an interest,
 // not an executable activity. A provider supplies route and time bindings.
-const outing=(label,destination)=>({label,completionLabel:'At home',steps:[
-  {action:'walkRoute',route:'trip',direction:1,label:destination},
-  {action:'waitUntil',until:'untilMinute',label:'Outside'},
-  {action:'walkRoute',route:'trip',direction:-1,label:'Walking home'}
-]})
 const leisure=(label,seatRequired,effect,verb='sit',traitWeights={},options={})=>({label,traitWeights,leisure:{seatRequired,effect,verb,...options},completionLabel:'At home',steps:[
   {action:'leisureVisit',label:'Going out'}
 ]})
@@ -14,7 +9,7 @@ export const npcActivities = {
   visitPark:leisure('Visit park',false,'relax','sit',{sociability:[.6,1.4],frugality:[.5,1.5]}),
   visitChurch:leisure('Visit church',true,'relax','sit',{religious:[0,2]},{stayLabel:'Attending '}),
   visitGym:leisure('Work out',true,'exercise','exercise',{athleticism:[.1,1.9]}),
-  goForWalk:{...outing('Go for a walk','Walking outside'),traitWeights:{athleticism:[.5,1.5],restlessness:[.5,1.5]}},
+  goForWalk:leisure('Go for a walk',false,'wander','sit',{athleticism:[.5,1.5],restlessness:[.5,1.5]}),
   workShift:{
     label:'Attend assigned job',completionLabel:'At home',steps:[
       {action:'claimWork',station:'station',until:'untilMinute',label:'Reserving workplace'},

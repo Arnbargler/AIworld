@@ -60,7 +60,7 @@ test('all humans have stable, varied, ordered timetables and the overnight clock
     const s=n.schedule
     assert.deepEqual(s,residentSchedule(world.seed,n.id,jobs.get(n.job?.id)))
     assert.ok(s.wake>=360&&s.wake<=440&&s.bed>=1320&&s.bed<1440)
-    assert.ok(s.walk.depart>s.wake&&s.walk.end<s.bed)
+    assert.equal(s.walk,undefined)
     assert.equal(s.pub,undefined)
     assert.equal(!!s.work,!!n.job)
     if(s.work) assert.ok(s.wake<s.work.depart&&s.work.depart<s.work.end&&s.work.end<s.bed)
@@ -99,7 +99,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   const shared=actors.find(a=>actors.some(b=>b!==a&&b.record.home.id===a.record.home.id))
   assert.ok(shared,'both occupants of a shared home can be active')
   assert.equal(island.canSwitchOffHome(shared),false,'awake housemate keeps lights on')
-  const window=a=>a.record.schedule[a.opportunities[0].activity==='workShift'?'work':'walk']
+  const window=a=>a.record.schedule.work
   joinGround(island)
   const update=()=>{
     const before=actors.map(a=>({lying:a.p.lying,action:a.action,activity:a.activityId}))
@@ -109,14 +109,14 @@ test('all housed residents follow world-clock outings, switches and overnight be
     for(const [j,a] of actors.entries()) {
       const s=a.record.schedule,{bed}=a.opportunities[0].bindings
       const {foot}=byId.get(a.id)
-      if(a.activityId===a.opportunities[0].activity&&['walkRoute','claimWork'].includes(a.action)&&
+      if(window(a)&&a.activityId===a.opportunities[0].activity&&['walkRoute','claimWork'].includes(a.action)&&
           before[j].activity!==a.activityId) {
         assert.ok(clock.local>=window(a).depart&&clock.local<window(a).end)
         const key=a.id+':'+clock.day
         assert.ok(!visited.has(key),'no repeat in same dawn-based day')
         visited.set(key,clock.absolute)
       }
-      if(['waitUntil','doWork'].includes(before[j].action)&&before[j].action!==a.action&&before[j].activity===a.opportunities[0].activity) {
+      if(window(a)&&['waitUntil','doWork'].includes(before[j].action)&&before[j].action!==a.action&&before[j].activity===a.opportunities[0].activity) {
         assert.ok(clock.local>=window(a).end)
         left.set(a.id+':'+clock.day,clock.absolute)
       }
@@ -163,8 +163,8 @@ test('all housed residents follow world-clock outings, switches and overnight be
     if(actors.every(a=>a.action==='waitUntil'||(a.action==='doWork'&&!a.opportunities[0].bindings.station?.rounds)||!a.activity)) now+=1000
     update()
   }
-  assert.ok(actors.every(a=>visited.has(a.id+':2')),actors.map(a=>a.state).join(', '))
-  assert.ok(actors.every(a=>left.has(a.id+':2')),actors.map(a=>a.state).join(', '))
+  assert.ok(actors.every(a=>window(a)?visited.has(a.id+':2'):!visited.has(a.id+':2')),actors.map(a=>a.state).join(', '))
+  assert.ok(actors.every(a=>window(a)?left.has(a.id+':2'):!left.has(a.id+':2')),actors.map(a=>a.state).join(', '))
   assert.ok(actors.every(a=>a.p.lying),actors.map(a=>a.state).join(', '))
 })
 

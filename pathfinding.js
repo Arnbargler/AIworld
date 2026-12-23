@@ -154,8 +154,7 @@ export class PathfindingQueue {
 // One outstanding leisure ticket per actor. A returned plan is consumed;
 // subsequent choices make a fresh seeded draw. Geometry caching is in the worker.
 export function queuedLeisurePlanner(pathfinding,world) {
-  const activities=[...new Set(leisureDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference))]
-  if(!activities.length) return
+  const activities=[...new Set([...leisureDestinationProviders.filter(p=>world[p.key]?.length).map(p=>p.preference),'goForWalk'])]
   const tickets=new Map(),backpressure=new Map()
   const plan=(actor,request,now=performance.now()/1000)=>{
     const key=JSON.stringify(request)

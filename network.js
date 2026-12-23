@@ -5,6 +5,7 @@ import { playerIdentity } from './player-identity.js'
 import { tick } from './client/movement.js'
 import { serverTiming } from './server-timing.js'
 import { serverProfile,profileSampleStride } from './server-profile.js'
+import { leisureDiagnostics } from './npc-leisure-stats.js'
 
 // Reliable ordered WebSocket: only send changed building masks; a new
 // revision or join starts with the complete set of overrides.
@@ -30,6 +31,8 @@ export function connect(server,island) {
   const sockets = new WebSocketServer({server,path:'/play',maxPayload:2048,
     verifyClient:({origin,req})=>origin==='http://'+req.headers.host})
   const streams = new WeakMap(),profilers=new Set()
+  const leisure=leisureDiagnostics()
+  let leisureStats=null,lastLeisure=-Infinity
   const send = (socket,snapshot,context,fields,id,measure,profile)=>{
     if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
       const peer=streams.get(socket),{stream,delta}=peer
@@ -43,6 +46,7 @@ export function connect(server,island) {
       if(measure)measure.interest+=encoded-start
       if(profilers.has(socket)) {
         if(profile)packet.profile=profile
+        if(leisureStats)packet.leisure=leisureStats
         if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
         if(island.conversations)packet.ai=island.conversations.stats()
         if(island.gpuTelemetry)packet.serverGpu=island.gpuTelemetry.last
@@ -111,6 +115,10 @@ export function connect(server,island) {
       if(!profiling||changed||profileNpcHz!==island.npcHz){profiling=serverProfile(now);profileTick=0;profileNpcHz=island.npcHz}
     } else profiling=null
     if(profilers.size)island.gpuTelemetry?.sample()
+    if(changed||!profiling) {
+      if(leisureStats)leisure.reset()
+      leisureStats=null;lastLeisure=-Infinity
+    }
     const profile=profiling?.take(now)
     const local=profiling?{ms:0,calls:0,peak:0}:null
     const measure=profiling?{ticks:0,snapshot:0,interest:0,encode:0}:null
@@ -137,6 +145,9 @@ export function connect(server,island) {
     // Publish completed update measurements from the preceding callback;
     // the next packet includes this callback's serialization/send cost.
     const snapshotStart=measure?performance.now():0
+    if(profiling&&now-lastLeisure>=1000) {
+      leisureStats=leisure.sample(island,island.worldTime());lastLeisure=now
+    }
     const snapshot = {...island.snapshot(),stepMs:Number(stepMs.toFixed(4)),
       serverTiming:timing.snapshot(now),...(island.pathfinding&&{pathfinding:island.pathfinding.stats(!!profiling)})}
     const context = npcSnapshotContext(snapshot,island.world)

@@ -377,6 +377,36 @@ function searchOutdoorRoute(world,start,end,sameVillage,smooth) {
   }
 }
 
+// New free-time walks choose a real sidewalk or path near a fresh seeded
+// direction. On rural terrain, use a legal dry point instead. The worker
+// tries a small bounded list, never an arbitrary per-tick search.
+export function wanderCandidates(world,start,angle,reach) {
+  const {check}=outdoorQueries(world),points=[]
+  if(reach<30)return points
+  const limit=Math.min(150,reach)
+  for(let i=0;i<3;i++) {
+    const a=angle+i*2.39996,target={x:start.x+Math.cos(a)*limit,z:start.z+Math.sin(a)*limit}
+    let best,bestDistance=Infinity
+    for(const v of world.villages)for(const r of v.roads) {
+      const c=Math.cos(r.angle),s=Math.sin(r.angle)
+      const along=Math.max(-r.length/2+.2,Math.min(r.length/2-.2,(target.x-r.x)*c+(target.z-r.z)*s))
+      for(const side of [-1,1]) {
+        const x=r.x+c*along-s*side*(roadWidth+sidewalkWidth)/2,z=r.z+s*along+c*side*(roadWidth+sidewalkWidth)/2
+        const d=Math.hypot(x-start.x,z-start.z),score=Math.hypot(x-target.x,z-target.z)
+        if(d<30||d>limit+.001||score>Math.max(16,limit*.5)||score>=bestDistance)continue
+        const y=check([x,z])
+        if(y!==null){best={x,y,z};bestDistance=score}
+      }
+    }
+    if(best)points.push(best)
+    else {
+      const y=check([target.x,target.z])
+      if(y!==null)points.push({...target,y})
+    }
+  }
+  return points
+}
+
 // Every outbound route starts at the assigned bed's foot. No resident is
 // moved to a different house just to create a demonstration route.
 export function homeExit({site,home,foot}) {
@@ -674,7 +704,7 @@ export function nearestDestinations(venues,origin) {
   return [...venues].sort((a,b)=>
     Math.hypot(a.site.x-origin.x,a.site.z-origin.z)-Math.hypot(b.site.x-origin.x,b.site.z-origin.z)).slice(0,3)
 }
-function destinationEntries() {
+export function destinationEntries() {
   const entries=new Map()
   return venue=>{
     if(!entries.has(venue)) {
@@ -706,6 +736,19 @@ export function leisurePlanner(world,residents,providers=leisureDestinationProvi
     if(!exit||(origin&&!originEntry)) return null
     const source=origin?.site??resident.site
     for(const activity of activities) {
+      if(activity==='goForWalk') {
+        // A stroll starts at home, not at a rejected indoor destination.
+        if(origin)continue
+        const start=exit.at(-1),reach=Math.min(30+draw*120,maxDistance/2-lengthOf(exit))
+        for(const end of wanderCandidates(world,start,draw*Math.PI*2,reach)) {
+          const outside=outdoorRoute(world,start,end,true)
+          if(!outside?.length||outside.length<2)continue
+          const route=[...exit,...outside.slice(1)],length=lengthOf(route)
+          if(length*2>maxDistance)continue
+          return {activity,kind:'wander',address:'Around town',route,homeRoute:route,length,homeLength:length}
+        }
+        continue
+      }
       const candidates=nearestDestinations(venues.filter(v=>v.provider.preference===activity&&
         destinationId(v.site)!==from&&!exclude.includes(destinationId(v.site))),source)
       if(!candidates.length) continue
@@ -851,20 +894,9 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     if(!exit) return
     const work=commute(resident,exit)
     if(work) return work
-    const start=exit.at(-1),{check}=outdoorQueries(world)
-    let walk
-    for(const [dx,dz] of [[0,10],[10,0],[0,-10],[-10,0],[7,7],[-7,7]]) {
-      const x=start.x+dx,z=start.z+dz,y=check([x,z])
-      if(y===null) continue
-      const route=outdoorRoute(world,start,{x,y,z},true)
-      if(route) {walk=route;break}
-    }
-    if(walk) {
-      const destination={...walk.at(-1),address:'Near '+resident.home.address}
-      return planInfo(resident,[...exit,...walk.slice(1)],destination,'goForWalk')
-    } else if(exit.length>1) {
-      return planInfo(resident,exit,{...start,address:'Outside '+resident.home.address},'goForWalk')
-    }
+    // A housed resident needs a valid home exit/bed binding, not a
+    // precomputed daily destination. Free-time trips are chosen live.
+    return planInfo(resident,exit,{...exit.at(-1),address:'Free time near '+resident.home.address},'goForWalk')
   }
   // Prefer distinct households within each job-priority group. Apartments
   // are distinct residences, and housemates can fill the remaining places.

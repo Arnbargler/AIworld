@@ -12,12 +12,13 @@ const routeAllowance=15
 
 // Weighted activity order, without multiplying an activity's weight by
 // the number of buildings. The worker uses a separate draw for the venue.
-export function leisureRequest(actor,{from,fromEntrance=false,exclude=[]}={}) {
+export function leisureRequest(actor,{from,fromEntrance=false,exclude=[],available=actor.leisureOpportunity?.activities??[]}={}) {
   const visit=actor.leisureChoices??0
   actor.leisureChoices=visit+1
-  const options=(actor.leisureOpportunity?.activities??[]).map(activity=>({
+  const options=available.map(activity=>({
     activity,weight:activityWeight(actor.record,activity)*
-      (npcActivities[activity]?.leisure?.effect==='relax'&&actor.needs?.comfort>=65?2:1)
+      (npcActivities[activity]?.leisure?.effect==='relax'&&actor.needs?.comfort>=65?2:1)*
+      (npcActivities[activity]?.leisure?.effect==='eat'&&actor.needs?.hunger>=65?2:1)
   })).filter(o=>o.weight>0)
   const activities=[]
   while(options.length) {
@@ -46,10 +47,16 @@ export function cancelLeisurePlanning(actor) {
 
 // More sociable people go out more often; introverts get longer home gaps.
 // Bounds remain generous enough to prevent a busy-loop of route requests.
+export const jobless=actor=>!actor.record.job&&!actor.record.schedule?.work
+// Diagnostics only: a failed choice is not a watchdog or a forced activity.
+export function leisureOutcome(actor,outcome) {
+  actor.leisureOutcome=outcome
+  if(outcome==='noTrip')actor.leisureNoTrips=(actor.leisureNoTrips??0)+1
+}
 export function leisureRestMinutes(actor) {
   const draw=npcRandom(actor.seed,actor.id,'leisure-rest:'+actor.leisureChoices)
-  const base=30+Math.floor(draw*61)
-  return Math.max(30,Math.round(base*traitRange(actor.record,'sociability',1.6,.7)))
+  const base=jobless(actor)?12+Math.floor(draw*29):30+Math.floor(draw*61)
+  return Math.max(jobless(actor)?12:30,Math.round(base*traitRange(actor.record,'sociability',1.6,.7)))
 }
 
 // No fixed pub/park timetable. Check gaps in either kind of work schedule,
@@ -58,7 +65,7 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
   if(!actor.leisureOpportunity) return null
   const {absolute}=scheduleClock(seconds)
   const end=secondsAtMinute(deadline)
-  actor.leisureNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'leisure-check')*traitRange(actor.record,'sociability',180,60))
+  actor.leisureNextCheck??=absolute+Math.floor(npcRandom(actor.seed,actor.id,'leisure-check')*traitRange(actor.record,'sociability',jobless(actor)?65:180,jobless(actor)?20:60))
   if(end-seconds<minDwell+2*routeAllowance+seatWaitSeconds) {
     cancelLeisurePlanning(actor)
     return null
@@ -68,10 +75,11 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
   if(!actor.leisureRequest.activities.length) {cancelLeisurePlanning(actor);actor.leisureNextCheck=absolute+60;return null}
   const trip=actor.leisureOpportunity(actor,actor.leisureRequest,seconds)
   actor.leisurePlanning=trip===undefined
-  actor.leisureNextCheck=absolute+(trip===undefined?1:30)
+  actor.leisureNextCheck=absolute+(trip===undefined?1:jobless(actor)?12:30)
   if(trip===undefined) return null
   actor.leisureRequest=null
-  if(!trip||!fits(actor,trip,seconds,end)) return null
+  if(!trip||!fits(actor,trip,seconds,end)) {leisureOutcome(actor,'noTrip');return null}
+  leisureOutcome(actor,'planned')
   const activity=catalogue[trip.activity],bindings={visit:trip,deadline:end}
   if(!activity?.steps?.every(step=>validAction(step,bindings,actions))) return null
   actor.scheduleNext=null
@@ -102,7 +110,7 @@ export function runLeisure(context,actions) {
   }
   if(memory.phase==='outbound'||memory.phase==='home') {
     const going=memory.phase==='outbound'
-    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,closedAt:trip.entryIndex,label:going?'Walking to '+trip.address:'Walking home'},
+    const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,closedAt:trip.entryIndex,label:going?(policy.effect==='wander'?'Walking around town':'Walking to '+trip.address):'Walking home'},
       {trip:going?trip.route:trip.homeRoute})
     if(result==='closed') {
       if(Number.isInteger(trip.entryIndex)&&memory.action.index===trip.entryIndex&&
@@ -128,8 +136,18 @@ export function runLeisure(context,actions) {
     }
     if(result!=='done') return result
     if(!going) return 'done'
+    if(policy.effect==='wander') {
+      memory.until=Math.min(now+3+Math.round(12*traitRange(actor.record,'restlessness',1,.2)),returnAt)
+      phase('scenery')
+      return 'running'
+    }
     memory.seatUntil=Math.min(now+seatWaitSeconds,returnAt)
     phase('seat')
+    return 'running'
+  }
+  if(memory.phase==='scenery') {
+    actor.state='Enjoying the scenery';actor.next=null
+    if(now>=memory.until)phase('home')
     return 'running'
   }
   if(memory.phase==='seat') {

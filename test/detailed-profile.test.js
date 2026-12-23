@@ -65,7 +65,7 @@ test('profiling a real Island tick preserves NPC snapshots and does not change t
 test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops with the last viewer',async t=>{
   const members=new Map(),state={revision:1,players:[],npcs:[],vehicles:[]}
   let sampled=0,all=0,next=1
-  const island={revision:1,world:{},members,routeRecoveryStats:{snapshot:()=>({stuck:2,pending:1,recovered:3,failed:4})},
+  const island={revision:1,world:{},members,npcActors:new Map(),worldTime:()=>0,routeRecoveryStats:{snapshot:()=>({stuck:2,pending:1,recovered:3,failed:4})},
     join(){const id=next++;members.set(id,true);state.players.push({id,x:0,y:0,z:0});return id},
     leave(id){members.delete(id);state.players=state.players.filter(p=>p.id!==id)},
     advance(p){all++;if(p){sampled++;p.controller=.1;p.movement=0;p.steering=0}},
@@ -104,6 +104,8 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(!b.packets.some(p=>p.profile))
   assert.deepEqual(packet.recovery,{stuck:2,pending:1,recovered:3,failed:4})
   assert.ok(!b.packets.some(p=>p.recovery))
+  assert.equal(packet.leisure.walking,0)
+  assert.ok(!b.packets.some(p=>p.leisure))
   a.send(false)
   await new Promise(resolve=>setTimeout(resolve,120))
   const previous=sampled,ticks=all

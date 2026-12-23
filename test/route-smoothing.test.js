@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gridRoute,homeExit,outdoorRoute,planResidentRoutines,navigationStep } from '../navigation.js'
+import { gridRoute,homeExit,outdoorRoute,planResidentRoutines,navigationStep,leisurePlanner } from '../navigation.js'
 import { removeStraightPoints,smoothOutdoorPath } from '../route-smoothing.js'
 import { generate } from '../world.js'
 import { ground } from '../client/ground.js'
@@ -129,13 +129,20 @@ function exposure(path,surface) {
 test('generated routes shrink while preserving surface preference, home stairs and doors, and exact outdoor endpoints',()=>{
   const world=generate('Meadow',{spacing:4,lakes:0,cities:1,citySize:2,apartments1:1,pubs:1,bungalows:2})
   const residents=residentHomes(world),plans=planResidentRoutines(world,residents),surface=worldSurface(world)
-  let before=0,after=0,stairs=0
-  for(const plan of plans) {
+  const leisure=leisurePlanner(world,residents)
+  let before=0,after=0,stairs=0,walks=0
+  for(let plan of plans) {
     const person=residents.find(r=>r.record.id===plan.id),exit=homeExit(person)
     // The original authored apartment switchback and door waypoints are
     // byte-for-byte preserved; only the outdoor span is replaced.
     assert.deepEqual(plan.route.slice(0,exit.length),exit)
     stairs+=exit.filter(p=>p.stair).length
+    if(plan.activity==='goForWalk') {
+      assert.deepEqual(plan.route,exit)
+      const trip=leisure({residentId:plan.id,activities:['goForWalk'],draw:.25,maxDistance:600})
+      if(!trip)continue
+      plan={...plan,route:trip.route};walks++
+    }
     const a=plan.route.findIndex(p=>p.outdoor)-1,b=plan.route.findLastIndex(p=>p.outdoor)
     assert.ok(a>=0&&b>a)
     const start=plan.route[a],end=plan.route[b]
@@ -166,6 +173,7 @@ test('generated routes shrink while preserving surface preference, home stairs a
     }
   }
   assert.ok(stairs>=80)
+  assert.ok(walks>0)
   // The seeded city silhouette changed; different street geometry changes
   // the raw waypoint count. Keep a substantial aggregate reduction while
   // independently enforcing the exact endpoints and safe surfaces above.

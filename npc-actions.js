@@ -154,7 +154,7 @@ export const npcActions = {
   leisureVisit:{
     ready:(step,bindings)=>Number.isFinite(bindings.deadline)&&
       [bindings.visit?.route,bindings.visit?.homeRoute].every(route=>Array.isArray(route)&&route.length>=2&&route.every(point))&&
-      slot(bindings.visit?.seat)&&Array.isArray(bindings.visit?.seats),
+      (bindings.visit?.activity==='goForWalk'||slot(bindings.visit?.seat)&&Array.isArray(bindings.visit?.seats)),
     run:context=>runLeisure(context,npcActions)
   },
   walkRoute:{
