@@ -137,19 +137,74 @@ function junctions(pieces) {
   if(roads.length>cityLimits.segments||roads.some(r=>r.length<.05))fail('Too many or too closely spaced road segments.')
   return roads
 }
+// A centreline connection is not yet a surface connection. Match both
+// asphalt and sidewalk caps at degree-two bends, keeping the authored axes.
+// For acute angles/short leads a bounded bevel fills the outside wedge.
+function endpointNodes(roads) {
+  const nodes=new Map()
+  for(const road of roads)for(const [end,point] of endpoints(road).entries()){
+    const key=Math.round(point.x*1e5)+'/'+Math.round(point.z*1e5)
+    if(!nodes.has(key))nodes.set(key,{point,edges:[]})
+    nodes.get(key).edges.push({road,end,angle:road.angle+end*Math.PI})
+  }
+  return [...nodes.values()]
+}
+const miterKey=edge=>edge.end?'endMiter':'startMiter'
+const positiveStrip=road=>road.length-curb*Math.abs((road.endMiter??0)-(road.startMiter??0))>.01
+function fitRoadCorners(roads) {
+  const nodes=endpointNodes(roads),atRoad=new Map()
+  for(const node of nodes){
+    if(node.edges.length!==2)continue
+    const [a,b]=node.edges
+    // Both ends of a pre-authored curve already meet at a shared miter.
+    if(Math.abs(a.road[miterKey(a)]??0)>1e-7||Math.abs(b.road[miterKey(b)]??0)>1e-7)continue
+    const delta=b.angle-a.angle,m=Math.sin(delta)/(1-Math.cos(delta))
+    if(!Number.isFinite(m)||Math.abs(m)>2||Math.abs(m)*curb>=.95*Math.min(a.road.length,b.road.length))continue
+    const repair={edges:node.edges}
+    for(const [edge,value] of [[a,m],[b,-m]]){
+      edge.road[miterKey(edge)]=value
+      if(!atRoad.has(edge.road))atRoad.set(edge.road,[])
+      atRoad.get(edge.road).push(repair)
+    }
+  }
+  // Combined miters at opposite ends can invert a short internal road.
+  // Remove both matching pairs atomically; the bevels below fill their gaps.
+  const rejected=new Set([...atRoad].filter(([road])=>!positiveStrip(road)).flatMap(([,list])=>list))
+  for(const repair of rejected)for(const edge of repair.edges)edge.road[miterKey(edge)]=0
+  const roadJoins=[]
+  const cap=(edge,width,left)=>{
+    const corners=roadStrip(edge.road,width)
+    return corners[edge.end?(left?3:2):(left?1:0)]
+  }
+  for(const {point,edges} of nodes){
+    if(edges.length<2)continue
+    const sorted=edges.map(e=>({...e,heading:(e.angle%(2*Math.PI)+2*Math.PI)%(2*Math.PI)})).sort((a,b)=>a.heading-b.heading)
+    for(let i=0;i<sorted.length;i++){
+      const a=sorted[i],b=sorted[(i+1)%sorted.length],gap=(b.heading-a.heading+2*Math.PI)%(2*Math.PI)
+      // A gap >180 degrees between successive arms is the only outside
+      // wedge left by their strips. Ordinary T/X junctions need no patch.
+      if(gap<=Math.PI+1e-6)continue
+      const patch=width=>{
+        const p=cap(a,width,true),q=cap(b,width,false),origin=[point.x,point.z]
+        if(Math.hypot(p[0]-q[0],p[1]-q[1])<1e-6)return null // shared miter
+        const area=(p[0]-origin[0])*(q[1]-origin[1])-(p[1]-origin[1])*(q[0]-origin[0])
+        if(Math.abs(area)<1e-7)return null
+        return area<0?[origin,p,q]:[origin,q,p] // clockwise convex triangles
+      }
+      const asphalt=patch(roadWidth),outer=patch(2*curb)
+      if(asphalt&&outer)roadJoins.push({asphalt,outer})
+    }
+  }
+  return {roads,roadJoins}
+}
 // Cache topology for immutable compiled road arrays. Curve tessellation
 // vertices aren't junctions; authored endpoints and connected streets are.
 const roadNodeCache=new WeakMap()
 export function roadSnapNodes(roads,ignoreId) {
   let nodes=roadNodeCache.get(roads)
   if(!nodes){
-    const byPoint=new Map()
-    for(const road of roads)for(const point of endpoints(road)){
-      const key=Math.round(point.x*1e5)+'/'+Math.round(point.z*1e5)
-      if(!byPoint.has(key))byPoint.set(key,{point,edges:[]})
-      byPoint.get(key).edges.push(road)
-    }
-    nodes=[...byPoint.values()];roadNodeCache.set(roads,nodes)
+    nodes=endpointNodes(roads).map(({point,edges})=>({point,edges:edges.map(e=>e.road)}))
+    roadNodeCache.set(roads,nodes)
   }
   const result=[]
   for(const {point,edges} of nodes){
@@ -187,7 +242,7 @@ export function snapLamp(point,roads) {
   const {road,p,side}=near
   return {x:p.x-Math.sin(road.angle)*side*(curb+.55),z:p.z+Math.cos(road.angle)*side*(curb+.55),angle:side*Math.PI/2-road.angle}
 }
-function frontagePath(site,d,roads,entry,front,width,surface) {
+function frontagePath(site,d,roads,entry,front,width,surface,roadShapes) {
   const start=cityPoint(site,entry,front),dir=cityPoint({...site,x:0,z:0},0,1)
   let best
   for(const road of roads) {
@@ -206,7 +261,7 @@ function frontagePath(site,d,roads,entry,front,width,surface) {
       const sideVec={x:Math.cos(site.yaw),z:-Math.sin(site.yaw)}
       const supported=[-.49,0,.49].every(f=>{
         const p={x:end.x+sideVec.x*width*f+dir.x*.35,z:end.z+sideVec.z*width*f+dir.z*.35}
-        return roads.some(r=>pointIn(p,roadStrip(r,2*curb)))
+        return roadShapes?roadShapes.some(s=>pointIn(p,s.poly)):roads.some(r=>pointIn(p,roadStrip(r,2*curb)))
       })
       if(!supported)continue
     }
@@ -214,7 +269,7 @@ function frontagePath(site,d,roads,entry,front,width,surface) {
   }
   return best
 }
-export function buildingGeometry(site,roads) {
+export function buildingGeometry(site,roads,roadShapes) {
   const d=cityModels[site.model]
   if(!d||!finitePoint(site)||!Number.isFinite(site.yaw))fail('Invalid building.')
   const footprint=shape(buildingPolygon(site,.25))
@@ -222,14 +277,14 @@ export function buildingGeometry(site,roads) {
   if(!entrance)fail(modelLabel(site.model)+' needs a clear road-facing entrance within 35 m.')
   const paths=[entrance]
   for(const drive of siteDriveways(d)) {
-    const path=frontagePath(site,d,roads,drive.x,d.front,drive.width,'asphalt')
+    const path=frontagePath(site,d,roads,drive.x,d.front,drive.width,'asphalt',roadShapes)
     if(!path)fail(modelLabel(site.model)+' driveway needs full sidewalk contact.')
     paths.push(path)
   }
   return {site,footprint,paths,pathShapes:paths.map(p=>shape(roadStrip(p,p.width)))}
 }
 export function validateBuilding(site,scene,pad,ignoreId) {
-  const g=buildingGeometry(site,scene.roads)
+  const g=buildingGeometry(site,scene.roads,scene.roadShapes)
   if(!inPad(g.footprint,pad)||g.pathShapes.some(p=>!inPad(p,pad)))fail('Building or access lies outside the prepared area.')
   if(scene.roadShapes.some(r=>overlaps(r,g.footprint)))fail('Building overlaps a road or sidewalk.')
   if(scene.roadSurfaces.some(r=>g.pathShapes.some(p=>overlaps(r,p))))fail('Entrance crosses a roadway.')
@@ -259,9 +314,10 @@ export function compileCity(blueprint,pad) {
   }
   const pieces=blueprint.roads.flatMap(roadPieces)
   if(pieces.length>cityLimits.segments)fail('Too many road segments.')
-  const roadShapes=pieces.map(r=>shape(roadStrip(r,2*curb)))
+  const {roads,roadJoins}=fitRoadCorners(junctions(pieces))
+  const roadShapes=[...roads.map(r=>shape(roadStrip(r,2*curb))),...roadJoins.map(j=>shape(j.outer))]
   if(roadShapes.some(s=>!inPad(s,pad)))fail('Road or sidewalk lies outside the prepared area.')
-  const scene={roads:junctions(pieces),roadShapes,roadSurfaces:pieces.map(r=>shape(roadStrip(r,roadWidth))),buildings:[],lamps:[]}
+  const scene={roads,roadJoins,roadShapes,roadSurfaces:[...roads.map(r=>shape(roadStrip(r,roadWidth))),...roadJoins.map(j=>shape(j.asphalt))],buildings:[],lamps:[]}
   for(const site of blueprint.buildings)scene.buildings.push(validateBuilding(site,scene,pad))
   for(const lamp of blueprint.lamps){validateLamp(lamp,scene,pad);scene.lamps.push(lamp)}
   return scene

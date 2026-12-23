@@ -2,7 +2,29 @@
 
 **Reviewed 2026-12-22.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in F3 CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 75, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: visual catalogue and magnetic road connections
+## Latest milestone: filled manual road corners
+
+Manual roads now repair the outside gap at connected bends. After the
+existing centreline-intersection split, degree-two ends receive matching
+asphalt and sidewalk miters for either drawing direction. Existing curve
+miters are retained. When a tight angle or short segment cannot support
+a positive-length miter, bounded bevel wedges fill the gap instead;
+irregular multi-arm junctions also fill exposed outer sectors. No
+automatic new streets or altered centre lines. Optional `roadJoins`
+polygons are compiled from the existing version-1 blueprint and passed
+to the existing road mesh alongside standard roads. Mesh clipping avoids
+overlaid corner faces; the 2D editor fills the joined road layers in one
+path. Building, access and streetlight placement checks include the
+actual finished footprint. Procedural generation, lighting, pathfinding
+graph, road widths and the saved blueprint schema remain unchanged.
+Native tests raycast asphalt and sidewalk at the previously missing
+corners and verify tight/short links, T/X intersections, multi-arm
+junctions, generation serialization and deterministic cap matching.
+Existing saved designs are recompiled when loaded; if a newly filled
+corner overlaps a placed object, validation requires moving it.
+Live browser/Colossus appearance remains a playtest item.
+
+## Previous milestone: visual catalogue and magnetic road connections
 
 The manual editor keeps its 2D drafting plan. Every catalogue model has a
 small front-facing, slightly raised image and readable model name. The

@@ -158,4 +158,5 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Native geometry, generation, host-authorization and editor event-flow tests.
 - [x] Actual-model front-facing catalogue thumbnails; cached CPU raster, no new WebGL renderer.
 - [x] Visual, independently toggleable endpoint/junction/centre-line road magnet and snap feedback.
+- [x] Shared asphalt and sidewalk corner miters and bounded bevel fills in the editor and simulation.
 - [ ] Manual Colossus browser playtest, from a blank plan through a populated city.

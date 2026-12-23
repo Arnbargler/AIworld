@@ -44,10 +44,10 @@ export function villageRoads(villages) {
   const positions = [], colors = [], indices = []
   const asphalt = new T.Color(0x51585b), concrete = new T.Color(0xbfbdb3)
   const paint = new T.Color(0xf3ca65), edge = new T.Color(0xd4d2bc)
-  for (const {y,roads,paths,parking=[]} of villages) {
+  for (const {y,roads,paths,parking=[],roadJoins=[]} of villages) {
     const heading = r=>r.angle??(r.vertical ? Math.PI/2 : 0)
     const axes = roads.map(r=>({...r,angle:heading(r)}))
-    const pavement = axes.map(road=>roadStrip(road,roadWidth))
+    const pavement = [...axes.map(road=>roadStrip(road,roadWidth)),...roadJoins.map(j=>j.asphalt)]
     const boxes=pavement.map(bounds)
     const streetDistance=new Map()
     function add(polygon,color,lift=0) {
@@ -59,6 +59,21 @@ export function villageRoads(villages) {
       for (let i=2;i<polygon.length;i++) indices.push(first,first+i-1,first+i)
     }
     for (const path of paths) add(roadStrip({...path,angle:heading(path)},path.width??1.55),path.surface==='asphalt' ? asphalt : concrete)
+    // Manual short/acute corners may use a bevel instead of an unbounded
+    // miter. Clip their asphalt and sidewalk wedges against nearby already
+    // covered surfaces so no coincident triangles or sidewalk crossovers
+    // are introduced. Normal procedural villages have no such polygons.
+    if(roadJoins.length){
+      const outer=axes.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
+      function uncovered(poly,cuts){
+        const box=bounds(poly)
+        return cuts.filter(c=>overlap(box,bounds(c))).reduce((parts,cut)=>parts.flatMap(p=>outside(p,cut)),[poly])
+      }
+      for(const [i,join] of roadJoins.entries()){
+        for(const poly of uncovered(join.asphalt,pavement.slice(0,axes.length+i)))add(poly,asphalt)
+        for(const poly of uncovered(join.outer,[...pavement,...outer,...roadJoins.slice(0,i).map(j=>j.outer)]))add(poly,concrete)
+      }
+    }
     // Render parking only in older plans that still contain it.
     for (const p of parking) add(roadStrip({...p,angle:Math.PI/2-p.angle,length:5},2.7),concrete)
     axes.forEach((road,i)=>{

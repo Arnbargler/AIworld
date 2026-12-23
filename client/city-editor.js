@@ -136,9 +136,16 @@ export function cityEditor() {
   function line(a,b,color,thickness) {
     ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.lineWidth=thickness;ctx.strokeStyle=color;ctx.stroke()
   }
-  function roadDraw(roads,accent) {
-    for(const road of roads)polygon(roadStrip(road,2*curb),accent??'#bcbcaf')
-    for(const road of roads)polygon(roadStrip(road,roadWidth),accent??'#4d5559')
+  function roadDraw(roads,accent,joins=[]) {
+    // Fill the entire layer in one path to avoid hairline antialias seams
+    // between adjacent road strips and corner wedges.
+    for(const [width,color,key] of [[2*curb,'#bcbcaf','outer'],[roadWidth,'#4d5559','asphalt']]){
+      ctx.beginPath()
+      for(const poly of [...roads.map(r=>roadStrip(r,width)),...joins.map(j=>j[key])]){
+        poly.forEach(([x,z],i)=>i?ctx.lineTo(x,z):ctx.moveTo(x,z));ctx.closePath()
+      }
+      ctx.fillStyle=accent??color;ctx.fill()
+    }
   }
   function buildingDraw(site,paths,accent,outline) {
     for(const p of paths??[])polygon(roadStrip(p,p.width),p.surface==='asphalt'?'#707776':'#d2cbbc')
@@ -272,7 +279,7 @@ export function cityEditor() {
     // Draw access first, then pavement, then buildings. The actual running
     // city is rendered with the existing Three.js mesh batching system.
     for(const b of scene.buildings)for(const p of b.paths)polygon(roadStrip(p,p.width),p.surface==='asphalt'?'#707776':'#d2cbbc')
-    roadDraw(scene.roads)
+    roadDraw(scene.roads,undefined,scene.roadJoins)
     for(const r of scene.roads){
       const c=Math.cos(r.angle),s=Math.sin(r.angle),d=r.length/2
       ctx.setLineDash([2,3])
@@ -280,7 +287,7 @@ export function cityEditor() {
     }
     ctx.setLineDash([])
     const object=selectedObject()
-    if(object&&selected.key==='roads')try{for(const r of roadPieces(object))polygon(roadStrip(r,2*curb),null,'#d0ffff',2/zoom)}catch{}
+    if(object&&selected.key==='roads')for(const r of scene.roads.filter(r=>r.street===object.id||r.street===object.id+'-access'))polygon(roadStrip(r,2*curb),null,'#d0ffff',2/zoom)
     for(const b of scene.buildings)buildingDraw(b.site,[],null,selected?.id===b.site.id?'#dbffff':null)
     for(const l of scene.lamps)lampDraw(l,selected?.id===l.id?'#d0ffff':null)
     if(points.length){

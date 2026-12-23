@@ -34,7 +34,9 @@ unchanged procedural pipeline.
    or change the terrain settings.
 2. In the north-up plan, draw roads with two clicks, curves with three (start,
    control, end), and round turnarounds by choosing an access point and centre.
-   Intersections become connected road junctions. With **Snap road connections**
+   Intersections become connected road junctions. Independently drawn road ends
+   receive shared asphalt/sidewalk miters (or bounded bevels for tight corners),
+   so the outside corner is filled in both the plan and simulation. With **Snap road connections**
    enabled, approach a road end, existing junction or street centre line; the
    cyan crosshair and coordinates show the exact connection that will be used.
    The 2 m grid never overrides a road connection. Curve control points and

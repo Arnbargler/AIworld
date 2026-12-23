@@ -47,7 +47,17 @@ quadratic curve or turnaround), exact model placements and individual lamps.
 `client/city-blueprint.js` is shared by the editor and generation worker:
 it compiles realistic road strips, splits connected intersections, checks
 full lot footprints and access routes, validates lamp positions and calculates
-capacity. The editor identifies actual road ends and junctions (not curve tessellation
+capacity. After splitting manual intersections, connected degree-two bends
+share matching end-cap miters without moving centre lines, regardless of
+drawing direction. Acute angles or short links whose miters would invert
+the road use bounded convex bevel wedges; a multiarm junction with an
+outside sector over 180° receives the same fill. The optional manual
+village `roadJoins` record stores those asphalt and outer sidewalk polygons.
+Both the editor and the existing single indexed road mesh use the compiled
+geometry; mesh clipping removes overlaps with pavement and sidewalks.
+Placement, driveway support and prepared-area checks include the finished
+road footprints. No extra graph edges, procedural changes or per-frame
+work are introduced. The editor identifies actual road ends and junctions (not curve tessellation
 vertices), with a zoom-aware screen-space magnet before grid rounding.
 A separate opt-out preserves free placement. Static catalogue pictures
 use authored mesh geometry, a small CPU orthographic depth-buffer raster
