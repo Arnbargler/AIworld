@@ -19,6 +19,16 @@ export function inspectTraffic(traffic,selected){
     const car=d.reason==='following'?d.queueBlocker:d.reason==='vehicle'?d.vehicleBlocker:
       d.reason==='downstream'?d.exitBlocker:d.reason==='junction'?traffic.locks.get(d.approachNode)?.d.car:null
     if(car&&car!==d.car)return {kind:'car',id:car.id,via:d.reason}
+    if(d.reason==='stop'){
+      const witness=traffic.stops.witnesses.get(d.approachNode)
+      if(witness){
+        const {actor:a,position,state,junction,distance}=witness
+        const avoid=a.vehicleAvoidance
+        return {kind:'resident',id:a.id??a.record?.id,name:a.record?.name,state,via:'junction closure',
+          position:pose(position),junctionPosition:pose(junction),junctionDistance:round(distance),
+          waitingForCar:avoid?.waiting?avoid.car?.id:undefined}
+      }
+    }
     if(d.reason==='pedestrian'&&d.personBlocker){
       const ref=d.personBlocker,a=ref.actor??ref
       const kind=ref.kind??'resident',id=ref.id??a.id

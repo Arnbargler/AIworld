@@ -167,7 +167,11 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
   close.onclick=hide
   clear.onclick=clearSelection
   filter.oninput=()=>{dismissMenu();filterRows()}
-  return {enter,show,hide,toggle:()=>panel.hidden?show():hide(),get open(){return !panel.hidden},
+  return {enter,show,hide,locate(id){
+    const row=rows.find(r=>r.record.id===id)
+    if(!row)return false
+    select(row);return true
+  },toggle:()=>panel.hidden?show():hide(),get open(){return !panel.hidden},
     get selection(){return selected},get menuOpen(){return !!actionRow},dismissMenu,poll,
     showRoute(enabled){caption.hidden=!enabled||!selected;if(enabled){lastRoute=-Infinity;poll()}else onRoute(null)},
     offline(){inflight?.abort();inflight=null;version++;world=null;selected=null;hide();caption.hidden=true;onRoute(null)}

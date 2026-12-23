@@ -216,4 +216,12 @@ test('roster UI lists every record in surname order, updates statuses in place a
   selectors.get('#npc-roster-stats').onclick()
   assert.deepEqual(inspected,['z'])
   assert.equal(panel.hidden,true)
+  assert.equal(monitor.locate('missing'),false)
+  assert.equal(monitor.locate('a'),true)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(monitor.selection,'a')
+  await monitor.poll() // previous roster request may have been in flight
+  assert.equal(calls.at(-1).get('selected'),'a')
+  assert.equal(routes.at(-1).id,'a')
+  assert.deepEqual(selections,['a','a'])
 })

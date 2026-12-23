@@ -3,14 +3,14 @@
 import { crossingLocal,curb } from './crosswalks.js'
 import { carLength,carWidth } from './vehicle-footprint.js'
 import { lanePose } from './traffic-network.js'
-import { insideBuilding } from './client/buildings.js'
+import { shelteredFromTraffic } from './client/buildings.js'
 
 export const stopRadius=20
 const cell=n=>Math.floor(n/stopRadius),key=(x,z)=>x*4096+z
 export class JunctionStops {
   constructor(points=[],world){
     this.world=world
-    this.total=points.length;this.buckets=new Map();this.active=new Set()
+    this.total=points.length;this.buckets=new Map();this.active=new Set();this.witnesses=new Map()
     this.completed=0;this.waitSeconds=0;this.scans=0;this.ms=0;this.peakMs=0
     for(const p of points){
       const k=key(cell(p.x),cell(p.z))
@@ -20,12 +20,12 @@ export class JunctionStops {
   }
   refresh(nearby,profile=false){
     if(!this.total||!nearby?.cells){
-      this.active.clear();this.source=null;return
+      this.active.clear();this.witnesses.clear();this.source=null;return
     }
     if(this.source===nearby&&this.revision===nearby.revision)return
     this.source=nearby;this.revision=nearby.revision
     const start=profile?performance.now():0
-    this.active.clear()
+    this.active.clear();this.witnesses.clear()
     for(const bucket of nearby.cells.values())for(const a of bucket){
       const p=a.p
       if(a.record?.species!=='human'||!p.grounded||p.vehicleId||p.seated||p.lying)continue
@@ -38,8 +38,14 @@ export class JunctionStops {
           if(!this.active.has(n.id)&&Math.abs(p.y-n.y)<=1.5&&(p.x-n.x)**2+(p.z-n.z)**2<=stopRadius**2){
             // Only query buildings once, and only for a Sim who could
             // activate a not-yet-active junction this refresh.
-            outdoors??=!insideBuilding(this.world,p)
-            if(outdoors)this.active.add(n.id)
+            outdoors??=!shelteredFromTraffic(this.world,p)
+            if(outdoors){
+              this.active.add(n.id)
+              // Keep one actual sampled trigger per closed node. Do not
+              // scan additional residents for an already closed node.
+              this.witnesses.set(n.id,{actor:a,position:{x:p.x,y:p.y,z:p.z},
+                state:a.state,junction:n,distance:Math.hypot(p.x-n.x,p.z-n.z)})
+            }
           }
       }
     }

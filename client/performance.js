@@ -55,7 +55,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -65,7 +65,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   const carInspector=trafficInspectorPanel({onSelect:id=>{
     options.trafficSelected=id
     if(world&&!panel.hidden)inspectTraffic(id,world.revision)
-  },onMap:()=>{showTrafficMap();if(!panel.hidden)togglePanel()}})
+  },onMap:()=>{showTrafficMap();if(!panel.hidden)togglePanel()},
+    onLocateResident:id=>{if(locateResident(id)&&!panel.hidden)togglePanel()}})
   for(const key of presetOptimizationKeys)if(typeof byId(key).checked==='boolean')options[key]=byId(key).checked
   function clearWindow() {
     samples=[];elapsed=0;frames=0;messages=0;npcMessages=0

@@ -5,7 +5,7 @@ import { apartmentVariantTypes } from './assets/buildings/apartment-specs.js'
 import { lowRiseDesigns } from './assets/buildings/low-rise-designs.js'
 import { houseSites, lowRiseSites } from './assets/buildings/low-rise-sites.js'
 import { aircraftHit, flightGeometry, sightBox } from './assets/buildings/collision.js'
-import { prison, prisonLift,guardPost,tower } from './assets/buildings/prison.js'
+import { prison, prisonLift,prisonYard,guardPost,tower } from './assets/buildings/prison.js'
 import { onBalcony, apartmentModel, slab, apartmentDoors, apartmentInteractions, apartmentCircuit, apartmentUnitsFor, apartmentResidenceId, floors, rise, levels, halfWidth, halfDepth, stairs, core } from './assets/buildings/apartments.js'
 import { bungalow, bungalowPlan, entry } from './assets/buildings/bungalow.js'
 import { interactionObject, placeInteractions } from './assets/buildings/interaction-kit.js'
@@ -78,14 +78,17 @@ export function inside(x,z,plan=bungalowPlan) {
 }
 
 // Exact enclosed footprint rather than the broader lot/interaction range.
-// Keep driveways, porches, parking, parks and the prison yard outdoors.
-export function insideBuilding(world,p) {
+// Traffic additionally ignores pedestrians within the prison perimeter.
+function shelteredAt(world,p,secureYard=false) {
   if(!world)return false
   for(const site of nearbySites(world,p.x,p.z)??[]){
     const feet=p.y-site.y
     if(feet<-.15)continue
     const {x,z}=localPoint(site,p.x,p.z)
     if(site.type==='prison'){
+      const {halfWidth,halfDepth,gateZ,gateHalfWidth}=prisonYard
+      if(secureYard&&Math.abs(x)<halfWidth&&z>-halfDepth&&
+        z<(Math.abs(x)<gateHalfWidth?gateZ:halfDepth))return true
       const u=x-guardPost.x,v=z-guardPost.z,y=feet-prisonLift
       // Enclosed stair core and elevated checkpoint, not the open court.
       if(y>=-.15&&y<tower.top&&(
@@ -104,6 +107,8 @@ export function insideBuilding(world,p) {
   }
   return false
 }
+export const insideBuilding=(world,p)=>shelteredAt(world,p)
+export const shelteredFromTraffic=(world,p)=>shelteredAt(world,p,true)
 
 export function floorOffset(x,z) {
   if (inside(x,z)) return .0625

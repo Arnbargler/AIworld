@@ -17,8 +17,10 @@ at most 20 m horizontally and 1.5 m vertically from a junction, activates
 a full intersection closure in every direction. Indoor residents are excluded via the existing indexed
 building lookup and actual enclosed shell dimensions, including rotated
 sites and offset office shells; parking, porches, parks and open yards
-remain eligible. The lookup is lazy, at most once per candidate Sim per
-refresh. No new polling cadence or per-car building checks. All approaching
+remain eligible except for the secure prison yard. Its exact local perimeter
+and recessed gate exclude outdoor guards on duty behind the fence, regardless
+of site rotation. The public side of the gate remains eligible. The lookup is
+lazy, at most once per candidate Sim per refresh. No new polling cadence or per-car building checks. All approaching
 cars must wait outside the junction **until the last qualifying pedestrian
 leaves**. A completed stop or an existing reservation cannot grant entry.
 Vehicles already physically entering the stripe/connector or turning through
@@ -28,10 +30,16 @@ Static entry and stop margins are precomputed, not queried per car. No
 timer-based reset, special pedestrian reservation, watchdog or new LLM work.
 B reports closed/total junctions, current closure-stopped cars, cumulative
 stop arrivals, closure wait car-seconds and zone-scan time. The inspector
-labels the reason as intersection closed due to a nearby pedestrian.
+labels the reason as intersection closed due to a nearby pedestrian. Each
+closed node stores one real trigger from the existing scan; B shows their name,
+activity, sampled coordinates, distance and junction centre, and Locate reuses
+the existing map/route locator. No additional candidate scans or simulation
+changes are needed for these diagnostics.
 
 Local regression tests cover range/elevation/posture, indoor/outdoor
-transitions, topology without paint, solo and four-direction closures,
+transitions, all authored ground-floor indoor interaction approaches, rotated
+prison guard posts and gate, trigger replacement and locator, topology without
+paint, solo and four-direction closures,
 multiple pedestrians, prior reservations, cars at physical entry and the
 reopening of the junction. Actual Colossus stress test and visual verification
 remain for the next pull.

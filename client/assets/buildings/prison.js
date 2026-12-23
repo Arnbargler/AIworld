@@ -5,13 +5,16 @@ import { checkpoint, perimeter, slidingGate, watchtower } from './yard-kit.js'
 const colors = {siding:'concrete',base:'dark-concrete',frame:'steel',trim:'yellow',
   floor:0xb9b9ae,accent:0xb4462f,light:'cool-light',wood:0x546369,plaster:0xe9e6d9}
 export const prisonLift = .065
+// Secure yard boundary shared by traffic perception and the authored gate.
+export const prisonYard = Object.freeze({halfWidth:16,halfDepth:12,gateZ:11.52,gateHalfWidth:2.5})
 export const tower = watchtower(colors,{withCheckpoint:true})
 export const guardPost = {name:'guardPost',id:'guard-post',x:6,z:6}
-const entrance = slidingGate(5,4,colors)
+const entrance = slidingGate(prisonYard.gateHalfWidth*2,4,colors)
 const enclosure = assembly()
+const {halfWidth:X,halfDepth:Z,gateHalfWidth:G}=prisonYard
 const panels = [
-  ['x',12,-16,-2.5],['x',12,9,16],['x',-12,-16,16],
-  ['z',-16,-12,12],['z',16,-12,12]
+  ['x',Z,-X,-G],['x',Z,9,X],['x',-Z,-X,X],
+  ['z',-X,-Z,Z],['z',X,-Z,Z]
 ]
 for (const [axis,at,start,end] of panels)
   enclosure.add(perimeter({axis,at,start,end},4.5,colors))
@@ -24,7 +27,7 @@ floodlight.parts.at(-1).lamp = {kind:'flood',aim:[1,-.92,1]}
 
 // Paved apron and worn aggregate court with a marked walking lane.
 const court = assembly()
-court.add(components.sidewalk({width:32,height:.19,depth:24,finish:'concrete'}))
+court.add(components.sidewalk({width:2*X,height:.19,depth:2*Z,finish:'concrete'}))
 court.landing(0x797e78,5,.04,10,0,-.018,9)
 for (const s of [-1,1]) {
   court.add(components.marking({width:18,finish:0xdad1aa}),s*12.5,0,1)
@@ -34,7 +37,7 @@ for (const s of [-1,1]) {
 
 export const yardModules = {...components,gate:entrance.gate,checkpoint:checkpoint(colors),tower:watchtower(colors),guardPost:tower,enclosure,court,floodlight}
 export const prisonPlan = [
-  {name:'gate',z:11.52},
+  {name:'gate',z:prisonYard.gateZ},
   guardPost,
   {name:'enclosure'},
   {name:'court'},

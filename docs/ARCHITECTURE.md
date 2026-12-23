@@ -784,8 +784,10 @@ pets, players and residents inside buildings do not. A potentially activating
 Sim is checked once per grid refresh against the existing local building
 index and authored enclosed footprints (including offset office shells
 and rotated buildings), not lot extents. Driveways, sidewalks, parking,
-parks and open courtyards remain eligible. No per-car building scan or
-visibility query is required.
+parks and ordinary open courtyards remain eligible. The secure prison yard is
+excluded using its actual rotated perimeter and recessed gate, including the
+three outdoor guard posts; the public side of the gate remains eligible.
+No per-car building scan or visibility query is required.
 
 On activation every incoming approach is closed, not an ordinary four-way
 stop. Cars brake at the existing continuous-approach stop margin and hold
@@ -805,8 +807,12 @@ car collision guards and avoidance apply everywhere.
 
 B displays closed/total junctions, current closure-reason vehicles,
 cumulative stop arrivals, closure wait car-seconds and profiled zone-scan
-average/peak; the inspector identifies the full pedestrian closure. Paint
-and Scofflaw routing are unchanged. No extra scans, new worker, per-frame
+average/peak; the inspector identifies the full pedestrian closure. The existing
+10 Hz scan retains one actual triggering resident per closed node (sampled
+activity, position and junction distance), still skipping additional candidates
+for an already active node. The inspector exposes this witness in a direct
+closure or queued wait chain, and its Locate button reuses the existing resident
+map/route locator. Paint and Scofflaw routing are unchanged. No extra scans, new worker, per-frame
 client work, collision bypass or watchdog; actual long waits are possible.
 
 Parking ownership, resident driving routines and mode choice remain

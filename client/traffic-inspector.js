@@ -10,7 +10,7 @@ function blockerText(b){
   return (b.name??b.kind)+(b.state?' · '+b.state:'')+
     (b.waitingForCar!=null?' · waiting for '+car(b.waitingForCar):b.avoidingCar!=null?' · bypassing '+car(b.avoidingCar):'')+' · '+position(b.position)
 }
-export function trafficInspectorPanel({onSelect,onMap}){
+export function trafficInspectorPanel({onSelect,onMap,onLocateResident}){
   const byId=id=>document.getElementById(id)
   const rows=byId('traffic-waiters'),detail=byId('traffic-detail'),actions=byId('traffic-inspector-actions')
   let selected=null,sample=null,selectedDetail=null
@@ -51,6 +51,14 @@ export function trafficInspectorPanel({onSelect,onMap}){
         (chain.cycle?' → mutual wait / cycle':chain.truncated?' → … (sample limit)':''))
     }else if(chain.cycle)line('Mutual wait / cycle')
     const rootBlocker=chain.nodes.at(-1)?.blocker
+    const closure=chain.nodes.find(c=>c.blocker?.via==='junction closure')?.blocker
+    if(closure){
+      line('Closure trigger: '+(closure.name??'Resident')+' · '+closure.junctionDistance.toFixed(1)+' m from junction · one sampled pedestrian')
+      line('Junction centre: '+position(closure.junctionPosition))
+    }
+    const resident=closure??rootBlocker
+    if(resident?.kind==='resident'&&resident.id!=null&&onLocateResident)
+      detail.append(button('Locate '+(resident.name??'resident'),()=>onLocateResident(resident.id)))
     if(rootBlocker?.waypoint)line('Blocking '+(rootBlocker.kind==='pet'?'pet':'Sim')+' waypoint: '+position(rootBlocker.waypoint)+
       (rootBlocker.refuge?' · refuge: '+position(rootBlocker.refuge):''))
     if(n.reason==='downstream')line('Representative blocker on preferred exit; other exits were also full.')

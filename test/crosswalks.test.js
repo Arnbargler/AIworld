@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateCrosswalks,crossingPoint,crossingLocal,roadIndex,waitingEdge,crossingCorner,crossingDepth } from '../crosswalks.js'
-import { outdoorRoute } from '../navigation.js'
+import { outdoorRoute,worldPoint } from '../navigation.js'
 import { generate } from '../world.js'
 import { npcTraits,jaywalkChance,crossingPolicy } from '../npc-personality.js'
 import { Traffic,carContains,carsOverlap } from '../traffic.js'
@@ -9,8 +9,11 @@ import { JunctionStops,overlapsCrosswalk } from '../junction-stops.js'
 import { sidewalkWidth } from '../client/settings.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { NearbyResidents } from '../npc-nearby.js'
-import { insideBuilding } from '../client/buildings.js'
+import { insideBuilding,shelteredFromTraffic,siteInteractions } from '../client/buildings.js'
+import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
+import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { Fleet } from '../vehicles.js'
+import { trafficInspectorPanel } from '../client/traffic-inspector.js'
 import { villageRoads } from '../client/assets/roads.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 
@@ -153,6 +156,93 @@ test('only enclosed shells exclude outdoor stop candidates, not neighboring lots
   assert.ok(!insideBuilding(world,walker(110,9).p),'outside apartment entrance')
   assert.ok(!insideBuilding(world,walker(150,0).p),'prison court')
   assert.ok(insideBuilding(world,walker(156,3).p),'prison stair enclosure')
+})
+
+test('secure prison yard guards never close nearby junctions; pedestrians outside the gate still do',()=>{
+  for(const yaw of [0,Math.PI/3]){
+    const site={id:5,type:'prison',x:0,y:18,z:0,yaw},world={prisons:[site]}
+    const junction={id:1,...worldPoint(site,0,0,15)}
+    const stops=new JunctionStops([junction],world),nearby=new NearbyResidents()
+    const guard={...walker(0,0),id:'guard',record:{species:'human',name:'Yard Guard'},state:'At assigned workplace'}
+    // Test actual authored outdoor guard station approaches, not only the court centre.
+    const posts=siteInteractions(site).filter(o=>o.model==='guardPost').flatMap(o=>o.slots.flatMap(s=>s.approaches))
+    assert.ok(posts.length>=3)
+    for(const [x,y,z] of posts){
+      guard.p={x,y,z,grounded:true}
+      assert.ok(shelteredFromTraffic(world,guard.p),'guard station lies within secure perimeter')
+      nearby.refresh([guard]);stops.refresh(nearby)
+      assert.equal(stops.active.size,0)
+    }
+    const move=(x,z)=>{guard.p={...worldPoint(site,x,.065,z),grounded:true}
+      nearby.refresh([guard]);stops.refresh(nearby)}
+    move(0,11.4)
+    assert.equal(stops.active.size,0,'still within the recessed gate')
+    move(0,11.8)
+    assert.equal(stops.active.size,1,'public side of gate')
+    assert.equal(stops.witnesses.get(1).actor,guard)
+    move(0,11.4)
+    assert.equal(stops.witnesses.size,0)
+    move(16.1,9)
+    assert.equal(stops.active.size,1,'outside perimeter, ordinary public pedestrian')
+  }
+})
+
+test('ground-floor authored indoor interaction approaches across the building catalogue are sheltered',()=>{
+  for(const type of [...Object.keys(lowRiseDesigns),'apartments1','bungalow']){
+    if(type==='pocketPark')continue
+    const site={id:1,type,x:10,y:18,z:-20,yaw:Math.PI/3}
+    const key=lowRiseSites[type]?.key??({apartments1:'apartments',bungalow:'bungalows'})[type]
+    assert.ok(key,type)
+    const world={[key]:[site]}
+    for(const object of siteInteractions(site)){
+      if(object.model==='door')continue
+      for(const slot of object.slots){
+        for(const [x,y,z] of [...slot.approaches,...(slot.exit?[slot.exit]:[])]){
+          if(y>site.y+1.5)continue
+          assert.ok(shelteredFromTraffic(world,{x,y,z}),type+' '+object.id+' '+[x,y,z])
+        }
+      }
+    }
+  }
+})
+
+test('closure inspector identifies an actual outdoor trigger with sampled distance and replaces it when the pedestrian leaves',t=>{
+  const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages,w)
+  const d=approach(traffic,15),nearby=new NearbyResidents()
+  const a={...walker(12,12),id:'first',record:{species:'human',name:'First Walker'},state:'Walking to work'}
+  const b={...walker(-12,-12),id:'second',record:{species:'human',name:'Second Walker'},state:'Outside'}
+  nearby.refresh([a,b])
+  for(let i=0;i<200;i++)traffic.step(members,nearby,undefined,undefined,true)
+  let n=traffic.inspector(d.id).selected.nodes[0]
+  assert.equal(n.reason,'stop');assert.equal(n.blocker.id,'first')
+  assert.equal(n.blocker.name,'First Walker');assert.equal(n.blocker.state,'Walking to work')
+  assert.deepEqual(n.blocker.position,{x:12,y:18,z:12})
+  assert.deepEqual(n.blocker.junctionPosition,{x:0,y:18,z:0})
+  assert.equal(n.blocker.junctionDistance,17)
+  const element=()=>({children:[],textContent:'',setAttribute(){},
+    append(child){this.children.push(child)},replaceChildren(){this.children=[]}})
+  const elements=new Map(['traffic-waiters','traffic-detail','traffic-inspector-actions','traffic-map','traffic-clear'].map(id=>[id,element()]))
+  const previous=globalThis.document
+  globalThis.document={getElementById:id=>elements.get(id),createElement:element}
+  t.after(()=>{globalThis.document=previous})
+  let located=null
+  const panel=trafficInspectorPanel({onSelect(){},onMap(){},onLocateResident:id=>located=id})
+  panel.update(traffic.inspector(d.id))
+  elements.get('traffic-waiters').children[0].onclick()
+  const detail=elements.get('traffic-detail')
+  assert.ok(detail.children.some(el=>el.textContent.includes('17.0 m from junction')))
+  assert.ok(detail.children.some(el=>el.textContent.includes('Junction centre')))
+  detail.children.find(el=>el.textContent==='Locate First Walker').onclick()
+  assert.equal(located,'first')
+
+  nearby.refresh([b]);traffic.step(members,nearby,undefined,undefined,true)
+  n=traffic.inspector(d.id).selected.nodes[0]
+  assert.equal(n.blocker.id,'second')
+  panel.update(traffic.inspector(d.id))
+  assert.ok(detail.children.some(el=>el.textContent==='Locate Second Walker'))
+  assert.ok(!detail.children.some(el=>el.textContent==='Locate First Walker'))
+  nearby.refresh([]);traffic.step(members,nearby,undefined,undefined,true)
+  assert.equal(traffic.inspector(d.id).selected.nodes[0].blocker,null)
 })
 
 test('Fleet suppresses pedestrian-activated stops indoors and updates on exiting and reentering',()=>{
