@@ -11,6 +11,7 @@ import { npcActivities } from './npc-activities.js'
 import { npcActions,validAction,retryTicks } from './npc-actions.js'
 import { npcRandom,activityWeight,traitRange } from './npc-personality.js'
 import { npcSpeed,walkingSpeedFor } from './npc-mobility.js'
+import { finishFridgeUse } from './npc-door-habits.js'
 import { chooseHomeTask,resetHomeTask } from './npc-home-tasks.js'
 import { chooseInspection,resetInspectionCooldown } from './npc-inspection.js'
 import { chooseLeisure,cancelLeisurePlanning,leisureRestMinutes,jobless } from './npc-leisure.js'
@@ -169,8 +170,7 @@ function finish(island,actor,success) {
     actor.p.pitch=0
   }
   if(actor.activityId==='homeTask') {
-    const fridge=actor.actionState.fridge
-    if(fridge) {island.setFridge(fridge.target,false);island.releaseOverrideSlot(actor,fridge)}
+    finishFridgeUse(island,actor,actor.actionState,false)
     resetHomeTask(actor,island.worldTime())
     delete actor.p.workPose
     actor.p.pitch=0

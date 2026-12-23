@@ -1,13 +1,14 @@
 // Generic idle inspection: one bounded worker request, then ordinary movement
 // and shared interaction actions. The resident's stable preference is only
-// consulted at the moment they reach a curtain.
+// consulted when they reach an actual curtain, door or refrigerator.
 import { npcRandom,traitRange,prefersClosedCurtains } from './npc-personality.js'
+import { completeDoorPass,tidyDoors,shouldCloseUsedDoor,finishFridgeUse } from './npc-door-habits.js'
 import { scheduleClock,secondsAtMinute } from './npc-schedule.js'
 import { overrideReady } from './npc-overrides.js'
 import { walkingSpeedFor } from './npc-mobility.js'
 import { homeTasks } from './npc-home-tasks.js'
 import { satisfyNeed } from './npc-needs.js'
-import { siteAt,siteInteractions } from './client/buildings.js'
+import { siteAt,siteInteractions,nearbyDoor } from './client/buildings.js'
 import { tick } from './client/movement.js'
 import { npcStepTicks } from './npc-timing.js'
 
@@ -72,6 +73,7 @@ export function runInspection({island,actor,bindings,memory},actions) {
         memory.untilMinute=scheduleClock(now).absolute+bindings.minutes
         if(stop.task==='refrigerator') {
           if(island.reserveOverrideSlots(actor,[stop])) {
+            memory.fridgeWasOpen=island.openFridges.has(stop.target)
             if(island.performAction(actor.id,'open',stop.target,stop.slot)) memory.fridge=stop
             else island.releaseOverrideSlot(actor,stop)
           }
@@ -85,16 +87,17 @@ export function runInspection({island,actor,bindings,memory},actions) {
             memory.window=stop
         }
       } else if(stop.curtain) island.performAction(actor.id,prefersClosedCurtains(actor.record)?'close':'open',stop.target,stop.slot)
+      else if(stop.door!==undefined&&tidyDoors(actor)&&island.openDoors.has(stop.door))completeDoorPass(island,actor,nearbyDoor(island.world,actor.p,stop.door),false)
+      else if(stop.refrigerator&&tidyDoors(actor)&&island.openFridges.has(stop.target)&&!island.seatOccupied(stop.target,stop.slot,actor)&&
+        shouldCloseUsedDoor(actor,false))island.performAction(actor.id,'close',stop.target,stop.slot)
     }
   }
   if(memory.phase==='look') {
     if(stop.task) {
       if(scheduleClock(now).absolute<memory.untilMinute&&now<bindings.deadline-4) return 'running'
       if(memory.fridge) {
-        island.setFridge(stop.target,false)
-        island.releaseOverrideSlot(actor,stop)
+        finishFridgeUse(island,actor,memory)
         satisfyNeed(actor,'hunger',25)
-        memory.fridge=null
       }
       if(memory.window) {
         if(prefersClosedCurtains(actor.record))island.performAction(actor.id,'close',stop.target,stop.slot)

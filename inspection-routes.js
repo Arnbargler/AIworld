@@ -42,7 +42,7 @@ export function inspectionPlanner(world,residents) {
         if(Math.abs(exit[i].y-start.y)>.2||siteAt(world,exit[i].x,exit[i].z)!==site||distance(start,exit[i])>inspectionRadius) break
         // Only try the same-storey side of a real door portal (not every
         // intermediate route vertex). This bounds searches per target.
-        if(exit[i].door) origins.push([start,...exit.slice(1,i+1)])
+        if(exit[i].door!==undefined) origins.push([start,...exit.slice(1,i+1)])
       }
     }
     const dwell=task?minutes*4:inspectionLookSeconds
@@ -93,7 +93,8 @@ export function inspectionPlanner(world,residents) {
       if(elapsed+cost>seconds) continue
       elapsed+=walk+dwell
       stops.push({route:chosen.route,back:chosen.back,seconds:cost,anchor:chosen.slot.anchor,
-        label:nameOf(object.model),target:object.id,slot:chosen.slot.id,curtain:object.model==='curtain',...(task?{task}:{})})
+        label:nameOf(object.model),target:object.id,slot:chosen.slot.id,curtain:object.model==='curtain',
+        ...(object.legacyDoorId!==undefined?{door:object.legacyDoorId}:object.model==='refrigerator'?{refrigerator:true}:{}),...(task?{task}:{})})
       if(task)break
       current=chosen.route.at(-1);back=chosen.back
     }

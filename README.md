@@ -129,10 +129,15 @@ actual capacity; the terrain may not fit every requested building. Hospital and
 showroom beds are excluded. Residents own a specific residential furniture
 object and slot, with mixed male/female sharing only in double beds. Residents without a home remain in the roster; when a shelter is installed they can visit it, wander, and use actual vacant park benches before falling back to standing breaks.
 
-Every human receives thirteen stable seeded personality traits (0–100) and an
+Every human receives fifteen stable seeded personality traits (0–100; chattiness 10–90) and an
 individual timetable, independent of appearance. Traits change optional activity
 choices, cleaning and inspection frequency, leisure preferences, gesture rates,
 curtain preference and departure timing without replacing mandatory routines.
+Laziness above 90 means a 10% chance to leave a door or refrigerator the
+resident opened open after use; below 50 means a 50% chance to close an
+already-open door on passage or inspection, or refrigerator on use or inspection.
+Other residents leave pre-opened fixtures as found. Elevator, prison and locked
+business-door rules and collision checks retain priority.
 See [personality traits](docs/BEHAVIOURS.md#permanent-personality-traits-v105).
 Click a visible resident or their name tag within 35 m (aim the camera centre
 while the mouse is captured, or click directly with the cursor released).

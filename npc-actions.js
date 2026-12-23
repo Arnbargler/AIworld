@@ -4,6 +4,7 @@ import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
 import { runInspection } from './npc-inspection.js'
 import { runLeisure } from './npc-leisure.js'
 import { traitRange } from './npc-personality.js'
+import { completeDoorPass,tidyDoors } from './npc-door-habits.js'
 import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcStepTicks,npcStepSeconds } from './npc-timing.js'
@@ -216,9 +217,11 @@ export const npcActions = {
       const reached=recovery.index
       memory.index=actor.index=reached
       if(step.allowClosed&&door!==undefined&&!memory.retreat)(memory.crossedDoors??=new Set()).add(door)
-      if(door!==undefined&&memory.opened?.id===door) {
-        island.setDoor(memory.opened,false)
-        memory.opened=null
+      if(door!==undefined) {
+        const opened=memory.opened?.id===door
+        if(opened||tidyDoors(actor)&&island.openDoors.has(door))
+          completeDoorPass(island,actor,opened?memory.opened:doorNear(island,actor,door),opened)
+        if(opened)memory.opened=null
       }
       return memory.retreat&&reached===memory.retreatTo?'closed':reached===(direction===1?route.length-1:0)?(memory.retreat?'closed':'done'):'running'
     }

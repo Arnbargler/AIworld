@@ -123,6 +123,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Independent screen-space building, streamed human and terrain geometry LOD experiments, shared distant NPC batch, unchanged light circuits/emitters, F3 tier/triangle and baseline diagnostics.
 - [x] Client low-power quality presets, true AA Off/2×/4×/FXAA, fractional rendering scales, shorter view distance, low/off sunlight, local lighting/water/effects controls, FPS limit and remembered browser settings.
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
+- [x] Seeded laziness trait and probabilistic door/fridge closing after use or inspection; retain collision, security and fixture ownership rules.
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
 - [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, F3 inference and available hardware stats.
