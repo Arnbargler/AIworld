@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
 import { advanceNpc,chooseScheduledActivity } from '../npc-controller.js'
-import { siteInteractions } from '../client/buildings.js'
+import { siteInteractions,setFurnitureChoice } from '../client/buildings.js'
 import { secondsAtMinute,scheduleClock } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
 import { overrideReady } from '../npc-overrides.js'
@@ -16,15 +16,21 @@ test('two apartment residents share their own living-room seating, return for be
   assert.equal(actors.length,10)
   for(const actor of actors) {
     const seats=actor.opportunities.find(o=>o.activity==='stayHome').bindings.homeSeats
-    assert.equal(seats.length,5)
+    assert.ok(seats.length>=1&&seats.length<=4)
     assert.ok(seats.every(s=>objects.find(o=>o.id===s.target)?.residenceId===actor.record.home.id))
     assert.ok(seats.every(s=>s.route[0]===actor.opportunities[0].bindings.homePoint))
   }
   const a=actors[0],b=actors.find(other=>other!==a&&other.record.home.id===a.record.home.id)
+  // Change a chair after routes were prepared; residents must select its
+  // current reserved location, not the stale pre-generation approach.
+  const chair=island.world.apartments2[0].amenities.find(p=>p.unit===201&&p.kind==='chair')
+  assert.ok(chair.slots.length===2)
+  setFurnitureChoice(island.world.apartments2[0],chair,1-chair.choice)
   // Use a common, otherwise empty evening gap and a known bedtime so the
   // test exercises the actual scheduler rather than only calling sit.
   for(const actor of [a,b]) {
     actor.record.schedule={wake:360,bed:1320,walk:{depart:650,end:700},pub:{depart:1100,end:1150}}
+    actor.homeTaskNext=actor.inspectionNext=Infinity
     actor.needs.comfort=80
     actor.record.preferences.stayHome=100
   }

@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chooseHomeAmenities,siteInteractions,localPoint,siteBlocked } from '../client/buildings.js'
+import { chooseHomeAmenities,siteInteractions,localPoint,siteBlocked,siteRouteBlocked,setFurnitureChoice } from '../client/buildings.js'
+import { validatedHomeAmenities } from '../furniture-layout.js'
+import { homeExit,localWalkRoute,worldPoint } from '../navigation.js'
+import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { homeBeds } from '../client/assets/buildings/residential-beds.js'
 import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { ResidentLitter } from '../resident-litter.js'
@@ -19,9 +22,40 @@ test('every dwelling gets its own bin and independently seeded television owners
     const site={type,id:0,x:21,y:5,z:-15,yaw:.37},beds=homeBeds(site)
     if(!beds.length)continue
     const units=new Set(beds.map(b=>b.unit??null))
-    site.amenities=chooseHomeAmenities(site,()=>0)
+    const candidates=validatedHomeAmenities(site)
+    site.amenities=chooseHomeAmenities(site,()=>0,candidates)
     assert.equal(site.amenities.filter(a=>['television','kitchenBin'].includes(a.kind)).length,units.size*2,type)
-    assert.equal(chooseHomeAmenities(site,()=>.5).filter(a=>['television','kitchenBin'].includes(a.kind)).length,units.size,type)
+    assert.equal(chooseHomeAmenities(site,()=>.5,candidates).filter(a=>['television','kitchenBin'].includes(a.kind)).length,units.size,type)
+    for(const unit of units){
+      const items=site.amenities.filter(a=>a.unit===unit)
+      assert.ok(items.length>=2&&items.length<=3,type+' sparse '+unit)
+      assert.equal(items.filter(a=>a.kind==='kitchenBin').length,1)
+      assert.ok(items.every(a=>a.slots.length>=1&&a.slots.length<=2))
+    }
+    // Exercise the maximal approved layout (every optional piece and both
+    // reserved footprints), which is more restrictive than any actual home.
+    site.amenities=candidates.map(a=>({...a}))
+    const open=new Set(siteInteractions(site).filter(o=>o.model==='door').map(o=>o.legacyDoorId))
+    const world={[type==='apartments1'?'apartments':type==='bungalow'?'bungalows':lowRiseSites[type].key]:[site]}
+    for(const bed of siteInteractions(site).filter(o=>o.model.startsWith('domestic')))for(const slot of bed.slots){
+      assert.ok(slot.exit,bed.id)
+      const [x,y,z]=slot.exit,foot={x,y,z},resident={site,home:{unit:bed.unit??null},foot}
+      const route=homeExit(resident)
+      assert.ok(route?.length,bed.id+' egress')
+      for(const a of site.amenities.filter(a=>a.unit===(bed.unit??null)))for(const p of a.slots){
+        const end=worldPoint(site,...p.approach)
+        assert.ok(!siteRouteBlocked(site,...[p.approach[0],p.approach[2],p.y],undefined,.30),type+' '+a.kind+' reserve')
+        assert.ok(route.some(q=>Math.abs(q.y-end.y)<.16&&localWalkRoute(world,q,end,open,true)),
+          bed.id+' cannot reach '+a.kind)
+      }
+    }
+    for(const a of site.amenities)for(let choice=0;choice<a.slots.length;choice++){
+      assert.ok(setFurnitureChoice(site,a,choice))
+      assert.ok(siteBlocked(site,a.x,a.z,a.y,undefined,0),type+' '+a.kind+' physical collider')
+      const o=siteInteractions(site).find(o=>o.id.endsWith('/'+a.kind+'-'+(a.unit??'home')))
+      assert.ok(o?.slots[0].approaches.length,type+' '+a.kind+' live approach')
+    }
+    site.amenities=chooseHomeAmenities(site,()=>0,candidates)
     const objects=siteInteractions(site).filter(o=>['television','kitchenBin'].includes(o.model))
     assert.equal(new Set(objects.map(o=>o.id)).size,objects.length,type)
     for(const unit of units)for(const model of ['television','kitchenBin']) {

@@ -8,7 +8,7 @@ import { randomStream } from './random.js'
 import { validateFurnitureLayouts } from './furniture-layout.js'
 import { npcRandom,traitValue } from './npc-personality.js'
 import { homeSpawns } from './resident-homes.js'
-import { chooseHomeAmenities,chooseWorkplaceBins,setFurnitureChoice } from './client/buildings.js'
+import { chooseWorkplaceBins,setFurnitureChoice } from './client/buildings.js'
 import { chooseHomeBeds } from './client/assets/buildings/residential-beds.js'
 import { houseSites,lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { buildingLots } from './lots.js'
@@ -66,7 +66,6 @@ export function generate(seed,options,workplaceRoles,manual) {
     const beds=chooseHomeBeds(site,randomStream(seed+"-home-beds-"+site.type+"-"+site.id))
     if (beds.length) {
       site.beds=beds
-      site.amenities=chooseHomeAmenities(site,randomStream(seed+"-home-amenities-"+site.type+"-"+site.id))
     } else {
       const bins=chooseWorkplaceBins(site)
       if(bins.length)site.amenities=bins
@@ -141,12 +140,12 @@ export function generate(seed,options,workplaceRoles,manual) {
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   world.spawn = groundSpawn(world)
   assignAddresses(world)
-  validateFurnitureLayouts(buildings)
+  validateFurnitureLayouts(buildings,site=>randomStream(seed+"-home-amenities-"+site.type+"-"+site.id))
   world.population = populationFor(world,undefined,workplaceRoles)
   // Choose the initial reserved slot from the household's stable traits.
   // Empty homes still get a deterministic layout, without consuming terrain RNG.
   const households=Map.groupBy(world.population.npcs.filter(n=>n.home),n=>n.home.id)
-  for(const site of buildings)for(const a of site.amenities??[])if(a.slots) {
+  for(const site of buildings)for(const a of site.amenities??[])if(a.slots?.length>1) {
     const id=(site.type??'bungalow')+':'+site.id+(a.unit==null?'':':'+a.unit)
     const people=households.get(id)??[]
     const tidy=people.length?people.reduce((sum,n)=>sum+traitValue(n,'cleanliness'),0)/people.length:50

@@ -1,82 +1,94 @@
-// Validate the complete candidate layout using the real generation and
-// local route planners. Cached per design, not per resident or frame.
-import { chooseHomeAmenities,siteInteractions,localPoint,furnitureSlotHit } from './client/buildings.js'
+// Compile conservative, private layouts once per design, before resident
+// assignment. Every installed footprint (including the alternate) is reserved
+// for navigation for the lifetime of the island.
+import { homeAmenityCandidates,chooseHomeAmenities,siteInteractions,localPoint,furnitureSlotHit } from './client/buildings.js'
 import { homeExit,localWalkRoute,worldPoint } from './navigation.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 const point=([x,y,z])=>({x,y,z})
-function crosses(site,route,slots) {
+function crosses(site,route,slots,clearance=.40) {
   for(let i=1;i<route.length;i++){
     const a=route[i-1],b=route[i],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/.12))
     for(let j=0;j<=n;j++){
       const t=j/n,q=localPoint(site,a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)
-      if(slots.some(p=>furnitureSlotHit(p,q.x,q.z,a.y+(b.y-a.y)*t-site.y,.40)))return true
+      if(slots.some(p=>furnitureSlotHit(p,q.x,q.z,a.y+(b.y-a.y)*t-site.y,clearance)))return true
     }
   }
   return false
 }
-const key=a=>a.kind+':'+a.unit
 const cache=new Map()
-export function validateFurnitureLayouts(buildings) {
-  for(const building of buildings) {
-    const site=building
-    if(!site.amenities?.some(a=>a.slots))continue
-    if(!cache.has(site.type??'bungalow')){
-      // A canonical building makes the cache independent of seed, yaw,
-      // occupancy and the position of neighbouring lots.
-      const type=building.type??'bungalow',site={type,id:0,x:0,y:0,z:0,turn:0}
-      const world={[type==='apartments1'?'apartments':type==='bungalow'?'bungalows':lowRiseSites[type].key]:[site]}
-      const all=chooseHomeAmenities(site,()=>0)
-      // The original bin/TV remain even if a safe moving layout is not
-      // possible. New optional chairs/tables only exist in validated zones.
-      site.amenities=all.filter(a=>a.kind==='kitchenBin'||a.kind==='television').map(({slots,fallback,choice,...a})=>fallback??a)
-      const checks=[]
-      const objects=siteInteractions(site),closed=new Set()
-      for(const bed of objects.filter(o=>o.model.startsWith('domestic')))for(const slot of bed.slots)if(slot.exit){
-        const foot=point(slot.exit),home={unit:bed.unit??null,id:bed.residenceId??site.type+':'+site.id}
-        const resident={site,home,foot}
-        const exit=homeExit(resident)
-        if(exit)checks.push({route:exit,replan:()=>homeExit(resident)})
-        for(const object of objects) {
-          if(object.id===bed.id||object.movable||object.model==='door'||(object.unit??null)!==home.unit)continue
-          for(const target of object.slots) {
-            const approaches=target.approaches.map(point).filter(p=>Math.abs(p.y-foot.y)<.2)
-            if(!approaches.length)continue
-            const replan=()=>{
-              for(const p of approaches){
-                const path=localWalkRoute(world,foot,p,closed,true)
-                if(path)return [foot,...path]
-              }
-            }
-            const route=replan()
-            if(route)checks.push({route,replan})
-          }
-        }
-      }
-      const approved=new Set()
-      for(const a of all.filter(a=>a.slots)){
-        const old=site.amenities
-        if(a.slots.some(p=>old.some(b=>key(b)!==key(a)&&!b.slots&&Math.abs(p.y-b.y)<.22&&
-          Math.abs(p.x-b.x)<p.hx+(b.hx??.4)&&Math.abs(p.z-b.z)<p.hz+(b.hz??.25))))continue
-        const proposed=[...old.filter(b=>key(b)!==key(a)),a]
-        site.amenities=proposed
-        const affected=checks.filter(check=>crosses(site,check.route,a.slots))
-        const alternatives=affected.map(check=>check.replan())
-        const start=worldPoint(site,...a.slots[0].approach)
-        const end=worldPoint(site,...a.slots[1].approach)
-        if(alternatives.every(Boolean)&&localWalkRoute(world,start,end,closed,true,Math.max(.37,a.hx+.02,a.hz+.02))){
-          approved.add(key(a))
-          for(let i=0;i<affected.length;i++)affected[i].route=alternatives[i]
-        }else site.amenities=old
-      }
-      cache.set(site.type,approved)
+export function validatedHomeAmenities(building) {
+  const type=building.type??'bungalow'
+  if(cache.has(type))return cache.get(type)
+  const site={type,id:0,x:0,y:0,z:0,turn:0,amenities:[]}
+  const world={[type==='apartments1'?'apartments':type==='bungalow'?'bungalows':lowRiseSites[type].key]:[site]}
+  const all=homeAmenityCandidates(site),objects=siteInteractions(site),open=new Set(objects.filter(o=>o.model==='door').map(o=>o.legacyDoorId)),checks=[],residents=[]
+  for(const bed of objects.filter(o=>o.model.startsWith('domestic')))for(const slot of bed.slots)if(slot.exit){
+    const foot=point(slot.exit),home={unit:bed.unit??null,id:bed.residenceId??type+':0'}
+    const resident={site,home,foot}
+    const exit=homeExit(resident)
+    if(exit){
+      residents.push(resident)
+      checks.push({route:exit,replan:()=>homeExit(resident)})
     }
-    const approved=cache.get(site.type??'bungalow')
-    site.amenities=site.amenities.flatMap(a=>{
-      if(!a.slots)return [a]
-      if(approved.has(key(a))){const {fallback,...placed}=a;return [placed]}
-      if(a.kind!=='television'&&a.kind!=='kitchenBin')return []
-      const {slots,choice,fallback,...fixed}=a
-      return [fallback??fixed]
-    })
   }
+  // A route may use annotated interior doors and stairs via the ordinary
+  // home exit network. Its final connector must use real closed-door and
+  // reserved-footprint collision. No walking through a wall or other unit.
+  const approach=(resident,goals)=>{
+    const exit=homeExit(resident)
+    if(!exit)return
+    for(const goal of goals){
+      for(let i=0;i<exit.length;i++){
+        const origin=exit[i]
+        if(Math.abs(origin.y-goal.y)>.16)continue
+        const path=localWalkRoute(world,origin,goal,open,true)
+        if(path)return [...exit.slice(0,i+1),...path]
+      }
+    }
+  }
+  for(const resident of residents)for(const object of objects){
+    if((object.unit??null)!==resident.home.unit||object.model==='door'||object.model==='curtain'||object.model.startsWith('domestic'))continue
+    for(const slot of object.slots){
+      const goals=slot.approaches.map(point),replan=()=>approach(resident,goals),route=replan()
+      if(route)checks.push({route,replan})
+    }
+  }
+  for(const a of all){
+    const household=residents.filter(r=>r.home.unit===(a.unit??null))
+    if(!household.length)continue
+    const old=site.amenities
+    // If the second slot cannot be reached safely with the object in hand,
+    // retain a single real, collidable location rather than a ghost prop.
+    for(const slots of [a.slots,...(a.slots.length>1?a.slots.map(p=>[p]):[])]){
+      const placed={...a,...slots[0],slots,choice:0}
+      site.amenities=[...old,placed]
+      const affected=checks.filter(check=>crosses(site,check.route,slots,check.clearance))
+      const alternatives=affected.map(check=>check.replan())
+      const added=[]
+      if(alternatives.every(Boolean))for(const resident of household)for(const p of slots){
+        const goal=worldPoint(site,...p.approach),replan=()=>approach(resident,[goal]),route=replan()
+        if(route)added.push({route,replan})
+      }
+      const carryChecks=[]
+      if(slots.length===2)for(const [source,target] of [slots,[slots[1],slots[0]]]){
+        const start=worldPoint(site,...source.approach),end=worldPoint(site,...target.approach)
+        const clearance=Math.max(.37,...slots.flatMap(p=>[p.hx+.02,p.hz+.02]))
+        const replan=()=>{const path=localWalkRoute(world,start,end,open,true,clearance);return path?[start,...path]:null}
+        const route=replan()
+        if(route)carryChecks.push({replan,route,clearance:clearance+.04})
+      }
+      if(added.length===household.length*slots.length&&(slots.length===1||carryChecks.length===2)){
+        for(let i=0;i<affected.length;i++)affected[i].route=alternatives[i]
+        checks.push(...added,...carryChecks)
+        break
+      }
+      site.amenities=old
+    }
+  }
+  cache.set(type,site.amenities)
+  return site.amenities
+}
+export function validateFurnitureLayouts(buildings,randomFor) {
+  for(const site of buildings)if(site.beds?.length)
+    site.amenities=chooseHomeAmenities(site,randomFor(site),validatedHomeAmenities(site))
 }

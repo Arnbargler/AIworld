@@ -399,29 +399,31 @@ function safeFurnitureConnectivity(site,p,reserved) {
   }
   return true
 }
-export function chooseHomeAmenities(site,random) {
+export function homeAmenityCandidates(site) {
   const type=site.type??'bungalow',beds=homeBeds(site)
   if(!beds.length)return []
   if(!amenityLayouts.has(type)) {
     const local={type,id:0,x:0,y:0,z:0,turn:0},objects=siteInteractions(local),layout=[]
     for(const unit of new Set(beds.map(b=>b.unit??null))) {
       const privateObjects=objects.filter(o=>unit===null||o.unit===unit)
-      const kitchen=privateObjects.filter(o=>['refrigerator','cooktop','windowCounter'].includes(o.model))
-      const seats=privateObjects.filter(o=>o.slots.some(s=>s.actions.includes('sit')))
+      const kitchen=privateObjects.filter(o=>['refrigerator','cooktop','windowCounter','serviceCounter'].includes(o.model))
       const bedObjects=privateObjects.filter(o=>o.model.startsWith('domestic'))
       const points=list=>list.flatMap(o=>o.slots.flatMap(s=>s.approaches))
       const all=points(privateObjects),used=[],reserved=layout.flatMap(p=>p.slots??[])
-      const inRoom=(x,z)=>type==='apartments1'?Math.abs(x)<halfWidth-.2&&Math.abs(z)<halfDepth-.2:inside(x,z,lowRiseDesigns[type]?.plan??bungalowPlan)
+      const apt=apartmentUnitsFor(type)?.find(u=>u.number===unit)
+      const plan=lowRiseDesigns[type]?.plan??bungalowPlan
+      const inRoom=(x,z)=>type==='apartments1'?Math.abs(x)<halfWidth-.2&&Math.abs(z)<halfDepth-.2&&apt.side*x>(z>4.5?5:core)+.2:
+        inside(x,z,plan)&&(!apt||x>4-plan.width/2+.2)
       const pick=(kind,refs)=>{
-        const [width,depth]=kind==='television'?[.48,.16]:kind==='chair'?[.23,.25]:kind==='coffeeTable'?[.35,.25]:[.18,.22]
-        let best,score=Infinity;const possible=[]
+        const [width,depth]=kind==='television'?[.48,.16]:kind==='chair'?[.23,.25]:kind==='diningChair'?[.28,.29]:kind==='coffeeTable'?[.35,.25]:[.18,.22]
+        let best;const possible=[]
         // Probe narrow strips beside real wall/furniture boundaries, on the
         // same floor and in sight of an existing unit-specific approach.
         for(const r of refs.slice(0,16))for(const turn of [0,1,2,3]) {
           const c=[1,0,-1,0][turn],s=[0,1,0,-1][turn]
           for(let along=-2;along<=2;along++)for(let dist=.65;dist<=2.15;dist+=.25) {
             const x=r[0]+along*.35*c-dist*s,z=r[2]-along*.35*s-dist*c,y=r[1]
-            const sign=kind==='chair'?-1:1,reach=kind==='coffeeTable'?.85:.75
+            const sign=['chair','diningChair'].includes(kind)?-1:1,reach=kind==='coffeeTable'?.85:.75
             const a=[x+sign*s*reach,y,z+sign*c*reach]
             if(!inRoom(x,z)||!inRoom(a[0],a[2])||Math.abs(walkingHeight(local,x,z,y)-y)>.12||Math.abs(walkingHeight(local,a[0],a[2],y)-y)>.12||
                 siteBlocked(local,a[0],a[2],y,undefined,.32)||
@@ -433,14 +435,8 @@ export function chooseHomeAmenities(site,random) {
             if(clearance<.45)continue
             const rank=(nearWall?0:5)+dist+Math.abs(along)*.2+Math.max(0,1-clearance)
             const candidate={kind,x,y,z,turn,unit,approach:a,hx:turn%2?depth:width,hz:turn%2?width:depth}
-            if(rank<score){score=rank;best=candidate}
             if(clearance>.50)possible.push({...candidate,rank})
           }
-        }
-        // Fallback: use the side of an existing reachable furnishing rather
-        // than silently omit an amenity in an unusually cramped unit.
-        if(!best&&refs.length&&(kind==='kitchenBin'||kind==='television')) {
-          const r=refs[0];best={kind,x:r[0]+.35,y:r[1],z:r[2],turn:0,unit,approach:[...r]}
         }
         // Validate alternatives against existing approaches, door swings,
         // other reserved zones and local walkable connectivity. No unsafe
@@ -467,7 +463,7 @@ export function chooseHomeAmenities(site,random) {
           if(used.some(q=>Math.abs(q.y-p.y)<.22&&Math.abs(q.x-p.x)<p.hx+.5&&Math.abs(q.z-p.z)<p.hz+.5))return false
           // All four corners must be clear, including beds and wall/door
           // footprints. The front approach must be clear of the object.
-          return [-1,1].every(i=>[-1,1].every(j=>!authoredBlocked(local,p.x+i*p.hx,p.z+j*p.hz,p.y,undefined,.035)&&Math.abs(walkingHeight(local,p.x+i*p.hx,p.z+j*p.hz,p.y)-p.y)<.1))&&
+          return [-1,1].every(i=>[-1,1].every(j=>inRoom(p.x+i*p.hx,p.z+j*p.hz)&&!authoredBlocked(local,p.x+i*p.hx,p.z+j*p.hz,p.y,undefined,.035)&&Math.abs(walkingHeight(local,p.x+i*p.hx,p.z+j*p.hz,p.y)-p.y)<.1))&&
             !furnitureSlotHit(p,p.approach[0],p.approach[2],p.y,.38)&&
             !curtainSightBlocked(local,[p.approach[0],p.y+.55,p.approach[2]],[p.x,p.y+.55,p.z],new Set())&&
             safeFurnitureConnectivity(local,p,reserved)
@@ -475,25 +471,51 @@ export function chooseHomeAmenities(site,random) {
         const first=possible.sort((a,b)=>a.rank-b.rank).find(safe)
         if(first) {
           reserved.push(first)
-          const second=possible.find(q=>Math.hypot(q.x-first.x,q.z-first.z)>.45&&
+          const second=!(kind==='kitchenBin'&&!kitchen.length)&&possible.find(q=>Math.hypot(q.x-first.x,q.z-first.z)>.45&&
             Math.hypot(q.x-first.x,q.z-first.z)<3.2&&Math.abs(q.y-first.y)<.1&&safe(q))
-          if(second) {
-            reserved.push(second)
-            const slots=[first,second].map(({rank,kind,unit,...p})=>p)
-            best={...first,slots,choice:0,fallback:best}
-            delete best.rank
-          } else reserved.pop()
+          if(second) reserved.push(second)
+          const slots=[first,...(second?[second]:[])].map(({rank,kind,unit,...p})=>p)
+          best={...first,slots,choice:0}
+          delete best.rank
+          used.push(best);layout.push(best)
         }
-        if(best&&(best.slots||kind==='kitchenBin'||kind==='television')){used.push(best);layout.push(best)}
       }
-      pick('kitchenBin',points(kitchen.length?kitchen:seats.length?seats:bedObjects))
-      pick('television',points(seats.length?seats:bedObjects))
-      pick('chair',points(seats.length?seats:bedObjects))
-      pick('coffeeTable',points(seats.length?seats:bedObjects))
+      const bedRefs=points(bedObjects),livingRefs=[...points(privateObjects.filter(o=>o.model==='lightSwitch')),...points(kitchen),...bedRefs]
+      pick('kitchenBin',kitchen.length?points(kitchen):livingRefs.filter(r=>unit!==null||r[1]<.2))
+      pick('television',unit===null?livingRefs.filter(r=>r[1]<.2):livingRefs)
+      pick('chair',bedRefs.concat(livingRefs))
+      pick('coffeeTable',livingRefs)
+      pick('diningChair',bedRefs.concat(livingRefs))
     }
     amenityLayouts.set(type,layout)
   }
-  return amenityLayouts.get(type).filter(p=>p.kind==='kitchenBin'||random()<.5).map(p=>({...p}))
+  return amenityLayouts.get(type).map(p=>({...p}))
+}
+// Each dwelling starts with a bin and at most two nonessential items.
+// Keep the independently seeded 50% TV roll; choose remaining furniture
+// without replacement from validated candidates.
+export function chooseHomeAmenities(site,random,candidates=homeAmenityCandidates(site)) {
+  const result=[]
+  for(const items of Map.groupBy(candidates,a=>a.unit).values()){
+    const bin=items.find(a=>a.kind==='kitchenBin'),tv=items.find(a=>a.kind==='television')
+    if(bin)result.push({...bin})
+    const hasTV=random()<.5&&tv
+    if(hasTV)result.push({...tv})
+    const other=items.filter(a=>a.kind!=='kitchenBin'&&a.kind!=='television')
+    // Prefer one usable chair so a resident can rest at home; the second
+    // item (when there is no TV) is another independent furnishing choice.
+    const seats=other.filter(a=>a.kind==='chair'||a.kind==='diningChair')
+    let remaining=hasTV?1:2
+    if(seats.length){
+      const a=seats[Math.floor(random()*seats.length)]
+      result.push({...a});other.splice(other.indexOf(a),1);remaining--
+    }
+    while(remaining-->0&&other.length){
+      const [a]=other.splice(Math.floor(random()*other.length),1)
+      result.push({...a})
+    }
+  }
+  return result
 }
 // A public cleaner's base is also a disposal stop. Use the same small bin
 // model near a validated work approach; parks already have outdoor bins.
@@ -521,7 +543,7 @@ export function chooseWorkplaceBins(site) {
 }
 export function homeAmenityInteractions(site) {
   return (site.amenities??[]).filter(p=>!p.carrier).flatMap(p=>placeInteractions(amenityModule(p.kind).interactions,p).map(o=>({
-    ...o,movable:!!p.slots,id:p.kind+'-'+(p.unit??'home'),unit:p.unit??undefined,
+    ...o,movable:p.slots?.length>1,id:p.kind+'-'+(p.unit??'home'),unit:p.unit??undefined,
     ...(p.unit!==null&&p.unit!==undefined?{residenceId:apartmentResidenceId(site,apartmentUnitsFor(site.type).find(u=>u.number===p.unit).index)}:{}),
     slots:o.slots.map(s=>({...s,approaches:[p.approach]}))
   })))

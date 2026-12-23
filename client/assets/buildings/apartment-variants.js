@@ -46,10 +46,10 @@ export function compileApartmentVariant(type) {
       shell.parts=shell.parts.map(p=>p.interior&&p.position[0]>boundary&&p.position[1]>rise-.25?{...p,circuitUnit:unit.index}:p)
     }
     const modules=[{name:'shell'},
-      {name:'bench',id:'front-seat',x:X-1.9,z:Z-.85,turn:2,options:{finish:trim,frame}},
-      {name:'bench',id:'side-seat',x:X-.65,z:2.2,turn:3,options:{width:1.8,finish:trim,frame}},
       ...(unit?[{name:'lightSwitch',id:'unit-switch',x:boundary+.08,z:4.65,turn:3}]:
-        [{name:'bench',id:'lobby-seat',x:unitCenter,z:-Z+.85,options:{frame,finish:trim}}])]
+        [{name:'bench',id:'front-seat',x:X-1.9,z:Z-.85,turn:2,options:{finish:trim,frame}},
+        {name:'bench',id:'side-seat',x:X-.65,z:2.2,turn:3,options:{width:1.8,finish:trim,frame}},
+        {name:'bench',id:'lobby-seat',x:unitCenter,z:-Z+.85,options:{frame,finish:trim}}])]
     const f=assembleModules(modules,{shell,...furniture,lightSwitch})
     if(unit) {
       f.interactions=f.interactions.map(o=>({...o,unit:unit.number,...(o.model==='lightSwitch'?{circuitUnit:unit.index}:{})}))

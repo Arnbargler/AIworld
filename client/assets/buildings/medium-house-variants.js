@@ -49,13 +49,9 @@ function compileMediumHouse(type) {
     const shell=compilePlan(floorPlan(level))
     if(two) shell.parts.push(...wallFixture(coreX,back+.12,2.85,.8,frame))
     const furniture=level===0?[
-      {name:'bench',id:'living-bench',x:-X+1.45,z:Z-.65,turn:2,options:{finish:style==='deco'?0x597a75:'sage-siding',frame}},
       {name:'serviceCounter',id:'kitchen-counter',x:!two&&!spec.double?-X+.65:X-.65,z:two?2.15:(!spec.double?1.0:2.35),turn:3,options:{width:!two&&!spec.double?1.2:2.2,depth:.65,finish:'oak'}},
       {name:'refrigerator',id:'kitchen-fridge',x:two?X-2.1:!spec.double?2.8:X-2.25,z:Z-.6,turn:2,options:{width:.83,height:1.85,depth:.7}},
-      {name:'chair',id:'reading-chair',x:!two&&!spec.double?-2.45:-X+.8,z:two?2.25:!spec.double?3:1.1,turn:3,options:{finish:trim}}
     ]:[
-      {name:'bench',id:'landing-bench',x:X-1.45,z:Z-.65,turn:2,options:{finish:'sage-siding',frame}},
-      {name:'chair',id:'landing-chair',x:X-.7,z:1.6,turn:1,options:{finish:trim}}
     ]
     // Single-storey plans use the compiler's floor height; upper floor
     // furniture and action slots are lifted together with their floor.

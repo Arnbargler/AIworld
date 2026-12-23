@@ -28,8 +28,9 @@ test('four compact house designs have two clear sleep slots, one has a traversab
     const objects=siteInteractions(site),beds=objects.filter(o=>o.model.startsWith('domestic'))
     assert.equal(beds.length,spec.double?1:2)
     assert.equal(beds.flatMap(o=>o.slots).filter(s=>s.actions.includes('sleep')).length,2)
-    for(const model of ['bench','serviceCounter','refrigerator','lightSwitch','door'])
+    for(const model of ['serviceCounter','refrigerator','lightSwitch','door'])
       assert.ok(objects.some(o=>o.model===model),type+'/'+model)
+    assert.ok(!objects.some(o=>['bench','chair'].includes(o.model)))
     const open=new Set(design.model.doors.map((_,i)=>doorId(site,i)))
     for(const bed of beds) for(const slot of bed.slots) {
       assert.ok(slot.exit)

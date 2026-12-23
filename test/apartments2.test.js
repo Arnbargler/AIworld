@@ -51,7 +51,7 @@ test('Apartments 2 has five double-bed units above the ground lobby and each sid
   }
 })
 
-test('each stairwell lamp is attached to the rear wall and each upper living room has two private benches',()=>{
+test('each stairwell lamp is attached to the rear wall and private apartments have no baked seating',()=>{
   const building=site(),objects=siteInteractions(building)
   const back=-6.5,wallFace=back+.12
   for(let level=0;level<6;level++) {
@@ -67,9 +67,7 @@ test('each stairwell lamp is attached to the rear wall and each upper living roo
   assert.ok(!objects.some(o=>o.model==='chair'))
   for(const unit of apartments2Units) {
     const benches=objects.filter(o=>o.model==='bench'&&o.residenceId===apartmentResidenceId(building,unit.index))
-    assert.equal(benches.length,2)
-    assert.equal(benches.flatMap(o=>o.slots).length,5)
-    assert.ok(benches.flatMap(o=>o.slots).every(s=>s.approaches.length))
+    assert.equal(benches.length,0)
   }
   assert.equal(objects.filter(o=>o.model==='bench'&&!o.residenceId).length,2)
 })

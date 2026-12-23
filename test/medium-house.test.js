@@ -51,6 +51,7 @@ test('walk through the house, climb to both bedrooms and descend the same stairs
   const island = new Island()
   island.build('Meadow',{spacing:4,bungalows:0,mediumHouses1:1})
   const [site] = island.world.mediumHouses1
+  site.amenities=[] // authored staircase and room traversal, without generated props
   const id = joinGround(island), p = island.members.get(id).p
   const upper = doorElevation(mediumHouse1.doors[2])
   Object.assign(p,{x:site.x,z:site.z+4.9,y:site.y})

@@ -2,7 +2,24 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 76, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: unified activation and bulk optimization controls
+## Latest milestone: sparse generated residential furnishings
+
+All residential designs now have unfurnished private shells except beds,
+fixed kitchen/bathroom fixtures, switches and lights. Existing shared
+apartment lobby seats stay in place. Each dwelling gets a compact bin and
+at most two seeded starter pieces: a 50% TV roll plus chair, dining chair
+or coffee table choices, preferring a usable seat. One or two collision-
+checked placement slots per item are validated on the canonical design
+against bed/exit and fixed interaction routes, including other approved
+furniture. No non-colliding residential fallback. The selected subset is
+installed before population, using an independent seed stream. Single-slot
+items are usable but not mobile; two positions are reserved for movable
+items and the existing event-driven chore handles pickup/carry/put-down.
+Home-seat routes support both placements; the actual seat is reserved when
+the rest event begins. Shopping remains future work. No new lighting,
+LLM calls or watchdogs.
+
+## Previous milestone: unified activation and bulk optimization controls
 
 B opens/closes the Graphics & Perf dashboard; the old F and F3 game
 bindings are removed. Left-click activates aimed furniture, or falls back
@@ -19,9 +36,7 @@ per-browser persistence and session-local scopes remain.
 
 Generated houses and individual apartment units each receive one compact
 kitchen bin and independently have a 50% chance of owning a television.
-The seeded layouts reuse real furniture approaches and room clearance; in
-cramped homes these new small amenities are non-blocking so existing routes
-remain valid. Parks have outdoor bins, and indoor cleaning workplaces
+The current milestone replaces the original non-blocking residential fallback with real validated physical placements. Parks have outdoor bins, and indoor cleaning workplaces
 receive a compact disposal bin near the janitorial base. The showroom has
 33 models, including both bins and the TV. The server synchronizes TV power
 and persistent litter through versioned fixture packets, including late joins.
@@ -615,7 +630,7 @@ Use metres, Y up, stable semantic IDs and collision consistent with rendered tri
 `furniture-layout.js` validates generated alternate placements per canonical
 building design; `furniture-moves.js` runs one worker-planned chore within
 ordinary free time. Bins, TVs, optional chairs and coffee tables participate
-where room layout permits; embedded furniture and beds remain fixed.
+where room layout permits; beds, fixed fixtures and common-space seats remain fixed.
 Routes reserve both slots, interactions and bin positions refresh on commits,
 and cancelled moves restore their source. Client furniture events update
 instanced transforms and the shared rig; only active carries animate. B shows

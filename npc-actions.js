@@ -9,7 +9,7 @@ import { satisfyNeed,needDefinitions } from './npc-needs.js'
 import { tick } from './client/movement.js'
 import { npcStepTicks,npcStepSeconds } from './npc-timing.js'
 import { scheduleClock } from './npc-schedule.js'
-import { nearbyDoor } from './client/buildings.js'
+import { nearbyDoor,siteAt,furnitureId } from './client/buildings.js'
 import { navigationStep,localWalkRoute,planNearbySeat } from './navigation.js'
 
 import { walkingSpeedFor } from './npc-mobility.js'
@@ -304,9 +304,15 @@ export const npcActions = {
       const until=bound(bindings,step.until),expired=scheduleClock(island.worldTime()).absolute>=until
       if(!memory.phase) {
         if(expired) return 'done'
-        // Choose only among the provider's prevalidated private seats.
-        // Do not perform a local path search or reserve a seat indefinitely.
-        memory.seat=socialSeatOrder(island,actor,bound(bindings,step.seats)).find(s=>!island.seatOccupied(s.target,s.slot,actor))
+        // Select the live placement of a prevalidated private seat. A
+        // short reservation prevents a housemate moving it en route.
+        const site=siteAt(island.world,actor.p.x,actor.p.z)
+        const seats=bound(bindings,step.seats).filter(s=>{
+          if(s.choice===undefined)return true
+          const a=site?.amenities?.find(a=>furnitureId(site,a)===s.target)
+          return a&&!a.carrier&&a.choice===s.choice
+        })
+        memory.seat=socialSeatOrder(island,actor,seats).find(s=>island.reserveOverrideSlots(actor,[s]))
         if(!memory.seat) return 'done'
         memory.phase='out';memory.walk={}
       }
@@ -332,7 +338,9 @@ export const npcActions = {
         if(npcActions.standUp.run(context)!=='done') return 'running'
         memory.phase='back';memory.walk={}
       }
-      return walk(-1,'Leaving home seat')
+      const result=walk(-1,'Leaving home seat')
+      if(result==='done')island.releaseOverrideSlot(actor,seat)
+      return result
     }
   },
   // Assignment is supplied by an authoritative opportunity provider only

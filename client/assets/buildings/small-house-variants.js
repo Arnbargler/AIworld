@@ -37,16 +37,9 @@ function compileSmallHouse(type) {
   function furnish(level) {
     const shell=compilePlan(plan(level))
     if(two)shell.parts.push(...wallFixture(core,back+.1,2.74,.7,frame))
-    const bench={name:'bench',id:'bench',x:-X+1.2,z:Z-.58,turn:2,options:{width:1.7,finish:style==='deco'?0x547e79:'sage-siding',frame}}
-    const chair={name:'chair',id:'chair',x:X-.65,z:two?1.95:1.05,turn:1,options:{finish:trim}}
-    const fittings=level?[bench,chair]:[bench,chair,
-      {name:'serviceCounter',id:'counter',x:X-.65,z:Z-1.1,turn:3,options:{width:1.5,depth:.58,finish:'oak'}},
+    const fittings=level?[]:[
+      {name:'serviceCounter',id:'counter',x:X-.65,z:1.05,turn:3,options:{width:1.5,depth:.58,finish:'oak'}},
       {name:'refrigerator',id:'fridge',x:X-.95,z:Z-.53,turn:2,options:{width:.73,height:1.65,depth:.62}}]
-    // Keep a clear circulation aisle on both levels of the stair house.
-    if(two&&level===0) fittings.splice(1,1)
-    if(!two) fittings.splice(1,1,{...chair,x:-X+.65,z:1.05,turn:3})
-    // Counter and fridge share a wall without overlapping.
-    if(level===0) fittings.find(f=>f.id==='counter').z=1.05
     return assembleModules([{name:'shell'},...fittings],{...components,...furniture,shell})
   }
   const ground=furnish(0),model=assembly()

@@ -17,16 +17,16 @@ function reverse(route) {
 }
 export function furnitureMoveRoute(world,resident,{start,index,choice,openDoors=[],seconds,speed}) {
   const site=resident?.site,a=site?.amenities?.[index]
-  if(!a?.slots||a.carrier||(a.unit??null)!==(resident.home.unit??null)||choice===a.choice||
+  if(a?.slots?.length!==2||a.carrier||(a.unit??null)!==(resident.home.unit??null)||!a.slots[choice]||choice===a.choice||
     siteAt(world,start.x,start.z)!==site||!(speed>0))return
   const source=wp(site,a.approach),destination=wp(site,a.slots[choice].approach)
-  const doors=new Set(openDoors)
+  const doors=new Set([...openDoors,...siteInteractions(site).filter(o=>o.model==='door').map(o=>o.legacyDoorId)])
   const local=(p,q)=>distance(p,q)<1e-5?[p,q]:nullOrRoute(p,localWalkRoute(world,p,q,doors,true))
   const origins=[[start]]
   const exit=homeExit(resident)??[]
   if(exit.length&&distance(exit[0],start)<.15)for(let i=1;i<exit.length;i++){
-    if(Math.abs(exit[i].y-start.y)>.2||siteAt(world,exit[i].x,exit[i].z)!==site||distance(start,exit[i])>12)break
-    if(exit[i].door!==undefined)origins.push([start,...exit.slice(1,i+1)])
+    if(siteAt(world,exit[i].x,exit[i].z)!==site)break
+    if(Math.abs(exit[i].y-source.y)<.16)origins.push([start,...exit.slice(1,i+1)])
   }
   const carry=distance(source,destination)<1e-5?[source,destination]:nullOrRoute(source,localWalkRoute(world,source,destination,doors,true,Math.max(.37,a.hx+.02,a.hz+.02)))
   if(!carry)return
@@ -87,8 +87,8 @@ export function runFurnitureMove({island,actor,bindings,memory},actions) {
     const site=siteAt(island.world,actor.p.x,actor.p.z)
     const unit=actor.record.home?.id
     if(!site||!unit)return 'done'
-    const candidates=(site.amenities??[]).map((a,index)=>({a,index})).filter(({a})=>a.slots&&
-      unit===(site.type??'bungalow')+':'+site.id+(a.unit==null?'':':'+a.unit)&&!a.carrier&&Math.abs(actor.p.y-site.y-a.y)<.2)
+    const candidates=(site.amenities??[]).map((a,index)=>({a,index})).filter(({a})=>a.slots?.length>1&&
+      unit===(site.type??'bungalow')+':'+site.id+(a.unit==null?'':':'+a.unit)&&!a.carrier)
     if(!candidates.length)return 'done'
     const offset=Math.floor(npcRandom(actor.seed,actor.id,'move-object:'+actor.homeTaskCount)*candidates.length)
     for(let i=0;i<candidates.length;i++){

@@ -38,6 +38,9 @@ test('walk through a shared front door into the main room, bedroom, bathroom and
   island.build('Meadow',{spacing:4,bungalows:0,houses:1})
   const id = joinGround(island), p = island.members.get(id).p
   const b = island.world.houses[0]
+  // Isolate the authored floor plan and door from randomly installed props.
+  // Generated furniture has its own collision-aware route tests.
+  b.amenities=[]
   const scene = buildingScene(island.world)
   assert.equal(scene.root.children.filter(mesh=>!mesh.name.startsWith('home-')&&mesh.name!=='television screens').length,4)
   const move = (key,steps)=>{
@@ -77,6 +80,7 @@ test('House2 has its own count, render batches and shared front door',()=>{
   island.build('Meadow',{spacing:4,bungalows:0,houses:1,houses2:1})
   const world = island.world
   const [first] = world.houses, [second] = world.houses2
+  second.amenities=[] // scripted straight-line shell traversal
   assert.equal(first.id,second.id)
   assert.notEqual(doorId(first,0),doorId(second,0))
   assert.equal(second.turn,0)

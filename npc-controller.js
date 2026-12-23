@@ -178,7 +178,10 @@ function finish(island,actor,success) {
     delete actor.p.workPose
     actor.p.pitch=0
   }
-  if(actor.activityId==='stayHome') actor.homeRestNext=island.worldTime()+8
+  if(actor.activityId==='stayHome') {
+    if(actor.actionState.seat)island.releaseOverrideSlot(actor,actor.actionState.seat)
+    actor.homeRestNext=island.worldTime()+8
+  }
   actor.state=success?(definition.completionLabel??'Idle'):'Activity blocked'
   actor.cooldown=success?Math.ceil(Math.max(0,definition.cooldownSeconds??0)/tick):retryTicks
   if(definition.leisure) {

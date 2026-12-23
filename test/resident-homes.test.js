@@ -89,6 +89,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   }
   for(const a of actors) {
     a.leisureOpportunity=undefined
+    a.homeRestNext=Infinity // isolate recurring obligations from optional home seating
     const {foot,record,site}=byId.get(a.id)
     const {bed,light}=a.opportunities[0].bindings
     assert.ok(Math.hypot(a.p.x-foot.x,a.p.y-foot.y,a.p.z-foot.z)<1e-5,'actor starts at assigned bed foot')
@@ -182,6 +183,7 @@ test('a restaurant worker leaves only when due, holds the evening shift until it
   a.record.preferences.workShift=0 // obligation is independent of preferences
   a.inspectionNext=Infinity // isolate the shift/occupancy behavior
   a.homeTaskNext=Infinity
+  a.homeRestNext=Infinity
   const step=()=>{now+=tick*1000;island.advance()}
   const setMinute=m=>{
     const target=secondsAtMinute(1440+m)

@@ -31,7 +31,7 @@ test('four smaller medium houses have distinct bedroom layouts, three sleep slot
     assert.equal(beds.length,rooms.length)
     assert.equal(beds.flatMap(o=>o.slots).filter(s=>s.actions.includes('sleep')).length,3)
     assert.equal(beds.filter(o=>o.slots.length===2).length,spec.double?1:0)
-    assert.ok(objects.some(o=>o.model==='bench'))
+    assert.ok(!objects.some(o=>['bench','chair'].includes(o.model)))
     assert.ok(objects.some(o=>o.model==='serviceCounter'))
     assert.ok(objects.some(o=>o.model==='refrigerator'))
     assert.equal(objects.filter(o=>o.model==='lightSwitch').length,1)

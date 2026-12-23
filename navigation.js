@@ -3,7 +3,7 @@ import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs
 // Server-only route planner. Fine, design-local indoor grids; coarse
 // outdoor search biased toward the generated paths and sidewalks.
 import { ground,edge } from './client/ground.js'
-import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions } from './client/buildings.js'
+import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions,furnitureId } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
 import { npcRandom } from './npc-personality.js'
@@ -412,7 +412,7 @@ export function wanderCandidates(world,start,angle,reach) {
 // Every outbound route starts at the assigned bed's foot. No resident is
 // moved to a different house just to create a demonstration route.
 export function homeExit({site,home,foot}) {
-  const q=localPoint(site,foot.x,foot.z),start=[q.x,q.z]
+  const q=localPoint(site,foot.x,foot.z),start=[q.x,q.z].map(v=>Math.round(v*1e6)/1e6)
   if(site.type==='apartments2'||apartmentVariantTypes.includes(site.type)) return apartment2Exit(site,(lowRiseDesigns[site.type].units??apartments2Units).find(u=>u.number===home.unit),start)
   if(site.type==='apartments1') return apartmentExit(site,apartmentUnits.find(u=>u.number===home.unit),start)
   const type=site.type??'bungalow',route=[],hinges=lowRiseDesigns[type]?.model.doors??bungalow.doors
@@ -928,42 +928,52 @@ export function planResidentRoutines(world,residents=residentHomes(world)) {
     for(const object of options) for(const slot of object.slots) for(const [x,y,z] of slot.approaches) {
       const p={x,y,z,grounded:true}
       if(plan.light||!nearbyInteraction(world,p,object.id,slot.id,new Set())) continue
-      if(Math.abs(y-start.y)<=.2) {
-        if(localWalkRoute(world,start,p,new Set())&&localWalkRoute(world,p,start,new Set()))
-          plan.light={target:object.id,slot:slot.id,point:{x,y,z}}
-      } else if(resident.home.unit==null && lowRiseDesigns[resident.site.type]?.storeys) {
-        const front=plan.route.findIndex(q=>q.door===doorId(resident.site,0))
-        if(front<1) continue
-        const prefix=plan.route.slice(0,front),last=prefix.at(-1)
-        const path=localWalkRoute(world,last,p,new Set())
-        if(path&&localWalkRoute(world,p,last,new Set()))
-          plan.light={target:object.id,slot:slot.id,point:{x,y,z},route:[...prefix,...path]}
+      // Use the same reversible connector policy as domestic layout
+      // validation. This also handles a switch reached from an upper floor.
+      const exits=homeExit(resident)??[start]
+      const open=new Set(objects.filter(o=>o.model==='door').map(o=>o.legacyDoorId))
+      for(let i=0;i<exits.length;i++){
+        const origin=i===0?start:exits[i]
+        if(Math.abs(origin.y-y)>.16)continue
+        const path=localWalkRoute(world,origin,p,open,true)
+        if(!path)continue
+        plan.light={target:object.id,slot:slot.id,point:{x,y,z},
+          route:[start,...exits.slice(1,i+1),...path]}
+        break
       }
     }
   }
   return plans
 }
 
-// Only private seats on the resident's own storey qualify. For apartments,
-// unscoped furniture is common space, not part of a resident's home.
+// Private seating can have two reserved placements. Precompute both
+// routes at generation; select the currently installed one at activity start.
+// The ordinary home exit provides annotated bedroom doors and stair links.
 export function homeSeatRoutes(world,resident,start,objects=siteInteractions(resident.site)) {
-  const closed=new Set(),seats=[]
+  const closed=new Set(),open=new Set(objects.filter(o=>o.model==='door').map(o=>o.legacyDoorId)),seats=[],site=resident.site
+  const exit=homeExit(resident)??[start]
+  const origins=[start,...exit.slice(1)]
+  const add=(object,slot,end,choice)=>{
+    for(let i=0;i<origins.length;i++){
+      const origin=origins[i]
+      if(Math.abs(end.y-origin.y)>.16)continue
+      const path=localWalkRoute(world,origin,end,open,true)
+      if(!path)continue
+      const route=[...origins.slice(0,i+1),...path]
+      seats.push({target:object.id,slot:slot.id,route,length:lengthOf(route),...(choice===undefined?{}:{choice})})
+      return true
+    }
+  }
   for(const object of objects) {
-    if(object.movable|| (object.residenceId?object.residenceId!==resident.home.id:resident.home.unit!=null)) continue
+    if(object.residenceId?object.residenceId!==resident.home.id:resident.home.unit!=null) continue
+    const amenity=site.amenities?.find(a=>furnitureId(site,a)===object.id)
     for(const slot of object.slots) {
       if(slot.jobRole||!slot.actions.includes('sit')) continue
-      for(const [x,y,z] of slot.approaches) {
-        if(Math.abs(y-start.y)>.2) continue
+      if(amenity?.slots?.length){
+        for(const [choice,p] of amenity.slots.entries())add(object,slot,worldPoint(site,...p.approach),amenity.slots.length>1?choice:undefined)
+      }else for(const [x,y,z] of slot.approaches){
         const end={x,y,z,grounded:true}
-        if(!nearbyInteraction(world,end,object.id,slot.id,closed)) continue
-        const path=localWalkRoute(world,start,end,closed)
-        if(!path) continue
-        // Sitting at the exact approach makes the shared stand-up action
-        // restore this endpoint, so the same path can be reversed safely.
-        const route=[start,...path]
-        const length=path.reduce((sum,p,i)=>sum+Math.hypot(p.x-route[i].x,p.z-route[i].z),0)
-        seats.push({target:object.id,slot:slot.id,route,length})
-        break
+        if(nearbyInteraction(world,end,object.id,slot.id,closed)&&add(object,slot,end))break
       }
     }
   }
@@ -976,15 +986,16 @@ export function homeSeatRoutes(world,resident,start,objects=siteInteractions(res
 export function localWalkRoute(world,p,end,openDoors,alsoClosed=false,clearance=radius+.07) {
   const site=siteAt(world,p.x,p.z)
   if(!site||siteAt(world,end.x,end.z)!==site||Math.abs(end.y-p.y)>.2) return
-  const floor=p.y-site.y,start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
-  const a=xz(start),b=xz(goal),plan=lowRiseDesigns[site.type]?.plan??(site.type==='apartments1'?{width:20,depth:16}:site.type===undefined||site.type==='bungalow'?bungalowPlan:undefined)
+  const snap=v=>Math.round(v*1e6)/1e6
+  const floor=snap(p.y-site.y),start=localPoint(site,p.x,p.z),goal=localPoint(site,end.x,end.z)
+  const a=xz(start).map(snap),b=xz(goal).map(snap),plan=lowRiseDesigns[site.type]?.plan??(site.type==='apartments1'?{width:20,depth:16}:site.type===undefined||site.type==='bungalow'?bungalowPlan:undefined)
   const check=([x,z])=>{
     if(plan?.outdoor&&!onParkPath(plan,x,z)) return null
     if(plan&&(Math.abs(x)>=plan.width/2||Math.abs(z)>=plan.depth/2)) return null
     const pos=worldPoint(site,x,floor,z)
     if(siteAt(world,pos.x,pos.z)!==site) return null
     const y=walkingHeight(site,x,z,floor)
-    return Math.abs(y-floor)>.08||siteBlocked(site,x,z,y,openDoors,clearance)||(alsoClosed&&siteBlocked(site,x,z,y,undefined,clearance))?null:y
+    return Math.abs(y-floor)>.08||siteBlocked(site,snap(x),snap(z),y,openDoors,clearance)||(alsoClosed&&siteBlocked(site,snap(x),snap(z),y,undefined,clearance))?null:y
   }
   const margin=3
   const points=gridRoute(a,b,{bounds:[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,

@@ -210,11 +210,11 @@ function addHomeAmenities(root,world,lampLevel,lighting) {
   for(const [kind,group] of Map.groupBy(items,e=>e.amenity.kind)) {
     const mesh=new T.InstancedMesh(model('home-'+kind,0,amenityModule(kind).parts),buildingMaterial(lampLevel),group.length)
     mesh.name='home-'+kind;mesh.castShadow=mesh.receiveShadow=true
-    mesh.userData.movableFurniture=group.some(e=>e.amenity.slots)
+    mesh.userData.movableFurniture=group.some(e=>e.amenity.slots?.length>1)
     if(mesh.userData.movableFurniture)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     for(const [i,{site,amenity:a}] of group.entries()) {
       mesh.setMatrixAt(i,placement(site,a))
-      if(a.slots)entries.set(furnitureId(site,a),{site,a,mesh,i})
+      if(a.slots?.length>1)entries.set(furnitureId(site,a),{site,a,mesh,i})
     }
     if(mesh.userData.movableFurniture){mesh.computeBoundingSphere();mesh.boundingSphere.radius+=12}
     root.add(mesh);if(!mesh.userData.movableFurniture)lighting.sources.push({source:mesh,sites:group.map(e=>e.site)})

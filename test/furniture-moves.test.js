@@ -18,7 +18,7 @@ test('a real furniture chore walks, lifts, carries, commits and returns; cancell
   const residents=residentHomes(island.world)
   const resident=residents.find(r=>{
     const actor=island.npcActors.get(r.record.id)
-    return actor&&r.site.amenities.some((a,index)=>a.slots&&a.unit===r.home.unit&&furnitureMoveRoute(island.world,r,{start:actor.p,index,choice:1-a.choice,seconds:120,speed:1.5}))
+    return actor&&r.site.amenities.some((a,index)=>a.slots?.length>1&&a.unit===r.home.unit&&furnitureMoveRoute(island.world,r,{start:actor.p,index,choice:1-a.choice,seconds:120,speed:1.5}))
   })
   assert.ok(resident,'at least one actual resident has a safe move')
   const actor=island.npcActors.get(resident.record.id),origin={...actor.p}

@@ -98,7 +98,7 @@ export class Island {
     next.npcHz=this.npcHz
     next.world=world
     next.litter=new ResidentLitter(world)
-    for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots).length
+    for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots?.length>1).length
     next.elevators=new Elevators(world)
     next.revision=revision
     next.json=json

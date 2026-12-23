@@ -54,8 +54,6 @@ const floors=Array.from({length:apartments2Levels},(_,level)=>{
       {...p,circuitUnit:level}:p)
   }
   const f=assembleModules([{name:'shell'},...(level?[
-    {name:'bench',id:'living-seat',x:3.85,z:5.55,turn:2,options:{finish:green,frame:dark}},
-    {name:'bench',id:'living-wall-seat',x:1.72,z:-1.70,options:{width:1.85,finish:green,frame:dark}},
     {name:'serviceCounter',id:'kitchen-counter',x:5.36,z:1.85,turn:3,options:{width:2.25,depth:.75,finish:green}},
     {name:'refrigerator',id:'kitchen-fridge',x:5.25,z:-.95,turn:3,options:{width:.85,height:1.85,depth:.7}},
     {name:'lightSwitch',id:'unit-switch',x:-1.92,z:4.65,turn:3}

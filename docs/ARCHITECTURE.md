@@ -625,12 +625,12 @@ same final road/lot geometry feeds grading and navigation.
 
 ### Domestic furniture rearrangement
 
-`client/buildings.js` proposes two candidate slots per furniture item, preserving
+`client/buildings.js` proposes one or two candidate slots per furniture item, preserving
 door aisles, existing approaches, physical clearance and local connectivity.
 `furniture-layout.js` validates real home egress and local interaction paths
 against the combined reservations on a canonical site; results are cached per
-design. Only approved items are mobile. Generated traits influence initial
-slot selection. The existing home-task provider triggers a single bounded
+design. Private dwellings retain beds, fixed kitchen/bathroom fittings and lighting; shared apartment lobbies retain their authored seats. Each dwelling independently selects a bin and up to two optional approved furniture items, including a 50% TV roll and a preference for a seat. Only two-slot items are mobile; even one-slot items collide physically and reserve their footprints. No decorative non-colliding residential fallback. Generated traits influence initial
+slot selection. Home rest routes include both potential seat positions; at the start of a rest event the live location is selected and reserved until the rest ends. Domestic tasks can use the existing annotated home-exit stairs/doors to access other floors. The existing home-task provider triggers a single bounded
 `furnitureMove` route-worker request, not a recurring search. `furniture-moves.js`
 reserves the object, walks via the normal controller, lifts, carries, lowers,
 commits and returns. The destination is checked for occupants at pickup and
@@ -646,6 +646,4 @@ frame, following the existing sampled NPC pose. Movable furniture batches are
 excluded from immutable spatial splits so an instance cannot be rendered at
 its stale position. Powered television screens follow the installed position;
 other lighting/render controls are unchanged. B statistics count eligible
-items and active/completed/returned moves. The first slice does not extract
-authored chairs from static building meshes or implement unrestricted
-room editing, purchases, or durable island saves.
+items and active/completed/returned moves. Private authored chairs/benches are no longer baked into residential shells. Unrestricted room editing, purchases, and durable island saves are not implemented.

@@ -39,10 +39,11 @@ export function inspectionPlanner(world,residents) {
     const exit=exits.get(residentId)
     if(exit.length&&distance(exit[0],start)<.15) {
       for(let i=1;i<exit.length;i++) {
-        if(Math.abs(exit[i].y-start.y)>.2||siteAt(world,exit[i].x,exit[i].z)!==site||distance(start,exit[i])>inspectionRadius) break
-        // Only try the same-storey side of a real door portal (not every
-        // intermediate route vertex). This bounds searches per target.
-        if(exit[i].door!==undefined) origins.push([start,...exit.slice(1,i+1)])
+        if(siteAt(world,exit[i].x,exit[i].z)!==site)break
+        // Specific domestic tasks can follow the existing stair/door route
+        // to a different floor; incidental tours remain local.
+        if(!task&&(Math.abs(exit[i].y-start.y)>.2||distance(start,exit[i])>inspectionRadius))break
+        if(task||exit[i].door!==undefined)origins.push([start,...exit.slice(1,i+1)])
       }
     }
     const dwell=task?minutes*4:inspectionLookSeconds
@@ -62,7 +63,7 @@ export function inspectionPlanner(world,residents) {
       (!task||(task==='straighten'?o.slots.some(s=>s.actions.includes('sit')&&!s.actions.includes('exercise')):
         o.model===(task==='window'?'curtain':task==='television'?'television':'refrigerator'))))
       .map(object=>({object,slots:object.slots.flatMap(slot=>slot.approaches
-        .map(point).filter(p=>Math.abs(p.y-start.y)<=.2&&distance(p,start)<=inspectionRadius)
+        .map(point).filter(p=>task||Math.abs(p.y-start.y)<=.2&&distance(p,start)<=inspectionRadius)
         .map(p=>({slot,p}))).sort((a,b)=>distance(a.p,start)-distance(b.p,start))}))
       .filter(o=>o.slots.length).sort((a,b)=>distance(a.slots[0].p,start)-distance(b.slots[0].p,start))
     const stops=[]

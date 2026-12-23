@@ -40,7 +40,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Slowly drifting low-poly clouds above flight height.
 - [ ] Semantic asset catalogue; consistent collision and scale.
 - [x] Data-only furniture and door interaction slots, placement IDs and world-space approach points.
-- [x] Seeded safe domestic furniture placement and event-driven pickup/carry/put-down chores for generated movable props; fixed architectural furniture remains static.
+- [x] Sparse seeded starter furnishings in every residential design, preserving beds and fixed fixtures, with safe one/two-slot furniture and event-driven pickup/carry/put-down chores.
 - [x] Player house/restaurant master switches, independent apartment unit switches and seating with synchronized state and reusable pointing/seated poses.
 - [x] Furnished houses and apartment units, shared bed occupancy, player sleep/get-up, and clear foot exits.
 - [x] Office Buildings category: first seven-storey ribbon-window tower, modular glass/steel panels, 36 cubicles and 38 reachable jobs.
