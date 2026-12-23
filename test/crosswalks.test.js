@@ -186,44 +186,59 @@ test('stop zones follow real road topology even without paint, excluding bends a
   assert.equal(buildTrafficNetwork(w.villages).junctionPoints.length,0)
 })
 
-test('solo approaching car comes to a full bumper-clear stop and proceeds while pedestrian remains nearby',()=>{
+test('solo car stays at the bumper-clear line until the LAST nearby pedestrian leaves',()=>{
   const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
-  const d=approach(traffic,20),nearby=new NearbyResidents(),a=walker(12,12)
+  const d=approach(traffic,20),nearby=new NearbyResidents(),a=walker(12,12),b=walker(-12,-12)
   const run=traffic.position(d).run
-  d.car.speed=5;nearby.refresh([a])
-  let stopped=false
-  for(let i=0;i<240&&!d.crossings;i++){
+  d.car.speed=5;nearby.refresh([a,b])
+  for(let i=0;i<240;i++){
     traffic.step(members,nearby,undefined,undefined,true)
-    if(d.car.speed<=.001&&!d.turning&&traffic.position(d).run===run){
-      stopped=true
-      assert.ok(Math.abs(run.length-traffic.position(d).s-run.stopMargin)<.011)
-      assert.ok(!w.villages[0].crosswalks.some(c=>overlapsCrosswalk(c,d.car)))
-    }
+    assert.ok(!d.turning&&!d.crossings)
     assert.ok(!carContains(d.car,a.p))
   }
-  assert.ok(stopped);assert.ok(d.crossings);assert.equal(traffic.stats().mandatoryStops,1)
+  assert.ok(d.car.speed<=.001)
+  assert.ok(Math.abs(run.length-traffic.position(d).s-run.stopMargin)<.011)
+  assert.ok(!w.villages[0].crosswalks.some(c=>overlapsCrosswalk(c,d.car)))
+  assert.equal(traffic.stats().mandatoryStops,1)
   assert.equal(traffic.stats().activeStopJunctions,1)
   assert.equal(traffic.stats().stopJunctions,1)
+  const travelled=d.travelled,wait=traffic.stats().closureWaitSeconds
+  nearby.refresh([b])
+  for(let i=0;i<200;i++)traffic.step(members,nearby)
+  assert.ok(Math.abs(d.travelled-travelled)<1e-7);assert.equal(traffic.stats().mandatoryStops,1)
+  assert.ok(traffic.stats().closureWaitSeconds>=wait+9.99)
+  nearby.refresh([])
+  traffic.step(members,nearby)
+  assert.ok(d.travelled>travelled,'no timed release or extra stop required')
+  for(let i=0;i<200&&!d.crossings;i++)traffic.step(members,nearby)
+  assert.ok(d.crossings);assert.equal(traffic.stats().activeStopJunctions,0)
 })
 
-test('stop activation can catch an already reserved approaching car; deactivation needs no timer',()=>{
-  const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
-  const nearby=new NearbyResidents(),d=approach(traffic,15),run=traffic.position(d).run
-  // Simulate the reservation it could already have acquired in fleet mode.
-  d.distance=d.lane.length-run.stopMargin-1.5;d.publish();d.cell=traffic.grid.set(d.car,d.cell)
-  traffic.locks.set(d.lane.to,{d,clearAt:null});d.car.speed=2
-  nearby.refresh([walker(12,12)])
-  for(let i=0;i<200&&!d.crossings;i++)traffic.step(members,nearby)
-  assert.equal(traffic.stops.completed,1);assert.ok(d.crossings)
+test('a prior reservation does not authorize entry, even just past the buffered stop line',()=>{
+  for(const pastLine of [false,true]){
+    const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+    const nearby=new NearbyResidents(),d=approach(traffic,15),run=traffic.position(d).run
+    const remaining=pastLine?(run.stopMargin+run.entryMargin)/2:run.stopMargin+1.5
+    d.distance=d.lane.length-remaining;d.publish();d.cell=traffic.grid.set(d.car,d.cell)
+    traffic.locks.set(d.lane.to,{d,clearAt:null});d.car.speed=2
+    nearby.refresh([walker(12,12)])
+    for(let i=0;i<200;i++)traffic.step(members,nearby)
+    assert.equal(traffic.stops.completed,1);assert.ok(!d.crossings&&!d.turning)
+    assert.ok(d.car.speed<=.001)
+    assert.ok(Math.abs(run.length-traffic.position(d).s-Math.min(remaining,run.stopMargin))<.011)
+    nearby.refresh([])
+    for(let i=0;i<200&&!d.crossings;i++)traffic.step(members,nearby)
+    assert.ok(d.crossings)
+  }
   // A fresh car should not stop if the person leaves before its approach.
-  const second=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
-  const e=approach(second,20);e.car.speed=5
-  second.step(members,nearby);nearby.refresh([])
+  const w=flat(),second=new Traffic(buildTrafficNetwork(w.villages),1,w.villages)
+  const nearby=new NearbyResidents(),e=approach(second,20);e.car.speed=5
+  nearby.refresh([walker(12,12)]);second.step(members,nearby);nearby.refresh([])
   for(let i=0;i<200&&!e.crossings;i++)second.step(members,nearby)
   assert.equal(second.stops.completed,0);assert.ok(e.crossings);assert.equal(second.stops.active.size,0)
 })
 
-test('four approaches stop independently and reserve in stop-arrival order without overlapping',()=>{
+test('every approach stays closed indefinitely, then reserves in arrival order without overlapping',()=>{
   const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),4,w.villages),nearby=new NearbyResidents()
   const lanes=traffic.graph.lanes.filter(l=>l.toKey==='0,0'&&l.turns.length)
   assert.equal(lanes.length,4);assert.equal(traffic.drivers.length,4)
@@ -236,17 +251,49 @@ test('four approaches stop independently and reserve in stop-arrival order witho
   for(const d of traffic.drivers)d.cell=traffic.grid.set(d.car)
   nearby.refresh([walker(12,12)])
   const arrivals=[],granted=[]
-  for(let i=0;i<800&&granted.length<4;i++){
+  for(let i=0;i<400;i++){
     traffic.step(members,nearby)
     for(const d of traffic.drivers){
       if(d.stoppedRun&&!arrivals.includes(d.id))arrivals.push(d.id)
-      if(d.crossings&&!granted.includes(d.id))granted.push(d.id)
+      assert.ok(!d.crossings&&!d.turning)
       for(const other of traffic.drivers)if(other!==d)assert.ok(!carsOverlap(d.car,other.car,0))
     }
   }
   assert.equal(arrivals.length,4)
+  assert.equal(traffic.grants,0);assert.equal(traffic.stops.completed,4)
+  assert.ok(traffic.drivers.every(d=>d.car.speed<=.001))
+  assert.ok(traffic.drivers.every(d=>!w.villages[0].crosswalks.some(c=>overlapsCrosswalk(c,d.car))))
+  nearby.refresh([])
+  for(let i=0;i<800&&granted.length<4;i++){
+    traffic.step(members,nearby)
+    for(const d of traffic.drivers){
+      if(d.crossings&&!granted.includes(d.id))granted.push(d.id)
+      for(const other of traffic.drivers)if(other!==d)assert.ok(!carsOverlap(d.car,other.car,0))
+    }
+  }
   assert.deepEqual(granted,arrivals)
-  assert.ok(traffic.stops.completed>=4)
+})
+
+test('a vehicle already physically entering the crossing clears while all new approaches wait',()=>{
+  for(const turning of [false,true]){
+    const w=flat(),traffic=new Traffic(buildTrafficNetwork(w.villages),2,w.villages),nearby=new NearbyResidents()
+    const d=approach(traffic,15),run=traffic.position(d).run,e=traffic.drivers[1]
+    d.turning=turning
+    d.distance=turning?d.next.length/2:d.lane.length-run.entryMargin+.05
+    d.car.speed=2;d.publish()
+    traffic.locks.set(d.lane.to,{d,clearAt:null})
+    e.lane=traffic.graph.lanes.find(l=>l.toKey==='0,0'&&l.id!==d.lane.id&&l.turns.length)
+    e.turning=false;e.chooseTurn();e.distance=e.lane.length-15;e.car.speed=2;e.publish()
+    traffic.grid.cells.clear();for(const a of traffic.drivers)a.cell=traffic.grid.set(a.car)
+    nearby.refresh([walker(12,12)])
+    for(let i=0;i<200;i++){
+      traffic.step(members,nearby)
+      assert.ok(!e.turning&&!e.crossings)
+      assert.ok(!carsOverlap(d.car,e.car,0))
+    }
+    assert.ok(d.crossings,'vehicle already in the junction is free to clear')
+    assert.ok(e.car.speed<=.001);assert.equal(traffic.stops.active.size,1)
+  }
 })
 test('a car waiting for a junction reservation stops outside its approach stripe',()=>{
   const w=flat(),c=w.villages[0].crosswalks.find(c=>c.x>3)

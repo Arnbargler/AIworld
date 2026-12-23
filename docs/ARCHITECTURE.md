@@ -787,25 +787,27 @@ and rotated buildings), not lot extents. Driveways, sidewalks, parking,
 parks and open courtyards remain eligible. No per-car building scan or
 visibility query is required.
 
-On activation the existing continuous-approach stop margin becomes
-mandatory. The car must be at the stop line and effectively stationary
-before requesting its ordinary reservation; arrival time at that stop
-determines request order. Existing granted reservations are retained:
-an approach still short of the line must stop, but a car already past it
-or turning clears normally. A full stop is sufficient; the junction is
-not closed while a pedestrian is nearby. No dwell timer or timed
-reservation release is introduced. When the zone deactivates, ordinary
-junction reservations and exit capacity resume without a mandatory stop.
-The normal pedestrian and car collision guards and local avoidance still
-apply everywhere, including jaywalks and midblock encounters. Static
-painted-stripe bumper margins are calculated once per approach at
-construction as before.
+On activation every incoming approach is closed, not an ordinary four-way
+stop. Cars brake at the existing continuous-approach stop margin and hold
+until the last qualifying pedestrian leaves the zone. A full stop and a
+previously granted reservation do not authorize entry. Cars caught beyond
+the buffered stop line but short of the entry boundary hold their current
+position. Vehicles already physically entering (front bumper on the
+painted stripe or entering the connector) or traversing the junction may
+clear normally under existing reservations, exit capacity and collision
+checks. Static bumper margins and the approximate physical entry boundary
+are calculated once per approach, using the continuous lane and existing
+stripe geometry; unusually short approaches retain bounded margins. Exit
+movement is capped at the next closed approach line. No dwell timer or
+timed reservation release is introduced. When the zone deactivates,
+ordinary reservation and exit-clearance rules resume. Local pedestrian and
+car collision guards and avoidance apply everywhere.
 
-B displays active/total stop junctions, current stop-reason vehicles,
-cumulative mandatory stops and profiled zone-scan average/peak; the
-inspector identifies the pedestrian-activated stop reason. Paint and
-Scofflaw routing are unchanged. No new worker, per-frame client work,
-collision bypass or watchdog; real mutual waits can still occur.
+B displays closed/total junctions, current closure-reason vehicles,
+cumulative stop arrivals, closure wait car-seconds and profiled zone-scan
+average/peak; the inspector identifies the full pedestrian closure. Paint
+and Scofflaw routing are unchanged. No extra scans, new worker, per-frame
+client work, collision bypass or watchdog; actual long waits are possible.
 
 Parking ownership, resident driving routines and mode choice remain
 separate milestones.

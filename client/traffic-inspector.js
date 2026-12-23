@@ -1,6 +1,6 @@
 // Small live panel, updated only when a sampled inspector packet arrives.
 const label={following:'Following',vehicle:'Vehicle clearance',junction:'Junction reservation',
-  downstream:'All exits full',pedestrian:'Yielding to person / obstacle',stop:'Pedestrian-activated stop',road:'Steering pavement clearance'}
+  downstream:'All exits full',pedestrian:'Yielding to person / obstacle',stop:'Intersection closed · pedestrian nearby',road:'Steering pavement clearance'}
 const reason=n=>label[n.reason]??(n.speed>0?'Moving':'Stopped, no recorded wait')
 const position=p=>p?'X '+p.x+' · Y '+p.y+' · Z '+p.z+' m':'—'
 const car=id=>'Car #'+id

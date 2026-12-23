@@ -1,4 +1,4 @@
-// Experimental all-way stops activated by nearby on-foot Sims. Reuse
+// Experimental full junction closures activated by nearby on-foot Sims. Reuse
 // the resident index refresh; no per-car scans or timed recovery.
 import { crossingLocal,curb } from './crosswalks.js'
 import { carLength,carWidth } from './vehicle-footprint.js'
@@ -11,7 +11,7 @@ export class JunctionStops {
   constructor(points=[],world){
     this.world=world
     this.total=points.length;this.buckets=new Map();this.active=new Set()
-    this.completed=0;this.scans=0;this.ms=0;this.peakMs=0
+    this.completed=0;this.waitSeconds=0;this.scans=0;this.ms=0;this.peakMs=0
     for(const p of points){
       const k=key(cell(p.x),cell(p.z))
       if(!this.buckets.has(k))this.buckets.set(k,[])
@@ -46,7 +46,7 @@ export class JunctionStops {
     if(profile){const ms=performance.now()-start;this.scans++;this.ms+=ms;this.peakMs=Math.max(this.peakMs,ms)}
   }
   stats(){
-    return {stopJunctions:this.total,activeStopJunctions:this.active.size,mandatoryStops:this.completed,
+    return {stopJunctions:this.total,activeStopJunctions:this.active.size,mandatoryStops:this.completed,closureWaitSeconds:this.waitSeconds,
       stopScanAvgMs:this.ms/Math.max(1,this.scans),stopScanPeakMs:this.peakMs}
   }
 }
@@ -64,23 +64,38 @@ export function overlapsCrosswalk(c,car){
   const b=carBox(c,car)
   return b&&Math.abs(b.across)<curb+b.width+.15&&Math.abs(b.along)<c.depth/2+b.length+.2
 }
-export function stopMargin(run,markedIndex){
+// Static, unpadded car/stripe SAT test. Only used to precompute where
+// an approaching bumper has physically entered the protected junction.
+function occupiesCrosswalk(c,car){
+  const b=carBox(c,car)
+  if(!b)return false
+  const a=b.heading,t=b.transverse
+  const depth=c.depth/2
+  return Math.abs(b.along)<depth+b.length&&Math.abs(b.across)<curb+b.width&&
+    Math.abs(b.along*a+b.across*t)<carLength/2+depth*Math.abs(a)+curb*Math.abs(t)&&
+    Math.abs(-b.along*t+b.across*a)<carWidth/2+depth*Math.abs(t)+curb*Math.abs(a)
+}
+export function approachMargins(run,markedIndex){
   const base=Math.min(3.2,run.length*.85)
-  if(run.loop)return base
+  if(run.loop)return {stopMargin:base,entryMargin:0}
   const terminal=run.parts.at(-1).lane,marked=markedIndex.junction(terminal.toKey)
-  if(!marked.length)return base
-  let margin=base
+  let margin=base,entry=carLength/2
   // Walk backward over the last few metres of the actual continuous
   // lane, including any internal curved connectors. Find the earliest
   // front-bumper conflict and leave an additional clearance buffer.
-  const limit=Math.min(14,run.length)
+  const limit=marked.length?Math.min(14,run.length):-1
   for(let d=0;d<=limit;d+=.25){
     const s=run.length-d,part=run.parts.findLast(p=>p.offset<=s)
     const pose={...lanePose(part.turn??part.lane,s-part.offset),y:terminal.y}
     if(marked.some(c=>overlapsCrosswalk(c,pose)))margin=Math.max(margin,d+.65)
+    if(marked.some(c=>occupiesCrosswalk(c,pose)))entry=Math.max(entry,d)
   }
   // Very short approaches may not have a full car-length of storage.
   // Preserve the existing bounded allowance; normal collision/priority
   // checks still apply, without reversing or forcing a vehicle away.
-  return Math.min(run.length*.85,margin)
+  const stopMargin=Math.min(run.length*.85,margin)
+  // Even on very short approaches, stopping at the line cannot itself
+  // count as entry. A mere reservation or passing the buffered line is
+  // not permission to enter a closed junction.
+  return {stopMargin,entryMargin:Math.max(0,Math.min(entry,stopMargin-.05))}
 }

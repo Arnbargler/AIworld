@@ -4,7 +4,7 @@ import { carLength,carWidth,lanePose,trafficPreview,pavedCarPose } from './traff
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { carGap as gap,carContains } from './vehicle-footprint.js'
-import { JunctionStops,stopMargin } from './junction-stops.js'
+import { JunctionStops,approachMargins } from './junction-stops.js'
 import { crossingIndex,roadIndex } from './crosswalks.js'
 import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,steeringSpeed } from './traffic-steering.js'
 
@@ -118,9 +118,10 @@ class Driver {
     // Final swept clearance bound: never advance into a person during
     // the braking interval, even if they suddenly step out.
     let movement=Math.min(speed*dt,Math.max(0,free-.5),Math.max(0,trafficFree))
-    if(!traffic.solo&&this.turning&&traffic.external(this.lane,this.next)){
+    if(this.turning&&traffic.external(this.lane,this.next)){
       const receiving=traffic.byLane.get(this.next.to).run
-      if(!receiving.loop)movement=Math.min(movement,remaining+Math.max(0,receiving.length-receiving.stopMargin))
+      if(!receiving.loop&&(!traffic.solo||traffic.stops.active.has(receiving.parts.at(-1).lane.to)))
+        movement=Math.min(movement,remaining+Math.max(0,receiving.length-receiving.stopMargin))
     }
     this.steeringPersonVeto=false
     movement=traffic.safeMovement(this,movement,personBlocked)
@@ -132,6 +133,7 @@ class Driver {
       queueFree<=vehicleFree&&Number.isFinite(queueFree)?'following':this.roadBlocked?'road':Number.isFinite(vehicleFree)||speed>.05?'vehicle':null
     if(this.reason){this.wait+=dt;this.maxWait=Math.max(this.maxWait??0,this.wait)}else this.wait=0
     if(this.yielding&&car.speed<.05)this.yieldSeconds+=dt
+    if(this.reason==='stop')traffic.stops.waitSeconds+=dt
     this.travelled+=movement
     while(movement>0){
       const step=Math.min(movement,this.path.length-this.distance)
@@ -203,7 +205,7 @@ export class Traffic {
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
     this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
-    for(const run of this.runs)run.stopMargin=stopMargin(run,marked)
+    for(const run of this.runs)Object.assign(run,approachMargins(run,marked))
     if(!count||graph?.start==null)return
     const spawn=(lane,distance,turn=null)=>{
       const d=new Driver(graph,this.cars.length+2,lane,distance,this.solo)
@@ -295,21 +297,24 @@ export class Traffic {
       const node=terminal.to,active=this.stops.active.has(node),held=this.locks.get(node)?.d===d
       const line=remaining-stopMargin
       if(!active)d.stoppedRun=null
-      // A solo car needs no reservation at ordinary inactive junctions.
-      // A car already past the line when the stop activates clears normally.
-      if(this.solo&&!held&&(!active||line<-.01)){d.waitSince=null;continue}
+      // An active zone closes every incoming approach. A vehicle that
+      // has physically entered the protected junction may finish the
+      // crossing, but a reservation or crossing the buffered stop line
+      // does not grant entry. A car caught between line and entry holds
+      // its current position, without reversing.
+      const committed=remaining<=pos.run.entryMargin
+      if(this.solo&&!held&&(!active||committed)){d.waitSince=null;continue}
       d.junctionFree=Math.max(0,line);d.junctionReason='junction'
-      if(active&&d.stoppedRun!==pos.run&&line>=-.01){
-        // A stop is a real zero-speed observation at the approach line.
-        // Do not reserve the junction while still rolling toward it.
-        // If activation catches an already-reserved approach, retain its
-        // lock, but require its stop unless it has passed the line.
-        if(line>.01||d.car.speed>.001){
-          d.waitSince=null;d.junctionReason='stop'
-          if(this.diagnosing)d.approachNode=node
-          continue
-        }
-        d.stoppedRun=pos.run;d.waitSince=this.steps;this.stops.completed++
+      if(active&&!committed){
+        d.junctionReason='stop'
+        if(this.diagnosing)d.approachNode=node
+        if(line<=.01&&d.car.speed<=.001){
+          d.waitSince??=this.steps
+          if(d.stoppedRun!==pos.run){d.stoppedRun=pos.run;this.stops.completed++}
+        }else d.waitSince=null
+        // No reservation requests and no release on a full stop or on
+        // elapsed wait time. Keep any already-held lock, but deny entry.
+        continue
       }
       if(held){d.junctionFree=Infinity;d.waitSince=null;continue}
       if(remaining>stopMargin+2.4||d.queueFree<Math.max(0,line)){d.waitSince=null;continue}

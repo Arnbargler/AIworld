@@ -2,7 +2,7 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: pedestrian-activated 20 m all-way stops
+## Latest milestone: pedestrian-activated 20 m intersection closures
 
 This experiment **supersedes** the previous marked-crosswalk priority,
 admission and local crossing-rejoin milestones below. The runtime
@@ -14,23 +14,27 @@ The traffic graph exports true intersection centres. A 20 m spatial
 index in `junction-stops.js` refreshes only on a new nearby-resident grid
 revision (10 Hz). Any **outdoor** upright grounded on-foot human resident,
 at most 20 m horizontally and 1.5 m vertically from a junction, activates
-its all-way stop. Indoor residents are excluded via the existing indexed
+a full intersection closure in every direction. Indoor residents are excluded via the existing indexed
 building lookup and actual enclosed shell dimensions, including rotated
 sites and offset office shells; parking, porches, parks and open yards
 remain eligible. The lookup is lazy, at most once per candidate Sim per
-refresh. No new polling cadence or per-car building checks. A car
-must stop at its approach line before entering the existing reservation
-queue in arrival order. A previously granted approach still stops
-before the line; a car already past it clears normally. The stop is
-removed when no qualifying residents remain; no timer-based reset,
-special pedestrian reservation, watchdog or new LLM work is used.
-B reports active/total junctions, stopped/completed mandatory stops and
-zone-scan time. Inspector reason: Pedestrian-activated stop.
+refresh. No new polling cadence or per-car building checks. All approaching
+cars must wait outside the junction **until the last qualifying pedestrian
+leaves**. A completed stop or an existing reservation cannot grant entry.
+Vehicles already physically entering the stripe/connector or turning through
+the junction may clear normally, retaining collision safeguards. Cars caught
+between the buffered stop line and physical entry boundary hold position.
+Static entry and stop margins are precomputed, not queried per car. No
+timer-based reset, special pedestrian reservation, watchdog or new LLM work.
+B reports closed/total junctions, current closure-stopped cars, cumulative
+stop arrivals, closure wait car-seconds and zone-scan time. The inspector
+labels the reason as intersection closed due to a nearby pedestrian.
 
-Local regression tests cover range/elevation/posture, indoor/outdoor transitions, topology without
-paint, solo and four-car all-way stops, prior reservations and
-deactivation. Actual Colossus stress test and visual verification remain
-for the next pull.
+Local regression tests cover range/elevation/posture, indoor/outdoor
+transitions, topology without paint, solo and four-direction closures,
+multiple pedestrians, prior reservations, cars at physical entry and the
+reopening of the junction. Actual Colossus stress test and visual verification
+remain for the next pull.
 
 ## Previous milestone: no ambient road conversations
 
