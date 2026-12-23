@@ -17,3 +17,5 @@ function panelShortcut(event,code) {
 
 export const performanceShortcut=event=>panelShortcut(event,'KeyB')
 export const settingsShortcut=event=>panelShortcut(event,'KeyG')
+
+export const residentMarkersShortcut=event=>!!event.shiftKey&&panelShortcut(event,'KeyN')

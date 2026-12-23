@@ -6,6 +6,9 @@ import { clearRouteTrace,tracePoint,traceRoute } from '../npc-route-trace.js'
 import { npcActions } from '../npc-actions.js'
 import { sortedResidents } from '../client/npc-roster-panel.js'
 import { npcNavigationDebug } from '../client/assets/npc-navigation-debug.js'
+import { residentDebug } from '../client/assets/resident-debug.js'
+import { trafficDebug } from '../client/assets/traffic-debug.js'
+import * as T from 'three'
 
 const point=(x,y,z)=>({x,y,z})
 const pos=p=>[p.x,p.y,p.z].map(n=>Math.round(n*100)/100)
@@ -35,6 +38,20 @@ test('monitor covers all roster entries including unstreamed, dormant, pets and 
   assert.ok(!('activities' in stats))
   assert.deepEqual(npcMonitor(island,{stats:unhoused.id}).stats,{id:unhoused.id,active:false,state:'Unhoused · inactive'})
   assert.equal(npcMonitor(island,{selected:'missing'}).selected,null)
+  // Full-island positions are opt-in, including pets, inactive but spawned
+  // residents, and actors outside any client's interest radius.
+  assert.ok(!('positions' in monitor))
+  const packed=npcMonitor(island,{positions:true}).positions
+  const expected=new Map((island.world.spawnNpcs??[]).map(n=>[n.npcId,n]))
+  for(const actor of [...island.npcActors.values(),...island.petActors.values()])expected.set(actor.id,actor.p)
+  assert.equal(packed.length,expected.size*4)
+  assert.ok(!('activities' in npcMonitor(island,{positions:true})))
+  for(let i=0;i<packed.length;i+=4) {
+    const p=expected.get(records[packed[i]].id)
+    assert.ok(p)
+    assert.deepEqual(packed.slice(i+1,i+4),[p.x,p.y,p.z].map(v=>Math.round(v*10)))
+  }
+  assert.ok(!Array.from({length:packed.length/4},(_,i)=>packed[i*4]).includes(records.indexOf(unhoused)))
   const sorted=sortedResidents(records)
   assert.ok(sorted.slice(0,-2).every(x=>x.record.species==='human'))
   assert.ok(sorted.slice(0,-3).every((x,i)=>x.record.lastName.localeCompare(sorted[i+1].record.lastName,'en')<=0))
@@ -156,18 +173,19 @@ test('roster UI lists every record in surname order, updates statuses in place a
     {id:'a',species:'human',name:'Zed Alpha',firstName:'Zed',lastName:'Alpha',gender:'male',home:{}},
     {id:'dog',species:'dog',name:'Dog1'}
   ]
-  const calls=[],routes=[],selections=[],followed=[],inspected=[]
+  const calls=[],routes=[],selections=[],followed=[],inspected=[],positions=[]
   let enabled=false
   const monitor=npcRosterPanel(panel,{
     routeEnabled:()=>enabled,
     onSelect(r){selections.push(r.id);enabled=true},
     onFollow(r){followed.push(r.id)},onStats(r){inspected.push(r.id)},
     onClear(){enabled=false},
-    onRoute(r){routes.push(r)},
+    onRoute(r){routes.push(r)},onPositions(p){positions.push(p)},
     read:async url=>{
       const q=new URL(url,'http://localhost').searchParams
       calls.push(q)
       return {ok:true,json:async()=>({revision:9,...(q.has('roster')?{activities:['Unhoused · inactive','Walking to work','Napping in park']}:{}) ,
+        ...(q.has('positions')?{positions:[1,10,20,30]}:{}),
         ...(q.has('selected')?{selected:{id:q.get('selected'),activity:'Walking to work',position:[1,2,3],path:[[1,2,3],[4,5,6]]}}:{})})}
     }
   })
@@ -224,4 +242,43 @@ test('roster UI lists every record in surname order, updates statuses in place a
   assert.equal(calls.at(-1).get('selected'),'a')
   assert.equal(routes.at(-1).id,'a')
   assert.deepEqual(selections,['a','a'])
+  // An independent world-wide overlay, combined with route polling when
+  // appropriate. Turning it off while a request is in flight drops that data.
+  assert.equal(monitor.togglePositions(),true)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls.at(-1).get('positions'),'1')
+  assert.deepEqual(positions.at(-1),[1,10,20,30])
+  assert.equal(monitor.selection,'a')
+  monitor.poll(performance.now()+500)
+  assert.equal(monitor.togglePositions(),false)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(positions.at(-1),null)
+  await monitor.poll(performance.now()+1000)
+  assert.equal(calls.at(-1).has('positions'),false)
+  monitor.offline()
+  assert.equal(positions.at(-1),null)
+})
+
+test('all resident beacons use one pink instanced mesh of the same size as traffic, with live local poses and remote positions',()=>{
+  const residents=residentDebug([{id:'a'},{id:'b'},{id:'dog'}])
+  const cars=trafficDebug({lanes:[],turns:[]},3)
+  const pink=residents.root.children[0],yellow=cars.root.children.find(o=>o.isInstancedMesh),matrix=new T.Matrix4()
+  assert.equal(residents.root.visible,false)
+  assert.equal(pink.material.color.getHex(),0xff51d7)
+  assert.deepEqual(pink.geometry.parameters,yellow.geometry.parameters)
+  assert.equal(pink.material.depthTest,yellow.material.depthTest)
+  cars.update([{type:'car',x:10,y:2,z:3}])
+  residents.sync([0,20,20,30,2,100,20,30])
+  residents.update(new Map([['a',{x:5,y:6,z:7}]]),0)
+  assert.equal(pink.count,2)
+  pink.getMatrixAt(0,matrix)
+  assert.deepEqual([matrix.elements[12],matrix.elements[13],matrix.elements[14]],[5,Math.fround(10.1),7])
+  const carMatrix=new T.Matrix4()
+  yellow.getMatrixAt(0,carMatrix);pink.getMatrixAt(1,matrix)
+  assert.deepEqual(matrix.elements,carMatrix.elements)
+  const version=pink.instanceMatrix.version
+  residents.update(new Map([['a',{x:5,y:6,z:7}]]),100)
+  assert.equal(pink.instanceMatrix.version,version)
+  residents.sync(null);residents.update(new Map(),150)
+  assert.equal(residents.root.visible,false);assert.equal(pink.count,0)
 })

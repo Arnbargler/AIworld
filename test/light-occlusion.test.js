@@ -6,7 +6,7 @@ import { lowRiseDesigns } from '../client/assets/buildings/low-rise-designs.js'
 import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { buildingScene } from '../client/assets/buildings/render.js'
 import { blocksSegment,occluder,occlusionLists,doorOccluder } from '../client/light-occlusion.js'
-import { lightGrid,lightCellWidth,nightLighting } from '../client/night-lighting.js'
+import { lightGrid,lightCellWidth,nightLighting,streetLightPoints,streetLightNear,streetLightFar } from '../client/night-lighting.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const site=(type,id=0,x=0,y=0,z=0,yaw=0)=>({type,id,x,y,z,yaw,turn:0})
@@ -127,4 +127,40 @@ test('closed doors occlude, open doors move their blocker, and only door texture
   lighting.syncDoors([])
   assert.deepEqual(texture.image.data,closed)
   lighting.dispose()
+})
+
+test('only street fixtures have distance-limited surface lighting, retaining the existing light grid and all other lamp kinds',()=>{
+  const kinds=['street','room','porch','flood','sign','fridge']
+  const fixtures=kinds.map((kind,i)=>({kind,position:V(i*50,4,0),direction:V(0,-1,0),range:6,power:40,color:0xffedce,angle:1}))
+  const level={value:1},lighting=nightLighting(fixtures,level)
+  const material=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(),material)
+  lighting.apply(mesh)
+  const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <common>\n#include <opaque_fragment>'}
+  material.onBeforeCompile(shader)
+  const entries=shader.uniforms.lightLists.value.image.data,grid=lightGrid(fixtures)
+  let offset=0
+  grid.cells.forEach(list=>{for(const id of list){
+    assert.equal(entries[offset],id);assert.equal(entries[offset+3],Number(kinds[id]==='street'));offset+=4
+  }})
+  assert.equal(streetLightNear,35);assert.equal(streetLightFar,80)
+  assert.match(shader.fragmentShader,/if \(entry.w == 1\)/)
+  assert.match(shader.fragmentShader,/positionRange.xyz - cameraPosition/)
+  assert.match(shader.fragmentShader,/viewDistanceSquared >= 6400.0\) continue;/)
+  assert.match(shader.fragmentShader,/1.0 - smoothstep\(35.0, 80.0, sqrt\(viewDistanceSquared\)\)/)
+  assert.ok(shader.fragmentShader.indexOf('viewDistanceSquared >=')<shader.fragmentShader.indexOf('shadowBlocked(point + normal'))
+  assert.match(shader.fragmentShader,/light.rgb \* enabled \* streetStrength/)
+  lighting.dispose()
+  const points=streetLightPoints(fixtures,level)
+  assert.ok(points.isPoints);assert.equal(points.geometry.attributes.position.count,1)
+  assert.equal(points.material.depthTest,true);assert.equal(points.material.depthWrite,false)
+  assert.equal(points.material.sizeAttenuation,false)
+  assert.equal(points.castShadow,false)
+  const pointShader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <color_fragment>'}
+  points.material.onBeforeCompile(pointShader)
+  assert.equal(pointShader.uniforms.streetLampLevel,level)
+  assert.match(pointShader.vertexShader,/smoothstep\(35.0, 80.0, length\(mvPosition.xyz\)\)/)
+  assert.match(pointShader.fragmentShader,/streetLampLevel \* vStreetPointFade/)
+  assert.equal(streetLightPoints(fixtures.slice(1),level),null)
+  assert.equal(streetLightPoints(fixtures,{value:0}).visible,false)
+  points.geometry.dispose();points.material.dispose()
 })

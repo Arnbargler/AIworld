@@ -12,7 +12,7 @@ export function sortedResidents(records) {
 const fallback=(record,active)=>active?'Loading activity…':record.species==='human'?
   (record.home?'Sleeping at home':'Unhoused · inactive'):'Resting'
 
-export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,onOpen=()=>{},routeEnabled=()=>true,read=fetch}={}) {
+export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,onPositions,onOpen=()=>{},routeEnabled=()=>true,read=fetch}={}) {
   const grid=panel.querySelector('#npc-roster-grid'),filter=panel.querySelector('#npc-roster-filter')
   const count=panel.querySelector('#npc-roster-count'),caption=document.querySelector('#npc-route-caption')
   const clear=panel.querySelector('#npc-roster-clear'),close=panel.querySelector('#npc-roster-close')
@@ -20,6 +20,7 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
   const menu=panel.querySelector('#npc-roster-menu'),menuName=panel.querySelector('#npc-roster-menu-name')
   const follow=panel.querySelector('#npc-roster-follow')
   let world,rows=[],selected=null,actionRow=null,version=0,inflight=null,lastRoster=-Infinity,lastRoute=-Infinity
+  let positionsEnabled=false,positionsVersion=0,lastPositions=-Infinity
   function dismissMenu() {actionRow=null;menu.hidden=true}
   function showMenu(row,event) {
     actionRow=row
@@ -101,10 +102,12 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
   async function poll(now=performance.now()) {
     const roster=!panel.hidden&&now-lastRoster>=1000
     const route=!!selected&&routeEnabled()&&now-lastRoute>=400
-    if(!world||inflight||(!roster&&!route))return
-    const token=version,revision=world.revision,chosen=route?selected:null
+    const positions=positionsEnabled&&now-lastPositions>=400
+    if(!world||inflight||(!roster&&!route&&!positions))return
+    const token=version,revision=world.revision,chosen=route?selected:null,positionToken=positionsVersion
     const query=new URLSearchParams({revision:String(revision)})
     if(roster)query.set('roster','1')
+    if(positions)query.set('positions','1')
     if(chosen)query.set('selected',chosen)
     const request=new AbortController()
     inflight=request
@@ -118,6 +121,9 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
         statusRows(data.activities)
         if(count.textContent.startsWith('Roster update unavailable'))filterRows()
       }
+      if(positions&&positionsEnabled&&positionToken===positionsVersion&&Array.isArray(data.positions)){
+        lastPositions=now;onPositions?.(data.positions)
+      }
       if(chosen===selected&&route&&routeEnabled()) {
         lastRoute=now
         onRoute(data.selected??null)
@@ -126,6 +132,7 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
     } catch {
       if(token!==version)return
       if(roster){lastRoster=now;count.textContent='Roster update unavailable · retrying'}
+      if(positions&&positionsEnabled&&positionToken===positionsVersion){lastPositions=now;onPositions?.(null)}
       if(route){lastRoute=now;onRoute(null);updateCaption(null)}
     } finally {
       if(inflight===request)inflight=null
@@ -133,6 +140,7 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
   }
   function enter(next) {
     inflight?.abort();inflight=null
+    positionsVersion++;lastPositions=-Infinity;onPositions?.(null)
     version++;world=next;selected=null;rows=[];lastRoster=lastRoute=-Infinity;dismissMenu()
     panel.hidden=true;caption.hidden=true;clear.disabled=true;filter.value=''
     const active=new Set([...(next.population?next.npcActive??[]:[]).map(n=>n.id),...(next.petActive??[])])
@@ -172,8 +180,14 @@ export function npcRosterPanel(panel,{onSelect,onFollow,onStats,onClear,onRoute,
     if(!row)return false
     select(row);return true
   },toggle:()=>panel.hidden?show():hide(),get open(){return !panel.hidden},
+    togglePositions(){
+      positionsEnabled=!positionsEnabled;positionsVersion++;lastPositions=-Infinity
+      onPositions?.(positionsEnabled?[]:null)
+      if(positionsEnabled)poll()
+      return positionsEnabled
+    },
     get selection(){return selected},get menuOpen(){return !!actionRow},dismissMenu,poll,
     showRoute(enabled){caption.hidden=!enabled||!selected;if(enabled){lastRoute=-Infinity;poll()}else onRoute(null)},
-    offline(){inflight?.abort();inflight=null;version++;world=null;selected=null;hide();caption.hidden=true;onRoute(null)}
+    offline(){positionsVersion++;lastPositions=-Infinity;onPositions?.(null);inflight?.abort();inflight=null;version++;world=null;selected=null;hide();caption.hidden=true;onRoute(null)}
   }
 }

@@ -12,7 +12,7 @@ import { playerChatPanel } from './player-chat-panel.js'
 import { npcInspector } from './npc-inspector.js'
 import { npcRosterPanel } from './npc-roster-panel.js'
 import { npcCommandMenu,bindWorldMouse,nearbyCommandResidents } from './npc-command-menu.js'
-import { proximityActivation,performanceShortcut,settingsShortcut } from './player-activation.js'
+import { proximityActivation,performanceShortcut,settingsShortcut,residentMarkersShortcut } from './player-activation.js'
 import { aimedInteraction } from './assets/buildings/interaction-runtime.js'
 
 
@@ -61,6 +61,7 @@ const roster=npcRosterPanel($('#npc-navigation-status'),{
   onStats(record){inspector.showStats(record.id,activeNpcStates)},
   onClear(){if(dev.options.nav)$('#nav').click()},
   onRoute:selection=>view?.syncRoute(selection),
+  onPositions:positions=>view?.syncResidentIndicators(positions),
   routeEnabled:()=>dev?.options.nav===true
 })
 function showFollowStatus(message) {
@@ -108,7 +109,7 @@ function reset() {
 }
 function instructions() {
   if (!p) return
-  hint.textContent = overhead ? 'North up · M return · N residents' : 'Click the landscape to explore · N residents · B graphics'
+  hint.textContent = overhead ? 'North up · M return · N residents · Shift+N markers' : 'Click the landscape to explore · N residents · Shift+N markers'
 }
 function enter(world,initial) {
   const nextView = landscape(world)
@@ -221,7 +222,7 @@ function update(snapshot,id) {
     const passenger = vehicles.some(v=>v.passenger===id)
     message = passenger ? 'Passenger　 Mouse · Look around　 ' :
       'Pilot　 WASD · Move　 Mouse · Steer　 Space · Climb　 Shift · Descend　 '
-    message += grounded ? 'C · View　 G · Settings　 B · Stats　 Click · Exit' : 'C · View　 G · Settings　 B · Stats　 Land to exit'
+    message += grounded ? 'C · View　 Shift+N · Residents　 G · Settings　 B · Stats　 Click · Exit' : 'C · View　 Shift+N · Residents　 G · Settings　 B · Stats　 Land to exit'
   }
   if (flight.textContent!==message) flight.textContent = message
   flight.hidden = !message
@@ -336,6 +337,7 @@ document.onkeydown = event => {
   }
   if(commandMenu.open){if(event.code==='Escape'){event.preventDefault();commandMenu.close()}return}
   if (!p || menu.open || event.repeat) return
+  if(residentMarkersShortcut(event)){event.preventDefault();roster.togglePositions();return}
   if(roster.open) {
     if(event.code==='Escape'||event.code==='KeyN'&&event.target!==$('#npc-roster-filter')){
       event.preventDefault();if(roster.menuOpen)roster.dismissMenu();else roster.hide()

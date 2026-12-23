@@ -154,7 +154,7 @@ the dialog.
 
 Use Three.js WebGLRenderer, native ES modules, locally served dependencies, mesh batching/instancing for scenery, simple materials, and a limited number of shadow-casting lights. Use pointer lock, WASD, sprint, jump, an overhead camera and a compact debug HUD. Handle release and recapture gracefully. Native HTML/CSS UI for chat and settings.
 
-`client/day-cycle.js` derives the visible sun and moon directions and horizon fades from the shared clock. The lighting rig in `client/night-lighting.js` uses that state for the atmosphere, directional light, fog and water highlights. `client/assets/atmosphere.js` draws the sky at far depth and instances 49 low-poly clouds. Their seeded positions drift with clock time above the 250 m flight ceiling. The overhead camera hides both meshes. The sky and clouds are derived on the client without adding objects to the world payload.
+`client/day-cycle.js` derives the visible sun and moon directions and horizon fades from the shared clock. The lighting rig in `client/night-lighting.js` uses that state for the atmosphere, directional light, fog and water highlights. `client/assets/atmosphere.js` draws the sky at far depth and instances 49 low-poly clouds. Their seeded positions drift with clock time above the 250 m flight ceiling. The overhead camera hides both meshes. The sky and clouds are derived on the client without adding objects to the world payload. Only street fixtures use an additional 35–80 m camera-distance smoothstep fade for surface illumination. The existing light-list texture fourth channel tags the street kind, allowing a distance-squared early skip before cone and architectural-blocker calculations. Non-street lighting and the shared lamp clock are unchanged. A single static depth-tested Points batch, with complementary distance fade and night-clock intensity, keeps tiny streetlights visible from above; no new real lights, textures, shadow passes or network data.
 
 [Spatial building batching](../client/assets/buildings/spatial.js) is a
 client-only alternative to island-wide design batches. It lazily partitions
@@ -613,7 +613,7 @@ The compact inspector uses the roster for immutable traits and assignment IDs
 and the delta-reconstructed snapshots for current needs and activity. Picking
 occurs on click using the rendered camera and opaque architecture index. The
 expanded roster stats action additionally polls one selected record at one Hz
-via the revision-scoped /npc-monitor endpoint; no global NPC streaming is needed.
+via the revision-scoped /npc-monitor endpoint; no global NPC streaming is needed. Shift+N separately toggles the all-resident beacon overlay, extending the same demand-driven monitor request with a flat list of roster indices and decimetre XYZ coordinates (all spawned humans and pets, not merely the normal local stream). The client polls at the existing approximately 400 ms cadence only when enabled, ignores stale generations and disabled requests, and uses one pink instance batch with the same cone geometry and offset as traffic beacons. Nearby positions reuse streamed interpolation; updates are capped at 20 Hz except on new monitor samples, and unchanged matrices are not reuploaded. No AI or simulation changes.
 The roster context menu also offers path visualization and player observation.
 The server validates a one-time standing placement and then advances the player's
 follow controller at the player physics cadence using the existing command

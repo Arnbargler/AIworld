@@ -6,6 +6,9 @@ import { finish } from './assets/buildings/finishes.js'
 // Apply the same gradual fade to lit surfaces and to the fixtures themselves.
 export const lampViewFade = 'mix(1.0, 0.5, smoothstep(20.0, 1000.0, length(vViewPosition)))'
 
+// Distance is measured in true 3D from the active camera to each lamp.
+export const streetLightNear=35,streetLightFar=80
+const streetFadeGLSL=distance=>'smoothstep('+streetLightNear.toFixed(1)+', '+streetLightFar.toFixed(1)+', '+distance+')'
 const profiles = {
   room:{power:48,range:5.4,angle:1.25},
   porch:{power:32,range:6,angle:1.15},
@@ -139,10 +142,19 @@ const lightingShader = `
     vec3 normal = inverseTransformDirection(viewNormal, viewMatrix);
     vec3 sum = vec3(0.0);
     for (int i = 0; i < list.y; i++) {
-      ivec3 entry = ivec3(texelFetch(lightLists, lightAddress(list.x + i), 0).rgb);
+      ivec4 entry = ivec4(texelFetch(lightLists, lightAddress(list.x + i), 0));
       int fixture = 3 * entry.x;
       vec4 positionRange = texelFetch(lightFixtures, lightAddress(fixture), 0);
       if (positionRange.w > 0.0 && worldLampLevel <= 0.002) continue;
+      // Street lamps alone lose projected light at viewing distance.
+      // Skip distant lamps before cone, normal and occlusion calculations.
+      float streetStrength = 1.0;
+      if (entry.w == 1) {
+        vec3 fromCamera = positionRange.xyz - cameraPosition;
+        float viewDistanceSquared = dot(fromCamera, fromCamera);
+        if (viewDistanceSquared >= ${(streetLightFar**2).toFixed(1)}) continue;
+        streetStrength = 1.0 - ${streetFadeGLSL('sqrt(viewDistanceSquared)')};
+      }
       vec3 towardLight = positionRange.xyz - point;
       float distanceSquared = dot(towardLight, towardLight);
       float relativeSquared = distanceSquared / (positionRange.w * positionRange.w);
@@ -159,7 +171,7 @@ const lightingShader = `
           sqrt(distanceSquared), entry.yz)) continue;
       float edge = 1.0 - relativeSquared * relativeSquared;
       float enabled = positionRange.w < 0.0 ? 1.0 : worldLampLevel;
-      sum += light.rgb * enabled * (facing * cone * edge * edge / max(distanceSquared, 0.01));
+      sum += light.rgb * enabled * streetStrength * (facing * cone * edge * edge / max(distanceSquared, 0.01));
     }
     return sum * ${lampViewFade};
   }
@@ -176,6 +188,9 @@ export function nightLighting(fixtures,level,boxes=[]) {
   const blockerList = dataTable(occlusion.links.length,1,T.RedFormat)
   const blockerTable = dataTable(3*boxes.length,4,T.RGBAFormat)
   listTable.data.set(occlusion.entries)
+  // Reuse the fourth channel of each existing cell entry, no new tables.
+  for(let i=0;i<occlusion.entries.length;i+=4)
+    if(fixtures[occlusion.entries[i]].kind==='street')listTable.data[i+3]=1
   blockerList.data.set(occlusion.links)
   const doors=new Map()
   boxes.forEach((box,i)=>{
@@ -291,6 +306,35 @@ export function nightLighting(fixtures,level,boxes=[]) {
       for (const {texture} of [cellTable,listTable,fixtureTable,blockerList,blockerTable]) texture.dispose()
     }
   }
+}
+
+// Distant lamps remain legible as tiny, depth-tested points even when
+// their actual emissive lens is smaller than a pixel (or seen from above).
+// A single static batch uses the shared night clock, no individual lights.
+export function streetLightPoints(fixtures,level) {
+  const coords=[]
+  for(const lamp of fixtures)if(lamp.kind==='street')
+    coords.push(lamp.position.x,lamp.position.y+.28,lamp.position.z)
+  if(!coords.length)return null
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  const material=new T.PointsMaterial({color:0xffedce,size:3,sizeAttenuation:false,transparent:true,depthWrite:false,toneMapped:false})
+  material.customProgramCacheKey=()=> 'distant-street-lamps'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.streetLampLevel=level
+    shader.vertexShader='varying float vStreetPointFade;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vStreetPointFade = ${streetFadeGLSL('length(mvPosition.xyz)')};
+    `)
+    shader.fragmentShader='varying float vStreetPointFade; uniform float streetLampLevel;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float radius = length(gl_PointCoord - vec2(0.5));
+      diffuseColor.a *= streetLampLevel * vStreetPointFade * (1.0 - smoothstep(0.20, 0.50, radius));
+      if (diffuseColor.a <= 0.002) discard;
+    `)
+  }
+  const points=new T.Points(geometry,material)
+  points.name='Distant streetlight points';points.visible=level.value>.002
+  return points
 }
 
 // Keep the actual orthographic projection in sync with its configured

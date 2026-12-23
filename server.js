@@ -47,7 +47,7 @@ const server = createServer((req,res) => {
     if(url.searchParams.get('revision')!==String(island.revision))return res.writeHead(409).end()
     const selected=url.searchParams.get('selected')??'',stats=url.searchParams.get('stats')??''
     if(selected.length>80||stats.length>80)return res.writeHead(400).end()
-    asset=['application/json',JSON.stringify(npcMonitor(island,{roster:url.searchParams.get('roster')==='1',selected,stats}))]
+    asset=['application/json',JSON.stringify(npcMonitor(island,{roster:url.searchParams.get('roster')==='1',positions:url.searchParams.get('positions')==='1',selected,stats}))]
   }
   if (!asset) return res.writeHead(404).end()
   if(url.pathname==='/') {

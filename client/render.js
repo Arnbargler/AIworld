@@ -16,6 +16,7 @@ import { opaqueSortCache } from './opaque-sort-cache.js'
 import { gpuBufferWrites } from './gpu-buffer-writes.js'
 import { distantGaitFilter } from './npc-distant-interpolation.js'
 import { npcNavigationDebug } from './assets/npc-navigation-debug.js'
+import { residentDebug } from './assets/resident-debug.js'
 import { spawnCharacters,homeCharacters,streamedCharacters } from './npcs.js'
 import { npcVisibility } from './npc-visibility.js'
 import { pickResident } from './npc-picking.js'
@@ -33,7 +34,7 @@ import { scenery } from './assets/models.js'
 import { waterSurface } from './water.js'
 import { terrainBuffers, edge, ground } from './ground.js'
 import streetlight from './assets/structures/streetlight.js'
-import { configureSunShadows, daylightRig, emitters, nightLighting, placeEmitters } from './night-lighting.js'
+import { configureSunShadows, daylightRig, emitters, nightLighting, placeEmitters, streetLightPoints } from './night-lighting.js'
 
 export function createRenderer(canvas) {
   const renderer = new T.WebGLRenderer({canvas, antialias:false})
@@ -112,6 +113,8 @@ export function landscape(world) {
   const streetLamps = emitters(streetlight.parts)
   const fixtures = world.props.filter(p=>p.type==='streetlight')
     .flatMap(p=>placeEmitters(streetLamps,p,p.angle,0,p.size))
+  const distantLamps=streetLightPoints(fixtures,lampLevel)
+  if(distantLamps){scene.add(distantLamps);staticMatrices.register(distantLamps)}
   const lightFixtures = nightLighting([...fixtures,...(homes?.fixtures??[])],lampLevel,homes?.occluders)
   const lightSky = daylightRig(scene,mist,sun,fill,water,lampLevel,sky)
   let tiles, terrainLod, detail, load, stressDetail, activeCamera
@@ -193,6 +196,7 @@ export function landscape(world) {
   scene.add(streamedActors.root)
   const npcLod=npcGeometryLod(residents.size,bufferWrites)
   scene.add(npcLod.root)
+  let residentIndicators
   const navigation=npcNavigationDebug()
   scene.add(navigation.root)
   const visibility=npcVisibility(homes?.occluders)
@@ -215,6 +219,12 @@ export function landscape(world) {
       return pickResident(activeCamera,x,y,targets(),visibility,id=>eligible(id)&&roster.get(id)?.species==='human')
     },
     syncRoute(selection) {navigation.sync(selection)},
+    syncResidentIndicators(positions) {
+      if(!residentIndicators&&Array.isArray(positions)&&(world.population?.npcs?.length??0)){
+        residentIndicators=residentDebug(world.population.npcs);scene.add(residentIndicators.root)
+      }
+      residentIndicators?.sync(positions)
+    },
     syncLitter,
     syncFurniture(changes) {homes?.syncFurniture(changes)},
     syncLiving(fridges,signs,televisions) {homes?.syncLiving(fridges,signs,televisions);lightFixtures.syncFridges(fridges)},
@@ -409,6 +419,7 @@ export function landscape(world) {
       if(selectedTraffic)selectedTraffic.update(dev.trafficSelected==null?null:movingCars?.pose(dev.trafficSelected),overhead,camera.position)
       const region=p.vehicleId&&!overhead?flightShadowRegion(camera,p,terrain,sun.shadow.camera.right-sun.shadow.camera.left):{anchor:p,width:130}
       shadowStatus=lightSky(worldTime,p,!overhead&&options.shadows>0,region.anchor,region.width,options.shadows)
+      if(distantLamps)distantLamps.visible=lampLevel.value>.002
       if(overhead)shadowStatus='map view'
       if(options.shadows===0&&sun.shadow.map) {
         sun.shadow.map.dispose()
@@ -437,6 +448,7 @@ export function landscape(world) {
       const streamed=streamedActors.sync(npcPoses,batch,npcDetail)
       homes?.animateFurniture(streamed,worldTime)
       navigation.update(dev.nav,overhead,streamed,p)
+      residentIndicators?.update(streamed)
       if(profile){profile.npcSync=performance.now()-measuredAt;measuredAt=performance.now()}
       homes?.selectSpatial(camera)
       // The separate cached depth pass uses original full casters. Keep

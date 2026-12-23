@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { proximityActivation,performanceShortcut,settingsShortcut } from '../client/player-activation.js'
+import { proximityActivation,performanceShortcut,settingsShortcut,residentMarkersShortcut } from '../client/player-activation.js'
 import { optimizationKeys,selectOptimizations } from '../client/graphics.js'
 
 test('left click proximity activation uses the same door and vehicle prompts, only exits when landed',()=>{
@@ -24,6 +24,15 @@ test('B toggles statistics and G toggles settings without stealing text or brows
     assert.equal(shortcut({...event,target:{tagName:'INPUT',type:'checkbox'}}),true)
     for(const key of ['repeat','ctrlKey','metaKey','altKey'])assert.equal(shortcut({...event,[key]:true}),false)
   }
+})
+test('Shift+N toggles only the resident markers without consuming plain N, text or repeated keypresses',()=>{
+  const event={code:'KeyN',shiftKey:true,target:{tagName:'BODY'}}
+  assert.equal(residentMarkersShortcut(event),true)
+  assert.equal(residentMarkersShortcut({...event,shiftKey:false}),false)
+  assert.equal(residentMarkersShortcut({...event,code:'KeyB'}),false)
+  for(const key of ['repeat','ctrlKey','metaKey','altKey'])assert.equal(residentMarkersShortcut({...event,[key]:true}),false)
+  for(const target of [{tagName:'INPUT',type:'text'},{tagName:'TEXTAREA'},{tagName:'SELECT'},{isContentEditable:true}])
+    assert.equal(residentMarkersShortcut({...event,target}),false)
 })
 test('bulk selection affects every real optimization exactly once without touching diagnostic or quality controls',()=>{
   const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8')
