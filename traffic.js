@@ -199,7 +199,7 @@ export class Traffic {
     const marked=crossingIndex(villages);this.crosswalkCount=marked.crossings.length
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
-    this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0;this.pedestrianQueuePlans=0;this.pedestrianQueueProbes=0;this.pedestrianForwardRejoins=0
+    this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0;this.pedestrianQueuePlans=0;this.pedestrianQueueProbes=0;this.pedestrianForwardRejoins=0;this.pedestrianDirectionChanges=0
     this.petDetours=0;this.petRejoins=0;this.petRefuges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
@@ -490,7 +490,7 @@ export class Traffic {
     return {...this.stops.stats(),crosswalkCount:this.crosswalkCount,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,
-      pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
+      pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,pedestrianDirectionChanges:this.pedestrianDirectionChanges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
       travelled:this.travelled,turns,visited:this.visited.size,yieldSeconds,
       steeringActive,steeringAttempts:this.steeringAttempts,steeringStarts:this.steeringStarts,steeringRejoins:this.steeringRejoins,

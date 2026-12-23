@@ -268,6 +268,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Stopped pedestrian yield (car-seconds)',trafficStats?fmt(trafficStats.yieldSeconds,1)+' s':'—'],
         ['Sim car bypass plans / cleared / refuges',trafficPair('pedestrianDetours','pedestrianRejoins','pedestrianRefuges')],
         ['Sim queue bypasses / forward rejoins / probes',trafficPair('pedestrianQueuePlans','pedestrianForwardRejoins','pedestrianQueueProbes')],
+        ['Sim alternate bypass directions',trafficPair('pedestrianDirectionChanges')],
         ['Pet car bypass plans / cleared / refuges',trafficPair('petDetours','petRejoins','petRefuges')],
         ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],

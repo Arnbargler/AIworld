@@ -6,7 +6,7 @@ import { createPetActor,advancePet } from '../npc-pets.js'
 import { npcActions } from '../npc-actions.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { Traffic } from '../traffic.js'
-import { carPoint,carContains,vehicleContains,carSegment } from '../vehicle-footprint.js'
+import { carPoint,carLocal,carContains,vehicleContains,carSegment } from '../vehicle-footprint.js'
 import { recoveryRoute } from '../navigation.js'
 import { tick } from '../client/movement.js'
 
@@ -28,11 +28,12 @@ function walker(island,start){
   return actor
 }
 function step(island,actor,trip,memory){
-  island.nearbyResidents.advance(island.npcActors)
+  const dt=island.npcStepTicks??1
+  island.nearbyResidents.advance(island.npcActors,dt)
   const old={...actor.p}
   const result=npcActions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label:'Walking'},
     bindings:{trip},memory})
-  assert.ok(distance(old,actor.p)<=actor.walkingSpeed*tick+1e-8,'never teleport')
+  assert.ok(distance(old,actor.p)<=actor.walkingSpeed*tick*dt+1e-8,'never teleport')
   return result
 }
 test('pedestrian walks around the full length of a stopped rotated car and returns to the original waypoint',t=>{
@@ -255,4 +256,52 @@ test('a stationary primary blocker is reconsidered when a different car frees th
   assert.deepEqual({x:car.x,z:car.z},unchanged)
   assert.ok(distance(actor.p,end)<1e-5)
   assert.equal(traffic.pedestrianForwardRejoins,1)
+})
+
+test('oblique path past a stationary rotated bumper finishes one bypass instead of wobbling at 60 or 120 Hz',t=>{
+  const {island,traffic,car}=fixture(t,.72)
+  // The previous single-car planner abandoned and recreated this bypass
+  // every resident-grid refresh (89 plans in 1100 ticks at 60 Hz).
+  car.speed=0
+  for(const dt of [1,2])for(const side of [-2,2]){
+    island.npcStepTicks=dt
+    const start=carPoint(car,2.3,0),end=carPoint(car,-4,side),trip=[start,end],before=JSON.stringify(trip)
+    const actor=walker(island,start),memory={},plans=traffic.pedestrianDetours,rejoins=traffic.pedestrianRejoins
+    let result
+    for(let n=0;n<1200/dt;n++){
+      result=step(island,actor,trip,memory)
+      assert.ok(!carContains(car,actor.p))
+      if(result==='done')break
+    }
+    assert.equal(result,'done')
+    assert.ok(distance(actor.p,end)<1e-5)
+    assert.equal(JSON.stringify(trip),before)
+    assert.equal(traffic.pedestrianDetours-plans,1,'commit to the clear bypass rather than restarting it')
+    assert.equal(traffic.pedestrianRejoins-rejoins,1)
+  }
+})
+
+test('a newly obstructed bypass chooses another heading while the original car remains stationary',t=>{
+  const {island,traffic,car}=fixture(t,.72)
+  island.npcStepTicks=2;car.speed=0
+  const start=carPoint(car,3,0),end=carPoint(car,-4,0),trip=[start,end]
+  const actor=walker(island,start),memory={}
+  assert.equal(step(island,actor,trip,memory),'running')
+  const plan=actor.vehicleAvoidance?.plan
+  assert.ok(plan&&!plan.refuge)
+  const side=Math.sign(carLocal(car,plan.points[0]).side)
+  // A second vehicle enters the chosen side of the already committed
+  // bypass, but leaves the other side geometrically accessible.
+  const other=addStoppedCar(island,traffic,car,2.5,side*2.3)
+  const original={x:car.x,z:car.z}
+  let result
+  for(let n=0;n<1200;n++){
+    result=step(island,actor,trip,memory)
+    assert.ok(!carContains(car,actor.p)&&!carContains(other,actor.p))
+    if(result==='done')break
+  }
+  assert.equal(result,'done')
+  assert.ok(distance(actor.p,end)<1e-5)
+  assert.deepEqual({x:car.x,z:car.z},original)
+  assert.ok(traffic.pedestrianDirectionChanges>0,'the actually obstructed leg causes a different direction')
 })

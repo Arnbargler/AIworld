@@ -700,7 +700,7 @@ Human pedestrians and walking cats/dogs also query the live vehicle grid at the 
 encounter cadence. `npc-vehicle-avoidance.js` uses the shared oriented
 rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
 It chooses a bounded one- or two-corner bypass with real movement collision
-probes, retaining the original route waypoint. If that waypoint is under
+probes, retaining the original route waypoint. All moving bypasses (not just queue paths) commit to their verified legs until completion or a blocked live step, skipping repeat vehicle queries during successful detours. An invalid leg makes the next local plan favour a different heading, still subject to ordinary collision checks and the same probe budget. After the bypass, pedestrian steering uses the actual new position as the approach origin for the unchanged waypoint, rather than returning to the old approach line. If that waypoint is under
 the vehicle, human walkers first try a bounded visibility graph using up to six nearby car rectangles, a 12 m candidate radius and at most 32 walk segment probes per decision. Up to three later ordinary route anchors (including a point on a long outbound edge) may be reached physically before the immutable route index advances. This never skips a door, stair or elevator, nor an occupied final destination. If no safe route exists, a side refuge lets the driver proceed before the walker resumes; changes in nearby car poses reopen the local decision even if the primary car stays still. The existing worker also considers nearby later ordinary anchors on its first static-obstacle recovery request. The cat uses a tighter refuge and the longer dog a wider
 one, both outside the driver's yielding envelope. Their existing park route,
 walking speed, naps and normal collision guard are unchanged; the same
@@ -726,7 +726,7 @@ do not cast frozen sun shadows or add projected headlights.
 
 B reports requested/spawned cars, moving/stopped, mean speed, waiting
 reasons, current/longest waits, junction reservations and crossings,
-cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, separate pedestrian and pet bypass/clear/refuge counts, fleet distance, actual lanes
+cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, separate pedestrian and pet bypass/clear/refuge counts, Sim alternate bypass directions, fleet distance, actual lanes
 visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real

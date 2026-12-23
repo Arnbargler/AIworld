@@ -63,7 +63,11 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
     actor.vehicleAvoidance.invalid=true
     return 'blocked'
   }
-  const steering=pedestrianSteering(island,actor,target,options)
+  // A completed car detour starts a new local approach to the SAME
+  // waypoint. Pulling back toward the pre-detour line can put the walker
+  // back at the bumper and cause the exact same avoidance loop.
+  const resume=actor.vehicleAvoidance?.resumeOrigin
+  const steering=pedestrianSteering(island,actor,target,resume?{...options,from:resume}:options)
   if(profile)profile.steering+=performance.now()-steerStart
   if(steering?.point&&steering.point!==target) {
     const result=move(steering.point,steering.scale)
