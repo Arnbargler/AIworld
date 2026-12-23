@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Island } from '../session.js'
 import { createNpcActor } from '../npc-controller.js'
+import { createPetActor,advancePet } from '../npc-pets.js'
 import { npcActions } from '../npc-actions.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { Traffic } from '../traffic.js'
@@ -105,4 +106,86 @@ test('route recovery rejects the nose and rear of the actual serialized car rect
   const result=recoveryRoute(island.world,{start,targets:[{index:1,next:end}],vehicles:[{...car}]})
   assert.ok(result?.route?.length>2)
   for(let i=1;i<result.route.length;i++)assert.equal(carSegment(car,result.route[i-1],result.route[i],.3),null)
+})
+
+function petWalker(island,species,start,end){
+  const actor=createPetActor({id:'pet',name:species==='cat'?'Cat1':'Dog1',species},
+    {pose:start,parkId:'origin',spot:0},'Meadow',0)
+  actor.action='petWalk';actor.route=[start,end];actor.destination={parkId:'destination',spot:1}
+  delete actor.p.gesture
+  island.petActors=new Map([[actor.id,actor]])
+  return actor
+}
+function petStep(island,actor,n,rate=60){
+  island.npcStepTicks=120/rate
+  island.nearbyResidents.advance(island.npcActors,island.npcStepTicks)
+  const old={...actor.p}
+  advancePet(island,actor,n/rate)
+  assert.ok(distance(old,actor.p)<=actor.walkingSpeed/rate+1e-8,'pet must walk out, not teleport')
+}
+
+for(const species of ['cat','dog']){
+  test(`${species} clears a stopped vehicle at the bumper and completes its original trip`,t=>{
+    const {island,traffic,car}=fixture(t)
+    const start=carPoint(car,species==='cat'?2.35:2.45,0),end=carPoint(car,-4,0)
+    const actor=petWalker(island,species,start,end),route=actor.route,before=JSON.stringify(route)
+    let yielded=false,resumed=false,detoured=false
+    for(let n=0;n<60*40;n++){
+      for(let i=0;i<2;i++)traffic.advance(members,island.nearbyResidents,island.petActors,undefined,true)
+      if(traffic.drivers[0].reason==='pedestrian'){
+        yielded=true
+        const info=traffic.inspector(car.id).selected.nodes[0]
+        assert.equal(info.blocker.kind,'pet')
+        assert.equal(info.blocker.name,actor.record.name)
+      }
+      if(yielded&&car.speed>1)resumed=true
+      if(actor.cycles<1)petStep(island,actor,n)
+      detoured ||= actor.state==='Walking around car'
+      assert.ok(!carContains(car,actor.p),'pet must stay clear of the car')
+      if(actor.cycles===1&&resumed)break
+    }
+    assert.ok(yielded&&resumed,'car yields, then drives away naturally')
+    assert.ok(detoured,'pet actually executes a bypass')
+    assert.equal(actor.cycles,1)
+    assert.equal(distance(actor.p,end),0)
+    assert.equal(actor.at.parkId,'destination')
+    assert.equal(actor.state,'Napping in park')
+    assert.equal(JSON.stringify(route),before)
+    assert.equal(actor.vehicleAvoidance,null)
+    assert.ok(traffic.stats().petDetours>0)
+    assert.ok(traffic.stats().petRejoins>0)
+    assert.equal(traffic.stats().pedestrianDetours,0)
+  })
+}
+
+test('cat waits at a verified side refuge for a covered waypoint rather than holding up traffic',t=>{
+  const {island,traffic,car}=fixture(t,.62)
+  const start=carPoint(car,2.35,0),end=carPoint(car,0,0)
+  const actor=petWalker(island,'cat',start,end)
+  let n=0
+  for(;n<120*12&&!actor.vehicleAvoidance?.waiting;n++){
+    petStep(island,actor,n,120)
+    assert.equal(actor.index,0)
+    assert.ok(!carContains(car,actor.p))
+  }
+  assert.ok(actor.vehicleAvoidance?.waiting)
+  assert.equal(actor.state,'Waiting for car')
+  assert.ok(traffic.stats().petRefuges>0)
+  // A real side refuge does not claim the original covered waypoint.
+  assert.equal(actor.cycles,0)
+  const refuge={...actor.p}
+  for(let end=n+120*2;n<end;n++){
+    petStep(island,actor,n,120)
+    assert.equal(distance(actor.p,refuge),0)
+    assert.equal(actor.state,'Waiting for car')
+  }
+  // Start the previously stopped driver. No timer removes either actor.
+  for(let end=n+120*25;n<end&&actor.cycles===0;n++){
+    traffic.advance(members,island.nearbyResidents,island.petActors)
+    petStep(island,actor,n,120)
+    assert.ok(!carContains(car,actor.p))
+  }
+  assert.equal(actor.cycles,1)
+  assert.equal(distance(actor.p,end),0)
+  assert.ok(traffic.stats().petRejoins>0)
 })

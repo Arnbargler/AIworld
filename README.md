@@ -85,13 +85,13 @@ intersections one at a time, avoid entering blocked exits and yield to
 people. Cars may gently steer 0.25–1 m sideways around a nearby car when
 their existing route is physically blocked; the original lane/turn remains
 in force and they merge back as soon as the pavement and traffic allow.
-Normal following and junction reservations still apply. Pedestrians locally skirt the actual car rectangle; when their
+Normal following and junction reservations still apply. Pedestrians and walking cats/dogs locally skirt the actual car rectangle; when their
 next waypoint is occupied, they can wait beside the car and resume as it clears. The same network builder works for procedural and manual cities.
 
 Press **B → Graphics settings → Show traffic lanes / test cars** to see
 cyan directions, amber turn connections and yellow car locators. B reports
 moving/stopped counts, wait reasons and duration, reservations, crossings,
-safety checks, car steering starts/rejoins/rejected decisions and pavement probes, pedestrian bypasses/refuges, pose payload size and fleet timing.
+safety checks, car steering starts/rejoins/rejected decisions and pavement probes, separate Sim and pet bypasses/refuges, pose payload size and fleet timing.
 At the top of B, **Traffic inspector** shows the five longest current waits.
 Select a car for its actual blocker, lane/run, reservation, and bounded wait
 chain; click a car in the chain to locate it. The orange ring and distant

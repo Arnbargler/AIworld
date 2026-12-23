@@ -1,9 +1,21 @@
-// A wider local pedestrian detour for vehicles. Reuse the live car cell
+// Wider local walker detours for vehicles (humans and active pets). Reuse the live car cell
 // index and ordinary walking collision probes, never a new route search.
 import { carLength,carWidth,carLocal,carPoint,carGap,carContains,carSegment } from './vehicle-footprint.js'
 import { clearMove } from './npc-avoidance.js'
 
-const notice=4.5,range=8,pad=.4,margin=.8
+const notice=4.5,range=8
+// Keep refuge centers clear of the driver's .48 m yielding envelope.
+// A cat can fit in a smaller refuge; the longer dog needs room for
+// its nose and body while turning. The shared movement guard remains.
+const profiles={
+  human:{pad:.4,margin:.8,clearance:.3,prefix:'pedestrian'},
+  cat:{pad:.38,margin:.65,clearance:.34,prefix:'pet'},
+  dog:{pad:.6,margin:.9,clearance:.5,prefix:'pet'}
+}
+const count=(traffic,profile,key)=>{
+  const field=profile.prefix+key
+  traffic[field]=(traffic[field]??0)+1
+}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const copy=p=>({x:p.x,y:p.y,z:p.z})
 const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y&&a.z===b.z
@@ -13,20 +25,20 @@ const pathCost=(p,q)=>q.reduce((n,next,i)=>n+dist(i?q[i-1]:p,next),0)
 
 // Do not steer away from a car already beside us as we walk away. A
 // genuine crossing enters the actual clearance rectangle ahead of us.
-function blocker(cars,p,target){
+function blocker(cars,p,target,{pad,clearance}){
   const length=dist(p,target)
   if(length<.001)return
   let best
   for(const car of cars){
     const hit=carSegment(car,p,target,pad)
     if(!hit||hit.enter*length>notice)continue
-    if(hit.enter===0&&carGap(car,p)>.3&&!carSegment(car,p,target,.3)&&carGap(car,target)>carGap(car,p))continue
+    if(hit.enter===0&&carGap(car,p)>clearance&&!carSegment(car,p,target,clearance)&&carGap(car,target)>carGap(car,p))continue
     if(!best||hit.enter<best.hit.enter)best={car,hit}
   }
   return best
 }
 
-function plan(island,p,target,car,hit){
+function plan(island,p,target,car,hit,{pad,margin,clearance}){
   const l=carLength/2+margin,w=carWidth/2+margin
   const corners=[[-l,-w],[-l,w],[l,w],[l,-w]].map(([a,b])=>carPoint(car,a,b))
   const length=dist(p,target)
@@ -51,7 +63,7 @@ function plan(island,p,target,car,hit){
     for(const point of points){
       // Real car footprint rejects corner-cutting before the terrain probe.
       // A walker already touching the padded edge may step away from it.
-      if(!carContains(car,from,.3)&&carSegment(car,from,point,.3))return false
+      if(!carContains(car,from,clearance)&&carSegment(car,from,point,clearance))return false
       const reached=clearMove(island,from,point)
       if(!reached)return false
       from=reached
@@ -71,7 +83,8 @@ function plan(island,p,target,car,hit){
 // Reuse the chosen side until the car moves or a live step is obstructed.
 export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAvoidance=!direct,dynamic=false}={}){
   const grid=island.nearbyResidents,traffic=island.fleet?.traffic,p=actor.p
-  if(!allowVehicleAvoidance||actor.record?.species!=='human'||!grid?.revision||!traffic?.cars.length){
+  const profile=profiles[actor.record?.species]
+  if(!allowVehicleAvoidance||!profile||!grid?.revision||!traffic?.cars.length){
     actor.vehicleAvoidance=null;return null
   }
   let s=actor.vehicleAvoidance
@@ -81,7 +94,7 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
   if(s.epoch!==grid.revision){
     s.epoch=grid.revision
     const cars=[...traffic.nearCars(p,range)]
-    const obstacle=blocker(cars,p,target)
+    const obstacle=blocker(cars,p,target,profile)
     const previous=s.plan
     const unchanged=s.car&&s.car===obstacle?.car&&dist(s.car,s.carPose)<.35&&
       Math.abs(s.car.yaw-s.carPose.yaw)<.15&&(previous||dist(p,s.attemptPose)<.25)
@@ -89,14 +102,14 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
       // The car has gone. Only keep a previous leg if the short direct
       // return to the original target is obstructed by static geometry.
       if(!previous||previous.index>=previous.points.length||clearMove(island,p,along(p,target,Math.min(1,notice/Math.max(.01,dist(p,target)))))){
-        if(previous)traffic.pedestrianRejoins++
+        if(previous)count(traffic,profile,'Rejoins')
         s.plan=null;s.car=null
       }
     }else if(!unchanged||s.invalid){
-      s.plan=plan(island,p,target,obstacle.car,obstacle.hit)
+      s.plan=plan(island,p,target,obstacle.car,obstacle.hit,profile)
       s.attemptPose=copy(p)
       s.car=obstacle.car;s.carPose={...copy(s.car),yaw:s.car.yaw};s.invalid=false
-      if(s.plan){s.plan.index=0;traffic.pedestrianDetours++}
+      if(s.plan){s.plan.index=0;count(traffic,profile,'Detours')}
     }
   }
   const d=s.plan
@@ -104,10 +117,10 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
   while(d.index<d.points.length&&dist(p,d.points[d.index])<.025)d.index++
   if(d.index===d.points.length){
     if(d.refuge){
-      if(!d.waited){d.waited=true;traffic.pedestrianRefuges++}
+      if(!d.waited){d.waited=true;count(traffic,profile,'Refuges')}
       s.waiting=true;return {waiting:true}
     }
-    traffic.pedestrianRejoins++;s.plan=null;s.car=null;return null
+    count(traffic,profile,'Rejoins');s.plan=null;s.car=null;return null
   }
   return {point:d.points[d.index],scale:1}
 }

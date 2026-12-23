@@ -2,7 +2,24 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 76, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: local car avoidance
+## Latest milestone: pet car avoidance
+
+Car #15 was blocked by Cat1 for 911.8 seconds in the live simulation.
+Pets already collided with vehicles but were explicitly excluded from
+`vehicleSteering`. Active cats and dogs now reuse the same 10 Hz local
+rectangle bypass and side-refuge planner as humans. A cat uses a 0.65 m
+refuge margin beyond the car rectangle and a dog 0.9 m (longer body); both
+leave the driver's yielding envelope. Ordinary terrain/vehicle collision,
+pet gait speed and park route/naps remain unchanged. No new worker
+search, extra human scan, watchdog or forced movement. B has separate
+pet bypass/clear/refuge counts and the inspector identifies the blocking
+pet and any refuge; animal status reflects actual steering or waiting.
+Regression fixtures cover both animals at a stopped car bumper at 60 Hz
+and a cat's covered waypoint refuge at 120 Hz, including resumption,
+collision checks and exact trip completion. Human pedestrian avoidance
+remains unchanged.
+
+## Previous milestone: local car avoidance
 
 At 20 Hz a car physically blocked by another car may choose a small (0.25,
 0.5, 0.75 or 1 m) left/right offset relative to its current route. The
@@ -686,7 +703,7 @@ Office Building 1 adds a 14.4 × 12 m seven-storey tower, eight marked side park
 ## Living residents
 
 - 0–1,000 humans plus Dog1/Cat1, generated names, stable individual IDs, 22 reusable humanoid templates (11 per gender), seeded shuffled template cycles and colour variants. Assigned real beds and job slots; mixed-sex sharing only in double beds. No patient job. Up to 1,000 **total** active human residents including all shifts; unreachable housed residents may remain dormant sleepers. When a shelter fits, unhoused residents become active, otherwise remain inactive roster entries. Shelter beds never count as permanent housing. Job assignments prioritize constrained Doctor (male) and Nurse (female) slots before other jobs, then Student places. No employment/inactive cap exception.
-- Dog1/Cat1: same stable animal records, separate `Island.petActors`, `world.petActive` IDs and shared NPC snapshot/streaming/delta pipeline. Spawn napping on different park lawns where possible, then walk between nearby reachable Pocket Parks. Seeded dog naps 25–60 running seconds and cat naps 40–90 (initial 5–20); independent speeds near 1.55/1.05 m/s. Single-park strolls and unreachable-park retries; without parks the original static dry-ground spawns remain. Shared route worker and collision-checked walking, no human needs/jobs/beds/commands; no ownership/pairing yet. New code in `npc-pets.js` and `pet-routes.js`.
+- Dog1/Cat1: same stable animal records, separate `Island.petActors`, `world.petActive` IDs and shared NPC snapshot/streaming/delta pipeline. Spawn napping on different park lawns where possible, then walk between nearby reachable Pocket Parks. Seeded dog naps 25–60 running seconds and cat naps 40–90 (initial 5–20); independent speeds near 1.55/1.05 m/s. Single-park strolls and unreachable-park retries; without parks the original static dry-ground spawns remain. Shared route worker, collision-checked walking and vehicle avoidance/refuges, no human needs/jobs/beds/commands; no ownership/pairing yet. New code in `npc-pets.js` and `pet-routes.js`.
 - Permanent seeded speed 85.0–105.0% of 1.8 m/s in 0.1-point increments; repeated percentages possible. Soft local pedestrian avoidance uses a 2 m spatial hash refreshed at 10 Hz and a collision-checked lateral offset up to 0.65 m. Prefer a 1 m gap, slow below 0.5 m; exact waypoint/door/stair and work takeover arrivals preserved. No route replanning or solid NPC collisions. The nearby query is reused for chattiness-gated conversations. Fifteen personality traits in `record.traits`: cleanliness, sociability, friendliness, curiosity, athleticism, industriousness, punctuality, privacy, restlessness, techAffinity, adventurousness, frugality, religious, chattiness (10–90), laziness. Independent per-activity interests. `personalityProfile(record)` returns a detached normalized profile suitable for a future AI controller.
 - Server owns schedules, hunger/comfort (0 satisfied → 100 deprived), home/work occupancy and temporary statuses. Scheduled sleep, work, staggered mid-shift lunch (on-site fallback if coverage/route insufficient), voluntary walks, free-time visits and household tasks. Staff roles/shift ranges in shared `client/workplace-shifts.js`. Ordinary dining staff span lunch/dinner; hospital, prison, police and 24/7 have day/night teams. Closing/light control is occupancy-driven for ordinary dining venues, pub, school and furniture store. At shared shift posts, the incoming resident waits facing the incumbent from a seeded nearby standing position, then reserves and walks into the post after it is physically clear. At prison doors, only NPCs employed at that specific prison can open the gate or doors; off-duty guards and human players retain access. Open doors can still be traversed.
 - Leisure is shared, not a pub demo. Pubs, five dining restaurants, Pocket Park, gym and church are eligible during free time; parks/dining/pub also lunch destinations. 24/7 is retail, not yet a shopping/meal destination. Choose among nearest three of selected type, with familiarity weighting for leisure. No advance seat availability check. Random reachable seat on arrival, bounded wait/redirect if full or closed, then a safe return. Church relaxes comfort; gym has separate workout equipment and poses.

@@ -17,6 +17,7 @@ function nap(actor,now,initial=false) {
   actor.action='petNap'
   actor.next=null
   actor.route=null
+  actor.vehicleAvoidance=null
   actor.until=now+(initial?5+15*draw(actor,'first-nap'):napSeconds(actor))
   actor.remaining=Math.ceil(actor.until-now)
   actor.excluded.clear()
@@ -96,7 +97,8 @@ export function advancePet(island,actor,now=island.worldTime()) {
       actor.retryAt=now+1
       return
     }
-    actor.state='Walking to park'
+    actor.state=actor.vehicleAvoidance?.waiting?'Waiting for car':
+      actor.vehicleAvoidance?.progress?'Walking around car':'Walking to park'
     if(result==='reached'&&++actor.index===actor.route.length-1) {
       actor.previousPark=actor.at.parkId
       actor.at=actor.destination

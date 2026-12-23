@@ -51,7 +51,7 @@ export function trafficInspectorPanel({onSelect,onMap}){
         (chain.cycle?' → mutual wait / cycle':chain.truncated?' → … (sample limit)':''))
     }else if(chain.cycle)line('Mutual wait / cycle')
     const rootBlocker=chain.nodes.at(-1)?.blocker
-    if(rootBlocker?.waypoint)line('Blocking Sim waypoint: '+position(rootBlocker.waypoint)+
+    if(rootBlocker?.waypoint)line('Blocking '+(rootBlocker.kind==='pet'?'pet':'Sim')+' waypoint: '+position(rootBlocker.waypoint)+
       (rootBlocker.refuge?' · refuge: '+position(rootBlocker.refuge):''))
     if(n.reason==='downstream')line('Representative blocker on preferred exit; other exits were also full.')
     for(const c of chain.nodes.slice(1))detail.append(button('Locate '+car(c.id),()=>select(c.id)))

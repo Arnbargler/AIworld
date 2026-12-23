@@ -691,13 +691,18 @@ to five checks per second and cached until local geometry changes; time alone
 does not cause a new maneuver, reservation release or position reset. Dense
 traffic can still jam. This is not a physical crash/injury system.
 
-Human pedestrians also query the live vehicle grid at the existing 10 Hz
+Human pedestrians and walking cats/dogs also query the live vehicle grid at the existing 10 Hz
 encounter cadence. `npc-vehicle-avoidance.js` uses the shared oriented
 rectangle (`vehicle-footprint.js`), unlike the short human-to-human sidestep.
 It chooses a bounded one- or two-corner bypass with real movement collision
 probes, retaining the original route waypoint. If that waypoint is under
 the vehicle, an accessible side refuge lets the driver proceed before the
-walker resumes. Local bypass progress (even sideways/backwards) and safe
+walker resumes. The cat uses a tighter refuge and the longer dog a wider
+one, both outside the driver's yielding envelope. Their existing park route,
+walking speed, naps and normal collision guard are unchanged; the same
+cached local planner is used only during walking. No new worker job or
+pet watchdog. Pets show Walking around car or Waiting for car and use
+separate bypass/rejoin/refuge counters in B. Local bypass progress (even sideways/backwards) and safe
 refuge waiting do not count as a route stall. Every actual walking step
 still checks current vehicle positions; protected door/stair/elevator edges
 retain direct traversal. The existing background recovery worker receives
@@ -717,7 +722,7 @@ do not cast frozen sun shadows or add projected headlights.
 
 B reports requested/spawned cars, moving/stopped, mean speed, waiting
 reasons, current/longest waits, junction reservations and crossings,
-cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, pedestrian bypass/clear/refuge counts, fleet distance, actual lanes
+cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, separate pedestrian and pet bypass/clear/refuge counts, fleet distance, actual lanes
 visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real
