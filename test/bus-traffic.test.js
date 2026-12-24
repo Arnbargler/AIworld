@@ -17,6 +17,36 @@ function makeTraffic(world,count=0){
   world.busService=prepareBusService(graph,world)
   return new Traffic(graph,count,world.villages,world)
 }
+test('shuttle cruise can reach level 20 on a long road and still docks normally',()=>{
+  const road=(x,z,length,angle)=>({x,z,length,angle,startMiter:1,endMiter:-1})
+  const villages=[{y:18,roads:[road(350,0,700,0),road(700,350,700,Math.PI/2),road(350,700,700,Math.PI),road(0,350,700,-Math.PI/2)]}]
+  const graph=buildTrafficNetwork(villages,new Set([0]))
+  let id=graph.start,length=0
+  const lanes=[]
+  while(!lanes.includes(id)){
+    lanes.push(id)
+    const lane=graph.lanes[id],turn=lane.turns[0]
+    length+=lane.length+turn.length;id=turn.to
+  }
+  assert.equal(id,graph.start)
+  const route={id:'loop',lanes,length,requested:1,stops:[{offset:0,stop:'test'}]}
+  const traffic=new Traffic(graph,0,villages,{busService:{routes:[route],requested:1,unserved:0}})
+  const bus=traffic.cars[0]
+  traffic.setSpeedLevel('bus',20)
+  let fastest=0,dwell=0
+  for(let i=0;i<trafficHz*120;i++){
+    traffic.step(members)
+    fastest=Math.max(fastest,bus.speed)
+    if(bus.doorOpen){assert.equal(bus.speed,0);dwell++}
+    assert.ok(pavedCarPose(graph,traffic.drivers[0].lane.village,bus))
+  }
+  assert.equal(fastest,32)
+  assert.equal(dwell,6*trafficHz)
+  assert.equal(traffic.carCruise,7)
+  traffic.setSpeedLevel('bus',1)
+  for(let i=0;i<trafficHz*10;i++)traffic.step(members)
+  assert.ok(bus.speed<=1.1+1e-8)
+})
 test('generated shuttles are independent of autonomous test cars and serve their closed loops',()=>{
   const world=generate('Meadow',config),traffic=makeTraffic(world)
   assert.equal(world.busStops.length,5)

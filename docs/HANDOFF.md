@@ -2,7 +2,22 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: shortened Town Shuttle
+## Latest milestone: live traffic speed levels
+
+G now has separate host-controlled **Car speed** and **Bus speed** sliders
+(1–20). Default level 5 exactly preserves original cruise targets
+(7 and 5.5 m/s); level 1 is 20% of default, level 20 is 32 m/s, shared with
+the gyrocopter's existing horizontal cap. Changes take effect during ordinary
+traffic ticks, use normal acceleration/braking, persist across Generate and
+reset after server restart. No change to routes, spawning, turn limits,
+collision checks, dwell or watchdog policy. High speeds require a longer
+braking preview; live 1,000-car high-speed load has not been benchmarked.
+Target km/h appears on hover over either slider value. Focused traffic,
+shuttle, profiling controls, server timing, browser assets, session, pets and
+vehicle-avoidance tests passed 75/75, including high-speed pedestrian
+yielding and bus dwell. Live Colossus/browser testing remains to be done.
+
+## Previous milestone: shortened Town Shuttle
 
 The bus is now 5.2 × 1.85 m, 0.6 m shorter, with nine passenger anchors:
 three forward-facing chairs along each side of the aisle and a continuous

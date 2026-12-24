@@ -750,8 +750,15 @@ clears the connector. No traffic lights, dedicated overtaking lanes or priority 
 A spatial vehicle grid gives local swept rectangle checks and pedestrian
 collision queries, avoiding global car-pair or resident scans. Existing
 nearby-resident grid and small player/pet/aircraft sets provide pedestrian
-yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s cruise and
-3.4 m/s turn targets. They pause on an empty island. No watchdog, reset,
+yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s default cruise and
+3.4 m/s turn targets (buses 5.5 and 2.7 m/s). G independently sets either
+cruise level (1–20, default 5); the host command is revision-scoped, validated
+and retained through island generation. Snapshots synchronize both levels.
+The shared scale interpolates from one fifth of the default at 1 to the default
+at 5 and the helicopter’s 32 m/s at 20. Cached cruise targets are read on
+traffic ticks; no change to cadence or route generation. Existing turn,
+steering, stopping-distance and bus-stop constraints still apply. They pause
+on an empty island. No watchdog, reset,
 forced recovery, rigid-body engine or teleport.
 
 Local car steering in `traffic-steering.js` preserves the immutable lane

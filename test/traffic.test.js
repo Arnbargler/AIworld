@@ -12,6 +12,7 @@ import { Vector3 } from 'three'
 import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
 import { settings,controls,maxTrafficCars } from '../client/settings.js'
 import { generateDefaults } from '../client/generation.js'
+import { trafficCruiseSpeed,gyroHorizontalSpeed } from '../client/traffic-speed.js'
 
 const road=(x,z,length,angle,startMiter=0,endMiter=0)=>({x,z,length,angle,startMiter,endMiter})
 const square=[road(20,0,40,0,1,-1),road(40,20,40,Math.PI/2,1,-1),road(20,40,40,Math.PI,1,-1),road(0,20,40,-Math.PI/2,1,-1)]
@@ -60,6 +61,33 @@ test('one car drives continuously with fixed 20 Hz ticks, pauses on empty island
   const copy={...traffic.car}
   for(let i=0;i<120;i++)traffic.advance(new Map())
   assert.deepEqual(traffic.car,copy)
+})
+
+test('car and bus cruise scale preserves level 5 and reaches horizontal flight speed at 20',()=>{
+  for(const [type,cruise] of [['car',7],['bus',5.5]]){
+    assert.equal(trafficCruiseSpeed(type,1),cruise/5)
+    assert.equal(trafficCruiseSpeed(type,5),cruise)
+    assert.equal(trafficCruiseSpeed(type,20),gyroHorizontalSpeed)
+    for(let level=2;level<=20;level++)assert.ok(trafficCruiseSpeed(type,level)>trafficCruiseSpeed(type,level-1))
+  }
+  const villages=[site([road(0,0,1800,0)])],traffic=new Traffic(buildTrafficNetwork(villages)),nearby=new NearbyResidents()
+  assert.equal(traffic.setSpeedLevel('car',20),true)
+  for(let i=0;i<trafficHz*17;i++)traffic.step(members,nearby)
+  assert.equal(traffic.car.speed,32)
+  // With ample braking distance, still yield to a pedestrian at level 20.
+  const target=traffic.ahead(140)
+  const actor={record:{species:'human'},p:{...target,grounded:true}}
+  nearby.refresh([actor])
+  for(let i=0;i<trafficHz*15;i++){
+    traffic.step(members,nearby)
+    assert.equal(carContains(traffic.car,actor.p),false)
+  }
+  assert.ok(traffic.car.speed<.05)
+  nearby.refresh([])
+  traffic.setSpeedLevel('car',1)
+  for(let i=0;i<trafficHz*3;i++)traffic.step(members,nearby)
+  assert.ok(Math.abs(traffic.car.speed-1.4)<1e-8)
+  assert.equal(traffic.busCruise,5.5)
 })
 
 test('car stops for a crossing sim and resumes normally when clear, without a recovery teleport',()=>{

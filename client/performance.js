@@ -1,4 +1,5 @@
 import { defaultPedestrianStopRadius,maxPedestrianStopRadius } from './settings.js'
+import { minTrafficSpeedLevel,defaultTrafficSpeedLevel,maxTrafficSpeedLevel,trafficCruiseSpeed,validTrafficSpeedLevel } from './traffic-speed.js'
 import { trafficInspectorPanel } from './traffic-inspector.js'
 import { gpuTimer } from './gpu-timer.js'
 import { presetOptimizationKeys,optimizationKeys,selectOptimizations } from './graphics.js'
@@ -56,7 +57,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -146,6 +147,40 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     }
   }
   radiusInput.onblur=()=>{editingRadius=false}
+  const speedSliders=['car','bus'].map(vehicle=>{
+    const field=vehicle+'SpeedLevel',input=byId(field),label=byId(field+'Value')
+    input.min=String(minTrafficSpeedLevel);input.max=String(maxTrafficSpeedLevel)
+    let editing=false,pending=null
+    const show=level=>{
+      if(label.textContent!==String(level)||!label.title){
+        label.textContent=String(level)
+        label.title=(trafficCruiseSpeed(vehicle,Number(level))*3.6).toFixed(1)+' km/h cruise target'
+      }
+    }
+    const reset=()=>{editing=false;pending=null}
+    const update=(s,host)=>{
+      const level=s?.[field]
+      input.disabled=!host||!validTrafficSpeedLevel(level)
+      if(input.disabled)reset()
+      else if(level===pending)pending=null
+      if(!editing&&pending===null){
+        const value=String(validTrafficSpeedLevel(level)?level:defaultTrafficSpeedLevel)
+        if(input.value!==value)input.value=value
+        show(value)
+      }
+    }
+    input.oninput=()=>{if(!input.disabled){editing=true;show(input.value)}}
+    input.onchange=()=>{
+      editing=false
+      if(input.disabled)return
+      pending=Number(input.value)
+      if(!validTrafficSpeedLevel(pending)||setTrafficSpeed(vehicle,pending)===false){
+        reset();update(info,true)
+      }
+    }
+    input.onblur=()=>{editing=false}
+    return {reset,update}
+  })
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
   return {
@@ -167,6 +202,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       world=w;carInspector.reset();toggle.hidden=settingsToggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       editingRadius=false;pendingRadius=null
+      for(const slider of speedSliders)slider.reset()
       byId('extraTrees').value='0'
       resetSamples()
     },
@@ -174,6 +210,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       panel.hidden=toggle.hidden=settingsPanel.hidden=settingsToggle.hidden=true
       toggle.setAttribute('aria-expanded','false');settingsToggle.setAttribute('aria-expanded','false')
       carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()
+      for(const slider of speedSliders){slider.reset();slider.update(null,false)}
     },
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents) {
@@ -190,6 +227,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
       else if(radius===pendingRadius)pendingRadius=null
       if(!editingRadius&&pendingRadius===null){radiusInput.value=String(radius);showRadius(radius)}
+      for(const slider of speedSliders)slider.update(s,host)
       if(s.profile&&!panel.hidden)serverProfile=s.profile
       if(s.trafficInspector&&!panel.hidden)carInspector.update(s.trafficInspector)
     },

@@ -5,12 +5,13 @@ import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { carGap as gap,carContains,vehicleLength,vehicleWidth,busLength,busWidth,carLength,carWidth } from './vehicle-footprint.js'
 import { prepareBusService } from './client/bus-routes.js'
+import { trafficCruiseSpeed,validTrafficSpeedLevel } from './client/traffic-speed.js'
 import { JunctionStops,approachMargins } from './junction-stops.js'
 import { crossingIndex,roadIndex } from './crosswalks.js'
 import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,steeringSpeed } from './traffic-steering.js'
 
 export const trafficHz=20
-const dt=1/trafficHz,cruise=7,turnSpeed=3.4,brake=4
+const dt=1/trafficHz,turnSpeed=3.4,brake=4
 export { carContains }
 const personBlocks=(pose,p,clearance,pad)=>{
   const nextGap=gap(pose,p)
@@ -145,8 +146,8 @@ class Driver {
     const pedestrianFree=free
     const trafficFree=Math.min(queueFree,junctionFree,vehicleFree)
     const remaining=this.path.length-this.distance
-    const top=this.bus?5.5:cruise,turn=this.bus?2.7:turnSpeed
-    const desired=Math.min(this.steering?steeringSpeed:top,this.turning?turn:Math.min(top,Math.sqrt(turn**2+2*brake*remaining)))
+    const top=this.bus?traffic.busCruise:traffic.carCruise,turn=Math.min(top,this.bus?2.7:turnSpeed)
+    const desired=Math.min(top,this.steering?steeringSpeed:top,this.turning?turn:Math.sqrt(turn**2+2*brake*remaining))
     const target=Math.min(desired,Math.sqrt(2*brake*Math.max(0,free-.55)),Math.sqrt(2*brake*Math.max(0,trafficFree)),Math.sqrt(2*brake*stopFree))
     const speed=Math.max(0,Math.min(car.speed+2*dt,Math.max(car.speed-brake*dt,target)))
     // Final swept clearance bound: never advance into a person during
@@ -232,6 +233,7 @@ export function carsOverlap(a,b,pad=.08){
 export class Traffic {
   constructor(graph,count=1,villages=[],world){
     this.graph=graph;this.requested=count
+    this.carCruise=trafficCruiseSpeed('car');this.busCruise=trafficCruiseSpeed('bus')
     this.busService=world?.busService??(graph&&world?prepareBusService(graph,{...world,villages}):{routes:[],requested:0,unserved:0})
     this.busArrivals=0;this.busCount=0
     this.solo=count===1&&!this.busService.requested
@@ -317,6 +319,13 @@ export class Traffic {
   }
   get car(){return this.cars[0]}
   get travelled(){return this.drivers.reduce((n,d)=>n+d.travelled,0)}
+  setSpeedLevel(vehicle,level){
+    if(!validTrafficSpeedLevel(level))return false
+    if(vehicle==='car')this.carCruise=trafficCruiseSpeed(vehicle,level)
+    else if(vehicle==='bus')this.busCruise=trafficCruiseSpeed(vehicle,level)
+    else return false
+    return true
+  }
   get visits(){return this.drivers[0]?.visits??new Map()}
   ahead(s){return this.drivers[0]?.ahead(s)}
   // Only walkers with an actual blocked route request this preview. Reuse

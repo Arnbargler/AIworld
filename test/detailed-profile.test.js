@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -234,6 +234,30 @@ test('B and G panels toggle independently, retain settings and profile only whil
     assert.deepEqual(radii,[8])
     panel.snapshot({npcHz:60,pedestrianStopRadius:8},true)
 
+    const carSpeed=element('carSpeedLevel'),busSpeed=element('busSpeedLevel')
+    panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:5},true)
+    assert.equal(carSpeed.value,'5');assert.equal(busSpeed.value,'5')
+    assert.equal(carSpeed.min,'1');assert.equal(busSpeed.max,'20')
+    assert.equal(carSpeed.disabled,false);assert.equal(busSpeed.disabled,false)
+    carSpeed.value='20';carSpeed.oninput()
+    panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:5},true)
+    assert.equal(carSpeed.value,'20','drag remains uninterrupted')
+    assert.deepEqual(speeds,[])
+    carSpeed.onchange()
+    busSpeed.value='1';busSpeed.oninput();busSpeed.onchange()
+    assert.deepEqual(speeds,[['car',20],['bus',1]])
+    panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:5},true)
+    assert.equal(carSpeed.value,'20');assert.equal(busSpeed.value,'1')
+    panel.snapshot({npcHz:60,carSpeedLevel:20,busSpeedLevel:1},true)
+    assert.equal(element('carSpeedLevelValue').textContent,'20')
+    assert.equal(element('carSpeedLevelValue').title,'115.2 km/h cruise target')
+    panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:8},false)
+    assert.equal(carSpeed.disabled,true);assert.equal(busSpeed.disabled,true)
+    assert.equal(carSpeed.value,'5');assert.equal(busSpeed.value,'8')
+    carSpeed.onchange();busSpeed.onchange()
+    assert.deepEqual(speeds,[['car',20],['bus',1]])
+
+    panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:8},true)
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})
     assert.deepEqual(rates,[120])

@@ -1,5 +1,6 @@
 import { skipRest,skipRestGestures } from './npc-resting.js'
 import { defaultPedestrianStopRadius,validPedestrianStopRadius } from './client/settings.js'
+import { defaultTrafficSpeedLevel } from './client/traffic-speed.js'
 import { buildingSites } from './addresses.js'
 import { ResidentLitter } from './resident-litter.js'
 import { recoveryStats,beginRecoveryTick,endRecoveryTick } from './npc-route-recovery.js'
@@ -69,6 +70,8 @@ export class Island {
   npcHz = 60
   restingNpcEvents = true
   pedestrianStopRadius = defaultPedestrianStopRadius
+  carSpeedLevel = defaultTrafficSpeedLevel
+  busSpeedLevel = defaultTrafficSpeedLevel
   npcPendingTicks = 0
   npcProfile = null
   routeRecoveryStats = recoveryStats()
@@ -102,6 +105,7 @@ export class Island {
     next.npcHz=this.npcHz
     next.restingNpcEvents=this.restingNpcEvents
     next.pedestrianStopRadius=this.pedestrianStopRadius
+    next.carSpeedLevel=this.carSpeedLevel;next.busSpeedLevel=this.busSpeedLevel
     next.world=world
     next.litter=new ResidentLitter(world)
     for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots?.length>1).length
@@ -137,6 +141,8 @@ export class Island {
     next.lightingOccupancy=new OccupancyLighting(next,residents)
     next.fleet=new Fleet(world,next.openDoors,trafficNetwork)
     next.fleet.traffic.stops.setRadius(next.pedestrianStopRadius)
+    next.fleet.traffic.setSpeedLevel('car',next.carSpeedLevel)
+    next.fleet.traffic.setSpeedLevel('bus',next.busSpeedLevel)
     for(const [id,member] of this.members) next.spawn(id,member.socialId)
     next.pathfinding=plans.length||pets.length?new PathfindingQueue(world,residents,{worker,ready:!!worker}):null
     if(!next.pathfinding) worker?.terminate()
@@ -262,6 +268,12 @@ export class Island {
       if(id!==this.host||!validPedestrianStopRadius(msg.radius))return false
       this.pedestrianStopRadius=msg.radius
       this.fleet.traffic.stops.setRadius(msg.radius)
+      return true
+    }
+    if(this.world&&msg.type==='trafficSpeed'){
+      if(id!==this.host||!this.fleet.traffic.setSpeedLevel(msg.vehicle,msg.level))return false
+      if(msg.vehicle==='car')this.carSpeedLevel=msg.level
+      else this.busSpeedLevel=msg.level
       return true
     }
     if(this.world&&msg.type==='restingNpcEvents') {
@@ -724,7 +736,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,pedestrianStopRadius:this.pedestrianStopRadius}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,pedestrianStopRadius:this.pedestrianStopRadius,carSpeedLevel:this.carSpeedLevel,busSpeedLevel:this.busSpeedLevel}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

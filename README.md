@@ -99,6 +99,16 @@ shuttle has nine passenger seats: three along each side of an aisle and a
 three-person bench against the rear wall, plus a separate driver seat. Boarding,
 passenger schedules and player movement inside are a later milestone.
 
+**G → Car speed / Bus speed:** independent, live host-only levels 1–20.
+Both default to 5 (cars 7 m/s, buses 5.5 m/s); level 1 is one fifth of each
+default, and level 20 is the gyrocopter's 32 m/s horizontal limit. The scale
+is linear between those anchors. Hover over the value for the target km/h.
+The settings survive Generate until server restart. These are cruise targets,
+not forced motion: acceleration, braking, corner limits, junction clearance,
+local collision avoidance and bus dwell remain active. High-speed stress tests
+may cost more CPU because stopping-distance queries and previews grow with speed.
+
+
 In Design island, place bus stops from the Buildings catalogue, select
 **Bus routes**, click a stop or the desired side of each street in order,
 then **Finish loop**. Arrows show direction; a safe road connection closes

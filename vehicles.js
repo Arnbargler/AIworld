@@ -2,6 +2,7 @@ import { blocksAircraft, landingHeight, localPoint, siteAt, siteBlocked, walking
 import { edge, ground } from './client/ground.js'
 import { tick,player } from './client/movement.js'
 import { flightCeiling } from './client/settings.js'
+import { gyroHorizontalSpeed } from './client/traffic-speed.js'
 import { Traffic } from './traffic.js'
 import { groundSpawn } from './ground-spawn.js'
 
@@ -30,7 +31,7 @@ function fly(v,world,{p,keys},openDoors) {
   const forward = keys.has('KeyW')-keys.has('KeyS')
   const side = keys.has('KeyD')-keys.has('KeyA')
   const climb = keys.has('Space')-Number(keys.has('ShiftLeft')||keys.has('ShiftRight'))
-  const speed = v.grounded ? 0 : 32/Math.max(1,Math.hypot(forward,side))
+  const speed = v.grounded ? 0 : gyroHorizontalSpeed/Math.max(1,Math.hypot(forward,side))
   const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw)
   const approach = (a,b)=>a+(b-a)*tick*4
   v.vx = approach(v.vx,speed*(side*cos-forward*sin))
