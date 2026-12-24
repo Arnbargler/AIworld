@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -203,6 +203,18 @@ test('B and G panels toggle independently, retain settings and profile only whil
     panel.snapshot({players:[],vehicles:[],npcs:[],stepMs:.25,npcHz:60},true)
     assert.equal(element('npcHz').disabled,false)
     assert.equal(element('npcHz').value,'60')
+    const rest=element('restingNpcEvents')
+    panel.snapshot({npcHz:60,restingNpcEvents:true},false)
+    assert.equal(rest.disabled,true)
+    rest.onchange({target:rest})
+    assert.deepEqual(resting,[])
+    panel.snapshot({npcHz:60,restingNpcEvents:true},true)
+    assert.equal(rest.disabled,false)
+    assert.equal(rest.checked,true)
+    rest.checked=false;rest.onchange({target:rest})
+    assert.deepEqual(resting,[false])
+    panel.snapshot({npcHz:60,restingNpcEvents:false},true)
+    assert.equal(rest.checked,false)
     const radius=element('pedestrianStopRadius')
     panel.snapshot({npcHz:60,pedestrianStopRadius:20},true)
     assert.equal(radius.disabled,false)
@@ -235,6 +247,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
       {stats:()=>({npcCounts:{visible:4,offscreen:2,occluded:1,updated:3,reused:1,tagsVisible:2,tagTextures:2},meshes:1,instances:2,bytes:0,shadow:0})},
       {up:1,down:2},p)
     assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
+    assert.match(element('serverStats').innerHTML,/Controller skips · sleeping \/ seated \/ lying/)
+    assert.match(element('serverStats').innerHTML,/Rest controller \/ gesture calls saved per sec/)
     assert.match(element('workerStats').innerHTML,/Busy during window/)
     assert.match(element('workerStats').innerHTML,/Currently stuck \/ pending searches<span>2 \/ 1/)
     assert.match(element('workerStats').innerHTML,/Recovered \/ exhausted attempts<span>3 \/ 4/)

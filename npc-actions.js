@@ -1,3 +1,4 @@
+import { armRest } from './npc-resting.js'
 import { recoverWalk,clearRecovery } from './npc-route-recovery.js'
 import { clearRouteTrace,traceRoute,tracePoint } from './npc-route-trace.js'
 import { lunchDue,beginLunch,runLunch } from './npc-lunch.js'
@@ -295,8 +296,11 @@ export const npcActions = {
   },
   waitUntil:{
     ready:(step,bindings)=>Number.isFinite(bound(bindings,step.until)),
-    run({island,step,bindings}) {
-      return scheduleClock(island.worldTime()).absolute>=bound(bindings,step.until)?'done':'running'
+    run({island,actor,step,bindings}) {
+      const until=bound(bindings,step.until)
+      if(scheduleClock(island.worldTime()).absolute>=until)return 'done'
+      if(actor?.action==='waitUntil')armRest(island,actor,until)
+      return 'running'
     }
   },
   relax:{
@@ -354,7 +358,10 @@ export const npcActions = {
       }
       if(memory.phase==='seated') {
         const result=npcActions.relax.run({...context,memory:memory.rest})
-        if(result!=='done') return result
+        if(result!=='done') {
+          if(result==='running'&&actor.action==='restAtSeat')armRest(island,actor,until)
+          return result
+        }
         if(npcActions.standUp.run(context)!=='done') return 'running'
         memory.phase='back';memory.walk={}
       }
@@ -367,11 +374,13 @@ export const npcActions = {
   // after it has reserved the slot and obtained a worker-validated route.
   awaitAssignment:{
     ready:(step,bindings)=>!!bound(bindings,step.assignment)&&typeof bound(bindings,step.assignment)==='object',
-    run({actor,step,bindings}) {
+    run({island,actor,step,bindings}) {
       if(actor.override) delete actor.override.untilMinute
       if(step.satisfyHunger&&actor.needs?.hunger>=70) satisfyNeed(actor,'hunger')
       const assignment=bound(bindings,step.assignment)
-      return slot(assignment.slot)&&npcActions.walkRoute.ready({route:'route',direction:1},assignment)?'done':'running'
+      if(slot(assignment.slot)&&npcActions.walkRoute.ready({route:'route',direction:1},assignment))return 'done'
+      if(actor.action==='awaitAssignment'&&!assignment.slot)armRest(island,actor,Infinity,Infinity,!!step.satisfyHunger,assignment)
+      return 'running'
     }
   },
   walkAssignedRoute:{
@@ -398,7 +407,9 @@ export const npcActions = {
       if(actor.override) actor.override.untilMinute=memory.until
       // Abstract meals for long stays, without resetting the hunger clock.
       if(step.satisfyHunger&&actor.needs?.hunger>=70) satisfyNeed(actor,'hunger')
-      return now>=memory.until?'done':'running'
+      if(now>=memory.until)return 'done'
+      if(actor.action==='stayForMinutes')armRest(island,actor,memory.until,Infinity,!!step.satisfyHunger)
+      return 'running'
     }
   },
   eat:{
@@ -641,7 +652,18 @@ export const npcActions = {
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
         if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) {delete actor.p.workPose;return 'running'}
-        if(!station.rounds?.length||(memory.pause-=npcStepTicks(island))>0) return 'running'
+        if(!station.rounds?.length) {
+          // A settled desk position has no round, cleaning or clinical
+          // work to advance. Lunch/relief decisions remain authoritative.
+          if(actor.action==='doWork'&&station.pose==='seated'&&!station.clinical&&
+            station.workPose!=='sweep'&&!memory.cleaning&&!actor.work.away&&
+            Number.isFinite(until)&&minute<until&&memory.lunchWindow!==undefined) {
+            const next=Math.min(until,memory.lunchDone?Infinity:memory.lunchWindow?.depart??Infinity)
+            if(minute<next)armRest(island,actor,next)
+          }
+          return 'running'
+        }
+        if((memory.pause-=npcStepTicks(island))>0)return 'running'
         memory.phase='round';memory.walk={}
       }
       if(memory.phase==='round'||memory.phase==='return') {

@@ -93,7 +93,8 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [ ] Consider additional mixed-geometry categories and transparent-window/curtain batching separately after measuring phase 2; preserve independent circuits and transparent depth ordering.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
 - [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; B hide-models and interpolation A/B controls, no server tick changes.
-- [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz B selector, independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.
+- [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz selector (now G), independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.
+- [x] Event-driven passive sleeping/seated human routines and no-op idle gestures; independent G host A/B toggle and B skip counters; retain active work and movement cadence, needs, occupancy and all routine interruptions.
 - [x] Local 15 m NPC/pet contact-shadow culling, valid packed receiver normals, separate full-caster sun refresh without visible LOD flicker, altitude-scaled texel-aligned aerial coverage; B shadow diagnostics.
 - [x] Independent NPC name-tag distance and gaze culling, lazy textures and live A/B counters.
 - [x] Three residential slots per medium house (double plus single) with bedroom-specific navigation.

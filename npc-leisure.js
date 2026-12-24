@@ -1,3 +1,4 @@
+import { armRest } from './npc-resting.js'
 // Shared free-time visits. Preferences select the activity, the route worker
 // selects a real nearby venue, and authoritative actions handle occupancy.
 import { npcRandom,traitRange,activityWeight } from './npc-personality.js'
@@ -193,7 +194,16 @@ export function runLeisure(context,actions) {
       invoke('relax',{until:'until'},{until:scheduleClock(memory.until).absolute}):
       policy.effect==='eat'&&memory.dwell>0?invoke('eat',{seconds:Math.max(minDwell,memory.dwell),deadline:'until'},{until:memory.until}):
       now>=memory.until?'done':'running'
-    if(result!=='done') return result
+    if(result!=='done') {
+      if(result==='running'&&actor.action==='leisureVisit'&&policy.effect!=='exercise') {
+        if(policy.effect==='relax')armRest(island,actor,scheduleClock(memory.until).absolute)
+        else if(policy.effect==='eat'&&memory.dwell>0) {
+          const start=memory.action.start
+          armRest(island,actor,Infinity,start+Math.max(0,Math.min(Math.max(minDwell,memory.dwell),memory.until-start)))
+        } else armRest(island,actor,Infinity,memory.until)
+      }
+      return result
+    }
     if(policy.effect==='relax')island.litter?.waste(island,actor)
     phase('stand')
     return 'running'

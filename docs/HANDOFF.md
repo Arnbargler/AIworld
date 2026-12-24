@@ -1,8 +1,35 @@
 # AIworld — current development handoff
 
-**Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
+**Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: turn-aware car refuges for humans and pets
+## Latest milestone: event-driven resting Sims
+
+G: host-controlled **Event-driven resting Sims**, enabled by default and
+retained across regeneration. The server arms a small deadline/identity
+record only in an initialized waiting branch: housed/shelter sleep,
+home/park/pub/church/restaurant seats, hospital timed stays or bed-assignment
+waits, and settled seated work with no active rounds/clinical/cleaning task.
+The ordinary per-NPC iteration tests the record, skips only a proven no-op
+controller/recovery update, and runs the real controller at the deadline or
+an interrupt. Work lunch/relief, hunger, bed assignment, commands,
+conversations and actual pose/seat changes stay authoritative. Idle gesture
+calls skip only between existing events; all movement, exercise, pets,
+traffic, needs, admissions, social scans, lighting and snapshots remain
+unchanged. No watchdogs, per-NPC timers or new workers. B reports sampled
+controller skips by sleeping/seated/lying pose and estimated skipped
+controller/gesture calls per second. Host toggle resets profiling.
+Compare B server routine/controller, gestures, main update duty, rates and
+messages/sec at comparable world times with only this toggle changed.
+Synthetic controller/gesture-only benchmark on 1,000 sleeping actors:
+median 0.040 vs 0.254 ms per tick (optimized vs old); this excludes the rest
+of the simulation and does not predict Colossus's whole-server speedup.
+Seven focused resting regressions pass. Full suite: 626/627 passed; the
+spatial-building frustum triangle-reduction assertion also fails on the
+untouched parent commit (verified separately), so it is left unchanged.
+The additional hospital assignment regression was run separately after
+the full suite started. Live Colossus stress behavior remains unverified.
+
+## Previous milestone: turn-aware car refuges for humans and pets
 
 Human, cat and dog local car avoidance now checks the blocking driver's
 committed lane/connector/steering over the next six metres, sampled every

@@ -112,6 +112,7 @@
   <div id="perf-controls">
     <div id="simulation-settings"><strong>Simulation &amp; render tests</strong>
       <label title="Host-controlled NPC simulation rate (player and gyro remain at 120 Hz; test traffic at 20 Hz)">NPC Hz <select id="npcHz" disabled><option value="60">60</option><option value="120">120</option></select></label>
+      <label title="Host-controlled: skip established resting routines until their next event; movement, needs and traffic are unchanged">Event-driven resting Sims <input id="restingNpcEvents" type="checkbox" checked disabled></label>
       <label title="Host-controlled distance from junction centre. Zero disables area closures, not normal collision avoidance.">Pedestrian stop radius <input id="pedestrianStopRadius" type="range" min="0" max="50" step="1" value="20" disabled><output id="pedestrianStopRadiusValue">20 m</output></label>
       <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
     </div>

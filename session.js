@@ -1,3 +1,4 @@
+import { skipRest,skipRestGestures } from './npc-resting.js'
 import { defaultPedestrianStopRadius,validPedestrianStopRadius } from './client/settings.js'
 import { buildingSites } from './addresses.js'
 import { ResidentLitter } from './resident-litter.js'
@@ -66,6 +67,7 @@ export class Island {
   clockElapsed = 0
   clockStarted = null
   npcHz = 60
+  restingNpcEvents = true
   pedestrianStopRadius = defaultPedestrianStopRadius
   npcPendingTicks = 0
   npcProfile = null
@@ -98,6 +100,7 @@ export class Island {
     // The live membership may have changed while generation was running.
     const next=new Island(this.now,this.workplaceRoles,this.inference)
     next.npcHz=this.npcHz
+    next.restingNpcEvents=this.restingNpcEvents
     next.pedestrianStopRadius=this.pedestrianStopRadius
     next.world=world
     next.litter=new ResidentLitter(world)
@@ -259,6 +262,11 @@ export class Island {
       if(id!==this.host||!validPedestrianStopRadius(msg.radius))return false
       this.pedestrianStopRadius=msg.radius
       this.fleet.traffic.stops.setRadius(msg.radius)
+      return true
+    }
+    if(this.world&&msg.type==='restingNpcEvents') {
+      if(id!==this.host||typeof msg.enabled!=='boolean')return false
+      this.restingNpcEvents=msg.enabled
       return true
     }
     if(this.world&&msg.type==='npcHz') {
@@ -657,7 +665,7 @@ export class Island {
         this.nearbyResidents.advance(this.npcActors,npcTicks)
         phase('neighbors')
         if(profile) {
-          Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0})
+          Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0})
           this.npcProfile=profile
         }
         const socialStarted=profile?performance.now():0
@@ -666,9 +674,12 @@ export class Island {
         for(const actor of this.npcActors.values()) {
           const {x,y,z}=actor.p
           let t=profile?performance.now():0
-          beginRecoveryTick(actor)
-          advanceNpc(this,actor)
-          endRecoveryTick(this,actor)
+          const resting=skipRest(this,actor,minute,seconds)
+          if(!resting) {
+            beginRecoveryTick(actor)
+            advanceNpc(this,actor)
+            endRecoveryTick(this,actor)
+          } else if(profile)profile[actor.p.lying?.sleeping?'restSleep':actor.p.lying?'restLying':'restSeat']++
           if(profile){const now=performance.now();profile.controller+=now-t;t=now}
           const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
           if(profile) {
@@ -677,7 +688,8 @@ export class Island {
             if(actor.p.seated)profile.seated++
             t=performance.now()
           }
-          advanceIdleGestures(this,actor,minute,seconds,stationary)
+          if(resting&&skipRestGestures(actor,minute,seconds)){if(profile)profile.restGestures++}
+          else advanceIdleGestures(this,actor,minute,seconds,stationary)
           if(profile){const now=performance.now();profile.gestures+=now-t;t=now}
           this.lightingOccupancy?.update(this,actor)
           if(profile)profile.lighting+=performance.now()-t
@@ -712,7 +724,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,pedestrianStopRadius:this.pedestrianStopRadius}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,pedestrianStopRadius:this.pedestrianStopRadius}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

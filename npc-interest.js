@@ -1,5 +1,5 @@
 // Interest management changes only recipients of live actor snapshots.
-// Every resident still runs on the authoritative island at full tick rate.
+// Every resident stays authoritative; passive waits use their event deadlines.
 export const npcInterestRadius = {walking:120,flying:180,buffer:20}
 
 export function npcSnapshotContext(snapshot,world) {

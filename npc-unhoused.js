@@ -1,3 +1,4 @@
+import { armRest } from './npc-resting.js'
 // Temporary sleep reservations, intentionally separate from residential beds.
 // All destination searches use the existing bounded route worker.
 import { siteInteractions,doorId } from './client/buildings.js'
@@ -134,7 +135,7 @@ export function advanceUnhoused(island,actor,actions) {
   const work=schedule&&u.station?recurringWindow(schedule,minute):null
   const due=work?.active&&u.completedWork!==work.day
   if(u.phase==='sleeping') {
-    if(minute<u.wakeAt&&!due)return
+    if(minute<u.wakeAt&&!due){armRest(island,actor,Math.min(u.wakeAt,work?.next??Infinity));return}
     if(!island.standUp(actor))return
     satisfyNeed(actor,'comfort',45)
     u.sleepAt=minute+480+Math.floor(draw(actor,'awake')*420)
@@ -171,7 +172,7 @@ export function advanceUnhoused(island,actor,actions) {
       (policy.stayLabel??(policy.effect==='eat'?'Eating at ':policy.effect==='exercise'?'Working out at ':'Visiting '))+venue.address
   }
   if(u.phase==='resting') {
-    if(now<u.next&&!due)return
+    if(now<u.next&&!due){armRest(island,actor,work?.next??Infinity,u.next);return}
     const seated=!!actor.p.seated
     if(seated&&!island.standUp(actor))return
     if(u.kind==='park'||u.kind==='wander')satisfyNeed(actor,'comfort',seated?18:8)

@@ -20,7 +20,7 @@ export function serverProfile(now) {
   const reset=time=>{
     start=time;steps=npcSteps=stepTotal=samples=npcSamples=updates=updateTotal=0
     stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys)
-    local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0}
+    local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0}
   }
   reset(now)
   return {

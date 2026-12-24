@@ -56,7 +56,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -127,6 +127,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   byId('npcHz').onchange=event=>{
     if(!event.target.disabled)setNpcHz(Number(event.target.value))
   }
+  byId('restingNpcEvents').onchange=event=>{
+    if(!event.target.disabled)setRestingEvents(event.target.checked)
+  }
   const radiusInput=byId('pedestrianStopRadius'),radiusLabel=byId('pedestrianStopRadiusValue')
   radiusInput.max=String(maxPedestrianStopRadius)
   const showRadius=value=>{radiusLabel.textContent=Number(value)?value+' m':'Off'}
@@ -173,13 +176,15 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()
     },
     snapshot(s,host=false){
-      if(info?.npcHz!==s.npcHz) {
+      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents) {
         serverProfile=null;previousPath=null;previousAi=null
         resetSamples()
       }
       info=s
       byId('npcHz').disabled=!host||!s.npcHz
       byId('npcHz').value=String(s.npcHz??60)
+      byId('restingNpcEvents').disabled=!host||typeof s.restingNpcEvents!=='boolean'
+      byId('restingNpcEvents').checked=s.restingNpcEvents===true
       radiusInput.disabled=!host||s.pedestrianStopRadius===undefined
       const radius=s.pedestrianStopRadius??defaultPedestrianStopRadius
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
@@ -231,6 +236,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Detailed sample count',p?p.samples+' / '+p.steps+' · '+p.npcSamples+' NPC':'—'],
         ['Moved / stationary NPCs',p?.npcSamples?number(p.counts.moved)+' / '+number(p.counts.stationary):'—'],
         ['Sleeping / seated NPCs',p?.npcSamples?number(p.counts.sleeping)+' / '+number(p.counts.seated):'—'],
+        ['Event-driven resting Sims',info.restingNpcEvents===true?'On':info.restingNpcEvents===false?'Off':'—'],
+        ['Controller skips · sleeping / seated / lying',p?.npcSamples?[p.counts.restSleep,p.counts.restSeat,p.counts.restLying].map(n=>number(n??0)).join(' / '):'—'],
+        ['Rest controller / gesture calls saved per sec',p?.npcSamples?number(Math.round(((p.counts.restSleep??0)+(p.counts.restSeat??0)+(p.counts.restLying??0))*p.npcStepsPerSecond))+' / '+number(Math.round((p.counts.restGestures??0)*p.npcStepsPerSecond)):'—'],
         step('NPC routine/controller','routine'),step('NPC walk / collision','walking'),
         step('Pedestrian steering','steering'),step('Nearby resident grid','neighbors'),
         step('Gestures','gestures'),step('Occupancy lighting','lighting'),step('Needs / doors','needs'),

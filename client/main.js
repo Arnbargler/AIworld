@@ -443,7 +443,7 @@ try {
   dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}),(id,revision)=>send?.({type:'trafficInspect',id,revision}),()=>setOverhead(true),id=>{
     if(!roster.locate(id))return false
     setOverhead(true);return true
-  },radius=>send?.({type:'pedestrianStopRadius',radius}))
+  },radius=>send?.({type:'pedestrianStopRadius',radius}),enabled=>send?.({type:'restingNpcEvents',enabled}))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
   setInterval(()=>{roster.poll();inspector.poll()},400)
   window.onresize = resize
