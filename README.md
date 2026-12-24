@@ -89,6 +89,25 @@ in force and they merge back as soon as the pavement and traffic allow.
 Normal following and junction reservations still apply. Pedestrians and walking cats/dogs locally skirt the actual car rectangle; when their
 next waypoint is occupied, humans can find a bounded local route through or around a stationary queue to a later ordinary route anchor. Walkers finish a collision-checked bypass before resuming their original route, favour a different local direction if a real step is blocked, and approach the original waypoint from the new position rather than turning back toward the old approach line. If no safe route is available they can choose a local waiting refuge outside the next six metres of the blocking car’s committed swept path, preferring sidewalks and reconsidering if neighboring cars or the intended turn change. Real walking collisions still apply and genuine jams remain possible. The existing recovery worker also tries later ordinary anchors when static objects block a waypoint. All approaching cars wait outside intersections with an outdoor on-foot resident within the configured radius (20 m by default) until the last qualifying pedestrian leaves. **G → Pedestrian stop radius** is a live host-only 0–50 m slider (0 disables these area closures, not vehicle collision checks); it survives island regeneration. Residents behind the prison perimeter do not qualify. Only cars already physically entering or crossing the intersection may clear; a prior reservation is not permission to enter. The same network builder works for procedural and manual cities.
 
+**Town Shuttle buses:** Generate → Transport → Bus Stops requests two
+shuttles per actually placed stop, independently of Moving test cars.
+Each road-connected city receives a repeating curbside route; the same
+road network, queues, junction reservations and lifeform collision checks
+serve both vehicle types. Buses stop, open one front passenger door set
+for six simulated traffic seconds, then continue. A 5.8 × 2.2 m cream/teal
+shuttle has a visible interior with twelve seats and an aisle. Boarding,
+passenger schedules and player movement inside are a later milestone.
+
+In Design island, place bus stops from the Buildings catalogue, select
+**Bus routes**, click a stop or the desired side of each street in order,
+then **Finish loop**. Arrows show direction; a safe road connection closes
+the loop automatically. Roads without stops are allowed. Right-click
+cancels the draft, and saved loops support selection/deletion, undo/redo
+and JSON export/import. When no routes are authored, automatic routing
+still applies. Very tight or disconnected roads may leave stops unserved;
+if a route is too short to safely spawn all buses, B reports the shortfall.
+No recovery resets or watchdogs.
+
 Press **G → Show traffic lanes / test cars** to see
 cyan directions, amber turn connections and yellow car locators. B reports
 moving/stopped counts, wait reasons and duration, reservations, crossings,

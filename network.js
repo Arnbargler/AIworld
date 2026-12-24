@@ -60,7 +60,7 @@ export function connect(server,island) {
         if(island.routeRecoveryStats)packet.recovery=island.routeRecoveryStats.snapshot()
         packet.furnitureStats=island.furnitureStats
         packet.trafficStats=snapshot.trafficStats??island.fleet?.traffic.stats()
-        if(snapshot.trafficPoses)packet.trafficStats={...packet.trafficStats,poseBytes:JSON.stringify(snapshot.trafficPoses).length}
+        if(snapshot.trafficPoses)packet.trafficStats={...packet.trafficStats,poseBytes:JSON.stringify(snapshot.trafficPoses).length+(snapshot.busPoses?JSON.stringify(snapshot.busPoses).length:0)}
         // Send inspector samples only to B subscribers, once per second
         // (or immediately on selection/revision change). Pose streaming is
         // unchanged; the browser follows its marker with the existing poses.

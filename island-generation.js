@@ -7,12 +7,14 @@ import { prepareInteriorPlans } from './client/assets/buildings/interior-plan.js
 import { hospitalAdmissions } from './npc-admissions.js'
 import { unhousedPlans,shelterBeds } from './npc-unhoused.js'
 import { buildTrafficNetwork } from './traffic-network.js'
+import { prepareBusService } from './client/bus-routes.js'
 import { petParkPlans } from './pet-routes.js'
 
 export function prepareIsland(seed,config,workplaceRoles,revision,progress=()=>{},manual) {
   progress('terrain')
   const world=generate(seed,config,workplaceRoles,manual)
-  const trafficNetwork=buildTrafficNetwork(world.villages)
+  const trafficNetwork=buildTrafficNetwork(world.villages,new Set(world.busStops.map(s=>s.village)))
+  world.busService=prepareBusService(trafficNetwork,world)
   progress('routes')
   const residents=residentHomes(world),plans=[...planResidentRoutines(world,residents),...unhousedPlans(world)]
   world.shelterBedCapacity=shelterBeds(world).length

@@ -1,9 +1,10 @@
 // Phase 2: non-boardable autonomous test fleet. No resident schedule,
 // physics engine, per-tick route search, parking, or watchdog.
-import { carLength,carWidth,lanePose,trafficPreview,pavedCarPose } from './traffic-network.js'
+import { lanePose,trafficPreview,pavedCarPose,busPose } from './traffic-network.js'
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
-import { carGap as gap,carContains } from './vehicle-footprint.js'
+import { carGap as gap,carContains,vehicleLength,vehicleWidth,busLength,busWidth,carLength,carWidth } from './vehicle-footprint.js'
+import { prepareBusService } from './client/bus-routes.js'
 import { JunctionStops,approachMargins } from './junction-stops.js'
 import { crossingIndex,roadIndex } from './crosswalks.js'
 import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,steeringSpeed } from './traffic-steering.js'
@@ -19,14 +20,22 @@ const personBlocks=(pose,p,clearance,pad)=>{
 }
 
 class Driver {
-  constructor(graph,id,lane,distance,solo=false){
+  constructor(graph,id,lane,distance,solo=false,bus=null){
     this.graph=graph;this.id=id;this.solo=solo
     this.travelled=0;this.turns=0;this.yieldSeconds=0;this.visits=new Map()
     this.lane=lane
+    this.bus=bus?.route;this.routeIndex=bus?.index??0
     this.distance=distance
+    if(bus){
+      this.busOffset=bus.offset
+      this.busStops=this.bus.stops
+      this.nextStopIndex=this.busStops.findIndex(s=>s.offset>=bus.offset-.001)
+      this.stopCycle=this.nextStopIndex<0?1:0
+      if(this.nextStopIndex<0)this.nextStopIndex=0
+    }
     this.waitSince=null;this.wait=0;this.reason=null
     this.chooseTurn()
-    this.car={id,type:'car',y:this.lane.y,...lanePose(this.lane,this.distance),yaw:0,
+    this.car={id,type:this.bus?'bus':'car',...(this.bus?{routeId:this.bus.id,doorOpen:false}:{}),y:this.lane.y,...lanePose(this.lane,this.distance),yaw:0,
       grounded:true,pilot:null,passenger:null,speed:0,braking:false}
     this.publish()
   }
@@ -38,7 +47,13 @@ class Driver {
     if(this.approachLane===this.lane.id){this.approachLane=null;this.approachTurn=null}
     this.visits.set(this.lane.id,(this.visits.get(this.lane.id)??0)+1)
   }
-  preferred(lane,count){
+  preferred(lane,count,routeIndex=this.routeIndex){
+    if(this.bus){
+      const path=this.bus.lanes
+      let i=routeIndex
+      for(let n=0;n<path.length&&path[i]!==lane.id;n++)i=(i+1)%path.length
+      return lane.turns.find(t=>t.to===path[(i+1)%path.length])
+    }
     // Individual deterministic tie breaks prevent the whole fleet from
     // selecting the same road whenever it first visits an intersection.
     if(this.solo)return lane.turns.reduce((a,b)=>count(b.to)<count(a.to)?b:a)
@@ -50,7 +65,7 @@ class Driver {
   // Probe the current path and committed next connector/road, without
   // mutating the route or planning again. Used only at the traffic tick.
   centerAhead(s){
-    let progress=this.distance+s,lane=this.lane,next=this.next,turning=this.turning,p=this.path,virtual
+    let progress=this.distance+s,lane=this.lane,next=this.next,turning=this.turning,p=this.path,virtual,routeIndex=this.routeIndex
     // A short curve chord can be shorter than braking distance. Preview
     // successive deterministic turns with temporary visit counts, without
     // altering the car's committed decision or any authoritative state.
@@ -61,19 +76,37 @@ class Driver {
         lane=this.graph.lanes[next.to]
         virtual??=new Map()
         const count=id=>(this.visits.get(id)??0)+(virtual.get(id)??0)
-        next=this.preferred(lane,count)
+        if(this.bus)routeIndex=(routeIndex+1)%this.bus.lanes.length
+        next=this.preferred(lane,count,routeIndex)
         virtual.set(lane.id,(virtual.get(lane.id)??0)+1)
         turning=false;p=lane
       }
     }
-    return {...lanePose(p,progress),y:lane.y}
+    const pose={...lanePose(p,progress),y:lane.y}
+    return this.bus?busPose(pose):pose
   }
   ahead(s,plan=this.steering){return steerPose(this.centerAhead(s),plan,this.travelled+s)}
-  publish(){Object.assign(this.car,steerPose({...lanePose(this.path,this.distance),y:this.lane.y},this.steering,this.travelled))}
+  publish(){const pose={...lanePose(this.path,this.distance),y:this.lane.y};Object.assign(this.car,this.bus?busPose(pose):steerPose(pose,this.steering,this.travelled))}
 
   step(members,nearby,pets,aircraft,traffic){
     const car=this.car
-    const range=car.speed**2/(2*brake)+carLength+3
+    let stopFree=Infinity
+    if(this.bus){
+      if(car.doorOpen){
+        if(traffic.steps<this.departAt){car.speed=0;car.braking=true;return}
+        car.doorOpen=false;car.stopId=null
+        this.nextStopIndex++
+        if(this.nextStopIndex===this.busStops.length){this.nextStopIndex=0;this.stopCycle++}
+      }
+      stopFree=Math.max(0,this.busStops[this.nextStopIndex].offset+this.stopCycle*this.bus.length-this.busOffset-this.travelled)
+      if(stopFree<.00001){
+        car.speed=0;car.braking=true;car.doorOpen=true
+        car.stopId=this.busStops[this.nextStopIndex].stop
+        this.departAt=traffic.steps+6*trafficHz;traffic.busArrivals++
+        this.reason=null;this.wait=0;return
+      }
+    }
+    const range=car.speed**2/(2*brake)+vehicleLength(car)+3
     // Reuse the existing spatial grid; there is no extra resident scan.
     const residents=nearby?.query({p:car},range,1.5)??[]
     const obstacles=residents.map(a=>a.p)
@@ -112,16 +145,17 @@ class Driver {
     const pedestrianFree=free
     const trafficFree=Math.min(queueFree,junctionFree,vehicleFree)
     const remaining=this.path.length-this.distance
-    const desired=Math.min(this.steering?steeringSpeed:cruise,this.turning?turnSpeed:Math.min(cruise,Math.sqrt(turnSpeed**2+2*brake*remaining)))
-    const target=Math.min(desired,Math.sqrt(2*brake*Math.max(0,free-.55)),Math.sqrt(2*brake*Math.max(0,trafficFree)))
+    const top=this.bus?5.5:cruise,turn=this.bus?2.7:turnSpeed
+    const desired=Math.min(this.steering?steeringSpeed:top,this.turning?turn:Math.min(top,Math.sqrt(turn**2+2*brake*remaining)))
+    const target=Math.min(desired,Math.sqrt(2*brake*Math.max(0,free-.55)),Math.sqrt(2*brake*Math.max(0,trafficFree)),Math.sqrt(2*brake*stopFree))
     const speed=Math.max(0,Math.min(car.speed+2*dt,Math.max(car.speed-brake*dt,target)))
     // Final swept clearance bound: never advance into a person during
     // the braking interval, even if they suddenly step out.
-    let movement=Math.min(speed*dt,Math.max(0,free-.5),Math.max(0,trafficFree))
+    let movement=Math.min(speed*dt,Math.max(0,free-.5),Math.max(0,trafficFree),stopFree)
     if(this.turning&&traffic.external(this.lane,this.next)){
       const receiving=traffic.byLane.get(this.next.to).run
       if(!receiving.loop&&(!traffic.solo||traffic.stops.active.has(receiving.parts.at(-1).lane.to)))
-        movement=Math.min(movement,remaining+Math.max(0,receiving.length-receiving.stopMargin))
+        movement=Math.min(movement,remaining+Math.max(0,receiving.length-(this.bus?receiving.busStopMargin:receiving.stopMargin)))
     }
     this.steeringPersonVeto=false
     movement=traffic.safeMovement(this,movement,personBlocked)
@@ -145,9 +179,9 @@ class Driver {
             this.stoppedRun=null;this.waitSince=null
             this.crossings=(this.crossings??0)+1
             const lock=traffic.locks.get(this.lane.to)
-            if(lock?.d===this)lock.clearAt=this.travelled-movement+2.1
+            if(lock?.d===this)lock.clearAt=this.travelled-movement+vehicleLength(car)/2+.3
           }
-          this.lane=this.graph.lanes[this.next.to];this.turning=false;this.chooseTurn();this.turns++;traffic.visited.add(this.lane.id)
+          this.lane=this.graph.lanes[this.next.to];this.turning=false;if(this.bus)this.routeIndex=(this.routeIndex+1)%this.bus.lanes.length;this.chooseTurn();this.turns++;traffic.visited.add(this.lane.id)
         }
         else this.turning=true
       }
@@ -180,20 +214,27 @@ class CarGrid {
 
 // Oriented rectangles, with a small clearance margin. Opposite lanes do
 // not block each other merely because the cars are close in world space.
+const busRadius=Math.hypot(busLength/2,busWidth/2),carRadius=Math.hypot(carLength/2,carWidth/2)
 export function carsOverlap(a,b,pad=.08){
-  if(Math.abs(a.y-b.y)>1.5||Math.abs(a.x-b.x)>4||Math.abs(a.z-b.z)>4)return false
+  const ab=a.type==='bus',bb=b.type==='bus'
+  const reach=ab||bb?(ab?busRadius:carRadius)+(bb?busRadius:carRadius)+pad:4
+  if(Math.abs(a.y-b.y)>1.5||Math.abs(a.x-b.x)>reach||Math.abs(a.z-b.z)>reach)return false
+  const al=(ab?busLength:carLength)/2,aw=(ab?busWidth:carWidth)/2,bl=(bb?busLength:carLength)/2,bw=(bb?busWidth:carWidth)/2
   const ax=-Math.sin(a.yaw),az=-Math.cos(a.yaw),bx=-Math.sin(b.yaw),bz=-Math.cos(b.yaw)
-  const x=b.x-a.x,z=b.z-a.z,L=carLength/2,W=carWidth/2
+  const x=b.x-a.x,z=b.z-a.z
   const dot=Math.abs(ax*bx+az*bz),cross=Math.abs(ax*bz-az*bx)
-  return Math.abs(x*ax+z*az)<L+L*dot+W*cross+pad&&
-    Math.abs(-x*az+z*ax)<W+L*cross+W*dot+pad&&
-    Math.abs(x*bx+z*bz)<L+L*dot+W*cross+pad&&
-    Math.abs(-x*bz+z*bx)<W+L*cross+W*dot+pad
+  return Math.abs(x*ax+z*az)<al+bl*dot+bw*cross+pad&&
+    Math.abs(-x*az+z*ax)<aw+bl*cross+bw*dot+pad&&
+    Math.abs(x*bx+z*bz)<bl+al*dot+aw*cross+pad&&
+    Math.abs(-x*bz+z*bx)<bw+al*cross+aw*dot+pad
 }
 
 export class Traffic {
   constructor(graph,count=1,villages=[],world){
-    this.graph=graph;this.requested=count;this.solo=count===1
+    this.graph=graph;this.requested=count
+    this.busService=world?.busService??(graph&&world?prepareBusService(graph,{...world,villages}):{routes:[],requested:0,unserved:0})
+    this.busArrivals=0;this.busCount=0
+    this.solo=count===1&&!this.busService.requested
     this.roads=roadIndex(villages)
     this.stops=new JunctionStops(graph?.junctionPoints,world)
     const marked=crossingIndex(villages);this.crosswalkCount=marked.crossings.length
@@ -207,15 +248,53 @@ export class Traffic {
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
     this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
-    for(const run of this.runs)Object.assign(run,approachMargins(run,marked))
-    if(!count||graph?.start==null)return
-    const spawn=(lane,distance,turn=null)=>{
-      const d=new Driver(graph,this.cars.length+2,lane,distance,this.solo)
-      if(turn){d.next=turn;d.turning=true;d.publish()}
-      if([...this.grid.near(d.car.x,d.car.z,6)].some(c=>carsOverlap(d.car,c,1)))return
-      d.cell=this.grid.set(d.car);this.drivers.push(d);this.cars.push(d.car);this.visited.add(d.lane.id)
+    for(const run of this.runs){
+      Object.assign(run,approachMargins(run,marked))
+      if(this.busService.requested){
+        const margins=approachMargins(run,marked,'bus')
+        run.busStopMargin=margins.stopMargin;run.busEntryMargin=margins.entryMargin
+      }
     }
-    if(count===1){const l=graph.lanes[graph.start];spawn(l,l.length/2);return}
+    if(graph?.start==null)return
+    const spawn=(lane,distance,turn=null,bus=null)=>{
+      const d=new Driver(graph,this.cars.length+2,lane,distance,this.solo,bus)
+      if(turn){d.next=turn;d.turning=true;d.publish()}
+      if([...this.grid.near(d.car.x,d.car.z,8)].some(c=>carsOverlap(d.car,c,1)))return
+      d.cell=this.grid.set(d.car);this.drivers.push(d);this.cars.push(d.car);this.visited.add(d.lane.id)
+      return true
+    }
+    // Place buses first, at approximately equal arc-length intervals.
+    // Prefer a straight lane; never spawn across a junction or into another
+    // vehicle. Insufficient safe space is observable, not auto-repaired.
+    for(const route of this.busService.routes){
+      let offset=0
+      const candidates=[]
+      for(const [index,id] of route.lanes.entries()){
+        const lane=graph.lanes[id],turn=lane.turns.find(t=>t.to===route.lanes[(index+1)%route.lanes.length])
+        const run=this.byLane.get(id)
+        const add=(path,turning=false)=>{
+          const base=run.offset+(turning?lane.length:0)
+          for(let s=0;s<path.length;s+=1){
+            const at=base+s
+            if(!run.run.loop&&(at<busLength/2+.5||at>run.run.length-run.run.busStopMargin))continue
+            candidates.push({lane,s,index,turn:turning?turn:null,offset:offset+(turning?lane.length:0)+s})
+          }
+        }
+        add(lane)
+        if(!this.external(lane,turn))add(turn,true)
+        offset+=lane.length+turn.length
+      }
+      for(let i=0;i<route.requested;i++){
+        const target=(i+.5)*route.length/route.requested
+        const diff=p=>Math.min(Math.abs(p.offset-target),route.length-Math.abs(p.offset-target))
+        candidates.sort((a,b)=>diff(a)-diff(b))
+        if(candidates.some(p=>spawn(p.lane,p.s,p.turn,{route,index:p.index,offset:p.offset})))this.busCount++
+        else break
+      }
+    }
+    const targetCount=count+this.busCount
+    if(!count)return
+    if(count===1){const l=graph.lanes[graph.start];if(spawn(l,l.length/2))return}
     // Spread the first vehicles across separate runs, then fill progressively
     // at 16 m intervals. Leave room before/after actual intersections.
     const candidates=this.runs.map(run=>{
@@ -228,10 +307,10 @@ export class Traffic {
       return points
     }).filter(q=>q.length)
     // Distribute rather than filling one end of a large city first.
-    for(let round=0;round<Math.max(1,...candidates.map(q=>q.length))&&this.cars.length<count;round++){
+    for(let round=0;round<Math.max(1,...candidates.map(q=>q.length))&&this.cars.length<targetCount;round++){
       for(const q of candidates){
         if(q[round]){const p=q[round];spawn(p.lane,p.distance,p.turn)}
-        if(this.cars.length===count)break
+        if(this.cars.length===targetCount)break
       }
     }
     if(!this.cars.length){const l=graph.lanes[graph.start];spawn(l,l.length/2)}
@@ -253,7 +332,7 @@ export class Traffic {
     // forecast or permission to enter a junction. Stop on the committed
     // outgoing road rather than speculating about another turn.
     const remaining=d.path.length-d.distance
-    const horizon=Math.min(6,remaining+(d.turning?this.graph.lanes[d.next.to].length:d.next.length+this.graph.lanes[d.next.to].length))
+    const horizon=Math.min(car.type==='bus'?8:6,remaining+(d.turning?this.graph.lanes[d.next.to].length:d.next.length+this.graph.lanes[d.next.to].length))
     const poses=[]
     for(let s=.25;s<horizon;s+=.25)poses.push(d.ahead(s))
     if(horizon>0)poses.push(d.ahead(horizon))
@@ -270,7 +349,7 @@ export class Traffic {
       if(Math.abs(p.y-c.y)<=1.5&&(p.x-c.x)**2+(p.z-c.z)**2<=r2)yield c
   }
   overlaps(x,y,z){
-    for(const c of this.grid.near(x,z,2.5))if(carContains(c,{x,y,z}))return true
+    for(const c of this.grid.near(x,z,this.busCount?4:2.5))if(carContains(c,{x,y,z}))return true
     return false
   }
   position(d){
@@ -294,7 +373,7 @@ export class Traffic {
       for(let i=0;i<q.length;i++){
         const a=q[i],b=q[i+1]??(run.loop&&q.length>1?q[0]:null)
         if(b&&b.d!==a.d){
-          const gap=b.s-a.s+(i===q.length-1?run.length:0)-carLength-1.2
+          const gap=b.s-a.s+(i===q.length-1?run.length:0)-(vehicleLength(a.d.car)+vehicleLength(b.d.car))/2-1.2
           const free=Math.max(0,gap)
           if(this.diagnosing&&free<a.d.queueFree)a.d.queueBlocker=b.d.car
           a.d.queueFree=Math.min(a.d.queueFree,free)
@@ -317,7 +396,7 @@ export class Traffic {
       // A procedural curve may end in a centimetre-scale road segment;
       // the stop line must still leave room for a turning vehicle.
       const terminal=pos.run.parts.at(-1).lane
-      const stopMargin=pos.run.stopMargin
+      const stopMargin=d.bus?pos.run.busStopMargin:pos.run.stopMargin
       const node=terminal.to,active=this.stops.active.has(node),held=this.locks.get(node)?.d===d
       const line=remaining-stopMargin
       if(!active)d.stoppedRun=null
@@ -326,7 +405,7 @@ export class Traffic {
       // crossing, but a reservation or crossing the buffered stop line
       // does not grant entry. A car caught between line and entry holds
       // its current position, without reversing.
-      const committed=remaining<=pos.run.entryMargin
+      const committed=remaining<=(d.bus?pos.run.busEntryMargin:pos.run.entryMargin)
       if(this.solo&&!held&&(!active||committed)){d.waitSince=null;continue}
       d.junctionFree=Math.max(0,line);d.junctionReason='junction'
       if(active&&!committed){
@@ -341,7 +420,7 @@ export class Traffic {
         continue
       }
       if(held){d.junctionFree=Infinity;d.waitSince=null;continue}
-      if(remaining>stopMargin+2.4||d.queueFree<Math.max(0,line)){d.waitSince=null;continue}
+      if(d.car.doorOpen||remaining>stopMargin+2.4||d.queueFree<Math.max(0,line)){d.waitSince=null;continue}
       if(this.diagnosing)d.approachNode=node
       d.waitSince??=this.steps
       const selected=()=>d.lane===terminal?d.next:d.approachLane===terminal.id?d.approachTurn:d.preferred(terminal,id=>d.visits.get(id)??0)
@@ -349,7 +428,7 @@ export class Traffic {
       const available=t=>{
         const target=this.byLane.get(t.to).run
         return !(queues.get(target.id)??[]).some(q=>{
-          const blocked=q.d!==d&&q.s<carLength+3.5
+          const blocked=q.d!==d&&q.s<(vehicleLength(d.car)+vehicleLength(q.d.car))/2+3.5
           if(blocked&&this.diagnosing)exitBlocker=q.d.car
           return blocked
         })
@@ -357,7 +436,7 @@ export class Traffic {
       let turn=selected()
       if(!available(turn)){
         const preferredBlocker=exitBlocker
-        const alternatives=terminal.turns.filter(available)
+        const alternatives=d.bus?[]:terminal.turns.filter(available)
         if(!alternatives.length){d.junctionReason='downstream';if(this.diagnosing)d.exitBlocker=preferredBlocker;continue}
         turn=d.preferred({...terminal,turns:alternatives},id=>d.visits.get(id)??0)
       }
@@ -376,7 +455,7 @@ export class Traffic {
   vehicleClearance(d,horizon){
     const car=d.car,permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
     const lookahead=car.speed<=3.5&&permitted>=2.25?Math.max(horizon,3.5):horizon
-    const range=lookahead+5
+    const range=lookahead+(this.busCount?7:5)
     d.nearCars=[...this.grid.near(car.x,car.z,range)].filter(c=>c!==car&&Math.abs(c.y-car.y)<1.5&&Math.hypot(c.x-car.x,c.z-car.z)<range)
     d.roadBlocked=false
     if(!d.nearCars.length&&!d.steering)return Infinity
@@ -397,6 +476,7 @@ export class Traffic {
     return Infinity
   }
   trySteering(d,vehicleFree,pedestrianFree,personBlocked,obstacles){
+    if(d.bus)return false // fixed pavement-checked bus routes; no car-sized swerves
     const plan=d.steering
     const permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
     const blocked=vehicleFree<Math.min(permitted,pedestrianFree-.5,3.25)
@@ -517,7 +597,7 @@ export class Traffic {
       petRefugeVetoes:this.petRefugeVetoes,petRefugeRelocations:this.petRefugeRelocations,petRefugeFallbacks:this.petRefugeFallbacks,
       pedestrianRefugeVetoes:this.pedestrianRefugeVetoes,pedestrianRefugeRelocations:this.pedestrianRefugeRelocations,pedestrianRefugeFallbacks:this.pedestrianRefugeFallbacks,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,petQueuePlans:this.petQueuePlans,petQueueProbes:this.petQueueProbes,petForwardRejoins:this.petForwardRejoins,petDirectionChanges:this.petDirectionChanges,
-      pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,pedestrianDirectionChanges:this.pedestrianDirectionChanges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
+      pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,pedestrianDirectionChanges:this.pedestrianDirectionChanges,requested:this.requested,spawned:this.cars.length-this.busCount,busRequested:this.busService.requested,busSpawned:this.busCount,busRoutes:this.busService.routes.length,busUnserved:this.busService.unserved,busDwelling:this.drivers.filter(d=>d.bus&&d.car.doorOpen).length,busArrivals:this.busArrivals,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
       travelled:this.travelled,turns,visited:this.visited.size,yieldSeconds,
       steeringActive,steeringAttempts:this.steeringAttempts,steeringStarts:this.steeringStarts,steeringRejoins:this.steeringRejoins,

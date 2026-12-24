@@ -15,10 +15,10 @@ export function inspectTraffic(traffic,selected){
   }
   function cause(d){
     // A real final swept veto is more specific than the speed-limit reason.
-    if(d.reason==='vehicle'&&d.safetyBlocker)return {kind:'car',id:d.safetyBlocker.id,via:'safety veto'}
+    if(d.reason==='vehicle'&&d.safetyBlocker)return {kind:'car',type:d.safetyBlocker.type,id:d.safetyBlocker.id,via:'safety veto'}
     const car=d.reason==='following'?d.queueBlocker:d.reason==='vehicle'?d.vehicleBlocker:
       d.reason==='downstream'?d.exitBlocker:d.reason==='junction'?traffic.locks.get(d.approachNode)?.d.car:null
-    if(car&&car!==d.car)return {kind:'car',id:car.id,via:d.reason}
+    if(car&&car!==d.car)return {kind:'car',type:car.type,id:car.id,via:d.reason}
     if(d.reason==='stop'){
       const witness=traffic.stops.witnesses.get(d.approachNode)
       if(witness){
@@ -42,7 +42,7 @@ export function inspectTraffic(traffic,selected){
   }
   function describe(d){
     const run=traffic.byLane.get(d.lane.id)?.run
-    return {id:d.id,wait:round(d.wait),speed:round(d.car.speed*3.6),reason:d.reason,
+    return {id:d.id,type:d.car.type,route:d.car.routeId,doorOpen:d.car.doorOpen,wait:round(d.wait),speed:round(d.car.speed*3.6),reason:d.reason,
       position:pose(d.car),lane:d.lane.id,run:run?.id,turning:!!d.turning,
       nextLane:d.next?.to,approachNode:d.approachNode,held:held.get(d.id)??[],blocker:cause(d),
       steering:d.steering?{offset:Math.round(steeringState(d.steering,d.travelled).offset*100)/100,target:d.steering.to}:null}

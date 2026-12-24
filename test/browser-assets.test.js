@@ -50,10 +50,10 @@ test('browser entry point and its static module dependencies are served', {timeo
   assert.ok(seen.has(base+'/showroom-tags.js'))
   assert.ok(seen.has(base+'/world-tags.js'))
   assert.ok(seen.has(base+'/npc-animation-lod.js'))
-  for(const file of ['traffic-wire.js','traffic-inspector.js','npc-geometry-lod.js','static-matrices.js','opaque-sort-cache.js','gpu-buffer-writes.js','npc-distant-interpolation.js','geometry-lod.js','terrain-geometry-lod.js','assets/buildings/geometry-lod.js','assets/buildings/component-batching.js','assets/buildings/mixed-batching.js'])
+  for(const file of ['traffic-wire.js','traffic-inspector.js','bus-routes.js','traffic-network.js','vehicle-footprint.js','assets/vehicles/bus.js','npc-geometry-lod.js','static-matrices.js','opaque-sort-cache.js','gpu-buffer-writes.js','npc-distant-interpolation.js','geometry-lod.js','terrain-geometry-lod.js','assets/buildings/geometry-lod.js','assets/buildings/component-batching.js','assets/buildings/mixed-batching.js'])
     assert.ok(seen.has(base+'/'+file))
   assert.ok(seen.has(base+'/three.core.js'))
-  for(const file of ['server.js','vehicle-footprint.js','package.json','AGENTS.md'])
+  for(const file of ['server.js','traffic.js','traffic-runs.js','package.json','AGENTS.md'])
     assert.equal((await fetch(base+'/'+file)).status,404,'server-only files are not public')
 
   const socket=new WebSocket(base.replace('http:','ws:')+'/play',{origin:base})

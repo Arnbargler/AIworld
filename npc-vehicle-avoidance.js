@@ -1,6 +1,6 @@
 // Wider local walker detours for vehicles (humans and active pets). Reuse the live car cell
 // index and ordinary walking collision probes, never a global route search.
-import { carLength,carWidth,carLocal,carPoint,carGap,carContains,carSegment } from './vehicle-footprint.js'
+import { vehicleLength,vehicleWidth,carLocal,carPoint,carGap,carContains,carSegment } from './vehicle-footprint.js'
 import { clearMove } from './npc-avoidance.js'
 import { forwardRejoins } from './npc-route-recovery.js'
 
@@ -53,7 +53,7 @@ function clearLeg(island,car,from,point,clearance){
   return clearMove(island,from,point)
 }
 function plan(island,p,target,car,hit,{pad,margin,clearance},failed){
-  const l=carLength/2+margin,w=carWidth/2+margin
+  const l=vehicleLength(car)/2+margin,w=vehicleWidth(car)/2+margin
   const corners=[[-l,-w],[-l,w],[l,w],[l,-w]].map(([a,b])=>carPoint(car,a,b))
   const length=dist(p,target)
   const inside=carContains(car,target,pad)
@@ -108,7 +108,7 @@ function refugePlan(island,p,car,profile,traffic,sweep,failed){
   // All remain strictly local. The fan helps when both car sides lead
   // into turning traffic or the nearest sidewalk is behind the walker.
   for(const extra of [0,.9,1.8]){
-    const l=carLength/2+margin+extra,w=carWidth/2+margin+extra,a=clamp(q.along,-l,l)
+    const l=vehicleLength(car)/2+margin+extra,w=vehicleWidth(car)/2+margin+extra,a=clamp(q.along,-l,l)
     for(const [along,side] of [[a,-w],[a,w],[-l,-w],[-l,w],[l,w],[l,-w]])add(carPoint(car,along,side))
   }
   for(let i=0;i<8;i++){
@@ -138,7 +138,7 @@ function queuePath(island,p,target,cars,budget,traffic,profile,failed){
   const corners=[...cars].sort((a,b)=>Math.min(dist(a,p),dist(a,target))-Math.min(dist(b,p),dist(b,target))).slice(0,6)
     .flatMap(car=>{
       const margin=car.speed<.05?Math.max(pad+.12,clearance+.16,profile.margin-.24):profile.margin
-      const l=carLength/2+margin,w=carWidth/2+margin
+      const l=vehicleLength(car)/2+margin,w=vehicleWidth(car)/2+margin
       return [[-l,-w],[-l,w],[l,w],[l,-w]].map(([a,b])=>carPoint(car,a,b))
     }).filter(q=>dist(p,q)+dist(q,target)<=18&&!cars.some(c=>carContains(c,q,pad)))
   const nodes=[p,target,...corners],cost=nodes.map(()=>Infinity),prev=[],done=new Set()

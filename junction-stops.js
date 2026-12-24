@@ -1,7 +1,7 @@
 // Experimental full junction closures activated by nearby on-foot Sims. Reuse
 // the resident index refresh; no per-car scans or timed recovery.
 import { crossingLocal,curb } from './crosswalks.js'
-import { carLength,carWidth } from './vehicle-footprint.js'
+import { carLength,carWidth,vehicleLength,vehicleWidth } from './vehicle-footprint.js'
 import { lanePose } from './traffic-network.js'
 import { shelteredFromTraffic } from './client/buildings.js'
 
@@ -71,8 +71,8 @@ function carBox(c,car){
   const q=crossingLocal(c,car),dx=-Math.sin(car.yaw),dz=-Math.cos(car.yaw)
   const h=Math.cos(c.angle),s=Math.sin(c.angle),along=dx*h+dz*s,across=-dx*s+dz*h
   return {...q,heading:along,transverse:across,
-    length:Math.abs(along)*carLength/2+Math.abs(across)*carWidth/2,
-    width:Math.abs(across)*carLength/2+Math.abs(along)*carWidth/2}
+    length:Math.abs(along)*vehicleLength(car)/2+Math.abs(across)*vehicleWidth(car)/2,
+    width:Math.abs(across)*vehicleLength(car)/2+Math.abs(along)*vehicleWidth(car)/2}
 }
 export function overlapsCrosswalk(c,car){
   const b=carBox(c,car)
@@ -86,21 +86,21 @@ function occupiesCrosswalk(c,car){
   const a=b.heading,t=b.transverse
   const depth=c.depth/2
   return Math.abs(b.along)<depth+b.length&&Math.abs(b.across)<curb+b.width&&
-    Math.abs(b.along*a+b.across*t)<carLength/2+depth*Math.abs(a)+curb*Math.abs(t)&&
-    Math.abs(-b.along*t+b.across*a)<carWidth/2+depth*Math.abs(t)+curb*Math.abs(a)
+    Math.abs(b.along*a+b.across*t)<vehicleLength(car)/2+depth*Math.abs(a)+curb*Math.abs(t)&&
+    Math.abs(-b.along*t+b.across*a)<vehicleWidth(car)/2+depth*Math.abs(t)+curb*Math.abs(a)
 }
-export function approachMargins(run,markedIndex){
+export function approachMargins(run,markedIndex,type="car"){
   const base=Math.min(3.2,run.length*.85)
   if(run.loop)return {stopMargin:base,entryMargin:0}
   const terminal=run.parts.at(-1).lane,marked=markedIndex.junction(terminal.toKey)
-  let margin=base,entry=carLength/2
+  let margin=base,entry=vehicleLength({type})/2
   // Walk backward over the last few metres of the actual continuous
   // lane, including any internal curved connectors. Find the earliest
   // front-bumper conflict and leave an additional clearance buffer.
   const limit=marked.length?Math.min(14,run.length):-1
   for(let d=0;d<=limit;d+=.25){
     const s=run.length-d,part=run.parts.findLast(p=>p.offset<=s)
-    const pose={...lanePose(part.turn??part.lane,s-part.offset),y:terminal.y}
+    const pose={type,...lanePose(part.turn??part.lane,s-part.offset),y:terminal.y}
     if(marked.some(c=>overlapsCrosswalk(c,pose)))margin=Math.max(margin,d+.65)
     if(marked.some(c=>occupiesCrosswalk(c,pose)))entry=Math.max(entry,d)
   }

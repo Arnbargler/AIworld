@@ -24,6 +24,7 @@ import { npcNameTagView } from './npc-name-tags.js'
 import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { carFleet } from './assets/vehicles/car.js'
+import { busFleet } from './assets/vehicles/bus.js'
 import { trafficDebug,trafficLocator } from './assets/traffic-debug.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
@@ -121,15 +122,20 @@ export function landscape(world) {
   const human = explorer()
   const visitors = new Map(), vehicles = new Map()
   const models = {gyro}
-  let movingCars
+  let movingCars,movingBuses
   let trafficOverlay,selectedTraffic,trafficRequested=false,disposed=false
   function showVehicles(states,poses,p,dt) {
     if(!movingCars&&states.some(v=>v.type==='car')){
       movingCars=carFleet(world.config?.trafficCars??1);lightFixtures.apply(movingCars.root);scene.add(movingCars.root)
     }
     movingCars?.update(states,dt)
+    if(!movingBuses&&states.some(v=>v.type==='bus')){
+      movingBuses=busFleet(world.busService?.requested??states.filter(v=>v.type==='bus').length)
+      lightFixtures.apply(movingBuses.root);scene.add(movingBuses.root)
+    }
+    movingBuses?.update(states,dt)
     for (const v of states) {
-      if(v.type==='car')continue
+      if(v.type==='car'||v.type==='bus')continue
       if (!vehicles.has(v.id)) {
         const model = models[v.type]()
         lightFixtures.apply(model.root)
@@ -319,7 +325,7 @@ export function landscape(world) {
           return response.json()
         }).then(preview=>{
           if(disposed)return
-          trafficOverlay=trafficDebug(preview,world.config?.trafficCars??1)
+          trafficOverlay=trafficDebug(preview,(world.config?.trafficCars??1)+(world.busService?.requested??0))
           trafficOverlay.root.visible=false
           scene.add(trafficOverlay.root)
         }).catch(error=>{if(!disposed)console.warn(error)})
@@ -416,7 +422,7 @@ export function landscape(world) {
       const camera = overhead ? map : eye
       activeCamera = camera
       if(dev.trafficSelected!=null&&!selectedTraffic){selectedTraffic=trafficLocator();scene.add(selectedTraffic.root)}
-      if(selectedTraffic)selectedTraffic.update(dev.trafficSelected==null?null:movingCars?.pose(dev.trafficSelected),overhead,camera.position)
+      if(selectedTraffic)selectedTraffic.update(dev.trafficSelected==null?null:(movingCars?.pose(dev.trafficSelected)??movingBuses?.pose(dev.trafficSelected)),overhead,camera.position)
       const region=p.vehicleId&&!overhead?flightShadowRegion(camera,p,terrain,sun.shadow.camera.right-sun.shadow.camera.left):{anchor:p,width:130}
       shadowStatus=lightSky(worldTime,p,!overhead&&options.shadows>0,region.anchor,region.width,options.shadows)
       if(distantLamps)distantLamps.visible=lampLevel.value>.002

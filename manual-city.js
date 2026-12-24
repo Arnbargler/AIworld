@@ -88,7 +88,7 @@ export function placeManualCity(result,heights,levels,pads,manual) {
   // No procedural urban building, tree or streetlight is inserted.
   pads.push({...pad,apron:24,village:id,fitMask:rectangularMask(pad,spacing,12)})
   result.villages.push({id,x,y,z,hx,hz,roads,roadJoins:scene.roadJoins,paths,lamps,trees:[],size:'city',manual:true,
-    span:2*hx,diameter:2*hx,targetSpan:manual.width,width:2*hx,depth:2*hz,
+    busRoutes:manual.blueprint.busRoutes??[],span:2*hx,diameter:2*hx,targetSpan:manual.width,width:2*hx,depth:2*hz,
     footprint:rectangularMask(pad,spacing),streetCount:new Set(roads.map(r=>r.street)).size,
     culDeSacs:manual.blueprint.roads.filter(r=>r.kind==='turnaround').length})
 }

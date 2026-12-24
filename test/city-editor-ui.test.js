@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cityEditor } from '../client/city-editor.js'
+import { compileCity,emptyBlueprint,snapBuilding } from '../client/city-blueprint.js'
 
 // Exercise the actual editor's event handlers without a WebGL context or
 // external browser dependency. Pixel appearance is a separate live playtest.
@@ -30,7 +31,7 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     close(){this.open=false;this.listeners.close?.()}
   }
   const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)}
-  for(const tool of ['select','roads','building','lamp']){
+  for(const tool of ['select','roads','building','lamp','busRoute']){
     const b=new El('button');b.dataset.cityTool=tool;$('city-editor').append(b)
   }
   const tools=$('city-editor').querySelectorAll('[data-city-tool]')
@@ -170,6 +171,34 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     assert.equal(start.data.revision,4)
     assert.deepEqual(start.data.blueprint,data.blueprint)
     assert.equal($('city-editor').open,false)
+
+    // Load an authored square with a stop, then draw an actual route
+    // using editor pointer events; no direct writes of the route record.
+    editor.open(source)
+    const pad={x:0,z:0,hx:150,hz:150,y:10},p=(x,z)=>({x,z})
+    const square=emptyBlueprint(),corners=[p(-60,-60),p(60,-60),p(60,60),p(-60,60)]
+    square.roads=corners.map((a,i)=>({id:'s'+i,kind:'straight',points:[a,corners[(i+1)%4]]}))
+    const {roads}=compileCity(square,pad)
+    square.buildings.push({id:'stop',...snapBuilding('busStop',p(0,-48),roads)})
+    await $('city-file').onchange({target:{files:[new Blob([JSON.stringify({...data,blueprint:square})])],value:'x'}})
+    choose('busRoute')
+    assert.equal($('city-catalogue-title').textContent,'Bus routes')
+    const stop=square.buildings[0]
+    click(stop.x,stop.z);assert.equal($('city-bus-finish').disabled,false)
+    gesture(stop.x,stop.z);assert.equal($('city-bus-finish').disabled,true)
+    click(stop.x,stop.z);click(58,0);$('city-bus-finish').click()
+    assert.equal(count('Bus routes'),1,$('city-status').textContent)
+    $('city-undo').click();assert.equal(count('Bus routes'),0)
+    $('city-redo').click();assert.equal(count('Bus routes'),1)
+    $('city-save').click()
+    const withRoute=JSON.parse(await download.text())
+    assert.equal(withRoute.blueprint.busRoutes[0].points.length,2)
+    await $('city-file').onchange({target:{files:[download],value:'x'}})
+    assert.equal(count('Bus routes'),1)
+    choose('busRoute')
+    $('city-bus-routes').children[0].click()
+    $('city-delete').click()
+    assert.equal(count('Bus routes'),0)
   }finally{
     URL.createObjectURL=create;URL.revokeObjectURL=revoke
     for(const [key,desc] of old)if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key]

@@ -109,6 +109,7 @@ export function generationMenu(send,design=()=>{}) {
       group.append(names)
     }
     slider(group,key,categoryControls[key],'Urban')
+    if(roadsideOnly)group.lastElementChild.title='Two autonomous shuttles per placed bus stop, on closed road loops.'
     const scope = document.createElement('label')
     scope.className = 'per-village'
     const checkbox = document.createElement('input')

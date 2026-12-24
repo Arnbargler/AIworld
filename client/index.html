@@ -244,6 +244,7 @@
         <button type="button" data-city-tool="roads">Roads</button>
         <button type="button" data-city-tool="building">Buildings</button>
         <button type="button" data-city-tool="lamp">Streetlights</button>
+        <button type="button" data-city-tool="busRoute">Bus routes</button>
       </div>
       <div class="city-tools-row">
         <button type="button" id="city-move" disabled>Move</button>
@@ -271,6 +272,12 @@
           <label class="city-check"><input id="city-autoface" type="checkbox" checked> Snap to road frontage</label>
           <input type="search" id="city-search" placeholder="Find a building" aria-label="Find a building">
           <div id="city-models" role="group" aria-label="Building models"></div>
+        </div>
+        <div id="city-bus-options" hidden>
+          <p class="city-tip">Click a bus stop or the desired side of a road. Add waypoints to guide the loop; the route follows the connected lanes.</p>
+          <button type="button" id="city-bus-finish" disabled>Finish loop</button>
+          <div id="city-bus-routes" class="city-card-grid"></div>
+          <p class="city-tip">Select a saved route below to delete it. Without manual routes, loops are generated automatically.</p>
         </div>
         <div id="city-lamp-options" hidden>
           <div id="city-lamp-models" class="city-card-grid" role="group" aria-label="Streetlight types"></div>

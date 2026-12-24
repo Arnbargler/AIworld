@@ -27,7 +27,7 @@ export function trafficDebug(preview,capacity=maxTrafficCars){
   return {root,update(states){
     let i=0
     for(const car of Array.isArray(states)?states:states?[states]:[]){
-      if(car.type!=='car'||i>=capacity)continue
+      if(!['car','bus'].includes(car.type)||i>=capacity)continue
       marker.setMatrixAt(i++,matrix.makeRotationZ(Math.PI).setPosition(car.x,car.y+beaconHeight,car.z))
     }
     marker.count=i;marker.instanceMatrix.needsUpdate=true

@@ -251,7 +251,10 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
       ])+group('Autonomous traffic · phase 2')+rows([
         ['Spawned / requested test cars',trafficPair('spawned','requested')],
-        ['Moving / stopped',trafficPair('moving','stopped')],
+        ['Buses spawned / requested',trafficPair('busSpawned','busRequested')],
+        ['Bus loops / stops unserved',trafficPair('busRoutes','busUnserved')],
+        ['Buses at stop / total arrivals',trafficPair('busDwelling','busArrivals')],
+        ['Moving / stopped (all traffic)',trafficPair('moving','stopped')],
         ['Mean speed (km/h)',trafficStats?fmt(trafficStats.avgSpeed*3.6,1):'—'],
         ['Stopped · following / vehicle clearance',trafficWait('following','vehicle')],
         ['Stopped · junction / exit full / pedestrian',trafficWait('junction','downstream','pedestrian')],
@@ -283,7 +286,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Pet alternate bypass directions',trafficPair('petDirectionChanges')],
         ['Pet refuge sweep vetoes / relocations / fallbacks',trafficPair('petRefugeVetoes','petRefugeRelocations','petRefugeFallbacks')],
         ['On-demand car refuge previews',trafficPair('refugePreviews')],
-        ['Car pose payload / snapshot (bytes)',trafficPair('poseBytes')],
+        ['Road vehicle pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],
         ['Profiled fleet tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']
       ])+group('Resident free time · global')+rows([

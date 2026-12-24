@@ -2,7 +2,32 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: event-driven resting Sims
+## Latest milestone: Town Shuttle buses and manual bus routes
+
+Generate two cream/teal 5.8 × 2.2 m Town Shuttles per actual city bus
+stop, independent of the test-car count. Automatic loops use bus-safe
+directed road connections, including streets without stops. The shared
+static compiler validates wheel clearance with up to 0.45 m body overhang
+on turns, groups reachable stops and attempts evenly spaced spawns.
+Unreachable stops and insufficient spawn space remain observable in B.
+The same traffic queues, reservations, 20 Hz movement and human/pet
+avoidance use the correct vehicle footprint. No watchdogs or passenger
+simulation yet. One front sliding door set opens for six seconds at
+each stop; 12 seats and aisle are visible inside. The browser uses one
+six-draw bus instance group and compact pose tuples. B includes bus
+counts, routes/unserved stops, dwelling/arrivals and mixed vehicle
+inspector locators; normal dwell is not a jam.
+
+Design island → Buildings → Transport places stops; Bus routes selects
+a stop or directed lane and previews a closed route through waypoints.
+Finish loop saves it; right-click aborts, route list selection/deletion,
+undo/redo and blueprint JSON work normally. Old blueprints without
+`busRoutes` remain accepted. Manual cities without authored loops get
+automatic service; with authored loops, only their served stops spawn
+buses. Procedural generation otherwise remains intact. Test on Colossus
+for visual appearance and heavy mixed traffic; no live deployment claimed.
+
+## Previous milestone: event-driven resting Sims
 
 G: host-controlled **Event-driven resting Sims**, enabled by default and
 retained across regeneration. The server arms a small deadline/identity

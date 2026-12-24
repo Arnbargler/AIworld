@@ -4,11 +4,14 @@ import { roadWidth,sidewalkWidth,controls,buildingCategories,requestedResidentia
 import { lowRiseSites,siteDriveways,bungalowSite } from './assets/buildings/low-rise-sites.js'
 import { roadStrip } from './assets/road-surface.js'
 import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
+import { buildTrafficNetwork } from './traffic-network.js'
+import { busNetwork,busDocks,compileBusRoute,routePoints,maxBusRoutes } from './bus-routes.js'
+import { busStopBoarding } from './assets/buildings/bus-stop-specs.js'
 import { homeDrivewayGap } from './assets/buildings/home-driveways.js'
 
 export const curb=roadWidth/2+sidewalkWidth
 export const blueprintVersion=1
-export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200})
+export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200,busRoutes:maxBusRoutes})
 export const cityModels=Object.freeze({
   bungalow:bungalowSite,
   apartments1:{key:'apartments1',halfWidth:11,front:11.8,back:8.3,oldRadius:12},
@@ -25,7 +28,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const cross=(a,b)=>a.x*b.z-a.z*b.x
 const sub=(a,b)=>({x:a.x-b.x,z:a.z-b.z})
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t})
-export const emptyBlueprint=()=>({version:blueprintVersion,roads:[],buildings:[],lamps:[]})
+export const emptyBlueprint=()=>({version:blueprintVersion,roads:[],buildings:[],lamps:[],busRoutes:[]})
 function bounds(poly) {
   return [Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))]
 }
@@ -307,9 +310,10 @@ export function validateLamp(lamp,scene,pad) {
 export function compileCity(blueprint,pad) {
   if(blueprint?.version!==blueprintVersion)fail('Unsupported city blueprint version.')
   const ids=new Set()
-  for(const key of ['roads','buildings','lamps']) {
-    if(!Array.isArray(blueprint[key])||blueprint[key].length>cityLimits[key])fail('Invalid or excessive '+key+'.')
-    for(const item of blueprint[key]) {
+  for(const key of ['roads','buildings','lamps','busRoutes']) {
+    const list=key==='busRoutes'&&blueprint[key]===undefined?[]:blueprint[key]
+    if(!Array.isArray(list)||list.length>cityLimits[key])fail('Invalid or excessive '+key+'.')
+    for(const item of list) {
       if(!item||typeof item.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(item.id)||ids.has(item.id))fail('Invalid or duplicate design ID.')
       ids.add(item.id)
     }
@@ -322,7 +326,29 @@ export function compileCity(blueprint,pad) {
   const scene={roads,roadJoins,roadShapes,roadSurfaces:[...roads.map(r=>shape(roadStrip(r,roadWidth))),...roadJoins.map(j=>shape(j.asphalt))],buildings:[],lamps:[]}
   for(const site of blueprint.buildings)scene.buildings.push(validateBuilding(site,scene,pad))
   for(const lamp of blueprint.lamps){validateLamp(lamp,scene,pad);scene.lamps.push(lamp)}
+  scene.busRoutes=[]
+  if(blueprint.busRoutes?.length){
+    const {net,docks}=cityBusNetwork(scene,pad)
+    const served=new Set()
+    for(const design of blueprint.busRoutes){
+      const route=compileBusRoute(net,design,docks)
+      route.stops=route.stops.filter(s=>!served.has(s.stop))
+      if(!route.stops.length)fail('A bus route needs at least one bus stop not already served by another route.')
+      route.requested=route.stops.length*2
+      route.stops.forEach(s=>served.add(s.stop))
+      scene.busRoutes.push({...route,points:routePoints(net,route)})
+    }
+  }
   return scene
+}
+// Lazy editor cache. Normal road/building edits do not build a bus graph
+// until a route is authored or the route tool is selected.
+export function cityBusNetwork(scene,pad){
+  if(scene.busNetwork)return scene.busNetwork
+  const net=busNetwork(buildTrafficNetwork([{roads:scene.roads,roadJoins:scene.roadJoins,y:pad.y??0}],new Set([0])))
+  const stops=scene.buildings.filter(b=>b.site.model==='busStop').map(({site,paths})=>({...site,y:pad.y??0,village:0,
+    boarding:busStopBoarding({...site,y:pad.y??0},paths[0].length,sidewalkWidth)}))
+  return scene.busNetwork={net,stops,docks:busDocks(net,stops)}
 }
 export function cityCapacity(blueprint) {
   const config={cities:1}
