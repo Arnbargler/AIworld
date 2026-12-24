@@ -87,6 +87,54 @@ test('opposing straight movements share a green; red straight is held, right-on-
   // Red straight is never admitted until its phase.
   assert.equal(t.lockFor(node,t.drivers[2]),null)
 })
+
+test('a clear green grants permission before normal braking begins',()=>{
+  const {t,incoming,place,n}=fixture(1)
+  const lane=incoming.find(l=>t.signals.laneGroups.get(l.id)===n.group),d=t.drivers[0]
+  place(d,lane,'straight',t.byLane.get(lane.id).run.stopMargin+5)
+  d.car.speed=7
+  t.junctions(t.queues())
+  assert.ok(t.lockFor(node,d),'green request should be granted before the old 2.4 m request point')
+  assert.equal(d.junctionFree,Infinity)
+})
+test('three consecutive green-light cars cross without unnecessary full stops',()=>{
+  const {t,incoming,place,n}=fixture(3)
+  const lane=incoming.find(l=>t.signals.laneGroups.get(l.id)===n.group)
+  n.deadline=Infinity
+  for(const [i,d] of t.drivers.entries()){
+    place(d,lane,'straight',20+i*8)
+    d.car.speed=7
+  }
+  const minimum=t.drivers.map(()=>Infinity)
+  for(let i=0;i<trafficHz*15&&!t.drivers.every(d=>d.crossings);i++){
+    t.step(members)
+    for(const [j,d] of t.drivers.entries()){
+      if(!d.crossings)minimum[j]=Math.min(minimum[j],d.car.speed)
+      if(d.turning&&t.external(d.lane,d.next))assert.ok(t.lockFor(d.lane.to,d))
+      for(const other of t.drivers.slice(j+1))assert.ok(!carsOverlap(d.car,other.car,0))
+    }
+  }
+  assert.ok(t.drivers.every(d=>d.crossings),'all three should cross')
+  assert.ok(minimum.every(speed=>speed>=2),'no stop at the green: '+minimum.join(', '))
+  assert.ok(t.signals.concurrentGrants>=2,'followers share the moving leader path')
+})
+test('same-path permission is not granted behind a stopped green leader or on red',()=>{
+  for(const red of [false,true]){
+    const {t,incoming,place,n}=fixture(2)
+    const lane=incoming.find(l=>(t.signals.laneGroups.get(l.id)!==n.group)===red)
+    const [a,b]=t.drivers
+    place(a,lane,'right')
+    place(b,lane,'right',30)
+    t.junctions(t.queues())
+    assert.ok(t.lockFor(node,a))
+    a.turning=true;a.distance=a.next.length/2;a.car.speed=red?2:0
+    a.publish();a.cell=t.grid.set(a.car,a.cell)
+    place(b,lane,'right')
+    t.junctions(t.queues())
+    assert.equal(t.lockFor(node,b),null,red?'red-right must still wait':'stationary leader must not grant follow-through')
+  }
+})
+
 test('four compatible right turns share a junction and drain normally after lights are disabled',()=>{
   const {t,incoming,place}=fixture()
   for(const [i,d] of t.drivers.entries())place(d,incoming[i],'right')

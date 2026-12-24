@@ -141,7 +141,9 @@ default 20). Opposing approaches share a green, amber lasts three seconds,
 then all-red holds at least one second and until admitted vehicles clear.
 Green through/right traffic precedes conflicting green left turns; a fully
 stopped right-on-red may go only when the same swept movement checks and
-receiving-lane checks permit. Unsignalized rules remain independently
+receiving-lane checks permit. Clear green approaches request permission before
+braking; moving same-path followers share reservations when exit space and
+local clearance allow. Unsignalized rules remain independently
 configurable. B reports installed/active lights, waiting traffic, cumulative
 signal wait/crossings/right-on-red, average crossings per minute, compatible
 concurrent grants, and clock/grant profiling. Three instanced meshes render

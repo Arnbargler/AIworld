@@ -417,6 +417,13 @@ export class Traffic {
   committed(d,run,remaining){
     return remaining<=(d.bus?run.busEntryMargin:run.entryMargin)
   }
+  // Green-light platoons may follow an already moving vehicle along
+  // exactly the same incoming run and connector. Different turns still
+  // require disjoint swept corridors; red right turns never form platoons.
+  greenFollower(lock,run,turn,d){
+    return lock.d!==d&&lock.signal&&!lock.rightOnRed&&lock.run===run&&lock.turn===turn&&
+      lock.d.car.speed>=.05&&(lock.clearAt!=null||lock.d.turning&&this.external(lock.d.lane,lock.d.next))
+  }
   junctions(queues){
     const requests=new Map()
     const done=l=>l.clearAt!=null&&l.d.travelled>=l.clearAt
@@ -491,15 +498,31 @@ export class Traffic {
         continue
       }
       if(held){d.junctionFree=Infinity;d.waitSince=null;continue}
-      if(d.car.doorOpen||remaining>stopMargin+2.4||d.queueFree<Math.max(0,line)){d.waitSince=null;continue}
+      const green=signal?.stage==='green'&&this.signals.laneGroups.get(terminal.id)===signal.group
+      // Request permission before reaching the braking point, rather than
+      // making drivers brake for an otherwise empty green junction. Bound
+      // the lookahead at high cruise levels so faraway cars cannot hoard it.
+      const requestDistance=green?Math.min(18,Math.max(2.4,d.car.speed**2/(2*brake)+d.car.speed*dt+.25)):2.4
+      const stopsBeforeLine=green&&d.bus&&d.busStops[d.nextStopIndex].offset+d.stopCycle*d.bus.length-d.busOffset-d.travelled<line
+      if(d.car.doorOpen||stopsBeforeLine||line>requestDistance||d.queueFree<Math.max(0,line)){d.waitSince=null;continue}
       if(this.diagnosing)d.approachNode=node
       d.waitSince??=this.steps
       const selected=()=>d.lane===terminal?d.next:d.approachLane===terminal.id?d.approachTurn:d.preferred(terminal,id=>d.visits.get(id)??0)
       let exitBlocker
       const available=t=>{
         const target=this.byLane.get(t.to).run
+        // Account for the entire incoming platoon in the available exit
+        // space, including leaders still on the connector (negative s).
+        // A stopped or unrelated lead vehicle remains a normal blocker.
+        const following=green&&reservation&&target!==pos.run?lockMembers(reservation).filter(l=>this.greenFollower(l,pos.run,t,d)):null
+        const reserved=following?.reduce((sum,l)=>sum+vehicleLength(l.d.car)+1.2,0)??0
+        if(reserved){
+          const storage=target.length-(target.loop?0:Math.max(target.stopMargin,target.busStopMargin??0))
+          if(storage<reserved+vehicleLength(d.car)/2+.3)return false
+        }
         return !(queues.get(target.id)??[]).some(q=>{
-          const blocked=q.d!==d&&q.s<(vehicleLength(d.car)+vehicleLength(q.d.car))/2+3.5
+          if(q.d===d||following?.some(l=>l.d===q.d))return false
+          const blocked=q.s<reserved+(vehicleLength(d.car)+vehicleLength(q.d.car))/2+3.5
           if(blocked&&this.diagnosing)exitBlocker=q.d.car
           return blocked
         })
@@ -545,8 +568,14 @@ export class Traffic {
         const active=lockMembers(held)
         for(const request of list){
           if(active.length>=6)break
+          const green=request.signalPriority===1||request.signalPriority===2
+          const follows=l=>green&&this.greenFollower(l,request.run,request.turn,request.d)
           if(active.length&&(request.d.steering||request.d.sharedJunctions||
-            active.some(l=>l.d.steering||!this.movements.compatible(l,request))))continue
+            active.some(l=>l.d.steering||(!follows(l)&&!this.movements.compatible(l,request)))))continue
+          // A procession of left turners must not keep an opposing green
+          // through/right request waiting behind the first left turn.
+          if(request.signalPriority===2&&active.some(follows)&&list.some(other=>
+            other.signalPriority===1&&other.run!==request.run&&!this.movements.compatible(request,other)))continue
           const lock=grant(request)
           if(!primary){primary=lock;this.locks.set(node,primary)}
           else{

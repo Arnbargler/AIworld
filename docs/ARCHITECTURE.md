@@ -788,8 +788,12 @@ only if normal braking can still stop its driver before the stop line;
 committed vehicles are never revoked. A stopped right-on-red is considered
 only during another group's green, after green straight/right and left
 requests. Compatible movements from different approaches may hold multiple
-reservations (bounded to six); same receiving run or intersecting swept
-corridors remain mutually exclusive. Existing pedestrian closures, exit
+reservations (bounded to six). On green, a moving admitted leader and its
+followers on the exact same incoming run and connector may also share locks
+if receiving-run storage and local spacing allow; other intersecting swept
+corridors or shared receiving runs remain mutually exclusive. Green requests
+look ahead to normal braking distance (capped at 18 m), excluding buses
+with a scheduled stop before the line. Existing pedestrian closures, exit
 space and car/lifeform collision vetoes remain authoritative. G disable
 restores ordinary unsignalized admission and safely drains existing locks;
 enable starts with all-red clearance. Host settings survive regeneration.
