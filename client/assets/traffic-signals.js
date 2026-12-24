@@ -5,8 +5,10 @@ import * as T from 'three'
 export function trafficSignalView(sites=[]){
   const root=new T.Group(),heads=[]
   for(const [i,s] of sites.entries())for(const [group,arms] of s.groups.entries())for(const a of arms){
-    const along=Math.min(7,Math.max(3.5,a.length*.45)),side=3.8
-    heads.push({i,group,x:s.x+a.x*along+a.z*side,z:s.z+a.z*along-a.x*side,y:s.y,angle:Math.atan2(a.x,a.z),a})
+    const p=a.pole
+    if(!p)continue
+    const face={x:p.dx,z:p.dz}
+    heads.push({i,group,x:p.x,z:p.z,y:s.y,angle:Math.atan2(face.x,face.z),a:face})
   }
   if(!heads.length)return {root,sync(){}}
   const dark=new T.MeshStandardMaterial({color:0x31383a,roughness:.8})

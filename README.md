@@ -133,7 +133,9 @@ and local traffic-lane/beacon overlay. B counts bypass grants and crossing
 priority grants/moving steps. There are no forced movements or watchdogs.
 
 **Traffic lights:** Generate has a 0–100% light-density slider (UI default
-50%, prioritizing four-way junctions; legacy API presets default to 0%).
+50%, distributing lights across T and other real intersections; legacy API
+presets default to 0%). Each approach's pole sits just outside the actual
+sidewalk near the incoming driver's right-hand corner, including chamfers.
 In Design island, select **Traffic lights** and click an actual intersection
 to add/remove its signals; manual designs use only their authored signals.
 G can disable all installed lights or set the green duration (5–60 seconds,

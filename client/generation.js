@@ -74,7 +74,7 @@ export function generationMenu(send,design=()=>{}) {
       row.title='Round overall footprint; adjust perimeter irregularity and street curves.'
     }
     if(key==='citySize') row.title='1: a single small street. 10: up to 90% of the island diameter, terrain permitting. Maximum size decreases as city count increases.'
-    if(key==='trafficLightDensity') row.title='Percentage of eligible junctions with lights; four-way junctions preferred. Manual city designs use their authored lights.'
+    if(key==='trafficLightDensity') row.title='Percentage of eligible intersections with lights, distributed across T and other junctions. Manual city designs use their authored lights.'
     if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{

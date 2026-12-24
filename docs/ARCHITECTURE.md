@@ -776,8 +776,17 @@ lanes, watchdog or forced movements.
 
 Signalized junctions use the same queues and cached swept comparisons.
 `client/traffic-signal-layout.js` selects real 3–6-arm road endpoints (never
-two-arm bends or turnaround rings) deterministically, four-way first, from
-the density control. Manual blueprint signals are snapped and validated
+two-arm bends or turnaround rings) deterministically from the density
+control, sharing each city's selection budget proportionally across T
+and other intersections. At full density the previous phase-index order
+is preserved. Static pole poses are placed beside the near-side crossing
+on the incoming driver's right, or calculated from the corner angle where
+there is no stripe. A local polygon index uses the same mitered outer
+road/sidewalk strips and joins as the renderer, plus nearby paths and
+furnishings, to find a clear exterior verge. No fixed first-segment offset;
+an exceptional junction without room for every pole is not signalized.
+The generated poses include head facing, so the renderer needs no
+per-frame geometry queries. Manual blueprint signals are snapped and validated
 against those same endpoints; old designs load without lights. World layout
 includes static opposite-approach groups, replicated once with the world.
 `traffic-signals.js` maps incoming lanes to groups and advances fixed-time
