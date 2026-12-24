@@ -10,9 +10,9 @@ import { jobCapacity } from './workplace-shifts.js'
 // UI preset; moving test car count is also a validated server control.
 // Other low-level generation fallbacks stay separate.
 export const generateDefaults = Object.freeze({
-  population:1000, cars:0, trafficCars:50,
+  population:1000, cars:0, trafficCars:139,
   cities:1, citySize:10,
-  density:53, layoutRandomness:71, cityShape:65, culDeSacs:7,
+  density:53, layoutRandomness:71, cityShape:65, culDeSacs:0,
   hills:15, mountains:35, roughness:10, spacing:2,
   island:435, coast:100, lakes:1, lakeSize:1,
   forest:60, pine:100, oak:100, birch:100, 'dead-tree':0, rocks:35, plants:100,
@@ -30,7 +30,7 @@ export const generateDefaults = Object.freeze({
   churches:8, churchesRural:3, churchesPerVillage:true,
   prisons:1, prisonsRural:1, prisonsPerVillage:true,
   recreation:14, recreationRural:0,
-  busStops:0, busStopsRural:0
+  busStops:21, busStopsRural:0
 })
 
 // Live estimates come from the same capacity calculators as the existing

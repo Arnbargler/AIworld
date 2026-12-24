@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateDefaults } from '../client/generation.js'
 import { settings,requestedResidentialBeds,categoryKeys,ruralKey,perVillageKey,citySpan,maxCitySize } from '../client/settings.js'
 
-test('Generate startup and Defaults share the specified city preset, with 436 urban buildings and 950 requested beds',()=>{
+test('Generate startup and Defaults share the specified city preset, with 457 urban buildings and 950 requested beds',()=>{
   const config=settings(generateDefaults)
   assert.deepEqual([config.cities,config.citySize],[1,10])
   assert.equal(citySpan(1,435),96)
@@ -11,17 +11,18 @@ test('Generate startup and Defaults share the specified city preset, with 436 ur
   assert.deepEqual(categoryKeys.map(key=>[key,config[key],config[ruralKey(key)],config[perVillageKey(key)]]),[
     ['smallHouses',320,20,false],['mediumHouses',32,8,false],['smallApartments',15,0,false],
     ['restaurants',8,0,true],['schools',8,0,true],['homelessShelters',7,0,true],['hospitals',4,0,true],
-    ['fireStations',3,0,true],['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',1,1,true],['churches',8,3,true],['officeBuildings',12,0,true],['recreation',14,0,false],['busStops',0,0,false]
+    ['fireStations',3,0,true],['policeStations',3,0,true],['furnitureStores',1,0,true],['prisons',1,1,true],['churches',8,3,true],['officeBuildings',12,0,true],['recreation',14,0,false],['busStops',21,0,false]
   ])
-  assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?config.cities:1),0),436)
+  assert.equal(categoryKeys.reduce((sum,key)=>sum+config[key]*(config[perVillageKey(key)]?config.cities:1),0),457)
   assert.deepEqual(requestedResidentialBeds(config),{singles:0,doubles:0,smallSpaces:680,mediumSpaces:120,apartmentSpaces:150,spaces:950})
   assert.equal(config.population,1000)
   assert.equal(config.cars,0)
+  assert.equal(config.trafficCars,139)
   assert.deepEqual([config.hills,config.mountains,config.roughness,config.spacing,config.island,config.coast,config.lakes,config.lakeSize],[15,35,10,2,435,100,1,1])
   assert.deepEqual([config.forest,config.pine,config.oak,config.birch,config['dead-tree'],config.rocks,config.plants],[60,100,100,100,0,35,100])
   assert.deepEqual([config.density,config.layoutRandomness,config.cityShape],[53,71,65])
   assert.ok(!Object.hasOwn(config,'roadRatio'))
-  assert.equal(config.culDeSacs,7)
+  assert.equal(config.culDeSacs,0)
   assert.equal(settings().culDeSacs,0)
   assert.equal(settings({culDeSacs:'10'}).culDeSacs,10)
   for(const culDeSacs of [-1,11,1.5,true]) assert.throws(()=>settings({culDeSacs}),RangeError)
@@ -53,13 +54,13 @@ test('live Generate counters preserve estimator semantics for edited population,
   const {generationCapacity}=await import('../client/generation.js')
   const estimate=changes=>generationCapacity(settings({...generateDefaults,...changes}))
   const standard=estimate({})
-  assert.deepEqual([standard.residents,standard.beds.spaces,standard.balance,standard.urban,standard.rural],[1000,950,-50,436,32])
+  assert.deepEqual([standard.residents,standard.beds.spaces,standard.balance,standard.urban,standard.rural],[1000,950,-50,457,32])
   assert.deepEqual([standard.jobs.jobs,standard.jobs.maxJobs,standard.jobs.students],[662,776,80])
   assert.equal(estimate({population:950}).balance,0)
   assert.equal(estimate({smallHouses:300}).balance,-90)
   assert.deepEqual(estimate({officeBuildings:3}).jobs,{jobs:320,students:80,maxJobs:398})
   const two=estimate({cities:2})
-  assert.equal(two.urban,491)
+  assert.equal(two.urban,512)
   assert.equal(two.jobs.students,160)
   const rural=estimate({cities:0})
   assert.deepEqual([rural.urban,rural.rural,rural.beds.spaces,rural.balance,rural.jobs.jobs,rural.jobs.students],[0,32,64,-936,23,0])
@@ -117,7 +118,11 @@ test('Generate input changes refresh fixed counters and Defaults restores city s
     else el.value=value
     el.oninput?.();form.event_input()
   }
-  assert.deepEqual(ids.slice(0,6).map(text),['1,000','950','-50','662–776','80','436 / 32'])
+  assert.deepEqual(ids.slice(0,6).map(text),['1,000','950','-50','662–776','80','457 / 32'])
+  assert.equal(form.elements.namedItem('trafficCars').value,'139')
+  assert.equal(form.elements.namedItem('culDeSacs').value,'0')
+  assert.equal(form.elements.namedItem('busStops').value,'21')
+  assert.equal(form.elements.namedItem('busStopsPerVillage').checked,false)
   edit('smallHouses',300)
   assert.equal(text('bedCount'),'910')
   assert.equal(text('housingBalance'),'-90')
@@ -128,9 +133,17 @@ test('Generate input changes refresh fixed counters and Defaults restores city s
   assert.equal(text('jobCount'),'320–398')
   edit('cities',20)
   assert.equal(form.elements.namedItem('citySize').value,'1')
+  edit('trafficCars',0)
+  edit('culDeSacs',5)
+  edit('busStops',3)
+  edit('busStopsPerVillage',true)
   form.querySelector('#defaults').onclick()
   assert.equal(form.elements.namedItem('citySize').value,'10')
-  assert.deepEqual(ids.slice(0,6).map(text),['1,000','950','-50','662–776','80','436 / 32'])
+  assert.deepEqual(ids.slice(0,6).map(text),['1,000','950','-50','662–776','80','457 / 32'])
+  assert.equal(form.elements.namedItem('trafficCars').value,'139')
+  assert.equal(form.elements.namedItem('culDeSacs').value,'0')
+  assert.equal(form.elements.namedItem('busStops').value,'21')
+  assert.equal(form.elements.namedItem('busStopsPerVillage').checked,false)
   edit('cities',2)
   edit('restaurantsPerVillage',false)
   assert.equal(text('jobCount'),'1,263–1,425')

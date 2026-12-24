@@ -710,7 +710,7 @@ use the renderer's miters; short curve chords retain positive lane length.
 Cubic connectors and straight lanes are sampled against nearby asphalt
 polygons with a 3.6 × 1.65 m footprint; invalid connections and terminal
 chains with no continuous exit are excluded from autonomous routing.
-The Generate control requests 0–1,000 autonomous cars (browser default 50; legacy direct configs retain one), independent
+The Generate control requests 0–1,000 autonomous cars (browser default 139; legacy direct configs retain one), independent
 of parked cars and resident population. Spawn locations are distributed across
 viable directed runs at 16 m intervals with clearance at junctions; sparse maps
 may spawn fewer. Instanced fleet meshes and optional debug beacons allocate to the requested world count, not the old 50-car ceiling. Each car chooses a least-visited legal continuation, with

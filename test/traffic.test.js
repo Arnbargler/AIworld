@@ -228,7 +228,7 @@ test('1000-car request reaches simulation, compact wire, all five render batches
   assert.equal(settings({trafficCars:'1000'}).trafficCars,1000)
   assert.equal(settings({trafficCars:0}).trafficCars,0)
   assert.equal(settings().trafficCars,1)
-  assert.equal(generateDefaults.trafficCars,50)
+  assert.equal(generateDefaults.trafficCars,139)
   assert.throws(()=>settings({trafficCars:1001}),RangeError)
   // Dense, connected synthetic grid with adequate safe space for the cap.
   const roads=[]
