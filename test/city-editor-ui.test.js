@@ -31,7 +31,7 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     close(){this.open=false;this.listeners.close?.()}
   }
   const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)}
-  for(const tool of ['select','roads','building','lamp','busRoute']){
+  for(const tool of ['select','roads','building','lamp','busRoute','signal']){
     const b=new El('button');b.dataset.cityTool=tool;$('city-editor').append(b)
   }
   const tools=$('city-editor').querySelectorAll('[data-city-tool]')
@@ -132,6 +132,14 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     assert.equal($('city-map-info').dataset.snapped,'false')
     $('city-road-snap').checked=true
 
+    choose('signal')
+    assert.equal($('city-signal-options').hidden,false)
+    click(.7,0)
+    assert.equal(count('Signalized junctions'),1,$('city-status').textContent)
+    click(.7,0);assert.equal(count('Signalized junctions'),0)
+    $('city-undo').click();assert.equal(count('Signalized junctions'),1)
+    $('city-redo').click();assert.equal(count('Signalized junctions'),0)
+    click(.7,0);assert.equal(count('Signalized junctions'),1)
     choose('building')
     assert.equal($('city-building-options').hidden,false)
     assert.equal(sections().find(d=>d.dataset.category==='residential').open,false)
@@ -160,6 +168,7 @@ test('manual editor prepares, draws, places, undoes, saves, loads and starts a c
     assert.ok(Math.hypot(data.blueprint.roads[2].points[0].x-.7,data.blueprint.roads[2].points[0].z)<1e-6)
     assert.equal(data.blueprint.buildings.length,1)
     assert.equal(data.blueprint.lamps.length,1)
+    assert.equal(data.blueprint.trafficSignals.length,1)
     await $('city-file').onchange({target:{files:[download],value:'x'}})
     assert.equal(count('Buildings'),1)
     $('city-close').click();editor.open(source)

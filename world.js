@@ -1,3 +1,4 @@
+import { generateTrafficSignals } from './client/traffic-signal-layout.js'
 import { generateCrosswalks } from './crosswalks.js'
 import { restaurantTypes } from './client/assets/buildings/restaurant-specs.js'
 import { smallHouseKeys } from './client/assets/buildings/small-house-specs.js'
@@ -149,6 +150,7 @@ export function generate(seed,options,workplaceRoles,manual) {
   if(manual)world.manualCity={width:manual.width}
   if (config.cars) placeCars(world,buildings,randomStream(seed+'-lots'),onPath)
   generateCrosswalks(villages,world.props)
+  world.trafficSignals=generateTrafficSignals(villages,config.trafficLightDensity,seed)
   world.spawn = groundSpawn(world)
   assignAddresses(world)
   validateFurnitureLayouts(buildings,site=>randomStream(seed+"-home-amenities-"+site.type+"-"+site.id))

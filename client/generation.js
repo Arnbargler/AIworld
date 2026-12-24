@@ -10,7 +10,7 @@ import { jobCapacity } from './workplace-shifts.js'
 // UI preset; moving test car count is also a validated server control.
 // Other low-level generation fallbacks stay separate.
 export const generateDefaults = Object.freeze({
-  population:1000, cars:0, trafficCars:139,
+  population:1000, cars:0, trafficCars:139, trafficLightDensity:50,
   cities:1, citySize:10,
   density:53, layoutRandomness:71, cityShape:65, culDeSacs:0,
   hills:15, mountains:35, roughness:10, spacing:2,
@@ -60,7 +60,7 @@ export function generationMenu(send,design=()=>{}) {
     'Coast & water':['island','coast','lakes','lakeSize'],
     'Trees (%)':['forest','pine','oak','birch','dead-tree'],
     'Scenery (%)':['rocks','plants'],
-    'Settlements · 6 m roads':['cities','citySize','density','layoutRandomness','cityShape','culDeSacs'],
+    'Settlements · 6 m roads':['cities','citySize','density','layoutRandomness','cityShape','culDeSacs','trafficLightDensity'],
     'Shared island':['population','cars','trafficCars']
   }
   const panel = form.querySelector('#controls')
@@ -74,10 +74,11 @@ export function generationMenu(send,design=()=>{}) {
       row.title='Round overall footprint; adjust perimeter irregularity and street curves.'
     }
     if(key==='citySize') row.title='1: a single small street. 10: up to 90% of the island diameter, terrain permitting. Maximum size decreases as city count increases.'
+    if(key==='trafficLightDensity') row.title='Percentage of eligible junctions with lights; four-way junctions preferred. Manual city designs use their authored lights.'
     if(key==='culDeSacs') row.title='Target number of rounded dead-end streets per city; limited by available road space.'
     const output = document.createElement('output')
     input.oninput = ()=>{
-      output.value = ['density','layoutRandomness','cityShape'].includes(key) ? input.value+'%' :
+      output.value = ['density','layoutRandomness','cityShape','trafficLightDensity'].includes(key) ? input.value+'%' :
         key==='spacing' ? gridSpacings[input.value] : key==='mountains' && input.value==='0' ? 'Off' : input.value
     }
     row.append(label,input,output)

@@ -61,6 +61,7 @@ export function cityDesignRequests(island) {
         const blueprint=data.blueprint
         if(blueprint?.version!==blueprintVersion||['roads','buildings','lamps'].some(k=>!Array.isArray(blueprint[k])||blueprint[k].length>cityLimits[k]))
           throw new RangeError('Invalid city blueprint.')
+        if(blueprint.trafficSignals!==undefined&&(!Array.isArray(blueprint.trafficSignals)||blueprint.trafficSignals.length>cityLimits.trafficSignals))throw new RangeError('Invalid traffic signals.')
         if(blueprint.busRoutes!==undefined&&(!Array.isArray(blueprint.busRoutes)||blueprint.busRoutes.length>cityLimits.busRoutes))throw new RangeError('Invalid bus routes.')
         // The worker independently fits the pad and validates ALL geometry
         // before atomically replacing the currently running revision.

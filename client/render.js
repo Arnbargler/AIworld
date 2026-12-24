@@ -25,6 +25,7 @@ import { showroomTags } from './showroom-tags.js'
 import { extraTrees } from './stress.js'
 import { carFleet } from './assets/vehicles/car.js'
 import { busFleet } from './assets/vehicles/bus.js'
+import { trafficSignalView } from './assets/traffic-signals.js'
 import { trafficDebug,trafficLocator } from './assets/traffic-debug.js'
 import { gyro } from './assets/vehicles/gyro.js'
 import { explorer } from './assets/people/explorer.js'
@@ -91,6 +92,8 @@ export function landscape(world) {
   if (world.villages.length) {const roads=villageRoads(world.villages);scene.add(roads);staticMatrices.register(roads)}
   if (world.dirtPaths?.length) {const paths=dirtPathMesh(world.dirtPaths,world.heights);scene.add(paths);staticMatrices.register(paths)}
 
+  const signals=trafficSignalView(world.trafficSignals)
+  scene.add(signals.root);staticMatrices.register(signals.root)
   const lampLevel = {value:0}
   const props = scenery(world.props,lampLevel)
   scene.add(props)
@@ -232,6 +235,7 @@ export function landscape(world) {
       residentIndicators?.sync(positions)
     },
     syncLitter,
+    syncTrafficSignals:signals.sync,
     syncFurniture(changes) {homes?.syncFurniture(changes)},
     syncLiving(fridges,signs,televisions) {homes?.syncLiving(fridges,signs,televisions);lightFixtures.syncFridges(fridges)},
     syncCurtains(changes) {homes?.syncCurtains(changes)},

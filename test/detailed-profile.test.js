@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],signals=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]),seconds=>signals.push(seconds))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -271,6 +271,16 @@ test('B and G panels toggle independently, retain settings and profile only whil
     panel.snapshot({npcHz:60,safeTurnBypass:true,crossingPriority:true},false)
     assert.equal(priority.disabled,true);assert.equal(bypass.disabled,true)
     priority.onchange();assert.equal(rules.length,2)
+    const lights=element('trafficLightsEnabled'),green=element('greenPhaseSeconds')
+    panel.snapshot({npcHz:60,trafficLightsEnabled:true,greenPhaseSeconds:20},true)
+    assert.equal(lights.checked,true);assert.equal(lights.disabled,false)
+    assert.equal(String(green.value),'20');assert.equal(green.disabled,false)
+    lights.checked=false;lights.onchange();green.value='12';green.oninput();green.onchange()
+    assert.deepEqual(rules.at(-1),['trafficLightsEnabled',false]);assert.deepEqual(signals,[12])
+    panel.snapshot({npcHz:60,trafficLightsEnabled:true,greenPhaseSeconds:20},true)
+    assert.equal(lights.checked,false);assert.equal(green.value,'12')
+    panel.snapshot({npcHz:60,trafficLightsEnabled:false,greenPhaseSeconds:12},false)
+    assert.equal(lights.disabled,true);assert.equal(green.disabled,true)
     panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:8},true)
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})

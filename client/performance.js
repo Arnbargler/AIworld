@@ -57,7 +57,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{},setSignalTiming=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -181,7 +181,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     input.onblur=()=>{editing=false}
     return {reset,update}
   })
-  const trafficRules=['safeTurnBypass','crossingPriority'].map(rule=>{
+  const trafficRules=['safeTurnBypass','crossingPriority','trafficLightsEnabled'].map(rule=>{
     const input=byId(rule)
     let pending=null
     const reset=()=>{pending=null}
@@ -198,6 +198,21 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     }
     return {reset,update}
   })
+  const greenInput=byId('greenPhaseSeconds'),greenOutput=byId('greenPhaseSecondsValue')
+  let greenPending=null,greenEditing=false
+  const greenControl={
+    reset(){greenPending=null;greenEditing=false},
+    update(s,host){
+      const value=s?.greenPhaseSeconds
+      greenInput.disabled=!host||!Number.isInteger(value)
+      if(greenInput.disabled)this.reset()
+      if(value===greenPending)greenPending=null
+      if(!greenEditing&&greenPending===null){greenInput.value=value??20;greenOutput.textContent=greenInput.value+' s'}
+    }
+  }
+  greenInput.oninput=()=>{greenEditing=true;greenOutput.textContent=greenInput.value+' s'}
+  greenInput.onchange=()=>{greenEditing=false;greenPending=Number(greenInput.value);if(setSignalTiming(greenPending)===false){greenControl.reset();greenControl.update(info,true)}}
+  greenInput.onblur=()=>{greenEditing=false}
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
   return {
@@ -219,7 +234,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       world=w;carInspector.reset();toggle.hidden=settingsToggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       editingRadius=false;pendingRadius=null
-      for(const control of [...speedSliders,...trafficRules])control.reset()
+      for(const control of [...speedSliders,...trafficRules,greenControl])control.reset()
       byId('extraTrees').value='0'
       resetSamples()
     },
@@ -227,7 +242,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       panel.hidden=toggle.hidden=settingsPanel.hidden=settingsToggle.hidden=true
       toggle.setAttribute('aria-expanded','false');settingsToggle.setAttribute('aria-expanded','false')
       carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()
-      for(const control of [...speedSliders,...trafficRules]){control.reset();control.update(null,false)}
+      for(const control of [...speedSliders,...trafficRules,greenControl]){control.reset();control.update(null,false)}
     },
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents) {
@@ -244,7 +259,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
       else if(radius===pendingRadius)pendingRadius=null
       if(!editingRadius&&pendingRadius===null){radiusInput.value=String(radius);showRadius(radius)}
-      for(const control of [...speedSliders,...trafficRules])control.update(s,host)
+      for(const control of [...speedSliders,...trafficRules,greenControl])control.update(s,host)
       if(s.profile&&!panel.hidden)serverProfile=s.profile
       if(s.trafficInspector&&!panel.hidden)carInspector.update(s.trafficInspector)
     },
@@ -316,6 +331,14 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Crosswalks generated',trafficPair('crosswalkCount')],
         [(trafficStats?.stopRadius===0?'Stop zones off':(trafficStats?.stopRadius??info.pedestrianStopRadius??defaultPedestrianStopRadius)+' m junctions')+' · closed / total',trafficPair('activeStopJunctions','stopJunctions')],
         ['Closure · stopped / stop arrivals',trafficWait('stop')+' / '+trafficPair('mandatoryStops')],
+        ['Traffic lights · active / installed',trafficPair('signalsActive','signalCount')],
+        ['Waiting at signals',trafficWait('signal')],
+        ['Signal wait (car-seconds)',trafficStats?fmt(trafficStats.signalWaitSeconds,1):'—'],
+        ['Signal crossings / right on red',trafficPair('signalCrossings','signalRightOnRed')],
+        ['Signal crossings / min (run avg)',trafficStats?fmt(trafficStats.signalThroughput,1):'—'],
+        ['Compatible concurrent grants',trafficPair('signalConcurrentGrants')],
+        ['Signal clock avg / peak (ms)',trafficStats?fmt(trafficStats.signalAvgMs,3)+' / '+fmt(trafficStats.signalPeakMs,3):'—'],
+        ['Signal grants avg / peak (ms)',trafficStats?fmt(trafficStats.signalArbitrationAvgMs,3)+' / '+fmt(trafficStats.signalArbitrationPeakMs,3):'—'],
         ['Closure wait (car-seconds)',trafficStats?fmt(trafficStats.closureWaitSeconds,1):'—'],
         ['Stop-zone scan avg / peak (ms)',trafficStats?fmt(trafficStats.stopScanAvgMs,3)+' / '+fmt(trafficStats.stopScanPeakMs,3):'—'],
         ['Direct Sim / car mutual waits',trafficPair('pedestrianMutualWaits')],

@@ -2,7 +2,31 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: optional traffic junction rules
+## Latest milestone: traffic lights
+
+Generate adds a 0–100% density control, default 50% in the UI and 0% for
+legacy/API presets. Four-way intersections are prioritized; bends and
+turnaround rings are excluded. The manual editor has a Traffic lights tool
+to add/remove a set at a real junction; authored designs use only their
+placed signals. Old blueprints remain valid. Remove a light before editing
+roads that would orphan it. Regeneration installs the new world layout.
+G Traffic adds a host-only enable switch (default on) and green duration
+slider (5–60 s, default 20). Opposite approaches share a green, 3 s amber
+and minimum 1 s all-red await rear clearance. Normal braking may release
+only a not-yet-committed reservation at amber; no forced release of a
+vehicle inside the intersection. Nonconflicting green movements can share
+reservations, through/right before opposing left and safe stopped right-on-red
+last. Existing clearance, pedestrian closure and swept avoidance remain.
+No watchdog, teleport, new worker, route search or per-head point lights.
+Three instanced meshes and a cached phase string render synchronized heads.
+B includes signal counts/wait/crossings/throughput/concurrent grants and
+separate clock/grant cost. A 120 s local 50-car/10-bus Meadow soak with
+eight signalized junctions had 174 signal crossings, 68 concurrent grants,
+21 completed right-on-red turns and nine bus arrivals, with no observed
+overlap or unreserved external crossing. This is not a full 1,000-car
+Colossus benchmark. Visual in-browser and real-server soak still needed.
+
+## Previous milestone: optional traffic junction rules
 
 G now has a dedicated **Traffic** section, grouping the car/bus cruise sliders,
 pedestrian stop radius, traffic overlay, and two host-only unchecked-by-default

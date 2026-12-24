@@ -119,7 +119,7 @@ not forced motion: acceleration, braking, corner limits, junction clearance,
 local collision avoidance and bus dwell remain active. High-speed stress tests
 may cost more CPU because stopping-distance queries and previews grow with speed.
 
-**G → Traffic:** two experimental host-only checkboxes, both off by default.
+**G → Traffic:** two experimental unsignalized-junction host-only checkboxes, both off by default.
 **Safe turn queue bypass** permits a second car or bus at a real junction
 only when the two full approach/turn/rear-clearance swept footprints are
 disjoint. The original lane queues, receiving-run space, pedestrian
@@ -131,6 +131,22 @@ tested independently. Turning bypass off drains existing shared reservations
 normally. The same section contains the cruise sliders, pedestrian stop radius,
 and local traffic-lane/beacon overlay. B counts bypass grants and crossing
 priority grants/moving steps. There are no forced movements or watchdogs.
+
+**Traffic lights:** Generate has a 0–100% light-density slider (UI default
+50%, prioritizing four-way junctions; legacy API presets default to 0%).
+In Design island, select **Traffic lights** and click an actual intersection
+to add/remove its signals; manual designs use only their authored signals.
+G can disable all installed lights or set the green duration (5–60 seconds,
+default 20). Opposing approaches share a green, amber lasts three seconds,
+then all-red holds at least one second and until admitted vehicles clear.
+Green through/right traffic precedes conflicting green left turns; a fully
+stopped right-on-red may go only when the same swept movement checks and
+receiving-lane checks permit. Unsignalized rules remain independently
+configurable. B reports installed/active lights, waiting traffic, cumulative
+signal wait/crossings/right-on-red, average crossings per minute, compatible
+concurrent grants, and clock/grant profiling. Three instanced meshes render
+the whole island's signals with no point lights or shadow passes. No jam
+timeouts. Regenerate the world to install new signals.
 
 In Design island, place bus stops from the Buildings catalogue, select
 **Bus routes**, click a stop or the desired side of each street in order,

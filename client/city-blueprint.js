@@ -8,11 +8,12 @@ import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
 import { buildTrafficNetwork } from './traffic-network.js'
 import { busNetwork,busDocks,compileBusRoute,routePoints,maxBusRoutes } from './bus-routes.js'
 import { busStopBoarding } from './assets/buildings/bus-stop-specs.js'
+import { signalJunctions,signalKey } from './traffic-signal-layout.js'
 import { homeDrivewayGap } from './assets/buildings/home-driveways.js'
 
 export const curb=roadWidth/2+sidewalkWidth
 export const blueprintVersion=1
-export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200,busRoutes:maxBusRoutes})
+export const cityLimits=Object.freeze({roads:500,segments:2400,buildings:1200,lamps:1200,busRoutes:maxBusRoutes,trafficSignals:1200})
 export const cityModels=Object.freeze({
   bungalow:bungalowSite,
   apartments1:{key:'apartments1',halfWidth:11,front:11.8,back:8.3,oldRadius:12},
@@ -29,7 +30,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const cross=(a,b)=>a.x*b.z-a.z*b.x
 const sub=(a,b)=>({x:a.x-b.x,z:a.z-b.z})
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t})
-export const emptyBlueprint=()=>({version:blueprintVersion,roads:[],buildings:[],lamps:[],busRoutes:[]})
+export const emptyBlueprint=()=>({version:blueprintVersion,roads:[],buildings:[],lamps:[],busRoutes:[],trafficSignals:[]})
 function bounds(poly) {
   return [Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))]
 }
@@ -311,8 +312,8 @@ export function validateLamp(lamp,scene,pad) {
 export function compileCity(blueprint,pad) {
   if(blueprint?.version!==blueprintVersion)fail('Unsupported city blueprint version.')
   const ids=new Set()
-  for(const key of ['roads','buildings','lamps','busRoutes']) {
-    const list=key==='busRoutes'&&blueprint[key]===undefined?[]:blueprint[key]
+  for(const key of ['roads','buildings','lamps','busRoutes','trafficSignals']) {
+    const list=['busRoutes','trafficSignals'].includes(key)&&blueprint[key]===undefined?[]:blueprint[key]
     if(!Array.isArray(list)||list.length>cityLimits[key])fail('Invalid or excessive '+key+'.')
     for(const item of list) {
       if(!item||typeof item.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(item.id)||ids.has(item.id))fail('Invalid or duplicate design ID.')
@@ -336,6 +337,18 @@ export function compileCity(blueprint,pad) {
   })
   for(const join of chamfers){
     roadJoins.push(join);roadShapes.push(shape(join.outer));scene.roadSurfaces.push(shape(join.asphalt))
+  }
+  scene.signalCandidates=signalJunctions(roads)
+  scene.trafficSignals=[]
+  const signalKeys=new Set()
+  for(const light of blueprint.trafficSignals??[]){
+    if(!finitePoint(light))fail('Invalid traffic light position.')
+    const junction=scene.signalCandidates.find(n=>dist(n,light)<.01)
+    if(!junction)fail('Traffic lights must be on an actual road intersection. Remove the lights before changing its roads.')
+    const key=signalKey(junction.x,junction.z)
+    if(signalKeys.has(key))fail('Only one traffic light set per intersection.')
+    signalKeys.add(key)
+    scene.trafficSignals.push({id:light.id,x:junction.x,z:junction.z})
   }
   scene.busRoutes=[]
   if(blueprint.busRoutes?.length){

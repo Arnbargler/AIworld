@@ -161,6 +161,7 @@ function update(snapshot,id) {
   motion.remember(p)
   dev.snapshot(snapshot,host)
   chatPanel.update(snapshot.localChat)
+  view.syncTrafficSignals(snapshot.signalPhases)
   view.syncDoors(snapshot.openDoors)
   openDoors=new Set(snapshot.openDoors??[])
   offLights=new Set(snapshot.offLights??[])
@@ -443,7 +444,7 @@ try {
   dev = performancePanel(count=>view.stress(count),renderer.getContext(),enabled=>send({type:'npcStream',enabled}),enabled=>send({type:'npcDelta',enabled}),enabled=>send?.({type:'profiling',enabled}),hz=>send?.({type:'npcHz',hz}),(id,revision)=>send?.({type:'trafficInspect',id,revision}),()=>setOverhead(true),id=>{
     if(!roster.locate(id))return false
     setOverhead(true);return true
-  },radius=>send?.({type:'pedestrianStopRadius',radius}),enabled=>send?.({type:'restingNpcEvents',enabled}),(vehicle,level)=>send?.({type:'trafficSpeed',vehicle,level}),(rule,enabled)=>send?.({type:'trafficRule',rule,enabled}))
+  },radius=>send?.({type:'pedestrianStopRadius',radius}),enabled=>send?.({type:'restingNpcEvents',enabled}),(vehicle,level)=>send?.({type:'trafficSpeed',vehicle,level}),(rule,enabled)=>send?.({type:'trafficRule',rule,enabled}),seconds=>send?.({type:'trafficSignalTiming',seconds}))
   $('#nav').addEventListener('change',event=>roster.showRoute(event.target.checked))
   setInterval(()=>{roster.poll();inspector.poll()},400)
   window.onresize = resize

@@ -116,6 +116,8 @@
       <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
     </div>
     <div id="traffic-settings"><strong>Traffic</strong>
+      <label title="Enable the installed traffic lights; off restores ordinary junction rules.">Traffic lights <input id="trafficLightsEnabled" type="checkbox" checked disabled></label>
+      <label title="Green duration per direction in simulation seconds; amber lasts 3 seconds.">Green duration <input id="greenPhaseSeconds" type="range" min="5" max="60" step="1" value="20" disabled><output id="greenPhaseSecondsValue">20 s</output></label>
       <label title="Host-controlled: permit a second, nonconflicting turn while a junction is reserved. Existing exit and collision checks still apply.">Safe turn queue bypass <input id="safeTurnBypass" type="checkbox" disabled></label>
       <label title="Host-controlled: physically committed vehicles receive priority over approaching vehicles.">Priority for vehicles crossing <input id="crossingPriority" type="checkbox" disabled></label>
       <label title="Host-controlled car cruise target. Level 5 is the original speed; 20 matches the helicopter. Turns and collision checks still apply.">Car speed <input id="carSpeedLevel" type="range" min="1" max="20" step="1" value="5" disabled><output id="carSpeedLevelValue">5</output></label>
@@ -250,6 +252,7 @@
         <button type="button" data-city-tool="roads">Roads</button>
         <button type="button" data-city-tool="building">Buildings</button>
         <button type="button" data-city-tool="lamp">Streetlights</button>
+        <button type="button" data-city-tool="signal">Traffic lights</button>
         <button type="button" data-city-tool="busRoute">Bus routes</button>
       </div>
       <div class="city-tools-row">
@@ -279,6 +282,7 @@
           <input type="search" id="city-search" placeholder="Find a building" aria-label="Find a building">
           <div id="city-models" role="group" aria-label="Building models"></div>
         </div>
+        <div id="city-signal-options" hidden><p class="city-tip">Click a marked intersection to place lights. Click it again to remove them. Only manually placed lights appear in this design.</p></div>
         <div id="city-bus-options" hidden>
           <p class="city-tip">Click a bus stop or the desired side of a road. Add waypoints to guide the loop; the route follows the connected lanes.</p>
           <button type="button" id="city-bus-finish" disabled>Finish loop</button>

@@ -38,6 +38,7 @@ const hints={select:'Click a road, building or streetlight to select it.',
   turnaround:'Click an access point on a road, then the centre of a 12 m radius turnaround.',
   building:'Choose a building and click the map. Green indicates valid access and clearance.',
   lamp:'Click near a road to place a streetlight on its verge.',
+  signal:'Click a highlighted intersection to add or remove traffic lights.',
   busRoute:'Click a bus stop or a lane to start a bus loop; use Finish loop to save.'}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clone=structuredClone
@@ -60,15 +61,15 @@ export function cityEditor() {
     $('city-load').disabled=busy||!host||jobBusy
     $('city-width').disabled=busy
     $('city-delete').disabled=!has||busy
-    $('city-move').disabled=$('city-duplicate').disabled=!has||busy||selected?.key==='busRoutes'
-    $('city-rotate').disabled=selected?.key==='busRoutes'||tool==='busRoute'
+    $('city-move').disabled=$('city-duplicate').disabled=!has||busy||['busRoutes','trafficSignals'].includes(selected?.key)
+    $('city-rotate').disabled=['busRoutes','trafficSignals'].includes(selected?.key)||tool==='busRoute'||tool==='signal'
     $('city-bus-finish').disabled=busy||tool!=='busRoute'||!points.length||!busDraft
     $('city-undo').disabled=!undo.length||busy
     $('city-redo').disabled=!redo.length||busy
     $('city-new-area').disabled=busy
     const object=selectedObject(),pane=operation&&object?selected.key==='roads'?'roads':selected.key==='buildings'?'building':'lamp':toolPane(tool)
-    $('city-catalogue-title').textContent={select:'Selection',roads:'Road catalogue',building:'Building catalogue',lamp:'Streetlight catalogue',busRoute:'Bus routes'}[pane]
-    for(const [id,kind] of [['city-select-options','select'],['city-road-options','roads'],['city-building-options','building'],['city-lamp-options','lamp'],['city-bus-options','busRoute']])$(id).hidden=pane!==kind
+    $('city-catalogue-title').textContent={select:'Selection',roads:'Road catalogue',building:'Building catalogue',lamp:'Streetlight catalogue',busRoute:'Bus routes',signal:'Traffic lights'}[pane]
+    for(const [id,kind] of [['city-select-options','select'],['city-road-options','roads'],['city-building-options','building'],['city-lamp-options','lamp'],['city-bus-options','busRoute'],['city-signal-options','signal']])$(id).hidden=pane!==kind
     $('city-rotation-row').hidden=!!operation||!['building','lamp'].includes(tool)
     if(pane!==lastPane){$('city-catalogue').scrollTop=0;lastPane=pane}
     for(const b of dialog.querySelectorAll('[data-city-tool]'))b.setAttribute('aria-pressed',String(b.dataset.cityTool===toolPane(tool)))
@@ -81,12 +82,12 @@ export function cityEditor() {
     if(!thumbnailObserver&&pane==='building'&&dialog.open&&preview)for(const thumb of thumbnails.values())paintThumbnail(thumb)
 
     $('city-selection').textContent=object?selected.key==='buildings'?modelLabel(object.model)+' · '+Math.round(object.x)+', '+Math.round(object.z)+' m':
-      selected.key==='busRoutes'?'Bus route '+(blueprint.busRoutes.indexOf(object)+1):selected.key==='lamps'?'Streetlight · '+Math.round(object.x)+', '+Math.round(object.z)+' m':'Road · '+object.kind:'Nothing selected'
+      selected.key==='trafficSignals'?'Traffic lights · '+Math.round(object.x)+', '+Math.round(object.z)+' m':selected.key==='busRoutes'?'Bus route '+(blueprint.busRoutes.indexOf(object)+1):selected.key==='lamps'?'Streetlight · '+Math.round(object.x)+', '+Math.round(object.z)+' m':'Road · '+object.kind:'Nothing selected'
     $('city-tool-tip').textContent=operation?(operation.duplicate?'Click to place a copy.':'Click the new location.') :
       points.length?tool==='busRoute'?'Add another waypoint or finish the loop.':tool==='curve'&&points.length===1?'Click the curve control point.':'Click the end point.':hints[tool]
     const stats=cityCapacity(blueprint)
     const pairs=[['Buildings',blueprint.buildings.length],['Roads',blueprint.roads.length],['Road length',Math.round((scene?.roads??[]).reduce((n,r)=>n+r.length,0))+' m'],['Streetlights',blueprint.lamps.length],
-      ['Bus routes',blueprint.busRoutes?.length??0],['Bed places',stats.beds],['Jobs (all shifts)',stats.jobs],['Student places',stats.students],['Hospital beds',stats.hospitalBeds],['Shelter beds',stats.shelterBeds],['Requested residents',source?.config?.population??0]]
+      ['Bus routes',blueprint.busRoutes?.length??0],['Signalized junctions',blueprint.trafficSignals?.length??0],['Bed places',stats.beds],['Jobs (all shifts)',stats.jobs],['Student places',stats.students],['Hospital beds',stats.hospitalBeds],['Shelter beds',stats.shelterBeds],['Requested residents',source?.config?.population??0]]
     const dl=$('city-totals')
     dl.replaceChildren(...pairs.flatMap(([label,value])=>{
       const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;return [dt,dd]
@@ -428,6 +429,16 @@ export function cityEditor() {
     if(object&&selected.key==='roads')for(const r of scene.roads.filter(r=>r.street===object.id||r.street===object.id+'-access'))polygon(roadStrip(r,2*curb),null,'#d0ffff',2/zoom)
     for(const b of scene.buildings)buildingDraw(b.site,[],null,selected?.id===b.site.id?'#dbffff':null)
     for(const l of scene.lamps)lampDraw(l,selected?.id===l.id?'#d0ffff':null)
+    if(tool==='signal')for(const n of scene.signalCandidates??[]){
+      ctx.beginPath();ctx.arc(n.x,n.z,6/zoom,0,Math.PI*2);ctx.strokeStyle='#8de4ff';ctx.lineWidth=1.5/zoom;ctx.stroke()
+    }
+    for(const n of scene.trafficSignals??[]){
+      const r=5/zoom
+      ctx.fillStyle=selected?.id===n.id?'#ffff9c':'#242b30';ctx.fillRect(n.x-r,n.z-1.7*r,2*r,3.4*r)
+      for(const [i,color] of ['#ff5252','#ffdc55','#62ff90'].entries()){
+        ctx.beginPath();ctx.arc(n.x,n.z+(i-1)*r,r*.38,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
+      }
+    }
     for(const route of scene.busRoutes??[])busLine(route.points,selected?.id===route.id?'#ffff8a':'#5efade')
     if(tool==='busRoute'){
       if(busDraft)busLine(busDraft,'#f8d974')
@@ -496,7 +507,9 @@ export function cityEditor() {
     const lamp=blueprint.lamps.find(l=>distance(l,p)<Math.max(1,7/zoom))
     const building=blueprint.buildings.find(b=>localInside(p,b))
     const road=projectRoad(p,scene.roads)
-    if(lamp)selected={key:'lamps',id:lamp.id}
+    const signal=(blueprint.trafficSignals??[]).find(n=>distance(n,p)<Math.max(1,9/zoom))
+    if(signal)selected={key:'trafficSignals',id:signal.id}
+    else if(lamp)selected={key:'lamps',id:lamp.id}
     else if(building)selected={key:'buildings',id:building.id}
     else if(road&&road.distance<=curb+1/zoom) {
       const id=road.road.street
@@ -508,6 +521,15 @@ export function cityEditor() {
   function place(p) {
     if(!preview||busy)return
     if(tool==='select'&&!operation){selectAt(p);return}
+    if(tool==='signal'){
+      const n=(scene.signalCandidates??[]).filter(n=>distance(n,p)<=Math.min(12,Math.max(3,18/zoom))).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+      if(!n){note('Choose a marked T or four-way intersection.',true);return}
+      const next=clone(blueprint);next.trafficSignals??=[]
+      const existing=next.trafficSignals.find(s=>distance(s,n)<.01)
+      if(existing){next.trafficSignals=next.trafficSignals.filter(s=>s!==existing);apply(next,null)}
+      else{const id=newId();next.trafficSignals.push({id,x:n.x,z:n.z});apply(next,{key:'trafficSignals',id})}
+      return
+    }
     if(tool==='busRoute'){
       const target=busTarget(p)
       if(!target){note('Choose a bus-safe lane or a reachable bus stop.',true);return}
@@ -538,7 +560,7 @@ export function cityEditor() {
   }
   function rotate() {
     const object=selectedObject()
-    if(tool==='busRoute'||selected?.key==='busRoutes')return
+    if(tool==='busRoute'||['busRoutes','trafficSignals'].includes(selected?.key))return
     if(tool!=='select'||!object) {
       $('city-angle').value=(Number($('city-angle').value||0)+90)%360;scheduleDraw();return
     }
@@ -557,7 +579,7 @@ export function cityEditor() {
     apply(next,null)
   }
   function beginMove(duplicate) {
-    if(!selectedObject()||selected.key==='busRoutes')return
+    if(!selectedObject()||['busRoutes','trafficSignals'].includes(selected.key))return
     tool='select';points=[];operation={duplicate};note(duplicate?'Click where to place the duplicate.':'Click the new location.');controls();scheduleDraw();canvas.focus()
   }
   function clearArea() {
@@ -576,7 +598,7 @@ export function cityEditor() {
     note('Colossus is preparing the terrain…');controls()
     try{
       const data=await sendDesign('/design-preview',{...nextSource,width},controller.signal)
-      loaded={...loaded,busRoutes:loaded.busRoutes??[]}
+      loaded={...loaded,busRoutes:loaded.busRoutes??[],trafficSignals:loaded.trafficSignals??[]}
       const compiled=compileCity(loaded,data.pad)
       if(request!==controller||!dialog.open)return
       source=nextSource;preview=data;scene=compiled;terrainImage=terrainRaster(data);blueprint=loaded;selected=null;points=[];operation=null;tool='select';undo=[];redo=[];dirty=false

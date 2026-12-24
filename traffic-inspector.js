@@ -1,5 +1,6 @@
 // Read-only dependency view of the last profiled traffic step. All blocker
 // references come from existing queue, reservation or collision decisions.
+import { lockMembers } from './traffic-signals.js'
 import { steeringState } from './traffic-steering.js'
 const round=n=>Math.round(n*10)/10
 const pose=p=>({x:round(p.x),y:round(p.y),z:round(p.z)})
@@ -9,7 +10,7 @@ export function inspectTraffic(traffic,selected){
   if(!traffic.diagnosing)return null
   const drivers=new Map(traffic.drivers.map(d=>[d.id,d]))
   const held=new Map()
-  for(const [node,primary] of traffic.locks)for(const lock of primary.extra?[primary,primary.extra]:[primary]){
+  for(const [node,primary] of traffic.locks)for(const lock of lockMembers(primary)){
     if(!held.has(lock.d.id))held.set(lock.d.id,[])
     held.get(lock.d.id).push({node,phase:lock.clearAt==null?'crossing':'rear clearing'})
   }
@@ -42,7 +43,9 @@ export function inspectTraffic(traffic,selected){
   }
   function describe(d){
     const run=traffic.byLane.get(d.lane.id)?.run
-    return {id:d.id,type:d.car.type,route:d.car.routeId,doorOpen:d.car.doorOpen,wait:round(d.wait),speed:round(d.car.speed*3.6),reason:d.reason,
+    const light=traffic.signals.active(d.approachNode),group=traffic.signals.laneGroups.get(run?.parts.at(-1)?.lane.id)
+    const signal=light?{stage:light.stage,aspect:light.stage!=='allred'&&group===light.group?light.stage:'red'}:undefined
+    return {id:d.id,type:d.car.type,route:d.car.routeId,signal,doorOpen:d.car.doorOpen,wait:round(d.wait),speed:round(d.car.speed*3.6),reason:d.reason,
       position:pose(d.car),lane:d.lane.id,run:run?.id,turning:!!d.turning,
       nextLane:d.next?.to,approachNode:d.approachNode,held:held.get(d.id)??[],blocker:cause(d),
       steering:d.steering?{offset:Math.round(steeringState(d.steering,d.travelled).offset*100)/100,target:d.steering.to}:null}

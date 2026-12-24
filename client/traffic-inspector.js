@@ -1,5 +1,5 @@
 // Small live panel, updated only when a sampled inspector packet arrives.
-const label={following:'Following',vehicle:'Vehicle clearance',junction:'Junction reservation',
+const label={following:'Following',vehicle:'Vehicle clearance',junction:'Junction reservation',signal:'Waiting at traffic light',
   downstream:'All exits full',pedestrian:'Yielding to person / obstacle',stop:'Intersection closed · pedestrian nearby',road:'Steering pavement clearance'}
 const reason=n=>n.doorOpen?'At bus stop':label[n.reason]??(n.speed>0?'Moving':'Stopped, no recorded wait')
 const position=p=>p?'X '+p.x+' · Y '+p.y+' · Z '+p.z+' m':'—'
@@ -43,9 +43,10 @@ export function trafficInspectorPanel({onSelect,onMap,onLocateResident}){
     line('Lane '+n.lane+' / run '+n.run+(n.turning?' · turning':'')+' → lane '+n.nextLane+
       ' · junction '+(n.approachNode??'—')+' · held: '+(n.held.map(r=>r.node+' ('+r.phase+')').join(', ')||'none'))
     if(n.route)line('Bus route: '+n.route)
+    if(n.signal)line('Traffic light: '+n.signal.aspect+(n.signal.stage==='allred'?' · all-red clearance':''))
     if(n.steering)line('Local steering: '+n.steering.offset.toFixed(2)+' m → '+n.steering.target.toFixed(2)+' m ('+
       (n.steering.target===0?'returning to lane':n.steering.target>0?'right':'left')+')')
-    if(n.reason)line('Immediate blocker: '+blockerText(n.blocker))
+    if(n.reason&&n.reason!=='signal')line('Immediate blocker: '+blockerText(n.blocker))
     if(chain.nodes.length>1||n.blocker?.waitingForCar!=null){
       line('Wait chain: '+chain.nodes.map(c=>car(c.id,c.type)+' ['+reason(c)+']'+
         (c.blocker&&c.blocker.kind!=='car'?' → '+blockerText(c.blocker):'')).join(' → ')+
@@ -62,7 +63,7 @@ export function trafficInspectorPanel({onSelect,onMap,onLocateResident}){
       detail.append(button('Locate '+(resident.name??'resident'),()=>onLocateResident(resident.id)))
     if(rootBlocker?.waypoint)line('Blocking '+(rootBlocker.kind==='pet'?'pet':'Sim')+' waypoint: '+position(rootBlocker.waypoint)+
       (rootBlocker.refuge?' · refuge: '+position(rootBlocker.refuge):''))
-    if(n.reason==='downstream')line('Representative blocker on preferred exit; other exits were also full.')
+    if(n.reason==='downstream')line('No permitted exit had enough receiving space.')
     for(const c of chain.nodes.slice(1))detail.append(button('Locate '+car(c.id,c.type),()=>select(c.id)))
     const last=chain.nodes.at(-1)?.blocker
     if(last?.kind==='car'&&!chain.nodes.some(c=>c.id===last.id))detail.append(button('Locate '+car(last.id,last.type),()=>select(last.id)))
