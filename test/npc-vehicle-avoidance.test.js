@@ -6,7 +6,7 @@ import { createPetActor,advancePet } from '../npc-pets.js'
 import { npcActions } from '../npc-actions.js'
 import { buildTrafficNetwork } from '../traffic-network.js'
 import { Traffic } from '../traffic.js'
-import { carPoint,carLocal,carContains,vehicleContains,carSegment } from '../vehicle-footprint.js'
+import { carPoint,carLocal,carContains,carGap,vehicleContains,carSegment } from '../vehicle-footprint.js'
 import { recoveryRoute } from '../navigation.js'
 import { tick } from '../client/movement.js'
 
@@ -190,6 +190,79 @@ test('cat waits at a verified side refuge for a covered waypoint rather than hol
   assert.equal(distance(actor.p,end),0)
   assert.ok(traffic.stats().petRejoins>0)
 })
+
+
+// Real T/X junction geometry: two different committed continuations from
+// precisely the same stationary incoming position.
+function turningFixture(t){
+  const {island,traffic:old}=fixture(t)
+  const {x,y,z}=island.world.spawn
+  const roads=[{x:x-15,z,length:30,angle:0},{x:x+15,z,length:30,angle:0},
+    {x,z:z-15,length:30,angle:Math.PI/2},{x,z:z+15,length:30,angle:Math.PI/2}]
+    .map(r=>({...r,startMiter:0,endMiter:0}))
+  const village={roads,y},graph=buildTrafficNetwork([village]),traffic=new Traffic(graph,1,[village])
+  island.fleet.traffic=traffic
+  island.fleet.vehicles=island.fleet.vehicles.filter(v=>v!==old.car)
+  island.fleet.vehicles.push(traffic.car)
+  const driver=traffic.drivers[0]
+  driver.lane=graph.lanes[0];driver.next=driver.lane.turns.find(t=>t.to===2)
+  driver.turning=false;driver.distance=driver.lane.length-.3
+  driver.publish();driver.cell=traffic.grid.set(driver.car,driver.cell)
+  return {island,traffic,driver,car:driver.car,turn:driver.lane.turns.find(t=>t.to===6)}
+}
+for(const [species,along,side,pad] of [['human',1,-2,.62],['cat',.5,-1.5,.62],['dog',2,1.5,.72]]){
+  test(`${species} chooses a new refuge when a stationary driver's intended turn would sweep the old one`,t=>{
+    const {island,traffic,driver,car,turn}=turningFixture(t)
+    const start=carPoint(car,along,side),end=carPoint(car,0,0),trip=[start,end]
+    const actor=species==='human'?walker(island,start):petWalker(island,species,start,end)
+    const memory={},prefix=species==='human'?'pedestrian':'pet'
+    let n=0
+    const walk=()=>{
+      if(species==='human')assert.notEqual(step(island,actor,trip,memory),'done')
+      else {petStep(island,actor,n,120);assert.equal(actor.cycles,0)}
+      n++
+      assert.ok(!carContains(car,actor.p),'actual collision clearance remains enforced')
+    }
+    for(;n<1800&&!actor.vehicleAvoidance?.waiting;)walk()
+    assert.ok(actor.vehicleAvoidance?.waiting,'first safe refuge reached')
+    const first={...actor.p},old=traffic.refugeSweep(car),carBefore={...car}
+    assert.ok(old.every(p=>!carContains(p,first,pad)))
+    assert.equal(traffic.refugeSweep(car),old,'unchanged geometry reuses preview')
+    driver.next=turn
+    const newSweep=traffic.refugeSweep(car)
+    assert.notEqual(newSweep,old)
+    assert.deepEqual(car,carBefore,'changed intended turn, not car position')
+    assert.ok(newSweep.some(p=>carGap(p,first)<.48),'old safe refuge crosses future yielding envelope')
+    for(let i=0;i<1800;i++){
+      walk()
+      if(actor.vehicleAvoidance?.waiting&&distance(actor.p,first)>.1)break
+    }
+    assert.ok(actor.vehicleAvoidance?.waiting,'arrived at new refuge')
+    assert.ok(distance(actor.p,first)>.1,'actually walked to another refuge')
+    assert.ok(newSweep.every(p=>!carContains(p,actor.p,pad)),'new waiting pose clears committed turn')
+    assert.ok(traffic.stats()[prefix+'RefugeVetoes']>0)
+    assert.ok(traffic.stats()[prefix+'RefugeRelocations']>0)
+    assert.equal(traffic.stats()[prefix+'RefugeFallbacks'],0)
+    assert.equal(traffic.refugePreviews,2,'no new preview for unchanged geometry')
+    // Isolate the local collision rule from the separately tested area
+    // closure rule. The car must move itself, with the walker still visible
+    // to the live yielding probes. Neither actor gets reset.
+    traffic.stops.setRadius(0)
+    let arrived=false
+    for(let i=0;i<2400;i++){
+      traffic.advance(members,island.nearbyResidents,island.petActors)
+      if(!arrived){
+        if(species==='human')arrived=step(island,actor,trip,memory)==='done'
+        else {petStep(island,actor,n++,120);arrived=actor.cycles===1}
+      }
+      assert.ok(!carContains(car,actor.p))
+      if(arrived&&driver.travelled>3)break
+    }
+    assert.ok(driver.travelled>3,'driver clears the bend without a reset')
+    assert.ok(arrived,'walker resumes original route')
+    assert.ok(distance(actor.p,end)<1e-5)
+  })
+}
 
 function addStoppedCar(island,traffic,base,along,side=0){
   const car={...base,...carPoint(base,along,side),id:traffic.cars.length+2,speed:0}

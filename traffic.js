@@ -200,6 +200,8 @@ export class Traffic {
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
     this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0;this.pedestrianQueuePlans=0;this.pedestrianQueueProbes=0;this.pedestrianForwardRejoins=0;this.pedestrianDirectionChanges=0
+    this.pedestrianRefugeVetoes=0;this.pedestrianRefugeRelocations=0;this.pedestrianRefugeFallbacks=0
+    this.petRefugeVetoes=0;this.petRefugeRelocations=0;this.petRefugeFallbacks=0;this.refugePreviews=0
     this.petDetours=0;this.petRejoins=0;this.petRefuges=0;this.petQueuePlans=0;this.petQueueProbes=0;this.petForwardRejoins=0;this.petDirectionChanges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
@@ -238,6 +240,28 @@ export class Traffic {
   get travelled(){return this.drivers.reduce((n,d)=>n+d.travelled,0)}
   get visits(){return this.drivers[0]?.visits??new Map()}
   ahead(s){return this.drivers[0]?.ahead(s)}
+  // Only walkers with an actual blocked route request this preview. Reuse
+  // the driver's committed connector and steering instead of pathfinding;
+  // the same stationary geometry returns the same immutable sample array.
+  refugeSweep(car){
+    const d=this.drivers[car.id-2]
+    if(!d||d.car!==car)return null
+    const old=d.refugePreview
+    if(old&&old.lane===d.lane&&old.next===d.next&&old.turning===d.turning&&
+      old.distance===d.distance&&old.travelled===d.travelled&&old.steering===d.steering)return old.poses
+    // Six metres is local clearance for a passenger car, not a route
+    // forecast or permission to enter a junction. Stop on the committed
+    // outgoing road rather than speculating about another turn.
+    const remaining=d.path.length-d.distance
+    const horizon=Math.min(6,remaining+(d.turning?this.graph.lanes[d.next.to].length:d.next.length+this.graph.lanes[d.next.to].length))
+    const poses=[]
+    for(let s=.25;s<horizon;s+=.25)poses.push(d.ahead(s))
+    if(horizon>0)poses.push(d.ahead(horizon))
+    d.refugePreview={lane:d.lane,next:d.next,turning:d.turning,distance:d.distance,
+      travelled:d.travelled,steering:d.steering,poses}
+    this.refugePreviews++
+    return poses
+  }
   external(l,t){return this.internal.get(l.id)!==t}
   *nearCars(p,range){
     if(!this.cars.length)return
@@ -489,6 +513,9 @@ export class Traffic {
     }).length:0
     return {...this.stops.stats(),crosswalkCount:this.crosswalkCount,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
+      refugePreviews:this.refugePreviews,
+      petRefugeVetoes:this.petRefugeVetoes,petRefugeRelocations:this.petRefugeRelocations,petRefugeFallbacks:this.petRefugeFallbacks,
+      pedestrianRefugeVetoes:this.pedestrianRefugeVetoes,pedestrianRefugeRelocations:this.pedestrianRefugeRelocations,pedestrianRefugeFallbacks:this.pedestrianRefugeFallbacks,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,petQueuePlans:this.petQueuePlans,petQueueProbes:this.petQueueProbes,petForwardRejoins:this.petForwardRejoins,petDirectionChanges:this.petDirectionChanges,
       pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,pedestrianDirectionChanges:this.pedestrianDirectionChanges,requested:this.requested,spawned:this.cars.length,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
       reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,

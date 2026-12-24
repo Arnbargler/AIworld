@@ -13,9 +13,9 @@ const profiles={
   cat:{pad:.38,margin:.65,clearance:.34,prefix:'pet'},
   dog:{pad:.6,margin:.9,clearance:.5,prefix:'pet'}
 }
-const count=(traffic,profile,key)=>{
+const count=(traffic,profile,key,amount=1)=>{
   const field=profile.prefix+key
-  traffic[field]=(traffic[field]??0)+1
+  traffic[field]=(traffic[field]??0)+amount
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const copy=p=>({x:p.x,y:p.y,z:p.z})
@@ -47,6 +47,11 @@ function repeatsHeading(p,aim,failed){
   return ax*bx+az*bz>.866*Math.hypot(ax,az)*Math.hypot(bx,bz)
 }
 
+// Reuse the normal walk probe for both the bypass and the eventual refuge.
+function clearLeg(island,car,from,point,clearance){
+  if(!carContains(car,from,clearance)&&carSegment(car,from,point,clearance))return false
+  return clearMove(island,from,point)
+}
 function plan(island,p,target,car,hit,{pad,margin,clearance},failed){
   const l=carLength/2+margin,w=carWidth/2+margin
   const corners=[[-l,-w],[-l,w],[l,w],[l,-w]].map(([a,b])=>carPoint(car,a,b))
@@ -62,18 +67,12 @@ function plan(island,p,target,car,hit,{pad,margin,clearance},failed){
       for(const d of [-1,1])options.push([corners[i],corners[(i+d+4)%4],rejoin])
     }
   }
-  const q=carLocal(car,p),a=clamp(q.along,-l,l)
-  // If the intended waypoint is underneath the car, move to a safe
-  // lateral refuge instead. The driver can then leave and the original
-  // waypoint becomes available again; do not mark it as reached early.
-  const refuges=[carPoint(car,a,-w),carPoint(car,a,w),...corners]
   const check=(start,points)=>{
     let from=start
     for(const point of points){
       // Real car footprint rejects corner-cutting before the terrain probe.
       // A walker already touching the padded edge may step away from it.
-      if(!carContains(car,from,clearance)&&carSegment(car,from,point,clearance))return false
-      const reached=clearMove(island,from,point)
+      const reached=clearLeg(island,car,from,point,clearance)
       if(!reached)return false
       from=reached
     }
@@ -81,10 +80,53 @@ function plan(island,p,target,car,hit,{pad,margin,clearance},failed){
   }
   options.sort((a,b)=>Number(repeatsHeading(p,a[0],failed))-Number(repeatsHeading(p,b[0],failed))||pathCost(p,a)-pathCost(p,b))
   for(const points of options)if(check(p,points))return {points,refuge:false}
-  // A blocked rejoin or occupied waypoint can still have a clear side.
-  // Prefer the closest side which is outside the driver's swept width.
-  refuges.sort((a,b)=>Number(repeatsHeading(p,a,failed))-Number(repeatsHeading(p,b,failed))||dist(p,a)-dist(p,b))
-  for(const point of refuges)if(check(p,[point]))return {points:[point],refuge:true}
+}
+
+// The driver's existing .48 m yielding envelope plus a small allowance
+// for the discrete pose samples. Larger animals keep their own clearance.
+// Only the endpoint must clear the future path: a walker can exit that
+// area while a yielding car is stopped, using ordinary live collisions.
+const refugePad=profile=>Math.max(.62,profile.pad+.12,profile.clearance+.12)
+const obstructsSweep=(sweep,p,profile)=>sweep?.some(pose=>carContains(pose,p,refugePad(profile)))??false
+
+function refugePlan(island,p,car,profile,traffic,sweep,failed){
+  const {margin,clearance}=profile,q=carLocal(car,p)
+  const candidates=[],seen=new Set()
+  const add=point=>{
+    if(dist(p,point)>5||carContains(car,point,clearance))return
+    const key=Math.round(point.x*100)+','+Math.round(point.z*100)
+    if(seen.has(key))return
+    seen.add(key)
+    // Prefer the actual sidewalk, then other off-road ground; never
+    // treat the painted stripes or overlapping pavement as the sidewalk.
+    const road=traffic.roads
+    const preference=road?.count?(road.onPavement(point)?1.5:road.at(point,1)?0:.35):0
+    candidates.push({point,score:dist(p,point)+preference+(repeatsHeading(p,point,failed)?2:0),
+      unsafe:obstructsSweep(sweep,point,profile)})
+  }
+  // Original six side/corner candidates, then farther clear directions.
+  // All remain strictly local. The fan helps when both car sides lead
+  // into turning traffic or the nearest sidewalk is behind the walker.
+  for(const extra of [0,.9,1.8]){
+    const l=carLength/2+margin+extra,w=carWidth/2+margin+extra,a=clamp(q.along,-l,l)
+    for(const [along,side] of [[a,-w],[a,w],[-l,-w],[-l,w],[l,w],[l,-w]])add(carPoint(car,along,side))
+  }
+  for(let i=0;i<8;i++){
+    const angle=car.yaw+i*Math.PI/4
+    add({x:p.x+2.5*Math.cos(angle),y:p.y,z:p.z+2.5*Math.sin(angle)})
+  }
+  candidates.sort((a,b)=>Number(a.unsafe)-Number(b.unsafe)||a.score-b.score)
+  // Reject unsafe endpoints geometrically before expensive movement probes.
+  // Reserve a few probes for a physical escape when no safe refuge exists;
+  // real deadlocks are still possible and visible.
+  count(traffic,profile,'RefugeVetoes',candidates.filter(c=>c.unsafe).length)
+  let safeProbes=0,fallbackProbes=0
+  for(const {point,unsafe} of candidates){
+    if(unsafe?fallbackProbes++>=4:safeProbes++>=12)continue
+    if(!clearLeg(island,car,p,point,clearance))continue
+    if(unsafe)count(traffic,profile,'RefugeFallbacks')
+    return {points:[point],refuge:true,unsafe}
+  }
 }
 
 // A bounded local visibility graph is only needed when the ordinary
@@ -132,9 +174,9 @@ function queuePath(island,p,target,cars,budget,traffic,profile,failed){
 const nearbyPoses=cars=>cars.map(c=>({car:c,x:c.x,z:c.z,yaw:c.yaw,stopped:c.speed<.05}))
 const sameNeighborhood=(poses,cars)=>poses?.length===cars.length&&poses.every(q=>
   cars.includes(q.car)&&dist(q,q.car)<.35&&Math.abs(q.yaw-q.car.yaw)<.15&&q.stopped===(q.car.speed<.05))
-function extendedPlan(island,p,target,obstacle,profile,traffic,context,cars,failed){
+function extendedPlan(island,p,target,obstacle,profile,traffic,context,cars,failed,getSweep){
   const basic=plan(island,p,target,obstacle.car,obstacle.hit,profile,failed)
-  if(basic&&!basic.refuge)return basic
+  if(basic)return basic
   const budget={left:32}
   // When a waypoint is buried in a stopped queue, do not insist on
   // visiting that exact spot if an ordinary later route anchor is reachable.
@@ -148,7 +190,7 @@ function extendedPlan(island,p,target,obstacle,profile,traffic,context,cars,fail
       if(points){count(traffic,profile,'QueuePlans');return {points,refuge:false,rejoin:anchor.index,queue:true}}
     }
   }
-  return basic
+  return refugePlan(island,p,obstacle.car,profile,traffic,getSweep(),failed)
 }
 
 // State is scoped to the current walking target and 10 Hz encounter
@@ -174,7 +216,15 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
     if(!previous||previous.refuge||s.invalid){
       const cars=[...traffic.nearCars(p,range)]
       const obstacle=blocker(cars,p,target,profile)
-      const failed=s.invalid?previous?.points[previous.index]:undefined
+      // Preview lazily: ordinary successful moving bypasses never need
+      // a future footprint. Recheck existing refuges on grid revisions.
+      const preview=()=>traffic.refugeSweep(obstacle.car)
+      let sweep=obstacle&&(previous?.refuge||s.sweep)?preview():null
+      // A stationary car may commit to a different turn/offset. A previously
+      // clear refuge can become unsafe without a position or grid change.
+      const refugeBlocked=previous?.refuge&&s.sweep!==sweep&&
+        obstructsSweep(sweep,previous.points.at(-1),profile)
+      const failed=s.invalid||refugeBlocked?previous?.points[previous.index]??previous?.points.at(-1):undefined
       const neighbors=obstacle?[...traffic.nearCars(p,12)]:cars
       const unchanged=s.car&&s.car===obstacle?.car&&dist(s.car,s.carPose)<.35&&
         Math.abs(s.car.yaw-s.carPose.yaw)<.15&&(previous||dist(p,s.attemptPose)<.25)&&
@@ -187,8 +237,10 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
           if(previous){count(traffic,profile,'Rejoins');s.resumeOrigin=copy(p)}
           s.plan=null;s.car=null;s.invalid=false
         }
-      }else if(!unchanged||s.invalid){
-        s.plan=extendedPlan(island,p,target,obstacle,profile,traffic,routeContext,neighbors,failed)
+      }else if(!unchanged||s.invalid||refugeBlocked||!previous&&s.sweep!==sweep){
+        s.plan=extendedPlan(island,p,target,obstacle,profile,traffic,routeContext,neighbors,failed,()=>sweep??=preview())
+        if(refugeBlocked&&s.plan&&(!s.plan.refuge||!same(s.plan.points.at(-1),previous.points.at(-1))))
+          count(traffic,profile,'RefugeRelocations')
         s.neighbors=nearbyPoses(neighbors)
         s.attemptPose=copy(p)
         s.car=obstacle.car;s.carPose={...copy(s.car),yaw:s.car.yaw};s.invalid=false
@@ -198,6 +250,7 @@ export function vehicleSteering(island,actor,target,{direct=false,allowVehicleAv
         }
         if(s.plan){s.plan.index=0;count(traffic,profile,'Detours')}
       }
+      s.sweep=sweep
     }
   }
   const d=s.plan
