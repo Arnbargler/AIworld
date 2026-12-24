@@ -84,6 +84,12 @@ export function buildTrafficNetwork(villages=[],busVillages=new Set()) {
   let rejected=0
   for(const [village,site] of villages.entries()){
     const index=new Map(),roads=[],joins=site.roadJoins??[]
+    const chamfers=new Map()
+    for(const {chamfer} of joins)if(chamfer){
+      if(!chamfers.has(chamfer.node))chamfers.set(chamfer.node,[])
+      chamfers.get(chamfer.node).push(chamfer)
+    }
+
     const node=(x,z)=>{
       const k=key(x,z)
       if(!index.has(k)){const n={id:nodes.length,x,z,y:site.y,edges:[]};index.set(k,n);nodes.push(n)}
@@ -100,7 +106,7 @@ export function buildTrafficNetwork(villages=[],busVillages=new Set()) {
     }
     // Local pavement lookup includes adjacent chords; no city-wide scan per
     // sample, even for long segmented curves and complex manual junctions.
-    const buckets=new Map()
+    const buckets=new Map(),added=new Set(joins.filter(j=>j.chamfer).map(j=>j.asphalt))
     pavementIndex.push(buckets)
     for(const poly of [...roads.map(r=>r.poly),...joins.map(j=>j.asphalt)]){
       const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
@@ -109,11 +115,11 @@ export function buildTrafficNetwork(villages=[],busVillages=new Set()) {
           const k=bucket(x,z);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(poly)
         }
     }
-    const pavement=(points,margin=3)=>{
+    const pavement=(points,margin=3,original=false)=>{
       const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),out=new Set()
       for(let x=Math.floor((Math.min(...xs)-margin)/bucketSize);x<=Math.floor((Math.max(...xs)+margin)/bucketSize);x++)
         for(let z=Math.floor((Math.min(...zs)-margin)/bucketSize);z<=Math.floor((Math.max(...zs)+margin)/bucketSize);z++)
-          for(const p of buckets.get(bucket(x,z))??[])out.add(p)
+          for(const p of buckets.get(bucket(x,z))??[])if(!original||!added.has(p))out.add(p)
       return [...out]
     }
     const incoming=new Map(),outgoing=new Map()
@@ -124,11 +130,21 @@ export function buildTrafficNetwork(villages=[],busVillages=new Set()) {
       const start=cap(from,sign===1?r.road.startMiter??0:r.road.endMiter??0)
       const end=cap(to,sign===1?r.road.endMiter??0:r.road.startMiter??0)
       const available=(end[0]-start[0])*d[0]+(end[1]-start[1])*d[1]
-      const trim=node=>Math.min(available*.40,busVillages.has(village)?7:node.edges.length===2?2.6:4.2)
-      const a=shift(start,d,trim(from)),b=shift(end,d,-trim(to))
+      const hasCorner=node=>chamfers.has(key(node.x,node.z))
+      const trim=(node,other)=>{
+        const corner=hasCorner(node),opposite=hasCorner(other)
+        const target=busVillages.has(village)?7:node.edges.length===2?2.6:4.2
+        // Give most of a short approach chord to the actual corner, not
+        // its gentle continuation. Both ends still retain positive lane
+        // length and every connector must pass the original footprint test.
+        const fraction=busVillages.has(village)&&corner&&!opposite&&other.edges.length===2?.78:
+          busVillages.has(village)&&!corner&&opposite&&node.edges.length===2?.16:.40
+        return Math.min(available*fraction,target)
+      }
+      const a=shift(start,d,trim(from,to)),b=shift(end,d,-trim(to,from))
       if((b[0]-a[0])*d[0]+(b[1]-a[1])*d[1]<.05)continue
       const p=path([a,b])
-      if(!fits(p,pavement(p.points)))continue
+      if(!fits(p,pavement(p.points,3,!busVillages.has(village))))continue
       const l={id:lanes.length,village,y:site.y,from:from.id,to:to.id,toKey:key(to.x,to.z),d,...p,turns:[]}
       lanes.push(l);add(incoming,to,l);add(outgoing,from,l)
     }
@@ -141,10 +157,26 @@ export function buildTrafficNetwork(villages=[],busVillages=new Set()) {
       if(gap<.001)continue
       let chosen
       const bus=busVillages.has(village)
-      for(const scale of bus?[.55,.35,.8,1.15,.2,1.5,1.8,2.2,.1]:[.55,.35,.8,1.15]){
+      const corners=chamfers.get(key(n.x,n.z))??[]
+      const dot=(u,v)=>u[0]*v[0]+u[1]*v[1]
+      // Prefer a circular-arc-like tangent on the newly opened corner.
+      // Right turns follow the inside wedge; at a two-way bend the outer
+      // turn also follows a smooth tangent instead of swinging inward.
+      const rounded=corners.length&&(n.edges.length===2||corners.some(c=>
+        dot(c.arms[0],b.d)>.999&&dot(c.arms[1],a.d)<-.999))
+      const angle=Math.acos(Math.max(-1,Math.min(1,dot(a.d,b.d))))
+      const natural=1/(3*Math.cos(angle/4)**2)
+      const scales=bus?[.55,.35,.8,1.15,.2,1.5,1.8,2.2,.1]:[.55,.35,.8,1.15]
+      // Keep car-only short-chord networks on their proven tracks; the
+      // extra pavement is still available to local steering. Mixed fleets
+      // need a shared bus-compatible turn, so validate their wider curve
+      // against the completed asphalt instead.
+      const useWidened=bus
+      if(rounded&&!reverse&&useWidened)scales.unshift(natural)
+      for(const scale of scales){
         const reach=Math.max(.15,gap*scale)
         const p=cubic(start,shift(start,a.d,reach),shift(end,b.d,-reach),end)
-        const polys=pavement(p.points,bus?4:3)
+        const polys=pavement(p.points,bus?4:3,!useWidened)
         if(fits(p,polys)){
           chosen??=p
           if(!bus||fits(p,polys,busLength,busWidth)){chosen=p;break}

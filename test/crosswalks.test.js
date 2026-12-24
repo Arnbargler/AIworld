@@ -15,6 +15,8 @@ import { lowRiseSites } from '../client/assets/buildings/low-rise-sites.js'
 import { Fleet } from '../vehicles.js'
 import { trafficInspectorPanel } from '../client/traffic-inspector.js'
 import { villageRoads } from '../client/assets/roads.js'
+import { ground } from '../client/ground.js'
+import { inRoadPolygon,nearRoadPolygon } from '../client/road-corners.js'
 import { compileCity,emptyBlueprint } from '../client/city-blueprint.js'
 
 const road=(x,z,length,angle=0)=>({x,z,length,angle})
@@ -62,7 +64,15 @@ test('only actual junction arms get corner-aligned crosswalks, batched into road
   const compiled=compileCity(design,{x:0,z:0,hx:200,hz:200})
   const manual={roads:compiled.roads,roadJoins:compiled.roadJoins,y:18}
   generateCrosswalks([manual]);assert.equal(manual.crosswalks.length,4)
-  for(const c of manual.crosswalks)assert.ok(Math.abs(Math.hypot(c.x,c.z)-crossingCorner)<1e-6)
+  const manualIndex=roadIndex([manual])
+  for(const c of manual.crosswalks){
+    assert.ok(Math.hypot(c.x,c.z)>crossingCorner&&Math.hypot(c.x,c.z)<=crossingCorner+4)
+    for(const sign of [-1,1]){
+      const p=crossingPoint(c,0,sign*waitingEdge)
+      assert.ok(manualIndex.at(p,true))
+      assert.ok(!manualIndex.onPavement(p),'waiting area lies beyond widened asphalt')
+    }
+  }
   design.roads[1].points.pop();design.roads[1].points.push({x:0,z:0})
   const tee=compileCity(design,{x:0,z:0,hx:200,hz:200})
   tee.y=18;generateCrosswalks([tee]);assert.equal(tee.crosswalks.length,3)
@@ -78,6 +88,15 @@ test('only actual junction arms get corner-aligned crosswalks, batched into road
 test('procedural wonky streets get only genuine junction markings clear of actual road edges',()=>{
   const w=generate('Meadow',{spacing:4,cities:1,citySize:7,cityShape:65,layoutRandomness:71,culDeSacs:6,smallHouses:60,population:0})
   const crossings=w.villages.flatMap(v=>v.crosswalks)
+  const joins=w.villages.flatMap(v=>v.roadJoins??[])
+  assert.ok(joins.some(j=>j.chamfer))
+  const surface=roadIndex(w.villages)
+  for(const v of w.villages)for(const j of v.roadJoins??[]){
+    const p=j.asphalt.reduce((q,p)=>[q[0]+p[0]/j.asphalt.length,q[1]+p[1]/j.asphalt.length],[0,0])
+    assert.ok(inRoadPolygon(p,j.asphalt)&&surface.onPavement({x:p[0],y:v.y,z:p[1]}))
+    for(const [x,z] of j.outer)assert.ok(Math.abs(ground(w.heights,x,z)-v.y)<1e-5,'added corner is graded')
+    assert.ok(v.lamps.every(l=>!nearRoadPolygon([l.x,l.z],j.outer,.35)))
+  }
   assert.ok(crossings.length>10)
   assert.ok(crossings.some(c=>c.kind==='junction'))
   assert.ok(crossings.every(c=>c.kind==='junction'))

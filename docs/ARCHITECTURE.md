@@ -51,13 +51,21 @@ capacity. After splitting manual intersections, connected degree-two bends
 share matching end-cap miters without moving centre lines, regardless of
 drawing direction. Acute angles or short links whose miters would invert
 the road use bounded convex bevel wedges; a multiarm junction with an
-outside sector over 180° receives the same fill. The optional manual
-village `roadJoins` record stores those asphalt and outer sidewalk polygons.
+outside sector over 180° receives the same fill. The optional village `roadJoins` record stores those asphalt and outer sidewalk polygons.
 Both the editor and the existing single indexed road mesh use the compiled
 geometry; mesh clipping removes overlaps with pavement and sidewalks.
 Placement, driveway support and prepared-area checks include the finished
-road footprints. No extra graph edges, procedural changes or per-frame
-work are introduced. The editor identifies actual road ends and junctions (not curve tessellation
+road footprints. Both manual and procedural generation also add small
+inside-corner chamfers via `client/road-corners.js` on 45–135° sectors
+between adjacent road arms. Trace through nearly straight short chords to
+check that there is sufficient continuous frontage; try cuts of 2.5, 1.75
+or 1 m. Shrink or omit the patch if it conflicts with a building, access
+path, authored lamp, lake clearance or the prepared pad. Never chamfer
+turnaround rings or gentle chords. The widened asphalt, shifted sidewalk
+and replacement edge paint share the existing batched mesh. Procedural
+terrain grading and scenery/lamp clearance include the new polygons.
+Crosswalk placement tests the actual curb and pedestrian navigation
+indexes the patches. No road-centre changes or extra runtime controller. The editor identifies actual road ends and junctions (not curve tessellation
 vertices), with a zoom-aware screen-space magnet before grid rounding.
 A separate opt-out preserves free placement. The toolbar selects the
 editor context (Select, Roads, Buildings, Streetlights); the left pane
@@ -706,7 +714,10 @@ in that city. A stop belongs to the first authored route that serves it.
 The generator requests 2 buses per actual stop and spreads them along
 each loop, before test cars; insufficient space/unreachable stops are
 reported rather than forced. Turns are bus-compatible where possible
-only in villages with bus stops, without changing road geometry.
+only in villages with bus stops. At widened corners the shared car/bus
+connector favours a tangent arc, with more of a short approach chord
+allocated to the turn and less to its gentle continuation. The old
+footprint validation and candidate fallback remain authoritative.
 
 Each 5.2 × 1.85 m shuttle follows its immutable lane sequence and dock
 offsets at the existing 20 Hz traffic cadence; its front door opens for
@@ -728,8 +739,9 @@ blueprint state, with a lazily cached static bus graph per compiled layout.
 ### Autonomous traffic (phase 2)
 
 The generation worker constructs an immutable directed lane network from
-each settlement's final roads and asphalt join polygons. No road generation
-or pedestrian navigation data is changed. Offset lanes at shared endpoints
+each settlement's final roads and asphalt join polygons. Car-only lane
+selection retains the original road strips and pre-existing bevels, while
+local steering uses all paved polygons. Offset lanes at shared endpoints
 use the renderer's miters; short curve chords retain positive lane length.
 Cubic connectors and straight lanes are sampled against nearby asphalt
 polygons with a 3.6 × 1.65 m footprint; invalid connections and terminal

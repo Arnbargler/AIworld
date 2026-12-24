@@ -32,14 +32,19 @@ test('manual two-way bends share exact asphalt/sidewalk caps regardless of drawi
     if(reverseB)b.points.reverse()
     const input=blueprint([a,b]),copy=structuredClone(input),scene=compileCity(input,pad)
     assert.deepEqual(input,copy,'blueprint and centres are unchanged')
-    assert.equal(scene.roadJoins.length,0,'safe bends use existing miter strips')
+    assert.ok(scene.roadJoins.every(j=>j.chamfer),'safe bends retain miter strips and only add inside chamfers')
     assert.equal(scene.roads.length,2)
     for(const width of [6,9]){
       const capA=roadStrip(scene.roads[0],width).slice(reverseA?0:2,reverseA?2:4)
       const capB=roadStrip(scene.roads[1],width).slice(reverseB?2:0,reverseB?4:2)
       for(const p of capA)assert.ok(capB.some(q=>near(p,q)),'caps must match exactly')
     }
-    if(end[0]===0)checkMesh(scene,[[2,-2,0x51585b],[4,-4,0xbfbdb3]])
+    if(end[0]===0){
+      assert.equal(scene.roadJoins.length,1)
+      assert.equal(scene.roadJoins[0].chamfer.cut,2.5)
+      checkMesh(scene,[[2,-2,0x51585b],[4,-4,0xbfbdb3],[-4,4,0x51585b],
+        [-5.2,5.2,0xbfbdb3],[-4,2.82,0x51585b],[-4.123,4.123,0xd4d2bc]])
+    }
   }
 })
 test('short or acute manual corners use bounded bevels and reserve the filled sidewalk',()=>{
@@ -61,11 +66,12 @@ test('short or acute manual corners use bounded bevels and reserve the filled si
       assert.ok(Math.hypot(p[0]-join.outer[0][0],p[1]-join.outer[0][1])<=4.5+1e-6)
   }
 })
-test('T/X intersections and free dead ends stay as-is; connected irregular multiarm corners fill',()=>{
+test('T/X junctions get inside chamfers; free dead ends stay as-is and irregular outside gaps fill',()=>{
   const a=road('a',[-40,0],[40,0]),b=road('b',[0,0],[0,30]),c=road('c',[0,0],[0,-30])
-  for(const roads of [[a],[a,b],[a,b,c]]){
+  for(const [roads,count] of [[[a],0],[[a,b],2],[[a,b,c],4]]){
     const scene=compileCity(blueprint(roads),pad)
-    assert.equal(scene.roadJoins.length,0)
+    assert.equal(scene.roadJoins.length,count)
+    assert.ok(scene.roadJoins.every(j=>j.chamfer))
     assert.ok(scene.roads.every(r=>!(r.startMiter||r.endMiter)))
   }
   const fan=compileCity(blueprint([road('a',[0,0],[25,-10]),road('b',[0,0],[30,0]),road('c',[0,0],[25,10])]),pad)
@@ -75,7 +81,7 @@ test('T/X intersections and free dead ends stay as-is; connected irregular multi
   const j=fan.roadJoins[0].asphalt
   checkMesh(fan,[[j.reduce((n,p)=>n+p[0],0)/3,j.reduce((n,p)=>n+p[1],0)/3,0x51585b]])
 })
-test('manual generation serializes the same joined geometry on the graded pad, without modifying procedural mode',()=>{
+test('manual generation serializes the same joined geometry on the graded pad, and a single straight street needs no chamfers',()=>{
   const config={spacing:4,population:0,cities:1,citySize:1,lakes:0,smallHouses:0,smallHousesRural:0}
   const width=300,seed='Meadow',{pad:flat}=previewDesignTerrain(seed,config,width)
   const at=(x,z)=>[flat.x+x,flat.z+z]

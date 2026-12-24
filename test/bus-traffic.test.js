@@ -226,3 +226,34 @@ test('shorter bus clears an angled oncoming car without changing safety padding'
   assert.ok(carContains(bus,front,0))
   assert.ok(!carContains(bus,beyond,0))
 })
+
+test('chamfered sharp two-way bend keeps the inner car swept path clear of an opposing bus',()=>{
+  const a={x:-20,z:0},b={x:0,z:0},angle=70*Math.PI/180,c={x:20*Math.cos(angle),z:20*Math.sin(angle)}
+  const scene=compileCity({...emptyBlueprint(),roads:[
+    {id:'a',kind:'straight',points:[a,b]},{id:'b',kind:'straight',points:[b,c]}]},
+    {x:0,z:0,hx:100,hz:100})
+  assert.equal(scene.roadJoins.filter(j=>j.chamfer).length,1)
+  function swept(joins){
+    const net=buildTrafficNetwork([{y:18,roads:scene.roads,roadJoins:joins}],new Set([0]))
+    const inner=net.lanes.find(l=>l.toKey==='0,0'&&l.d[0]>.99)
+    const outer=net.lanes.find(l=>l.toKey==='0,0'&&l!==inner)
+    assert.ok(inner?.turns.length&&outer?.turns.length)
+    function samples(lane,bus){
+      const turn=lane.turns[0],next=net.lanes[turn.to],poses=[]
+      for(const [path,start,end] of [[lane,Math.max(0,lane.length-4),lane.length],
+        [turn,0,turn.length],[next,0,Math.min(4,next.length)]]){
+        for(let s=start;s<=end;s+=.25){
+          let pose={...lanePose(path,s),y:18}
+          if(bus)pose=busPose(pose)
+          assert.ok(pavedCarPose(net,lane.village,pose),'real vehicle footprint remains on pavement')
+          poses.push(pose)
+        }
+      }
+      return poses
+    }
+    const cars=samples(inner,false),buses=samples(outer,true)
+    return cars.reduce((n,p)=>n+buses.filter(q=>carsOverlap(p,q,.18)).length,0)
+  }
+  assert.ok(swept(scene.roadJoins.filter(j=>!j.chamfer))>0)
+  assert.equal(swept(scene.roadJoins),0)
+})

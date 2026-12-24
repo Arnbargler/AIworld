@@ -1,4 +1,5 @@
 import { roadStrip } from './client/assets/road-surface.js'
+import { cornerChamfers,roadPolygonsOverlap,nearRoadPolygon } from './client/road-corners.js'
 import { cityTemplate,cityPlan,spreadCityWorkplaces,roundPrunedCorners,populate } from './city-layout.js'
 import { pruneUnusedRoads,dryRoadNetwork } from './road-cleanup.js'
 import { busStopBoarding } from './client/assets/buildings/bus-stop-specs.js'
@@ -207,7 +208,7 @@ function lakeClearance(lakes,pad,spacing) {
 // Spend the old frontage-based lamp budget on the entire road network,
 // including connectors and empty frontages. No random draws: changing the
 // lighting must not rearrange lots, trees, or the seeded world.
-export function roadLights(roads,paths,trees,buildings,budget) {
+export function roadLights(roads,paths,trees,buildings,budget,roadJoins=[]) {
   const lamps=[]
   if(!budget||!roads.length) return lamps
   const axes=roads.map((road,index)=>({...road,c:Math.cos(road.angle),s:Math.sin(road.angle),index}))
@@ -242,7 +243,8 @@ export function roadLights(roads,paths,trees,buildings,budget) {
     const offset=side*(curb+.35)
     const p={x:road.x+road.c*t-road.s*offset,z:road.z+road.s*t+road.c*offset,
       angle:side*Math.PI/2-road.angle}
-    if(crossings.some((r,i)=>i!==index&&inside(p,r,.6))||
+    if(roadJoins.some(j=>nearRoadPolygon([p.x,p.z],j.outer,.35))||
+      crossings.some((r,i)=>i!==index&&inside(p,r,.6))||
       obstacles.some(b=>inside(p,b,.4))||
       trees.some(tree=>Math.hypot(p.x-tree.x,p.z-tree.z)<.8)||
       lamps.some(lamp=>Math.hypot(p.x-lamp.x,p.z-lamp.z)<2)) return
@@ -433,10 +435,28 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
           trees.push(frontage(entrance ? lampSide*3.65 : 2.7,curb+length/2))
       }
     }
+    // Widen inside corners only where the added sidewalk fits the already
+    // placed buildings and entrances. Keep the centres, lots and seeded
+    // layout untouched; grade the added polygons with the rest of the city.
+    const obstacles=[...buildings.map(b=>roadStrip(b,b.width)),...paths.map(p=>roadStrip(p,p.width??1.55))]
+    const worldPoly=poly=>poly.map(([u,v])=>{const q=point(u,v);return [q.x,q.z]})
+    const localJoins=cornerChamfers(cleanup.roads,j=>{
+      if(!clear.polygon(j.outer))return false
+      const outer=worldPoly(j.outer)
+      return !obstacles.some(poly=>roadPolygonsOverlap(poly,outer))
+    })
+    // Transform the accepted polygons and their edge metadata together.
+    const roadJoins=localJoins.map(j=>{
+      const q=point(...j.chamfer.origin)
+      return {asphalt:worldPoly(j.asphalt),outer:worldPoly(j.outer),chamfer:{...j.chamfer,
+        origin:[q.x,q.z],node:Math.round(q.x*1e4)+','+Math.round(q.z*1e4),
+        arms:j.chamfer.arms.map(([u,v])=>{const d=rotate(u,v,orientation.angle);return [d.x||0,d.z||0]}),edge:worldPoly(j.chamfer.edge)}}
+    })
+    polygons.push(...roadJoins.map(j=>j.outer))
     {
       // Curved verges need a final furnishing check: a tree offset along a
       // short chord can otherwise project back onto the adjacent sidewalk.
-      const strips=roads.map(r=>roadStrip(r,2*curb))
+      const strips=[...roads.map(r=>roadStrip(r,2*curb)),...roadJoins.map(j=>j.outer)]
       const obstructions=[...strips,...paths.map(p=>roadStrip(p,p.width??1.55)),
         ...buildings.map(b=>roadStrip(b,b.width))]
       const close=(p,poly)=>{
@@ -453,7 +473,7 @@ export function placeVillages(result,heights,levels,config,random,pads,lakes=[])
       for(let i=trees.length-1;i>=0;i--)
         if(obstructions.some(poly=>close(trees[i],poly)))trees.splice(i,1)
     }
-    const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8))
-    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',junctionAngles:cleanup.junctions,streetCount:cleanup.streetCount,roadCleanup:cleanup.stats,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:new Set(roads.filter(r=>r.culDeSac!==undefined).map(r=>r.culDeSac)).size,footprint:cityMask(lakes.length?{...plan,polygons:[...plan.polygons,...cleanup.roads.map(r=>roadStrip(r,2*curb))]}:plan,orientation,4,4)})
+    const lamps=roadLights(roads,paths,trees,buildings,Math.round(oldLampCount*.8),roadJoins)
+    result.villages.push({id,x,y,z,hx,hz,roads,paths,lamps,trees,size:'city',...(roadJoins.length?{roadJoins}:{}),junctionAngles:cleanup.junctions,streetCount:cleanup.streetCount,roadCleanup:cleanup.stats,citySize:config.citySize,targetSpan,span:Math.round(plan.span*10)/10,diameter:Math.round(plan.span*10)/10,width:Math.round(plan.width*10)/10,depth:Math.round(plan.depth*10)/10,culDeSacs:new Set(roads.filter(r=>r.culDeSac!==undefined).map(r=>r.culDeSac)).size,footprint:cityMask({...plan,polygons:[...plan.polygons,...(lakes.length?cleanup.roads.map(r=>roadStrip(r,2*curb)):[]),...localJoins.map(j=>j.outer)]},orientation,4,4)})
   }
 }

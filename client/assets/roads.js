@@ -62,19 +62,27 @@ export function villageRoads(villages) {
       for (let i=2;i<polygon.length;i++) indices.push(first,first+i-1,first+i)
     }
     for (const path of paths) add(roadStrip({...path,angle:heading(path)},path.width??1.55),path.surface==='asphalt' ? asphalt : concrete)
-    // Manual short/acute corners may use a bevel instead of an unbounded
-    // miter. Clip their asphalt and sidewalk wedges against nearby already
-    // covered surfaces so no coincident triangles or sidewalk crossovers
-    // are introduced. Normal procedural villages have no such polygons.
+    // Bevels and inside-corner chamfers share the existing batched road
+    // mesh. Clip them against already covered surfaces; the extra asphalt
+    // also clips the old sidewalk and white edge stripes below.
     if(roadJoins.length){
-      const outer=axes.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth))
-      function uncovered(poly,cuts){
-        const box=bounds(poly)
-        return cuts.filter(c=>overlap(box,bounds(c))).reduce((parts,cut)=>parts.flatMap(p=>outside(p,cut)),[poly])
+      const outer=[...axes.map(r=>roadStrip(r,roadWidth+2*sidewalkWidth)),...roadJoins.map(j=>j.outer)]
+      const outerBoxes=outer.map(bounds)
+      function uncovered(polys,cuts,cutBoxes,count=cuts.length){
+        const box=bounds(polys.flat())
+        for(let i=0;i<count&&polys.length;i++)if(overlap(box,cutBoxes[i]))
+          polys=polys.flatMap(p=>outside(p,cuts[i]))
+        return polys
       }
       for(const [i,join] of roadJoins.entries()){
-        for(const poly of uncovered(join.asphalt,pavement.slice(0,axes.length+i)))add(poly,asphalt)
-        for(const poly of uncovered(join.outer,[...pavement,...outer,...roadJoins.slice(0,i).map(j=>j.outer)]))add(poly,concrete)
+        for(const poly of uncovered([join.asphalt],pavement,boxes,axes.length+i))add(poly,asphalt)
+        const sidewalk=uncovered([join.outer],pavement,boxes)
+        if(sidewalk.length)for(const poly of uncovered(sidewalk,outer,outerBoxes,axes.length+i))add(poly,concrete)
+        if(join.chamfer){
+          const [a,b]=join.chamfer.edge,dx=b[0]-a[0],dz=b[1]-a[1]
+          const diagonal={x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,angle:Math.atan2(dz,dx),length:Math.hypot(dx,dz)}
+          for(const poly of uncovered([roadStrip(diagonal,.1,.18)],crossingCuts,crossingBounds))add(poly,edge,.014)
+        }
       }
     }
     // Render parking only in older plans that still contain it.

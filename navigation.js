@@ -16,6 +16,7 @@ import { pub } from './client/assets/buildings/pub.js'
 import { lowRiseSites } from './client/assets/buildings/low-rise-sites.js'
 import { lowRiseDesigns } from './client/assets/buildings/low-rise-designs.js'
 import { roadWidth,sidewalkWidth,dirtPathWidth } from './client/settings.js'
+import { inRoadPolygon } from './client/road-corners.js'
 import { buildingSites } from './addresses.js'
 import { nearbyInteraction } from './client/assets/buildings/interaction-runtime.js'
 import { removeStraightPoints,smoothOutdoorPath } from './route-smoothing.js'
@@ -299,6 +300,9 @@ function outdoorQueries(world) {
     const x=Math.abs(r.c)*half+Math.abs(r.s)*r.width+1,z=Math.abs(r.s)*half+Math.abs(r.c)*r.width+1
     return [r.x-x,r.z-z,r.x+x,r.z+z]
   })
+  const getJoins=spatialIndex(world.villages.flatMap(v=>v.roadJoins??[]),j=>[
+    Math.min(...j.outer.map(p=>p[0])),Math.min(...j.outer.map(p=>p[1])),
+    Math.max(...j.outer.map(p=>p[0])),Math.max(...j.outer.map(p=>p[1]))])
   function check([x,z]) {
     if(Math.max(Math.abs(x),Math.abs(z))>edge-1||!propClear(x,z,.08)) return null
     for(const {site,X,Z} of getSites(x,z)) {
@@ -325,6 +329,12 @@ function outdoorQueries(world) {
         if(r.crossing)crossing=true
         if(r.weight===1.2&&Math.abs(across)<=r.width&&along>=-r.half+side*r.startMiter&&along<=r.half+side*r.endMiter)asphalt=true
       }
+    }
+    for(const j of getJoins(x,z)){
+      if(inRoadPolygon([x,z],j.asphalt)){
+        asphalt=true
+        if(!crossing)return marked&&!jaywalk?5:1.2
+      }else if(inRoadPolygon([x,z],j.outer))min=Math.min(min,.65)
     }
     // When markings exist, asphalt wins over nominal sidewalk strips at
     // junctions (the renderer clips those sidewalk strips). Unmarked

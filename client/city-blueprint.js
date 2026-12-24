@@ -3,6 +3,7 @@
 import { roadWidth,sidewalkWidth,controls,buildingCategories,requestedResidentialBeds } from './settings.js'
 import { lowRiseSites,siteDriveways,bungalowSite } from './assets/buildings/low-rise-sites.js'
 import { roadStrip } from './assets/road-surface.js'
+import { cornerChamfers,nearRoadPolygon } from './road-corners.js'
 import { jobCapacity,workplaceRoles } from './workplace-shifts.js'
 import { buildTrafficNetwork } from './traffic-network.js'
 import { busNetwork,busDocks,compileBusRoute,routePoints,maxBusRoutes } from './bus-routes.js'
@@ -326,6 +327,16 @@ export function compileCity(blueprint,pad) {
   const scene={roads,roadJoins,roadShapes,roadSurfaces:[...roads.map(r=>shape(roadStrip(r,roadWidth))),...roadJoins.map(j=>shape(j.asphalt))],buildings:[],lamps:[]}
   for(const site of blueprint.buildings)scene.buildings.push(validateBuilding(site,scene,pad))
   for(const lamp of blueprint.lamps){validateLamp(lamp,scene,pad);scene.lamps.push(lamp)}
+  // Form the same inside chamfers as a generated city, but never invalidate
+  // a previously valid authored building, entrance, lamp or pad boundary.
+  const chamfers=cornerChamfers(roads,j=>{
+    const outer=shape(j.outer)
+    return inPad(outer,pad)&&!scene.buildings.some(b=>overlaps(outer,b.footprint)||b.pathShapes.some(p=>overlaps(outer,p)))&&
+      !scene.lamps.some(l=>nearRoadPolygon([l.x,l.z],j.outer,.35))
+  })
+  for(const join of chamfers){
+    roadJoins.push(join);roadShapes.push(shape(join.outer));scene.roadSurfaces.push(shape(join.asphalt))
+  }
   scene.busRoutes=[]
   if(blueprint.busRoutes?.length){
     const {net,docks}=cityBusNetwork(scene,pad)

@@ -2,7 +2,33 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: live traffic speed levels
+## Latest milestone: chamfered road corners
+
+Generated and manually authored cities may now cut back a sharp inside
+curb by 1–2.5 m along each adjacent road edge. Six-metre straight streets
+and centre lines remain unchanged. A bounded look along nearly straight
+chords supports the procedural city's short render subdivisions. The
+new asphalt and matching sidewalk share the existing road mesh, world
+grading, crosswalk placement and navigation/collision indexes. Existing
+lots/access paths, terrain limits, turnaround rings and gentle curves
+are respected; smaller cuts are tried or the corner is left untouched.
+In bus-service cities, shared car/bus connectors prefer a smoother
+tangent arc and allocate more of a short chord to a chamfered corner;
+all normal footprint checks and existing fallback candidates remain.
+Early broader connector changes regressed the existing 50-car soak, so
+car-only cities retain their prior connector selection and use the new
+pavement through existing local steering. No changes to speeds, traffic
+reservations, following, avoidance logic, dimensions or watchdog policy.
+The controlled 110-degree heading-change bend's sampled opposing car/bus
+clearance improves from overlap to none. A separate generated large wonky
+city has 332 chamfers (322 full-size, 10 smaller), all level with the road.
+An additional 10-stop wonky-city fixture keeps all stops served and the
+same 1,270 usable lanes. Focused generation, traffic, navigation, editor,
+render and conversation regressions: 130/130 passed.
+Live mixed-traffic soak and visual appearance on Colossus remain untested.
+Requires regeneration after updating the server.
+
+## Previous milestone: live traffic speed levels
 
 G now has separate host-controlled **Car speed** and **Bus speed** sliders
 (1–20). Default level 5 exactly preserves original cruise targets
@@ -657,8 +683,9 @@ polygons are compiled from the existing version-1 blueprint and passed
 to the existing road mesh alongside standard roads. Mesh clipping avoids
 overlaid corner faces; the 2D editor fills the joined road layers in one
 path. Building, access and streetlight placement checks include the
-actual finished footprint. Procedural generation, lighting, pathfinding
-graph, road widths and the saved blueprint schema remain unchanged.
+actual finished footprint. At that checkpoint procedural generation, lighting,
+pathfinding graph, road widths and the saved blueprint schema were unchanged;
+the later chamfer milestone applies inside patches to both workflows.
 Native tests raycast asphalt and sidewalk at the previously missing
 corners and verify tight/short links, T/X intersections, multi-arm
 junctions, generation serialization and deterministic cap matching.

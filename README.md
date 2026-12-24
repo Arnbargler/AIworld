@@ -76,6 +76,17 @@ simulation and rendering systems.
 
 ## Autonomous test cars
 
+Suitable bends and intersection corners now have small inside chamfers
+(1–2.5 m measured along the curb), with matching sidewalk and edge paint.
+These are baked into both procedural and authored roads, and the existing
+crosswalk generator uses the widened curb geometry. Building footprints,
+access paths, turnaround rings and existing gentle curves are protected.
+Where buses operate, the shared car/bus connectors prefer a smoother
+tangent and give more of a short approach chord to the corner itself,
+subject to the same real vehicle clearance checks. Car-only networks retain
+their established connectors; local steering can still use the new asphalt.
+Regenerate the island to see the changes.
+
 A city with drivable roads now generates up to 1,000 autonomous blue
 hatchbacks. **Generate → Shared island → Moving test cars** (0–1,000, default
 139 in the browser) is independent of Parked cars. Legacy direct API
