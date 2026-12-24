@@ -93,9 +93,9 @@ function chooseHomeRest(actor,seconds,deadline,catalogue,actions) {
 export function chooseScheduledActivity(actor,seconds,catalogue=npcActivities,actions=npcActions) {
   const schedule=actor.record.schedule,{day,local,base}=scheduleClock(seconds)
   const due=[],future=[]
-  if(schedule.shift) {
-    // Assigned shifts use repeating civil windows rather than the ordinary
-    // dawn-based daytime timetable. A night shift crosses midnight and dawn.
+  if(schedule.shift||schedule.work?.end>1440) {
+    // Explicit shifts and overnight ordinary jobs (e.g. bartenders) use
+    // recurring civil windows, without adding relief posts or changing jobs.
     const {absolute}=scheduleClock(seconds)
     const work=recurringWindow(schedule.work,absolute)
     const sleep=recurringWindow({depart:schedule.bed,end:schedule.wake+1440},absolute)

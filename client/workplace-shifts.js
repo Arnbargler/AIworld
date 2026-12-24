@@ -54,8 +54,8 @@ const hospitalRole=(role,stations)=>shiftedRole(role,[
 
 const janitor={role:"Janitor",capacity:1}
 // Ordinary hospitality hours, not extra relief posts. The same staff cover
-// lunch and dinner; their individual departure/end times remain staggered.
-export const diningHours={depart:[600,630],end:[1245,1290]}
+// breakfast through dinner; their individual departure/end times remain staggered.
+export const diningHours={wake:[360,390],depart:[405,435],end:[1245,1290]}
 const diningStaff=roles=>roles.map(role=>({...role,hours:diningHours}))
 export const workplaceRoles = {
   ...Object.fromEntries(diningRestaurantTypes.map(type=>[type,diningStaff([...restaurantRoles(type),janitor])])),

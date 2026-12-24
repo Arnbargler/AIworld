@@ -59,7 +59,11 @@ test('all humans have stable, varied, ordered timetables and the overnight clock
   for(const n of people) {
     const s=n.schedule
     assert.deepEqual(s,residentSchedule(world.seed,n.id,jobs.get(n.job?.id)))
-    assert.ok(s.wake>=360&&s.wake<=440&&s.bed>=1320&&s.bed<1440)
+    if(jobs.get(n.job?.id)==='Bartender') {
+      assert.ok(s.wake>=600&&s.wake<=660&&s.bed>=1620&&s.bed<=1650)
+      assert.ok(s.work.depart>=810&&s.work.depart<=870)
+      assert.equal(s.work.end,1560)
+    } else assert.ok(s.wake>=360&&s.wake<=440&&s.bed>=1320&&s.bed<1440)
     assert.equal(s.walk,undefined)
     assert.equal(s.pub,undefined)
     assert.equal(!!s.work,!!n.job)
@@ -138,7 +142,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
     }
   }
   // Walk every centimetre of actual routes during the first evening.
-  for(let n=0;n<Math.ceil(450/tick)&&slept.size<actors.length;n++) update()
+  for(let n=0;n<Math.ceil(520/tick)&&slept.size<actors.length;n++) update()
   assert.equal(slept.size,actors.length,actors.map(a=>a.state).join(', '))
   // Advance to after midnight without skipping a wake event.
   now=Math.max(now,350*1000)
@@ -148,7 +152,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   for(const circuit of switches.values()) assert.ok(island.offLights.has(circuit))
   // Jump to dawn; wake times vary, so let them advance normally through morning.
   now=(cycleSeconds-daySeconds)*1000
-  for(let n=0;n<Math.ceil(350/tick)&&woke.size<actors.length;n++) update()
+  for(let n=0;n<Math.ceil(1150/tick)&&woke.size<actors.length;n++) update()
   assert.equal(woke.size,actors.length,actors.map(a=>a.state).join(', '))
   for(let n=0;n<Math.ceil(40/tick);n++) update()
   for(const a of actors) {
@@ -159,7 +163,7 @@ test('all housed residents follow world-clock outings, switches and overnight be
   // Exercise the remainder of day two. Jump only when everyone is waiting
   // or idle, in small real-second increments to retain schedule boundaries.
   // Movement and interaction ticks are never accelerated.
-  const end=(cycleSeconds+daySeconds+350-daySeconds)*1000
+  const end=(cycleSeconds+520)*1000
   while(now<end) {
     if(actors.every(a=>a.action==='waitUntil'||(a.action==='doWork'&&!a.opportunities[0].bindings.station?.rounds)||!a.activity)) now+=1000
     update()

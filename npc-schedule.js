@@ -9,10 +9,12 @@ export function residentSchedule(seed,id,role,shift,record={traits:npcTraits(see
   // coverage. Half of the draw stays independently randomized.
   const depart=(min,max)=>min+Math.round((max-min)*(.5*npcRandom(seed,id,'schedule:workDepart')+
     .5*(1-traitValue(record,'punctuality')/100)))
-  const wake=pick('wake',360,440)
-  const bed=pick('bed',1320,1410)
-  const window=hours??(role==='Bartender'?{depart:[810,870],end:[1245,1290]}:
+  // Bartenders keep their afternoon start and finish at 02:00 the next day.
+  // Later sleep/wake windows preserve the normal overnight rest period.
+  const window=hours??(role==='Bartender'?{wake:[600,660],depart:[810,870],end:[1560,1560],bed:[1620,1650]}:
     {depart:[465,540],end:[945,1050]})
+  const wake=pick('wake',...(window.wake??[360,440]))
+  const bed=pick('bed',...(window.bed??[1320,1410]))
   const work=role?{depart:depart(...window.depart),end:pick('workEnd',...window.end)}:null
   const lunchFor=work=>{
     if(!work) return null

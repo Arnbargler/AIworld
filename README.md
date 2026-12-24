@@ -177,9 +177,10 @@ It follows the selected resident's existing snapshots; out-of-range data
 is explicitly marked as last observed, and dormant residents have no live needs.
 Wake-up times vary from 06:00–07:20 and bedtime from 22:00–23:30. Ordinary
 workers depart around 07:45–09:00 and finish around 15:45–17:30. Restaurant
-workers (including restaurant janitors) depart 10:00–10:30 and finish
-20:45–21:30, with the same number of employees. Bartenders
-have staggered afternoon/evening shifts. Any active housed resident can choose
+workers (including restaurant janitors) depart 06:45–07:15 and finish
+20:45–21:30, with earlier wake times and the same number of employees. Bartenders
+depart 13:30–14:30 and finish at 02:00 the next morning, then sleep until late morning.
+Pub janitors retain ordinary hours. Any active housed resident can choose
 pubs, restaurants, parks, gyms, churches or walks during free time, using individual preferences and needs. Walks are voluntary, not a daily fixed outdoor appointment; the route worker chooses a fresh reachable destination roughly 30–150 m from home, with a brief scenery pause and a normal walk home. Unemployed residents have shorter, personality-adjusted home and leisure intervals. Staying home is still a valid choice.
 
 Up to 1,000 total human residents with validated routes, regardless of occupation, execute

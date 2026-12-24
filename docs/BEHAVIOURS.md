@@ -104,7 +104,9 @@ attempts. B shows global active/pending recoveries, outcomes, fan/grid/outdoor/b
 `{wake,bed,work,lunch,walk}`. Times are civil minutes since midnight; each
 outing window is `{depart,end}`, and `work` is null for people without jobs.
 Stable salted draws vary wake, commute, end and bedtime without altering
-identities, preferences or the world seed stream. Bartenders have later shifts.
+identities, preferences or the world seed stream. Bartenders depart 13:30–14:30
+and finish at 02:00 the next morning, with later sleep/wake windows; pub janitors
+retain ordinary hours. Overnight ordinary jobs reuse the recurring civil-window controller.
 
 `residentOpportunities(plan)` supplies the route and home-sleep opportunity
 for the bounded active group. `chooseScheduledActivity` checks the shared
@@ -873,10 +875,10 @@ may retrace a door that closed after it crossed, without reopening the business.
 Entrance locks and OPEN/CLOSED signs derive from occupancy transitions
 rather than a second schedule (`lighting-occupancy.js`, `session.js`).
 For ordinary venue-specific working hours, add an optional `hours`
-definition (`depart` and `end` civil-minute ranges) to catalogue role
+definition (`depart` and `end` civil-minute ranges, optional `wake` and `bed` ranges) to catalogue role
 entries in `client/workplace-shifts.js`. Restaurant roles share
-`diningHours` (10:00–10:30 depart, 20:45–21:30 end). This changes neither
-job capacity nor fixed stations; overnight/relief teams still use
+`diningHours` (06:00–06:30 wake, 06:45–07:15 depart, 20:45–21:30 end). This changes neither
+job capacity nor fixed stations; relief teams still use
 `shiftedRole`. The normal seeded work and lunch scheduling path is reused.
 
 ## Permanent personality traits (v105)

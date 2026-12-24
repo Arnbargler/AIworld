@@ -11,11 +11,11 @@ import { ground } from '../client/ground.js'
 import { mealPlanner,workplaceStation,buildingEntry,mealDestinationProviders } from '../navigation.js'
 import { jobCapacity,workplaceRoles,diningHours } from '../workplace-shifts.js'
 import { requestedJobCapacity } from '../client/job-capacity.js'
-import { createNpcActor } from '../npc-controller.js'
+import { chooseScheduledActivity,createNpcActor } from '../npc-controller.js'
 import { npcActions } from '../npc-actions.js'
 import { joinGround } from '../fixtures/players.js'
 import { walkingSpeedFor } from '../npc-mobility.js'
-import { residentSchedule } from '../npc-schedule.js'
+import { residentSchedule,secondsAtMinute } from '../npc-schedule.js'
 import { tick } from '../client/movement.js'
 
 const counts=Object.fromEntries(restaurantTypes.map(type=>[type,1]))
@@ -37,7 +37,8 @@ test('four restaurants are genuine urban and rural lots, normal businesses, rend
       const job=w.population.jobs.find(j=>j.id===worker.job.id)
       assert.deepEqual(job.hours,diningHours)
       assert.equal(worker.job.shift,undefined,'no extra relief team or jobs')
-      assert.ok(worker.schedule.work.depart>=600&&worker.schedule.work.depart<=630)
+      assert.ok(worker.schedule.work.depart>=405&&worker.schedule.work.depart<=435)
+      assert.ok(worker.schedule.wake<worker.schedule.work.depart)
       assert.ok(worker.schedule.work.end>=1245&&worker.schedule.work.end<=1290)
       assert.ok(worker.schedule.lunch.depart>worker.schedule.work.depart)
       assert.ok(worker.schedule.lunch.end<worker.schedule.work.end)
@@ -109,7 +110,7 @@ test('family servers use separate reserved bases and walk all table circuits bef
 test('hospitality hours are venue-based and do not change other janitors or existing staffing',()=>{
   for(const type of ['burgerWorld',...restaurantTypes])
     for(const job of workplaceRoles[type]) assert.deepEqual(job.hours,diningHours)
-  for(const type of ['school','hospital','pocketPark']) {
+  for(const type of ['pub','school','hospital','pocketPark']) {
     const job=workplaceRoles[type].find(j=>j.role==='Janitor')
     assert.equal(job.hours,undefined)
     const {work}=residentSchedule('Meadow','test',job.role,undefined,undefined,job.hours)
@@ -117,4 +118,31 @@ test('hospitality hours are venue-based and do not change other janitors or exis
   }
   assert.equal(jobCapacity(workplaceRoles.burgerWorld).jobs,3)
   assert.equal(jobCapacity(workplaceRoles.convenienceStore).jobs,4)
+})
+
+
+test('a bartender can start a late commute after midnight, finishes at 02:00, then sleeps and works the next day',()=>{
+  const schedule=residentSchedule('Meadow','bartender','Bartender')
+  const route=[{x:0,y:0,z:0},{x:5,y:0,z:0}]
+  const bindings={trip:route,homePoint:route[0],bed:{target:'home/bed',slot:'bed'},
+    station:{target:'pub/counter',slot:'work',point:route[1]}}
+  const make=()=>createNpcActor({id:'bartender',schedule,preferences:{}},route[0],[
+    {activity:'workShift',scheduled:true,bindings},
+    {activity:'sleepAtHome',scheduled:true,bindings}
+  ],'Meadow')
+  const actor=make()
+  const at=(actor,minute)=>chooseScheduledActivity(actor,secondsAtMinute(minute)+.01)
+  const late=at(actor,1440)
+  assert.equal(late.option.activity,'workShift')
+  assert.equal(late.bindings.untilMinute,1560)
+  assert.equal(actor.scheduledDays.workShift,1)
+  assert.equal(at(actor,1559),null,'no second shift before closing')
+  assert.notEqual(at(make(),1560)?.option.activity,'workShift','no expired commute')
+  const sleep=at(actor,schedule.bed)
+  assert.equal(sleep.option.activity,'sleepAtHome')
+  assert.equal(sleep.bindings.untilMinute,1440+schedule.wake)
+  const next=at(actor,1440+schedule.work.depart)
+  assert.equal(next.option.activity,'workShift')
+  assert.equal(next.bindings.untilMinute,3000)
+  assert.equal(actor.scheduledDays.workShift,2)
 })

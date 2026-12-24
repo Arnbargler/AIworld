@@ -2,7 +2,18 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: doorstep departures and unavailable leisure venues
+## Latest milestone: breakfast and late pub hours
+
+All five dining restaurant types (including Burger World) use staggered
+06:45–07:15 departures and 06:00–06:30 wakes; existing 20:45–21:30 ends,
+staffing and occupancy-driven door/light logic are retained. Bartenders
+still depart 13:30–14:30, finish at 02:00, sleep around 03:00–03:30 and
+wake at 10:00–11:00. They reuse the recurring overnight scheduler without
+adding shift teams. Pub janitors retain their original ordinary timetable.
+Actual opening and closing depend on physical staffing as before; regenerate
+the island to apply the new seeded schedules. No new runtime polling.
+
+## Previous milestone: doorstep departures and unavailable leisure venues
 
 Long-distance live-position trips (unhoused residents and commands) bridge
 the gap between movement collision clearance and the stricter outdoor A*
