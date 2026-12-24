@@ -6,6 +6,7 @@ import { npcActions } from '../npc-actions.js'
 import { leisureRequest,rememberUnavailableVenue,unavailableVenueIds } from '../npc-leisure.js'
 import { walkingSpeedFor } from '../npc-mobility.js'
 import { tick } from '../client/movement.js'
+import { worldPoint } from '../navigation.js'
 
 const config={spacing:4,lakes:0,cities:1,citySize:5,smallHouses:0,smallApartments:0,mediumHouses:0,
   recreation:2,restaurants:7,homelessShelters:1,population:2}
@@ -108,6 +109,45 @@ test('failed trip requests exactly one short worker walk, follows it physically,
   assert.ok(Math.hypot(a.p.x-end.x,a.p.z-end.z)<.001)
   assert.equal(island.pathfinding.kindStats('unhousedReposition').requests,1)
   island.unhousedDestinations.venues=[lantern,other]
+  advanceTo(u.next+.01);step()
+  assert.equal(u.venue,other)
+})
+
+test('an exhausted park route triggers one real reposition and a new destination, without waiting for a continuous blocked label',async t=>{
+  const {island,a,u,other,step,until,advanceTo}=fixture(t)
+  const park=island.unhousedDestinations.parks[0],site=island.world.pocketParks[0]
+  assert.ok(park&&site)
+  const start=pose(park.point),blocked=worldPoint(site,0,.0625,-5) // tree trunk
+  Object.assign(a.p,start)
+  Object.assign(u,{phase:'walking',kind:'park',park,route:[start,blocked],memory:{}})
+  // A deterministic no-route result for each of the existing bounded
+  // recovery searches reproduces the alternating blocked/recovering loop.
+  // The actual movement and the subsequent short-walk worker are unmocked.
+  const request=island.pathfinding.request.bind(island.pathfinding)
+  let searches=0,firstRecovery=false
+  island.pathfinding.request=(kind,data)=>{
+    if(kind==='recoverRoute'){searches++;return {state:'ready',result:null}}
+    return request(kind,data)
+  }
+  for(let i=0;i<120*30&&u.kind!=='reposition';i++){
+    step()
+    firstRecovery ||= a.state==='Recovering route'
+  }
+  assert.ok(firstRecovery,'the existing recovery runs before abandoning the trip')
+  assert.equal(searches,3,'only one bounded recovery cycle')
+  assert.equal(u.kind,'reposition','does not restart recovery indefinitely')
+  assert.equal(u.job.kind,'unhousedReposition')
+  assert.equal(a.unavailableVenues.get(park.venueId).reason,'blocked')
+  assert.equal(island.routeRecoveryStats.snapshot().stuck,0)
+  const before=pose(a.p)
+  await island.pathfinding.idle()
+  assert.ok(u.job.result?.length===2)
+  const end=u.job.result.at(-1)
+  await until(()=>u.phase==='idle')
+  assert.ok(Math.hypot(a.p.x-before.x,a.p.z-before.z)>=.99)
+  assert.ok(Math.hypot(a.p.x-end.x,a.p.z-end.z)<.001)
+  assert.equal(island.pathfinding.kindStats('unhousedReposition').requests,1)
+  island.unhousedDestinations.venues=[park,other]
   advanceTo(u.next+.01);step()
   assert.equal(u.venue,other)
 })

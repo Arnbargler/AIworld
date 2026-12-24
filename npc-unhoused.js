@@ -204,9 +204,12 @@ export function advanceUnhoused(island,actor,actions) {
   }
   if(u.phase==='walking') {
     const label={bed:'Walking to shelter',park:'Walking to park',wander:'Walking around town',work:'Walking to work',venue:'Walking to '+(u.venue?.address??'venue'),reposition:'Trying another direction'}[u.kind]
-    const status=actions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,...(u.kind==='venue'?{allowClosed:true,closedAt:u.entryIndex}:{})},bindings:{trip:u.route},memory:u.memory})
+    const status=actions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,failOnExhaustion:true,...(u.kind==='venue'?{allowClosed:true,closedAt:u.entryIndex}:{})},bindings:{trip:u.route},memory:u.memory})
     if(status==='running') {
-      if(['Route blocked','Waiting for door'].includes(actor.state)) {
+      // Route exhaustion is now an explicit action failure, not a timer
+      // based on the display label (which alternates during recovery).
+      // Waiting for a door is separate from geometric route recovery.
+      if(actor.state==='Waiting for door') {
         u.blocked??=now;if(now-u.blocked>12)failure(island,actor,now)
       } else u.blocked=null
       return

@@ -136,6 +136,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     r=memory.routeProgress={route,index,direction,best:distance(p,target),still:0,elapsed:0,stage:0,retry:0}
   }
   const dt=npcStepTicks(island),protectedMove=protectedEdge(route,index,next)
+  let exhausted=false
   if(r.active) {
     startRecovery(island,actor,r)
     r.elapsed+=dt
@@ -197,7 +198,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       if(!request(island,actor,r,route,index,direction,limit))r.retry=retryDelay+retryJitter(actor)
     }
     if(r.elapsed>=10*hz&&!r.job&&!r.detour&&(protectedMove||r.stage===3||r.elapsed>=20*hz||!island.pathfinding||island.pathfinding.closed)) {
-      if(!r.failed){counts(island).failed++;r.failed=true}
+      if(!r.failed){counts(island).failed++;r.failed=true;exhausted=true}
       // Keep the mandatory route and reservations intact. Periodically
       // retry geometry rather than abandon the actor at a mid-route point.
       if(!protectedMove&&r.elapsed>=20*hz) {r.stage=0;r.elapsed=0;r.failed=false;r.escapes=0;r.holdForReplan=false;r.retry=retryDelay+retryJitter(actor)}
@@ -238,7 +239,9 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
   if(!r.active&&r.still>=hz/2) {
     startRecovery(island,actor,r);r.elapsed=r.still
   }
-  // Keep existing blocked status for exhausted attempts/door waits so
-  // commands and unhoused routines retain their own higher-level fallback.
-  return {result:r.active&&!r.failed?'recovering':result,index:next}
+  // Report the exhaustion event only if the normal step still could not
+  // make meaningful progress. Keep ordinary recovery and its retry cycle
+  // unchanged for callers that must retain their authoritative route.
+  const outcome=r.active&&!r.failed?'recovering':result
+  return exhausted?{result:outcome,index:next,exhausted:true}:{result:outcome,index:next}
 }

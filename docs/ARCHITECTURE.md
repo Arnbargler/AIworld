@@ -505,6 +505,16 @@ outdoor search envelope is not widened or weakened. At failed unhoused trip
 events only, the worker can plan a single 1–3 m alternative walk using the
 same movement probes, a local vehicle snapshot and four recent failed origins.
 The normal action follows the route, or abandons it if no safe move exists.
+The existing route-recovery exhaustion transition reports a one-shot result
+after the attempted movement still makes no meaningful progress; successful
+rejoins, active vehicle avoidance and transient clearing do not fail the trip.
+Only live-position unhoused walks opt into this failure result. This replaces
+the continuous blocked-label timer for walking, which could be reset by the
+recovery retry cycle before it expired. Door-wait handling and fixed-route
+retry behavior remain unchanged. The existing trip failure handler clears
+claims and recovery state, remembers the rejected venue, requests at most one
+short worker walk, then chooses from the final live position. A failed short
+walk does not recursively request another one.
 Personal venue rejection memory is capped at 16 entries, pruned on activity
 selection, and shared by housed and unhoused leisure; no timer scans or
 global venue blacklist. Closed/full rejections cool down for 90–105 running

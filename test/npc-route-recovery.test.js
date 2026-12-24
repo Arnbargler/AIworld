@@ -75,10 +75,11 @@ test('recovery escalates at 0.5/0.75/5/10 seconds at both NPC rates and never sk
     const {island,stats,requests}=stalledFixture();island.npcStepTicks=dt
     const route=[p(0),p(2),p(4),{...p(6),door:'gate'},p(8),{...p(10),stair:true},p(12)]
     const actor=human('walker',route[0]),memory={},move=()=> 'blocked'
-    let at=0
+    let at=0,exhausted=0
     for(let i=0;i<120*12/dt;i++) {
       at+=dt
-      recoverWalk(island,actor,route,0,1,route.length-1,memory,move)
+      const outcome=recoverWalk(island,actor,route,0,1,route.length-1,memory,move)
+      if(outcome.exhausted){exhausted++;assert.ok(at>=1200)}
       if(at===60)assert.equal(stats.snapshot().stuck,1)
       for(const job of requests)if(job.state==='pending')job.state='ready'
       if(at===90)assert.equal(requests.length,1)
@@ -87,12 +88,45 @@ test('recovery escalates at 0.5/0.75/5/10 seconds at both NPC rates and never sk
     }
     assert.deepEqual(requests.map(j=>j.data.targets[0].index),[1,2,2])
     assert.equal(stats.snapshot().failed,1)
+    assert.equal(exhausted,1,'exhaustion is signalled once, not on every blocked tick')
     assert.equal(stats.snapshot().recovered,0)
     assert.equal(stats.snapshot().pending,0)
     assert.equal(protectedEdge(route,2,3),true)
     assert.equal(protectedEdge(route,3,2),true)
     assert.ok(protectedEdge(route,4,5))
     assert.ok(protectedEdge([p(0),{...p(2),elevator:'lift'}],0,1))
+  }
+})
+
+test('persistent routes may keep retrying, and progress on the exhaustion tick suppresses abandonment',()=>{
+  for(const dt of [1,2]){
+    const {island,stats,requests}=stalledFixture();island.npcStepTicks=dt
+    const route=[p(0),p(2)],actor=human('walker',route[0]),memory={},events=[]
+    for(let i=0;i<120*35/dt;i++){
+      const outcome=recoverWalk(island,actor,route,0,1,1,memory,()=> 'blocked')
+      for(const job of requests)if(job.state==='pending')job.state='ready'
+      if(outcome.exhausted)events.push(i*dt/120)
+    }
+    assert.equal(events.length,2,'fixed routes still get another bounded recovery cycle')
+    assert.equal(stats.snapshot().stuck,1)
+    assert.equal(memory.routeProgress.index,0)
+    assert.equal(actor.p.x,0)
+    const fixture=stalledFixture()
+    fixture.island.npcStepTicks=dt
+    const a=human('clearing',route[0]),m={}
+    for(let i=0;i<120*12/dt;i++){
+      const outcome=recoverWalk(fixture.island,a,route,0,1,1,m,()=>{
+        // The obstruction clears on the very tick that the last worker
+        // result exhausts recovery. Prefer real progress over the event.
+        if(a.routeRecovery?.failed){a.p.x+=.1;return 'moving'}
+        return 'blocked'
+      })
+      for(const job of fixture.requests)if(job.state==='pending')job.state='ready'
+      assert.ok(!outcome.exhausted)
+      if(a.p.x>0)break
+    }
+    assert.ok(a.p.x>0)
+    assert.equal(fixture.stats.snapshot().stuck,0)
   }
 })
 

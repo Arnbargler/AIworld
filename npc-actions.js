@@ -229,6 +229,11 @@ export const npcActions = {
       const recovery=recoverWalk(island,actor,route,memory.index,direction,
         memory.retreat?memory.retreatTo:direction===1?route.length-1:0,memory,
         (goal,forceDirect,routeContext)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect,allowVehicleAvoidance:!direct,routeContext}),direct)
+      // Live-position trips can safely choose a new destination. Do not
+      // apply this to fixed commutes, protected routines or other callers.
+      if(step.failOnExhaustion&&recovery.exhausted) {
+        clearRecovery(island,actor);actor.state='Route blocked';return 'failed'
+      }
       const {result}=recovery
       if(result==='recovering') {actor.state='Recovering route';return 'running'}
       if(result==='blocked') {actor.state='Route blocked';return 'running'}
