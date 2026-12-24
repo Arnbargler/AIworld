@@ -1,5 +1,7 @@
+import { advanceGaitPhase } from './walking-gait.js'
+
 // Derive gait from actual movement rather than held keys (walls, water limits).
-export function locomotion() {
+export function locomotion(legacy=false) {
   let last, phase = 0, forward = 0, side = 0, air = 0
   return (position,grounded,dt) => {
     const {x,y,z,yaw,pitch} = position
@@ -9,10 +11,11 @@ export function locomotion() {
     const scale = distance ? speed/distance : 0
     const blend = 1-Math.exp(-dt*18)
     const sin = Math.sin(yaw), cos = Math.cos(yaw)
-    forward += ((-dx*sin-dz*cos)*scale-forward)*blend
+    const movingForward=(-dx*sin-dz*cos)*scale
+    forward += (movingForward-forward)*blend
     side += ((dx*cos-dz*sin)*scale-side)*blend
     air += ((grounded?0:1)-air)*blend
-    phase = (phase+distance*2*Math.PI/(2.25+.16*speed))%(2*Math.PI)
+    phase = advanceGaitPhase(phase,distance,speed,movingForward,legacy)
     last = {x,y,z,yaw,pitch,phase,forward,side,air}
     return last
   }

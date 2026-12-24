@@ -161,7 +161,7 @@ The visible sun crosses the sky during the 50-minute day and the moon crosses du
 
 ## Player body
 
-Look down to see your body. Press **C** to switch between first-person and third-person chase views. On foot, **V** also lets you select the front-facing view. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Foot placement is approximate on slopes.
+Look down to see your body. Press **C** to switch between first-person and third-person chase views. On foot, **V** also lets you select the front-facing view. The default explorer in `client/assets/people/explorer.js` has articulated legs, arms and a head. `client/avatar.js` derives stride, arm swing and jumping from actual local player motion. Ordinary forward human walking uses a distance-synchronized stance/swing curve with heel/toe roll, knee lift, opposing arm swing and subtle torso sway; the existing fast, backward, strafe and animal poses remain. Sole support is approximate on slopes and stairs.
 
 Visit the homes to see the named residents, each assigned to an actual bed or one side of a double bed. Female1's ponytail, jacket and cargo pants are based on the supplied [character reference](docs/references/female1.png). All 22 models use the same joint animation code as the player. The seeded population generator shuffles the 11 templates per gender, with coordinated palette variation on reuse. The two optional higher-detail models can be switched between their detailed and simplified geometry in B.
 

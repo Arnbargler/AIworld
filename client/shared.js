@@ -113,7 +113,7 @@ function visualPose(id,motion,current) {
   return {id,...motion,seated:current.seated,lying:current.lying,point:current.point,workPose:current.workPose,chat:current.chat,gesture:current.gesture,look:current.look,pickup:current.pickup,override:current.override,command:current.command,vehicleId:current.vehicleId,state:current.state,activityLabel:current.activityLabel}
 }
 
-export function remotePlayers() {
+export function remotePlayers(legacyGaits=new Set()) {
   const tracks = new Map()
   let clock=0,sequence=0
   return {
@@ -128,7 +128,8 @@ export function remotePlayers() {
         if (!tracks.has(p.id)) {
           const camera = cameraMotion()
           camera.reset(p)
-          tracks.set(p.id,{camera,gait:locomotion(),current:p,previous:p,elapsed:0,gaitElapsed:0,offset:(sequence++%10)/10})
+          const legacy=legacyGaits.has(p.id)
+          tracks.set(p.id,{camera,legacy,gait:locomotion(legacy),current:p,previous:p,elapsed:0,gaitElapsed:0,offset:(sequence++%10)/10})
         }
         const track = tracks.get(p.id)
         if(Math.abs(p.y-track.current.y)>2.5) {
@@ -191,7 +192,7 @@ export function remotePlayers() {
             track.gaitBucket=gaitBucket
             if(reduced)distantSampled++
           } else {
-            motion=previewGait(track.gaitPose,point,track.gaitElapsed)
+            motion=previewGait(track.gaitPose,point,track.gaitElapsed,track.legacy)
             distantReused++
           }
           track.reduced=reduced

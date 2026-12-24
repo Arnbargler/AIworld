@@ -1,3 +1,5 @@
+import { advanceGaitPhase } from './walking-gait.js'
+
 // Keep all root motion exact at the original render rate. Only far-away
 // ordinary NPC gait velocity sampling may run at a reduced cadence.
 export const distantGaitHz=15
@@ -17,9 +19,10 @@ export function distantGaitFilter(camera,observer,selectedId) {
 }
 // Preview the same distance-based gait phase between actual samples. The
 // velocity smoothing state stays untouched until the next real evaluation.
-export function previewGait(last,point,elapsed) {
+export function previewGait(last,point,elapsed,legacy=false) {
   const distance=Math.hypot(point.x-last.x,point.z-last.z)
   const speed=elapsed?Math.min(10,distance/elapsed):0
-  const phase=(last.phase+distance*2*Math.PI/(2.25+.16*speed))%(2*Math.PI)
+  const forward=distance?(-(point.x-last.x)*Math.sin(point.yaw)-(point.z-last.z)*Math.cos(point.yaw))*speed/distance:0
+  const phase=advanceGaitPhase(last.phase,distance,speed,forward,legacy)
   return {...point,phase,forward:last.forward,side:last.side,air:last.air}
 }

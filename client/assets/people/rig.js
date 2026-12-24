@@ -2,6 +2,7 @@ import * as T from 'three'
 
 import { contactShadow } from '../rig-parts.js'
 import { sweepingPose } from './sweeping.js'
+import { walkAmount,walkBlend,walkLeg,walkSupport } from '../../walking-gait.js'
 export { joint, oval, piece, profile, strip } from '../rig-parts.js'
 
 // The meshes attach to rigid joints. Both appearances use the same posing code.
@@ -184,6 +185,9 @@ export function articulatedPerson(root,body,chest,head,limbs) {
     const run = T.MathUtils.clamp((speed-5)/5,0,1)
     const weight = Math.min(1,speed/4)*(1-air)
     const swing = Math.sin(phase)
+    const walking=walkBlend(speed,forward)*(1-air), amount=walkAmount(speed)
+    const counter=walking?Math.cos(phase):0
+    let support=0
     root.position.set(p.x,p.y,p.z)
     root.rotation.y = p.yaw
     head.visible = !firstPerson
@@ -206,6 +210,27 @@ export function articulatedPerson(root,body,chest,head,limbs) {
       shoulder.rotation.set(-stride*(forward<0?-1:1)*(.54+.31*run)-.13+air*(.32-s*.46),0,
         s*(.105+air*.68+Math.abs(side)*.02))
       elbow.rotation.set(.21+.28*weight+.63*run+air*.42,0,0)
+      if(walking>0) {
+        walkLeg(phase,s,amount,hip,knee,foot,walking)
+        // The existing rigid legs provide enough information to estimate
+        // sole height. No IK, physics, or extra terrain samples.
+        support=Math.max(support,walkSupport(hip,knee,foot,
+          hip.rotation.x+knee.rotation.x+foot.rotation.x,
+          hipHeight+knee.position.y+foot.position.y))
+        const arm=-s*counter*.34*amount-.10
+        shoulder.rotation.x+=(arm-shoulder.rotation.x)*walking
+        const elbowBend=.19+amount*(.12-.08*s*counter)
+        elbow.rotation.x+=(elbowBend-elbow.rotation.x)*walking
+      }
+    }
+    if(walking>0) {
+      const height=T.MathUtils.clamp(support,hipHeight-.14,hipHeight+.025)
+      body.position.y+=(height-body.position.y)*walking
+      // A gentle upper-body weight transfer and counter-rotation, keeping
+      // the authoritative position and collision footprint unchanged.
+      chest.rotation.y+=(.09*counter*amount-chest.rotation.y)*walking
+      chest.rotation.z=.035*swing*amount*walking
+      chest.rotation.x+=(-.035*amount-chest.rotation.x)*walking
     }
     lookAtEvent(p,p.yaw)
     if(p.pickup) {chest.rotation.x=.55;head.rotation.x=-.45;limbs[0].shoulder.rotation.x=-.65;return}

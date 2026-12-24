@@ -324,6 +324,18 @@ World-matrix traversal and GPU skinning still run when required. No change
 to server simulation, navigation, networking, collision, player avatars
 or geometry. The Perf panel distinguishes visible bodies from newly posed
 and reused bodies on the sampled frame.
+[Walking gait](../client/walking-gait.js) shares the actual-distance phase
+clock between local/remote locomotion and distant-phase previews. Normal
+human forward walking uses one 20-interval stance/swing angle curve with
+half-cycle leg offsets (60% stance), a nominal 1.30 m cycle scaled at low
+speed, heel/toe pitch, knee lift and opposite arm motion. A small
+forward-kinematic sole-height estimate adjusts only the existing pelvis
+joint on level ground, not the root or navigation. Upper-body sway and
+counter-rotation reuse chest transforms. The same 13 joints, mesh geometry,
+batching and pose sampling tiers remain; no IK, extra terrain queries,
+network fields or server work. Fast movement, backward/sideways walking
+and pets retain the legacy gait, with blending for speed/direction changes.
+Interaction poses continue to override walking joints.
 [Name-tag distance culling](../client/npc-name-tags.js) is a separate local
 render option, on by default: actual 3D camera-to-label distance allows names
 within 15 m, an 8° central gaze cone allows names from 15–30 m, and names

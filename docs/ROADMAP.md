@@ -91,6 +91,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Independently switchable static matrix caching, conservative moving-hidden NPC visibility reuse, distant gait sampling and unchanged instance-buffer suppression with B work counters; preserve geometry, root transforms and lighting.
 - [x] Independent static subtree matrix-traversal pruning, validated native opaque order reuse, exact sleeping track/joint/simple-body reuse, and bounded mixed opaque component geometry batching (phase 2) with B work/draw/memory counters.
 - [ ] Consider additional mixed-geometry categories and transparent-window/curtain batching separately after measuring phase 2; preserve independent circuits and transparent depth ordering.
+- [x] Natural distance-synchronized human walking: stance/swing, knee lift, heel/toe support, arm swing and torso weight transfer, preserving existing rigs and animation LOD.
 - [x] Independent visible-NPC pose sampling LOD with smooth interpolated root motion and live A/B counters.
 - [x] Linear client NPC snapshot track membership and camera-conservative staggered offscreen root/gait interpolation; B hide-models and interpolation A/B controls, no server tick changes.
 - [x] Default 60 Hz NPC/pet updates with host-only live 60/120 Hz selector (now G), independent measured frequencies, unchanged 120 Hz player/vehicle physics and ~30 Hz snapshots.

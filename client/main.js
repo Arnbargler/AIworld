@@ -133,7 +133,7 @@ function enter(world,initial) {
   p = {...initial}
   gait = locomotion()
   others = remotePlayers()
-  npcTracks = remotePlayers()
+  npcTracks = remotePlayers(new Set((world.population?.npcs??[]).filter(n=>n.species!=='human').map(n=>n.id)))
   activeNpcStates = []
   seed = world.seed
   editor.enter()
