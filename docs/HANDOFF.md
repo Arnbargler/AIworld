@@ -2,9 +2,24 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: Town Shuttle buses and manual bus routes
+## Latest milestone: narrowed Town Shuttle
 
-Generate two cream/teal 5.8 × 2.2 m Town Shuttles per actual city bus
+The shuttle is now 1.85 m wide rather than 2.2 m, retaining its 5.8 m
+length and single front passenger door. The authoritative footprint,
+wheel placement, shell, windows, lighting and route clearance use the
+same width. The lateral inset from the lane centre is 0.10 m instead
+of 0.30 m, leaving 0.95 m between two opposing shuttle bodies on a
+straight six-metre road (before collision clearance). Two longitudinal
+rows of four individual passenger seats flank the aisle; the driver has
+a separate seat. Traffic rules and collision margins are unchanged; no
+watchdog or automatic jam recovery. Existing routes are recompiled at
+world generation. Focused regressions pass (54 traffic/editor/server and
+22 human/pet avoidance tests), including opposing loops and mesh width
+with both open and closed doors. Live Colossus testing is still required.
+
+## Previous milestone: Town Shuttle buses and manual bus routes
+
+Generate two cream/teal 5.8 × 1.85 m Town Shuttles per actual city bus
 stop, independent of the test-car count. Automatic loops use bus-safe
 directed road connections, including streets without stops. The shared
 static compiler validates wheel clearance with up to 0.45 m body overhang
@@ -13,7 +28,7 @@ Unreachable stops and insufficient spawn space remain observable in B.
 The same traffic queues, reservations, 20 Hz movement and human/pet
 avoidance use the correct vehicle footprint. No watchdogs or passenger
 simulation yet. One front sliding door set opens for six seconds at
-each stop; 12 seats and aisle are visible inside. The browser uses one
+each stop; eight passenger seats, a driver seat and aisle are visible inside. The browser uses one
 six-draw bus instance group and compact pose tuples. B includes bus
 counts, routes/unserved stops, dwelling/arrivals and mixed vehicle
 inspector locators; normal dwell is not a jam.

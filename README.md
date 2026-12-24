@@ -94,8 +94,8 @@ shuttles per actually placed stop, independently of Moving test cars.
 Each road-connected city receives a repeating curbside route; the same
 road network, queues, junction reservations and lifeform collision checks
 serve both vehicle types. Buses stop, open one front passenger door set
-for six simulated traffic seconds, then continue. A 5.8 × 2.2 m cream/teal
-shuttle has a visible interior with twelve seats and an aisle. Boarding,
+for six simulated traffic seconds, then continue. A 5.8 × 1.85 m cream/teal
+shuttle has a visible interior with eight passenger seats (four on each side of an aisle) and a separate driver seat. Boarding,
 passenger schedules and player movement inside are a later milestone.
 
 In Design island, place bus stops from the Buildings catalogue, select

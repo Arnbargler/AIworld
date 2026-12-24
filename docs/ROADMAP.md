@@ -186,5 +186,5 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Shift+N opt-in global pink resident/pet beacons and 35–80 m streetlight surface fade with bright, fog-exempt static distant light points placed above the housing; normal streaming and non-street lighting preserved.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
-- [x] Public transport phase 1: Town Shuttle, two buses per actual stop, automatic closed loops and authored directed editor routes; single animated passenger door and visible cabin, mixed traffic and B diagnostics.
+- [x] Public transport phase 1: Town Shuttle, two buses per actual stop, automatic closed loops and authored directed editor routes; single animated passenger door and visible cabin, mixed traffic and B diagnostics. Narrowed shuttle to 1.85 m with eight passenger seats and separate driver seat for oncoming clearance.
 - [ ] Public transport phase 2: actual Sim/player boarding, seating, alighting and trip selection.

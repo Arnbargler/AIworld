@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate,previewDesignTerrain } from '../world.js'
-import { buildTrafficNetwork,pavedCarPose } from '../traffic-network.js'
+import { buildTrafficNetwork,pavedCarPose,busPose,lanePose } from '../traffic-network.js'
 import { prepareBusService,snapBusWaypoint } from '../client/bus-routes.js'
 import { compileCity,emptyBlueprint,snapBuilding,cityBusNetwork } from '../client/city-blueprint.js'
 import { Traffic,trafficHz,carsOverlap } from '../traffic.js'
-import { busFleet,busSeats } from '../client/assets/vehicles/bus.js'
+import { busFleet,busSeats,busDriverSeat } from '../client/assets/vehicles/bus.js'
 import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
-import { Matrix4 } from 'three'
+import { Box3,Matrix4 } from 'three'
+import { busWidth,busLength } from '../vehicle-footprint.js'
 
 const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
 const config={cities:1,citySize:4,spacing:4,smallHouses:20,busStops:5,population:0,trafficCars:0,lakes:0}
@@ -80,10 +81,72 @@ test('compact mixed vehicle snapshots and single animated door set use shared bu
   assert.equal(pose.type,'bus');assert.equal(pose.doorOpen,false);assert.equal(pose.routeId,'loop')
   const fleet=busFleet(2)
   fleet.update([pose],.05)
-  assert.equal(busSeats.length,12)
+  assert.equal(busSeats.length,8)
+  const left=busSeats.filter(([x])=>x<0),right=busSeats.filter(([x])=>x>0)
+  assert.equal(left.length,4);assert.equal(right.length,4)
+  assert.deepEqual(left.map(p=>p[2]),right.map(p=>p[2]))
+  assert.ok(Math.min(...busSeats.map(p=>p[2]))>busDriverSeat[2])
+  // Render every component at zero yaw, including wheels and both doors.
+  // The visible vehicle must never exceed the authoritative width.
+  const rendered=busFleet(1)
+  const widthCheck={...pose,x:0,y:0,z:0,yaw:0}
+  const measure=()=>{
+    for(const mesh of rendered.root.children){
+      mesh.geometry.computeBoundingBox()
+      for(let i=0;i<mesh.count;i++){
+        const matrix=new Matrix4();mesh.getMatrixAt(i,matrix)
+        const box=new Box3().copy(mesh.geometry.boundingBox).applyMatrix4(matrix)
+        assert.ok(box.min.x>=-busWidth/2-.001&&box.max.x<=busWidth/2+.001,mesh.name||'bus component within physical width')
+      }
+    }
+  }
+  rendered.update([widthCheck],.05);measure()
+  rendered.update([{...widthCheck,doorOpen:true}],.5);measure()
   assert.equal(fleet.root.children.length,6)
   const doors=fleet.root.children[2],closed=new Matrix4(),opened=new Matrix4()
   assert.equal(doors.count,2);doors.getMatrixAt(0,closed)
   fleet.update([{...pose,doorOpen:true}],.5);doors.getMatrixAt(0,opened)
   assert.ok(!closed.equals(opened))
+})
+
+
+test('opposing shuttles pass on a six-metre road with real clearance even on a shallow angle',()=>{
+  const width=300,{pad}=previewDesignTerrain('Meadow',config,width),p=(x,z)=>({x:pad.x+x,z:pad.z+z})
+  const blueprint=emptyBlueprint(),corners=[p(-60,-60),p(60,-60),p(60,60),p(-60,60)]
+  blueprint.roads=corners.map((a,i)=>({id:'street'+i,kind:'straight',points:[a,corners[(i+1)%4]]}))
+  const {roads}=compileCity(blueprint,pad)
+  blueprint.buildings.push({id:'inner',...snapBuilding('busStop',p(0,-48),roads)},
+    {id:'outer',...snapBuilding('busStop',p(0,-72),roads)})
+  const {docks}=cityBusNetwork(compileCity(blueprint,pad),pad)
+  assert.equal(docks.length,2)
+  blueprint.busRoutes=docks.map((d,i)=>({id:'direction'+i,points:[{x:d.x,z:d.z}]}))
+  const world=generate('Meadow',config,undefined,{width,blueprint}),traffic=makeTraffic(world)
+  assert.equal(traffic.stats().busSpawned,4)
+  let passes=0
+  const passing=new Set()
+  for(let i=0;i<trafficHz*150;i++){
+    traffic.step(members)
+    for(const [j,a] of traffic.drivers.entries()){
+      assert.ok(pavedCarPose(traffic.graph,a.lane.village,a.car))
+      for(let k=j+1;k<traffic.drivers.length;k++){
+        const b=traffic.drivers[k],opposite=a.lane.from===b.lane.to&&a.lane.to===b.lane.from
+        assert.ok(!carsOverlap(a.car,b.car,0),'no physical overlap')
+        if(!opposite||a.turning||b.turning)continue
+        const dx=b.car.x-a.car.x,dz=b.car.z-a.car.z,along=dx*a.lane.d[0]+dz*a.lane.d[1]
+        const key=j+':'+k
+        if(along>0&&along<8&&a.car.speed>.1&&b.car.speed>.1)passing.add(key)
+        if(along< -busLength&&passing.delete(key))passes++
+      }
+    }
+  }
+  assert.ok(passes>0,'opposing buses physically passed')
+  assert.ok(traffic.drivers.every(d=>d.travelled>100),'both directions progress')
+  // Straight opposing lanes no longer brush within the .18 m prediction
+  // margin even when one bus is already beginning to turn.
+  const lane=traffic.graph.lanes.find(l=>l.turns.length&&l.length>20)
+  const opposite=traffic.graph.lanes.find(l=>l.from===lane.to&&l.to===lane.from)
+  const a={...busPose(lanePose(lane,lane.length/2)),y:18}
+  const b={...busPose(lanePose(opposite,opposite.length/2)),y:18}
+  assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-2.8)<1e-6)
+  for(const degree of [-12,0,12])assert.ok(!carsOverlap(a,{...b,yaw:b.yaw+degree*Math.PI/180},.18))
 })

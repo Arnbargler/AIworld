@@ -51,10 +51,10 @@ export function lanePose(path,s) {
   return {x:a[0]+d[0]*t,z:a[1]+d[1]*t,yaw:Math.atan2(-d[0],-d[1])}
 }
 
-// Long wheelbase: hold slightly towards the lane centreline, leaving
-// clearance to the curb on narrow curved roads. Same longitudinal cursor.
+// Slight inset from the ordinary lane centre gives the wheels curb
+// clearance on bends without crowding oncoming shuttles at the centreline.
 export function busPose(pose){
-  const shift=.30
+  const shift=.10
   return {...pose,x:pose.x-Math.cos(pose.yaw)*shift,z:pose.z+Math.sin(pose.yaw)*shift,type:'bus'}
 }
 
