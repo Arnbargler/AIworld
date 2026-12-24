@@ -36,7 +36,8 @@ export function walkPoint(island,actor,target,speedScale=1,options) {
   finally {profile.movement+=performance.now()-start}
 }
 function walkPointImpl(island,actor,target,speedScale,options,profile) {
-  const p=actor.p
+  const p=actor.p,wasWaiting=actor.waitingForSignal
+  actor.waitingForSignal=false
   if(p.seated||p.lying||p.vehicleId||!p.grounded) return 'blocked'
   tracePoint(actor,target)
   const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,supportY:p.supportY}
@@ -46,6 +47,11 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
     if(island.fleet.overlaps(p.x,p.y,p.z)&&!island.fleet.overlaps(old.x,old.y,old.z)) {
       Object.assign(p,old)
       return 'blocked'
+    }
+    const lights=island.fleet.traffic?.pedestrianSignals
+    if(lights&&!lights.admit(actor,old,p,goal,npcStepSeconds(island),wasWaiting)){
+      Object.assign(p,old);actor.waitingForSignal=true;actor.state='Waiting for traffic light'
+      return 'signal'
     }
     return reached?'reached':p.x!==old.x||p.z!==old.z?'moving':'blocked'
   }
@@ -57,6 +63,7 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
     if(carSteering.reached)return 'reached'
     if(carSteering.waiting)return 'moving'
     const result=move(carSteering.point,carSteering.scale)
+    if(result==='signal')return 'moving'
     if(result!=='blocked'&&(p.x!==old.x||p.z!==old.z)){
       actor.vehicleAvoidance.progress=true
       return 'moving'
@@ -72,14 +79,18 @@ function walkPointImpl(island,actor,target,speedScale,options,profile) {
   if(profile)profile.steering+=performance.now()-steerStart
   if(steering?.point&&steering.point!==target) {
     const result=move(steering.point,steering.scale)
+    if(result==='signal')return 'moving'
     // Reaching a temporary local point is not reaching a route waypoint.
     if(result!=='blocked'&&(p.x!==old.x||p.z!==old.z))return 'moving'
     // Doors and cars may move after the probe. Fall back safely rather
     // than wait on a temporary point that is no longer traversable.
-    if(steering.returnPoint&&move(steering.returnPoint)!=='blocked'&&
-        (p.x!==old.x||p.z!==old.z))return 'moving'
+    if(steering.returnPoint){
+      const fallback=move(steering.returnPoint)
+      if(fallback==='signal'||fallback!=='blocked'&&(p.x!==old.x||p.z!==old.z))return 'moving'
+    }
   }
-  return move(target,steering?.scale??1)
+  const result=move(target,steering?.scale??1)
+  return result==='signal'?'moving':result
 }
 
 // Dynamic seat/point detours use the same follower and recovery logic as
@@ -92,6 +103,7 @@ function walkDetour(island,actor,detour,direct=false) {
   traceRoute(actor,route,detour.index+1)
   const recovery=recoverWalk(island,actor,route,detour.index,1,route.length-1,detour,
     (goal,forceDirect,routeContext)=>walkPoint(island,actor,goal,1,{from:route[detour.index],direct:forceDirect,allowVehicleAvoidance:!direct,routeContext}),direct)
+  if(actor.waitingForSignal) {actor.state='Waiting for traffic light';return 'running'}
   if(recovery.result==='recovering') {actor.state='Recovering route';return 'running'}
   if(recovery.result==='blocked') {
     if(actor.record?.species==='human'&&!actor.routeRecovery?.failed)return 'running'
@@ -231,6 +243,7 @@ export const npcActions = {
         (goal,forceDirect,routeContext)=>walkPoint(island,actor,goal,step.speedScale??1,{from:route[memory.index],direct:forceDirect,allowVehicleAvoidance:!direct,routeContext}),direct)
       // Live-position trips can safely choose a new destination. Do not
       // apply this to fixed commutes, protected routines or other callers.
+      if(actor.waitingForSignal) {actor.state='Waiting for traffic light';return 'running'}
       if(step.failOnExhaustion&&recovery.exhausted) {
         clearRecovery(island,actor);actor.state='Route blocked';return 'failed'
       }

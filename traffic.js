@@ -4,6 +4,7 @@ import { lanePose,trafficPreview,pavedCarPose,busPose } from './traffic-network.
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { TrafficSignals,lockMembers } from './traffic-signals.js'
+import { PedestrianSignals } from './npc-traffic-signals.js'
 import { JunctionMovements } from './traffic-movements.js'
 import { carGap as gap,carContains,vehicleLength,vehicleWidth,busLength,busWidth,carLength,carWidth } from './vehicle-footprint.js'
 import { prepareBusService } from './client/bus-routes.js'
@@ -244,6 +245,7 @@ export class Traffic {
     this.stops=new JunctionStops(graph?.junctionPoints,world)
     this.signals=new TrafficSignals(graph,world?.trafficSignals,trafficHz)
     const marked=crossingIndex(villages);this.crosswalkCount=marked.crossings.length
+    this.pedestrianSignals=new PedestrianSignals(this.signals,this.roads,marked.crossings,world?.seed)
     this.ticks=0;this.steps=0;this.ms=0;this.peakMs=0
     this.grid=new CarGrid();this.drivers=[];this.cars=[]
     this.pedestrianDetours=0;this.pedestrianRejoins=0;this.pedestrianRefuges=0;this.pedestrianQueuePlans=0;this.pedestrianQueueProbes=0;this.pedestrianForwardRejoins=0;this.pedestrianDirectionChanges=0
@@ -758,7 +760,7 @@ export class Traffic {
       const a=d.personBlocker?.actor??d.personBlocker
       return d.reason==='pedestrian'&&a?.vehicleAvoidance?.waiting&&a.vehicleAvoidance.car===d.car
     }).length:0
-    return {...this.stops.stats(),...this.signals.stats(),crosswalkCount:this.crosswalkCount,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
+    return {...this.stops.stats(),...this.signals.stats(),...this.pedestrianSignals.stats(),crosswalkCount:this.crosswalkCount,pedestrianMutualWaits:mutual,lanes:g?.lanes.length??0,usable:g?.usable??0,junctions:g?.junctions??0,rejected:g?.rejected??0,runs:this.runs.length,
       car:car?{x:car.x,z:car.z,speed:car.speed,lane:d.lane.id,state:d.yielding?'Yielding':d.turning?'Turning':'Cruising'}:null,
       refugePreviews:this.refugePreviews,
       petRefugeVetoes:this.petRefugeVetoes,petRefugeRelocations:this.petRefugeRelocations,petRefugeFallbacks:this.petRefugeFallbacks,

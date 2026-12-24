@@ -803,6 +803,19 @@ changes. No extra timers, worker, resident queries, per-head lights,
 global routing or elapsed-wait recovery. B separately profiles phase clock
 and signal grant arbitration and counts live stopped vehicles, completed
 crossings/right-on-red, cumulative wait and compatible concurrent grants.
+`npc-traffic-signals.js` indexes signalized junctions locally (10 m) and
+associates generated crosswalk stripes with the nearest originating arm
+group. The shared `walkPoint` checks only actual proposed human steps
+toward asphalt, including a short curb lookahead bounded by the target.
+A red road arm can be crossed during another group's green; no new
+compliant entries on amber/all-red. Existing walkers already on asphalt,
+animals, human players and unsignalized roads remain governed by ordinary
+collision checks. Red-light violation eligibility requires scofflaw >=75
+and restlessness >=65 or adventurousness >=70; a seeded per-encounter draw
+incorporates those traits and punctuality (at most 30%). It is not rerolled
+while waiting. Waiting pauses route-recovery progress tracking rather
+than triggering path requests. B accumulates wait events/person-seconds
+and legal/violation roadway entries. No extra phase clock or worker.
 A spatial vehicle grid gives local swept rectangle checks and pedestrian
 collision queries, avoiding global car-pair or resident scans. Existing
 nearby-resident grid and small player/pet/aircraft sets provide pedestrian

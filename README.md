@@ -143,7 +143,12 @@ Green through/right traffic precedes conflicting green left turns; a fully
 stopped right-on-red may go only when the same swept movement checks and
 receiving-lane checks permit. Clear green approaches request permission before
 braking; moving same-path followers share reservations when exit space and
-local clearance allow. Unsignalized rules remain independently
+local clearance allow. Human Sims wait near the curb until their crossing's
+road is red and another approach is green; those already on the road can
+finish. Only high-scofflaw Sims with sufficiently restless/adventurous
+personalities may occasionally disobey, with existing vehicle avoidance
+still enforced. B counts pedestrian signal waits and legal/violation
+entries. Unsignalized rules remain independently
 configurable. B reports installed/active lights, waiting traffic, cumulative
 signal wait/crossings/right-on-red, average crossings per minute, compatible
 concurrent grants, and clock/grant profiling. Three instanced meshes render

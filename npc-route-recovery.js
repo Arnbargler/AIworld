@@ -155,6 +155,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
       actor.next=goal
       traceRoute(actor,d.route,d.index)
       const result=move(goal,true)
+      if(actor.waitingForSignal){r.elapsed-=dt;d.still=0;return {result:'moving',index:next}}
       if(result==='reached') {
         if(++d.index===d.route.length) {
           if(d.kind==='escape') {
@@ -220,7 +221,7 @@ export function recoverWalk(island,actor,route,index,direction,limit,memory,move
     return {result,index:actor.vehicleAvoidance?.rejoinIndex??next}
   }
   const remaining=distance(p,target)
-  if(actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
+  if(actor.waitingForSignal||actor.vehicleAvoidance?.progress||actor.vehicleAvoidance?.waiting) {
     // A side step can temporarily increase distance to the original
     // waypoint. Actual vehicle bypass movement (or a verified refuge)
     // is not a stalled route. Cancel obsolete background recovery.

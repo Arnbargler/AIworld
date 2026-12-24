@@ -333,6 +333,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Closure · stopped / stop arrivals',trafficWait('stop')+' / '+trafficPair('mandatoryStops')],
         ['Traffic lights · active / installed',trafficPair('signalsActive','signalCount')],
         ['Waiting at signals',trafficWait('signal')],
+        ['Pedestrian signal waits / person-seconds',trafficPair('pedSignalWaits')+' / '+(trafficStats?fmt(trafficStats.pedSignalWaitSeconds,1):'—')],
+        ['Pedestrian signal entries · legal / violations',trafficPair('pedSignalEntries','pedSignalViolations')],
         ['Signal wait (car-seconds)',trafficStats?fmt(trafficStats.signalWaitSeconds,1):'—'],
         ['Signal crossings / right on red',trafficPair('signalCrossings','signalRightOnRed')],
         ['Signal crossings / min (run avg)',trafficStats?fmt(trafficStats.signalThroughput,1):'—'],

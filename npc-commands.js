@@ -177,7 +177,7 @@ export function advanceFollowOnFoot(island,actor,c,q,now,ride) {
     if(d>gap+.05) {
       const t=(d-gap)/d,target={x:p.x+(q.x-p.x)*t,y:q.y,z:p.z+(q.z-p.z)*t}
       const result=walkPoint(island,actor,target,scale,{dynamic:true})
-      if(result!=='blocked'){c.failure=null;c.retryAt=0;actor.state='Following';actor.next=target;return true}
+      if(result!=='blocked'){c.failure=null;c.retryAt=0;actor.state=actor.waitingForSignal?'Waiting for traffic light':'Following';actor.next=target;return true}
     }
   }
   if(q.grounded)routeTo(island,actor,c,q,now,'Following',scale)

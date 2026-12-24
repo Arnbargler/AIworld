@@ -62,3 +62,13 @@ export function crossingPolicy(seed,record,start,end,salt=''){
   if(!record||record.species!=='human')return {}
   return {jaywalk:npcRandom(seed,record.id,['jaywalk',start.x,start.z,end.x,end.z,salt])<jaywalkChance(record)}
 }
+
+// Signal violations are rarer than shortcut jaywalking. A high scofflaw
+// score is necessary, not sufficient: impatience or adventurousness must
+// also be high. Punctuality adds a little urgency but never enables this
+// by itself. The caller samples only once per junction encounter.
+export function redLightViolationChance(record){
+  const law=traitValue(record,'scofflaw'),rest=traitValue(record,'restlessness'),risk=traitValue(record,'adventurousness')
+  if(law<75||(rest<65&&risk<70))return 0
+  return (.06+.24*((law-75)/25)**2)*(.4+.5*Math.max(rest,risk)/100+.1*traitValue(record,'punctuality')/100)
+}
