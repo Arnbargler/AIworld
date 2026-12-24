@@ -493,6 +493,21 @@ Regeneration resets override state with the rest of the in-memory island.
 See [authoring temporary events](BEHAVIOURS.md#temporary-routine-overrides-and-hospital-admissions-v69).
 
 
+### Doorstep clearance and failed outings
+
+Live-position command and unhoused trips can connect a walkable exterior
+endpoint to the strict outdoor search via a bounded 0.75–3 m swept local
+bridge. It uses closed-door collision checks on both arrival and departure;
+interior routes retain explicit door, stair and elevator actions. The static
+outdoor search envelope is not widened or weakened. At failed unhoused trip
+events only, the worker can plan a single 1–3 m alternative walk using the
+same movement probes, a local vehicle snapshot and four recent failed origins.
+The normal action follows the route, or abandons it if no safe move exists.
+Personal venue rejection memory is capped at 16 entries, pruned on activity
+selection, and shared by housed and unhoused leisure; no timer scans or
+global venue blacklist. Closed/full rejections cool down for 90–105 running
+seconds; no-route rejections for 60–75 seconds. No new worker or watchdog.
+
 ### Runtime pathfinding (v71)
 
 The expensive dynamic park, hospital commute and hospital ward-transfer searches run on a dedicated

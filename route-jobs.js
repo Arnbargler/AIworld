@@ -7,7 +7,7 @@ import { petTrip } from './pet-routes.js'
 import { buildingSites } from './addresses.js'
 import { furnitureMoveRoute } from './furniture-moves.js'
 import { setFurnitureChoice } from './client/buildings.js'
-import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute,wanderCandidates } from './navigation.js'
+import { buildingEntry,homeExit,outdoorRoute,localWalkRoute,leisurePlanner,workplaceRoute,commandRoute,recoveryRoute,wanderCandidates,shortReposition } from './navigation.js'
 
 export function routeJobs(world,residents) {
   const people=new Map(residents.map(r=>[r.record.id,r]))
@@ -58,6 +58,7 @@ export function routeJobs(world,residents) {
     unhousedTrip({residentId,start,end,openDoors=[]}) {
       return commandRoute(world,people.get(residentId),start,end,new Set(openDoors))
     },
+    unhousedReposition:data=>shortReposition(world,data),
     unhousedWander({residentId,start,angle,reach,openDoors=[]}) {
       for(const end of wanderCandidates(world,start,angle,reach)) {
         const route=commandRoute(world,people.get(residentId),start,end,new Set(openDoors))

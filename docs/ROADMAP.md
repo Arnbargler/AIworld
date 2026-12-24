@@ -127,6 +127,7 @@ Acceptance: a user on the LAN opens a URL with a modern browser and can explore 
 - [x] Shared preference-weighted free-time visits, three-nearest destination draws and full-venue redirection (v91).
 - [x] Seeded laziness trait and probabilistic door/fridge closing after use or inspection; retain collision, security and fixture ownership rules.
 - [x] Art Deco homeless shelter, non-residential bed reservations and basic unhoused routines (sleep, parks, walking and vacant jobs).
+- [x] Collision-checked doorstep clearance bridges across all registered designs, personal temporary venue rejection memory, and bounded event-driven short walks after failed unhoused trips.
 - [ ] Additional needs, shelter food/shower behaviors, job-specific tasks and more executable activities.
 - [x] Local inference integration (llama.cpp, configurable endpoint), first vertical slice: nearby chattiness-gated pair conversations (including post-command waiting), facing/seated gaze, speech bubbles, B inference and available hardware stats.
 - [x] Ground pair dialogue at chat start in actual day/night/twilight, nearby visible residents/pets and counts, real leisure/retail venues and individual interests/next scheduled activity.

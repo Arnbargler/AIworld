@@ -3,7 +3,7 @@ import { apartmentVariantTypes } from './client/assets/buildings/apartment-specs
 // Server-only route planner. Fine, design-local indoor grids; coarse
 // outdoor search biased toward the generated paths and sidewalks.
 import { ground,edge } from './client/ground.js'
-import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions,furnitureId } from './client/buildings.js'
+import { localPoint,siteAt,siteRouteBlocked as siteBlocked,walkingHeight,doorId,siteInteractions,furnitureId,insideBuilding } from './client/buildings.js'
 import { apartmentUnits,apartmentResidenceId,apartmentDoors,stairs,slab,rise,core,halfWidth,halfDepth } from './client/assets/buildings/apartments.js'
 import { residentHomes } from './resident-homes.js'
 import { npcRandom,crossingPolicy } from './npc-personality.js'
@@ -1180,6 +1180,46 @@ export function recoveryRoute(world,{start,targets,openDoors=[],vehicles=[],long
   }
 }
 
+// A physically walkable doorstep may be inside the deliberately wider
+// outdoor search envelope. Bridge only that local clearance difference,
+// using the ordinary movement radius and *closed* doors. The main A*
+// clearance, doorway authorization and authored indoor routes are unchanged.
+function strictlyOutdoor(world,p) {
+  return Math.abs(p.y-ground(world.heights,p.x,p.z))<.3&&outdoorQueries(world).check(xz(p))!==null
+}
+function doorstepBridge(world,start,site) {
+  if(strictlyOutdoor(world,start))return [start]
+  if(insideBuilding(world,start)||Math.abs(start.y-ground(world.heights,start.x,start.z))>.3)return
+  const doors=new Set(),vehicles=[]
+  const angle=site?Math.atan2(start.z-site.z,start.x-site.x):0
+  for(const reach of [.75,1.5,3])for(const offset of [0,45,-45,90,-90,135,-135,180]) {
+    const a=angle+offset*Math.PI/180,x=start.x+reach*Math.cos(a),z=start.z+reach*Math.sin(a)
+    const y=outdoorQueries(world).check([x,z])
+    if(y===null)continue
+    const target={x,y,z}
+    if(recoveryLeg(world,start,target,doors,vehicles))return [start,target]
+  }
+}
+
+// One short real walk after an unsuccessful trip, not a global replan.
+// Prefer an outdoor anchor and avoid recently abandoned origins. Keep
+// the search bounded and do not create unannotated door/stair traversals.
+export function shortReposition(world,{start,angle=0,vehicles=[],visited=[]}) {
+  const doors=new Set(),inside=insideBuilding(world,start)
+  let fallback
+  for(const reach of [3,2,1])for(const offset of [0,45,-45,90,-90,135,-135,180]) {
+    const a=angle+offset*Math.PI/180,x=start.x+reach*Math.cos(a),z=start.z+reach*Math.sin(a)
+    const y=recoveryClear(world,x,z,start.y,doors,vehicles)
+    if(y===null)continue
+    const target={x,y,z}
+    if(insideBuilding(world,target)!==inside||visited.some(p=>routeLength(p,target)<1)||
+      !recoveryLeg(world,start,target,doors,vehicles))continue
+    if(inside||strictlyOutdoor(world,target))return [start,target]
+    fallback??=[start,target]
+  }
+  return fallback
+}
+
 // A commanded resident can begin anywhere, rather than only at their bed.
 // Reuse the validated local, outdoor and authored entrance/stair routes.
 export function commandRoute(world,resident,start,end,openDoors=new Set()) {
@@ -1194,14 +1234,15 @@ export function commandRoute(world,resident,start,end,openDoors=new Set()) {
       if(indoor?.length>1&&Math.abs(indoor[0].y-start.y)<.2&&Math.abs(indoor.at(-1).y-end.y)<.2) return indoor
     }
   }
-  const outdoor=point=>Math.abs(point.y-ground(world.heights,point.x,point.z))<.3&&
-    outdoorQueries(world).check([point.x,point.z])!==null
   function exit(site,point) {
-    if(outdoor(point)) return [point]
+    const bridge=doorstepBridge(world,point,site)
+    if(bridge)return bridge
     if(!site) return
-    if(site===resident?.site) return homeExit({...resident,foot:point})
-    const entry=buildingEntry(site,point)
-    if(entry) return reverseRoute(entry)
+    const entry=site!==resident?.site&&buildingEntry(site,point)
+    const route=site===resident?.site?homeExit({...resident,foot:point}):entry&&reverseRoute(entry)
+    if(!route?.length)return
+    const outside=doorstepBridge(world,route.at(-1),site)
+    if(outside)return [...route,...outside.slice(1)]
   }
   const from=exit(a,start),to=exit(b,end)
   if(!from?.length||!to?.length||Math.abs(from[0].y-start.y)>.2||Math.abs(to[0].y-end.y)>.2)return

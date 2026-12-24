@@ -1,14 +1,16 @@
 // Temporary sleep reservations, intentionally separate from residential beds.
 // All destination searches use the existing bounded route worker.
-import { siteInteractions } from './client/buildings.js'
+import { siteInteractions,doorId } from './client/buildings.js'
 import { buildingSites } from './addresses.js'
 import { groundSpawn } from './ground-spawn.js'
-import { worldPoint,workplaceStation,parkEntry,leisureDestinationProviders,destinationEntries } from './navigation.js'
+import { worldPoint,workplaceStation,parkEntry,leisureDestinationProviders,destinationEntries,destinationId } from './navigation.js'
 import { npcRandom,traitRange } from './npc-personality.js'
 import { recurringWindow,scheduleClock } from './npc-schedule.js'
 import { satisfyNeed } from './npc-needs.js'
-import { leisureRequest,leisureOutcome } from './npc-leisure.js'
+import { leisureRequest,leisureOutcome,rememberUnavailableVenue,unavailableVenueIds } from './npc-leisure.js'
 import { npcActivities } from './npc-activities.js'
+import { clearRecovery } from './npc-route-recovery.js'
+import { clearRouteTrace } from './npc-route-trace.js'
 
 const pose=({x,y,z})=>({x,y,z})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -43,14 +45,14 @@ export function unhousedPlans(world) {
 export function unhousedDestinations(world) {
   const parks=(world.pocketParks??[]).map(site=>{
     const entry=parkEntry(site)
-    return entry&&{activity:'visitPark',address:site.address,point:worldPoint(site,0,.0625,2.3),seat:entry.seat,seats:entry.seats}
+    return entry&&{activity:'visitPark',venueId:destinationId(site),address:site.address,point:worldPoint(site,0,.0625,2.3),seat:entry.seat,seats:entry.seats}
   }).filter(Boolean)
   const entryFor=destinationEntries()
   const venues=leisureDestinationProviders.filter(provider=>provider.preference!=='visitPark').flatMap(provider=>
     (world[provider.key]??[]).flatMap(site=>{
       const entry=entryFor({site,provider})
       if(!entry?.route?.length||!entry.seats?.length)return []
-      return [{activity:provider.preference,address:site.address,point:entry.route[0],entry:entry.route.slice(1),
+      return [{activity:provider.preference,venueId:destinationId(site),door:doorId(site,0),address:site.address,point:entry.route[0],entry:entry.route.slice(1),
         seat:entry.seat,seats:entry.seats}]
     }))
   return {beds:shelterBeds(world),parks,venues:[...parks,...venues]}
@@ -69,6 +71,7 @@ function release(island,actor) {
   if(actor.work)island.releaseWork(actor)
   Object.assign(u,{job:null,bed:null,park:null,venue:null,entryIndex:null,route:null,memory:{},blocked:null,kind:null})
   actor.next=null
+  clearRecovery(island,actor);clearRouteTrace(actor)
 }
 export function interruptUnhoused(island,actor) {
   if(!actor.unhoused)return
@@ -81,11 +84,30 @@ function idle(island,actor,now,delay=5) {
   Object.assign(actor.unhoused,{phase:'idle',next:now+delay+draw(actor,'retry')*12})
   actor.state='Unhoused · Free time';actor.activityId='unhoused';actor.activityLabel='Unhoused';actor.action=null
 }
-function failure(island,actor,now) {
+function failure(island,actor,now,reason='blocked') {
   const u=actor.unhoused
   if(u.bed)u.bad.set(id(u.bed),now+90)
   if(u.kind==='work')u.workRetry=now+45
-  idle(island,actor,now,12)
+  const venue=u.venue??u.park
+  if(venue&&['closed','full','noRoute','blocked'].includes(reason))
+    rememberUnavailableVenue(actor,venue.venueId,now,reason)
+  // A genuine unsuccessful trip can prompt one short walk from the
+  // current position before the next choice. No stationary-time monitor.
+  // Rejected/cancelled jobs are queue pressure, not proof of a bad route.
+  const reposition=u.kind!=='reposition'&&['noRoute','blocked'].includes(reason)
+  idle(island,actor,now,reason==='closed'||reason==='full'?1:12)
+  if(!reposition||actor.p.seated||actor.p.lying||actor.p.vehicleId||!actor.p.grounded)return
+  const start=pose(actor.p),visited=u.repositionOrigins??=[]
+  visited.push(start)
+  if(visited.length>4)visited.shift()
+  const fleet=island.fleet
+  const nearby=fleet?.traffic?.nearCars?[fleet.vehicles[0],...fleet.traffic.nearCars(start,9)]:(fleet?.vehicles??[])
+  const vehicles=nearby.filter(v=>v&&distance(v,start)<9&&Math.abs(v.y-start.y)<2)
+    .map(v=>({...pose(v),type:v.type,yaw:v.yaw}))
+  const job=island.pathfinding?.request('unhousedReposition',{start,angle:draw(actor,'reposition')*Math.PI*2,vehicles,visited})
+  if(!job)return
+  Object.assign(u,{phase:'planning',job,kind:'reposition',requested:now,memory:{}})
+  actor.action='unhousedPlanning';actor.state='Looking for another way'
 }
 function request(island,actor,now,kind,destination,bed,park,venue) {
   const u=actor.unhoused
@@ -137,7 +159,11 @@ export function advanceUnhoused(island,actor,actions) {
       actions.sit.run({island,actor,step:{seat:'seat',seats:'seats',direct:park,range:policy.seatRequired?20:undefined,verb:policy.verb},
         bindings:{seat:venue.seat,seats:venue.seats},memory:u.memory})
     if(result==='running')return
-    if(!actor.p.seated&&policy.seatRequired){idle(island,actor,now);return}
+    if(!actor.p.seated&&policy.seatRequired){
+      if(due)idle(island,actor,now,1)
+      else failure(island,actor,now,'full')
+      return
+    }
     u.phase='resting';u.memory={};u.next=now+(park?15+draw(actor,'rest')*45:
       Math.round((45+draw(actor,'rest')*30)*traitRange(actor.record,'restlessness',1.25,.75)))
     actor.next=null;actor.action=null
@@ -158,14 +184,14 @@ export function advanceUnhoused(island,actor,actions) {
   }
   if(u.phase==='planning') {
     if(u.job.state==='pending') {
-      if(now-u.requested>90)failure(island,actor,now)
+      if(now-u.requested>90)failure(island,actor,now,'unavailable')
       return
     }
-    const result=u.job.state==='ready'?u.job.result:null
+    const completed=u.job.state==='ready',result=completed?u.job.result:null
     u.job=null
     if(!result?.length){
       if(['park','venue','wander'].includes(u.kind))leisureOutcome(actor,'noTrip')
-      failure(island,actor,now);return
+      failure(island,actor,now,completed?'noRoute':'unavailable');return
     }
     if(['park','venue','wander'].includes(u.kind))leisureOutcome(actor,'planned')
     u.route=result.length===1?[result[0],result[0]]:result
@@ -176,7 +202,7 @@ export function advanceUnhoused(island,actor,actions) {
     u.phase='walking';u.memory={};actor.action='unhousedTravel'
   }
   if(u.phase==='walking') {
-    const label={bed:'Walking to shelter',park:'Walking to park',wander:'Walking around town',work:'Walking to work',venue:'Walking to '+(u.venue?.address??'venue')}[u.kind]
+    const label={bed:'Walking to shelter',park:'Walking to park',wander:'Walking around town',work:'Walking to work',venue:'Walking to '+(u.venue?.address??'venue'),reposition:'Trying another direction'}[u.kind]
     const status=actions.walkRoute.run({island,actor,step:{route:'trip',direction:1,label,...(u.kind==='venue'?{allowClosed:true,closedAt:u.entryIndex}:{})},bindings:{trip:u.route},memory:u.memory})
     if(status==='running') {
       if(['Route blocked','Waiting for door'].includes(actor.state)) {
@@ -184,8 +210,10 @@ export function advanceUnhoused(island,actor,actions) {
       } else u.blocked=null
       return
     }
-    if(status!=='done'){failure(island,actor,now);return}
+    if(status!=='done'){failure(island,actor,now,status==='closed'?'closed':'blocked');return}
     actor.next=null;u.route=null
+    if(u.kind==='reposition'){idle(island,actor,now,1);return}
+    u.repositionOrigins=[]
     if(u.kind==='bed') {
       if(!island.performAction(actor.id,'sleep',u.bed.target,u.bed.slot)){failure(island,actor,now);return}
       u.phase='sleeping';u.wakeAt=minute+180+Math.floor(draw(actor,'sleep')*240)
@@ -222,7 +250,11 @@ export function advanceUnhoused(island,actor,actions) {
   if(now<(u.queueRetryAt??0))return
   // Same personality/need-weighted preferences as housed leisure, but
   // from the live position, without requiring a permanent home.
-  const venues=catalog.venues??catalog.parks
+  const excluded=new Set(unavailableVenueIds(actor,now))
+  // Known closed doors need no speculative trip or personal cache entry.
+  // If a door closes during travel, the actual refused visit is remembered.
+  const venues=(catalog.venues??catalog.parks).filter(v=>
+    !excluded.has(v.venueId)&&!island.lockedEntrances?.has(v.door))
   const available=[...new Set([...venues.map(v=>v.activity??'visitPark'),'goForWalk'])]
   const preferences=leisureRequest(actor,{available})
   for(const activity of preferences.activities) {

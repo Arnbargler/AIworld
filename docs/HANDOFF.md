@@ -2,7 +2,32 @@
 
 **Reviewed 2026-12-23.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: classic bus stop
+## Latest milestone: doorstep departures and unavailable leisure venues
+
+Long-distance live-position trips (unhoused residents and commands) bridge
+the gap between movement collision clearance and the stricter outdoor A*
+margin with a short, swept, collision-checked leg to a valid outdoor anchor.
+Both arrival and departure are supported; the global clearance and authored
+door/stair/elevator edges are unchanged. Regression tests cover all 42
+registered building designs at straight and rotated orientations, with
+closed doors and actual movement along both directions.
+
+Personal, at most 16-entry venue memory excludes closed or unusable/full
+venues for 90–105 running seconds and unreachable venues for 60–75 seconds.
+Housed leisure retains its existing bounded redirects and carries rejected
+venues across visits. Unhoused Sims skip known locked entrances, remember
+failed visits, and choose from other eligible destinations. After an actual
+failed trip they may request one 1–3 m short walk using the existing swept
+collision probes, including nearby vehicles and the last four failed
+origins; the normal follower executes it before the next choice. A failed
+short walk cannot recursively request another short walk. Queue rejection,
+cancellation and unavailable worker results do not trigger another search.
+Existing job/shelter priorities and preferences remain. B attributes
+the new job kind to **Unhoused short walks**. No inactivity watchdog, traffic
+rule change, forced movement, AI inference or new polling cadence. Live
+Colossus traffic behavior remains to be verified.
+
+## Previous milestone: classic bus stop
 
 Selected classic green steel-and-glass shelter with a 6.5 × 4.5 m paved lot,
 two working three-seat benches (six real slots), eight standing approach

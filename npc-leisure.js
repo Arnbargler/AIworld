@@ -10,9 +10,26 @@ const maxRedirects=2
 const minDwell=45
 const routeAllowance=15
 
+// A small personal memory of unavailable venues, not a global ban or
+// timer-driven activity. Consult/prune only when choosing another outing.
+export function rememberUnavailableVenue(actor,venueId,now,reason) {
+  if(!venueId)return
+  const memory=actor.unavailableVenues??=new Map()
+  memory.delete(venueId)
+  const jitter=15*npcRandom(actor.seed,actor.id,'venue-retry:'+venueId)
+  memory.set(venueId,{until:now+(reason==='noRoute'?60:90)+jitter,reason})
+  if(memory.size>16)memory.delete(memory.keys().next().value)
+}
+export function unavailableVenueIds(actor,now) {
+  const memory=actor.unavailableVenues
+  if(!memory)return []
+  for(const [id,entry] of memory)if(entry.until<=now)memory.delete(id)
+  return [...memory.keys()]
+}
+
 // Weighted activity order, without multiplying an activity's weight by
 // the number of buildings. The worker uses a separate draw for the venue.
-export function leisureRequest(actor,{from,fromEntrance=false,exclude=[],available=actor.leisureOpportunity?.activities??[]}={}) {
+export function leisureRequest(actor,{from,fromEntrance=false,exclude=[],now,available=actor.leisureOpportunity?.activities??[]}={}) {
   const visit=actor.leisureChoices??0
   actor.leisureChoices=visit+1
   const options=available.map(activity=>({
@@ -28,7 +45,7 @@ export function leisureRequest(actor,{from,fromEntrance=false,exclude=[],availab
     if(i<0) i=options.length-1
     activities.push(options.splice(i,1)[0].activity)
   }
-  return {activities,familiar:actor.leisureFamiliar??{},familiarWeight:traitRange(actor.record,'adventurousness',4,.35),draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,fromEntrance,exclude}
+  return {activities,familiar:actor.leisureFamiliar??{},familiarWeight:traitRange(actor.record,'adventurousness',4,.35),draw:npcRandom(actor.seed,actor.id,'leisure-venue:'+visit),from,fromEntrance,exclude:[...new Set([...exclude,...(Number.isFinite(now)?unavailableVenueIds(actor,now):[])])]}
 }
 
 function walkTime(actor,length) {return length/walkingSpeedFor(actor)+routeAllowance}
@@ -71,7 +88,7 @@ export function chooseLeisure(actor,seconds,deadline,catalogue,actions,validActi
     return null
   }
   if(absolute<actor.leisureNextCheck) return null
-  actor.leisureRequest??={...leisureRequest(actor),maxDistance:walkingBudget(actor,seconds,end)}
+  actor.leisureRequest??={...leisureRequest(actor,{now:seconds}),maxDistance:walkingBudget(actor,seconds,end)}
   if(!actor.leisureRequest.activities.length) {cancelLeisurePlanning(actor);actor.leisureNextCheck=absolute+60;return null}
   const trip=actor.leisureOpportunity(actor,actor.leisureRequest,seconds)
   actor.leisurePlanning=trip===undefined
@@ -101,7 +118,7 @@ export function runLeisure(context,actions) {
   const redirect=(origin,deadline)=>{
     if(memory.visited.length>=maxRedirects||now+minDwell+seatWaitSeconds>=deadline||!actor.leisureOpportunity) return false
     memory.visited.push(trip.venueId)
-    memory.request={...leisureRequest(actor,{...origin,exclude:[...memory.visited]}),
+    memory.request={...leisureRequest(actor,{...origin,now,exclude:[...memory.visited]}),
       maxDistance:walkingBudget(actor,now,bindings.deadline)}
     memory.retryUntil=Math.min(now+5,deadline)
     memory.pollAt=0
@@ -113,6 +130,7 @@ export function runLeisure(context,actions) {
     const result=invoke('walkRoute',{route:'trip',direction:going?1:-1,allowClosed:going,closedAt:trip.entryIndex,label:going?(policy.effect==='wander'?'Walking around town':'Walking to '+trip.address):'Walking home'},
       {trip:going?trip.route:trip.homeRoute})
     if(result==='closed') {
+      rememberUnavailableVenue(actor,trip.venueId,now,'closed')
       if(Number.isInteger(trip.entryIndex)&&memory.action.index===trip.entryIndex&&
          Number.isInteger(trip.homeEntryIndex)) {
         // Rolled back to this venue's outdoor entrance. A redirect starts
@@ -156,6 +174,7 @@ export function runLeisure(context,actions) {
     if(result==='running') return result
     // Outdoor visits can relax standing; indoor venues require an activation slot.
     if(!p.seated&&policy.seatRequired) {
+      if(now<returnAt)rememberUnavailableVenue(actor,trip.venueId,now,'full')
       memory.full=true
       phase('align')
       return 'running'

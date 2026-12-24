@@ -35,7 +35,7 @@ export function workerRates(previous,current) {
 // elapsed window as the aggregate worker rate. A long ongoing job is
 // separately identified by the last/peak search labels.
 const kindLabels={leisureTrip:'Leisure',inspectionTour:'Inspection / chores',furnitureMove:'Furniture moves',residentTrip:'Admission',
-  buildingTransfer:'Ward transfer',commandTrip:'Commands',unhousedTrip:'Unhoused trips',unhousedWander:'Unhoused wandering',
+  buildingTransfer:'Ward transfer',commandTrip:'Commands',unhousedTrip:'Unhoused trips',unhousedWander:'Unhoused wandering',unhousedReposition:'Unhoused short walks',
   petTrip:'Pets',outdoor:'Outdoor',local:'Local',recoverRoute:'Route recovery'}
 export function workerBreakdown(previous,current) {
   if(!workerRates(previous,current))return []
