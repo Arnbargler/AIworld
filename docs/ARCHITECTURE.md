@@ -754,11 +754,25 @@ individual tie-breaking to spread routes. There is no global A* in the loop.
 
 `traffic-runs.js` collapses unambiguous degree-two road chords into continuous
 directional lane queues. At 20 Hz, active queues are sorted by longitudinal
-position; a car brakes for its nearest leader. A single reservation per
+position; a car brakes for its nearest leader. By default, a single reservation per
 junction is granted in waiting-arrival order only when the receiving run has
 space. If the preferred exit is full, another legal available exit may be
 chosen at that decision point. The reservation lasts until the car's rear
-clears the connector. No traffic lights, dedicated overtaking lanes or priority classes yet.
+clears the connector. Two independently switchable host rules in G → Traffic
+default off. Safe turn queue bypass permits at most one additional reservation
+at real junctions when both actual approach, connector and rear-clear swept
+rectangles (including bus inset and vehicle dimensions) are disjoint. The
+per-turn/type pair verdicts in `traffic-movements.js` are cached on first
+contested request; temporary segment boxes are discarded. No same receiving
+run, active local steering or too-short receiving run is admitted to sharing.
+While shared, both participants stay on their validated lane paths; ordinary
+live collision vetoes, pedestrian closures and receiving-run checks remain.
+Disabling bypass lets existing reservations drain without revocation.
+Crossing priority prefers physically entered eligible requests to FIFO and
+steps entered, turning and rear-clearing reservation owners before approaching
+vehicles. Noncommitted requests keep waiting order, acquired reservations
+remain valid, and blocking conditions still apply. No traffic lights,
+dedicated overtaking lanes, watchdog or forced movements.
 A spatial vehicle grid gives local swept rectangle checks and pedestrian
 collision queries, avoiding global car-pair or resident scans. Existing
 nearby-resident grid and small player/pet/aircraft sets provide pedestrian
@@ -816,7 +830,7 @@ Existing scene lighting and geometry detail are preserved; moving cars
 do not cast frozen sun shadows or add projected headlights.
 
 B reports requested/spawned cars, moving/stopped, mean speed, waiting
-reasons, current/longest waits, junction reservations and crossings,
+reasons, current/longest waits, junction reservations and crossings, safe bypass grants and crossing-priority grants/moving steps,
 cumulative local safety probes/vetoes, car steering active/starts/rejoins, attempts/no safe detour, candidate/pose probes and pavement vetoes, separate pedestrian and pet bypass/clear/refuge counts, Sim alternate bypass directions, fleet distance, actual lanes
 visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters

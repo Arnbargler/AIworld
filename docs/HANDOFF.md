@@ -2,7 +2,30 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: chamfered road corners
+## Latest milestone: optional traffic junction rules
+
+G now has a dedicated **Traffic** section, grouping the car/bus cruise sliders,
+pedestrian stop radius, traffic overlay, and two host-only unchecked-by-default
+live switches. Safe turn queue bypass allows a second car/bus reservation
+at real junctions only if both approach/turn/rear-clearance swept footprints
+are disjoint. Pair compatibility is cached by turn and vehicle type on demand;
+no global routing, per-tick geometry search or watchdog. Shared reservations
+drain by actual rear clearance even when the option is disabled. Local swerves
+are suspended only while sharing; all ordinary lifeform/vehicle collision,
+following, exit-space and pedestrian stop rules still apply.
+Priority for vehicles crossing orders physically committed eligible requests
+ahead of FIFO and updates entered/crossing/rear-clearing reservation holders
+before newcomers; existing reservations are never revoked. Both switches
+persist through Generate and reset on restart. B has cumulative bypass grants,
+priority grants and priority moving steps; counts reset on regeneration.
+Tests cover the T-junction example, a chamfered mixed car/bus T, conflicting
+turns, blocked exit, active stop zones, live switch-off and host/guest settings.
+A local 120-second generated Meadow soak with 50 cars and 10 buses, both
+rules on, recorded 154 bypass grants, 225 crossings and 11 bus arrivals,
+with no sampled car/bus overlap or unreserved external crossings. Full-size
+Colossus performance and traffic soak remain for user testing.
+
+## Previous milestone: chamfered road corners
 
 Generated and manually authored cities may now cut back a sharp inside
 curb by 1–2.5 m along each adjacent road edge. Six-metre straight streets

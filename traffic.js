@@ -3,6 +3,7 @@
 import { lanePose,trafficPreview,pavedCarPose,busPose } from './traffic-network.js'
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
+import { JunctionMovements } from './traffic-movements.js'
 import { carGap as gap,carContains,vehicleLength,vehicleWidth,busLength,busWidth,carLength,carWidth } from './vehicle-footprint.js'
 import { prepareBusService } from './client/bus-routes.js'
 import { trafficCruiseSpeed,validTrafficSpeedLevel } from './client/traffic-speed.js'
@@ -179,8 +180,8 @@ class Driver {
           if(traffic.external(this.lane,this.next)){
             this.stoppedRun=null;this.waitSince=null
             this.crossings=(this.crossings??0)+1
-            const lock=traffic.locks.get(this.lane.to)
-            if(lock?.d===this)lock.clearAt=this.travelled-movement+vehicleLength(car)/2+.3
+            const lock=traffic.lockFor(this.lane.to,this)
+            if(lock)lock.clearAt=this.travelled-movement+vehicleLength(car)/2+.3
           }
           this.lane=this.graph.lanes[this.next.to];this.turning=false;if(this.bus)this.routeIndex=(this.routeIndex+1)%this.bus.lanes.length;this.chooseTurn();this.turns++;traffic.visited.add(this.lane.id)
         }
@@ -246,10 +247,12 @@ export class Traffic {
     this.pedestrianRefugeVetoes=0;this.pedestrianRefugeRelocations=0;this.pedestrianRefugeFallbacks=0
     this.petRefugeVetoes=0;this.petRefugeRelocations=0;this.petRefugeFallbacks=0;this.refugePreviews=0
     this.petDetours=0;this.petRejoins=0;this.petRefuges=0;this.petQueuePlans=0;this.petQueueProbes=0;this.petForwardRejoins=0;this.petDirectionChanges=0
-    this.visited=new Set();this.locks=new Map();this.grants=0;this.safetyStops=0;this.probes=0
+    this.visited=new Set();this.locks=new Map();this.grants=0;this.safeTurnBypass=false;this.crossingPriority=false;this.queueBypasses=0;this.priorityGrants=0;this.priorityMoves=0;this.safetyStops=0;this.probes=0
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
     this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
+    this.movements=new JunctionMovements(this.byLane)
+    this.realJunctions=new Set(graph?.junctionPoints?.map(p=>p.id))
     for(const run of this.runs){
       Object.assign(run,approachMargins(run,marked))
       if(this.busService.requested){
@@ -319,6 +322,10 @@ export class Traffic {
   }
   get car(){return this.cars[0]}
   get travelled(){return this.drivers.reduce((n,d)=>n+d.travelled,0)}
+  setRule(rule,enabled){
+    if(!['safeTurnBypass','crossingPriority'].includes(rule)||typeof enabled!=='boolean')return false
+    this[rule]=enabled;return true
+  }
   setSpeedLevel(vehicle,level){
     if(!validTrafficSpeedLevel(level))return false
     if(vehicle==='car')this.carCruise=trafficCruiseSpeed(vehicle,level)
@@ -372,6 +379,7 @@ export class Traffic {
     }
     for(const d of this.drivers){
       d.queueFree=Infinity;d.junctionFree=Infinity;d.junctionReason=null
+      if(this.crossingPriority)d.crossingFirst=false
       const {run,s}=this.position(d);add(run,s,d)
       if(d.turning&&this.external(d.lane,d.next))
         add(this.byLane.get(d.next.to).run,d.distance-d.next.length,d)
@@ -391,10 +399,35 @@ export class Traffic {
     }
     return queues
   }
+  lockFor(node,d){
+    const lock=this.locks.get(node)
+    return lock?.d===d?lock:lock?.extra?.d===d?lock.extra:null
+  }
+  committed(d,run,remaining){
+    return remaining<=(d.bus?run.busEntryMargin:run.entryMargin)
+  }
   junctions(queues){
     const requests=new Map()
+    const done=l=>l.clearAt!=null&&l.d.travelled>=l.clearAt
     for(const [node,lock] of this.locks){
-      if(lock.clearAt!=null&&lock.d.travelled>=lock.clearAt)this.locks.delete(node)
+      const primaryDone=done(lock),extraDone=lock.extra&&done(lock.extra)
+      if(lock.extra&&(primaryDone||extraDone)){
+        lock.d.sharedJunctions--;lock.extra.d.sharedJunctions--
+        if(primaryDone&&!extraDone)this.locks.set(node,lock.extra)
+        else if(primaryDone)this.locks.delete(node)
+        else delete lock.extra
+      }else if(primaryDone)this.locks.delete(node)
+      if(this.crossingPriority){
+        const current=this.locks.get(node)
+        if(current)for(const l of current.extra?[current,current.extra]:[current]){
+          const d=l.d
+          if(l.clearAt!=null||d.turning&&this.external(d.lane,d.next))d.crossingFirst=true
+          else{
+            const {run,s}=this.position(d)
+            if((!l.run||l.run===run)&&this.committed(d,run,run.length-s))d.crossingFirst=true
+          }
+        }
+      }
     }
     for(const d of this.drivers){
       if(d.turning&&this.external(d.lane,d.next))continue
@@ -406,7 +439,7 @@ export class Traffic {
       // the stop line must still leave room for a turning vehicle.
       const terminal=pos.run.parts.at(-1).lane
       const stopMargin=d.bus?pos.run.busStopMargin:pos.run.stopMargin
-      const node=terminal.to,active=this.stops.active.has(node),held=this.locks.get(node)?.d===d
+      const node=terminal.to,active=this.stops.active.has(node),reservation=this.locks.get(node),held=reservation?.d===d||reservation?.extra?.d===d
       const line=remaining-stopMargin
       if(!active)d.stoppedRun=null
       // An active zone closes every incoming approach. A vehicle that
@@ -414,7 +447,7 @@ export class Traffic {
       // crossing, but a reservation or crossing the buffered stop line
       // does not grant entry. A car caught between line and entry holds
       // its current position, without reversing.
-      const committed=remaining<=(d.bus?pos.run.busEntryMargin:pos.run.entryMargin)
+      const committed=this.committed(d,pos.run,remaining)
       if(this.solo&&!held&&(!active||committed)){d.waitSince=null;continue}
       d.junctionFree=Math.max(0,line);d.junctionReason='junction'
       if(active&&!committed){
@@ -451,14 +484,41 @@ export class Traffic {
       }
       if(d.lane===terminal)d.next=turn
       else {d.approachLane=terminal.id;d.approachTurn=turn}
+      // Preserve the existing exit selection above, but avoid allocating
+      // requests that cannot be considered this tick.
+      if(reservation&&(!this.safeTurnBypass||!this.realJunctions.has(node)||reservation.extra||reservation.d.steering||reservation.d.sharedJunctions))continue
       if(!requests.has(node))requests.set(node,[])
-      requests.get(node).push(d)
+      requests.get(node).push({d,run:pos.run,turn,committed})
+    }
+    const fifo=(a,b)=>a.d.waitSince-b.d.waitSince||a.d.car.id-b.d.car.id
+    const grant=request=>{
+      const {d,run,turn,committed}=request
+      d.junctionFree=Infinity;d.waitSince=null;this.grants++
+      if(this.crossingPriority&&committed)d.crossingFirst=true
+      return {d,run,turn,clearAt:null}
     }
     for(const [node,list] of requests){
-      if(this.locks.has(node))continue
-      list.sort((a,b)=>a.waitSince-b.waitSince||a.car.id-b.car.id)
-      const d=list[0];this.locks.set(node,{d,clearAt:null})
-      d.junctionFree=Infinity;d.waitSince=null;this.grants++
+      const held=this.locks.get(node)
+      if(held){
+        // Only a real junction, at most two compatible reservations.
+        // Existing local steering and all collision vetoes remain authoritative.
+        if(!this.safeTurnBypass||!this.realJunctions.has(node)||held.extra||held.d.steering)continue
+        list.sort(fifo)
+        const eligible=request=>!request.d.steering&&!request.d.sharedJunctions&&!held.d.sharedJunctions&&this.movements.compatible(held,request)
+        const first=list.find(eligible)
+        if(!first)continue
+        const chosen=this.crossingPriority&&!first.committed?(list.find(r=>r.committed&&eligible(r))??first):first
+        if(chosen!==first)this.priorityGrants++
+        held.extra=grant(chosen)
+        held.d.sharedJunctions=(held.d.sharedJunctions??0)+1
+        chosen.d.sharedJunctions=(chosen.d.sharedJunctions??0)+1
+        this.queueBypasses++
+        continue
+      }
+      list.sort(fifo)
+      const first=list[0],chosen=this.crossingPriority?(list.find(r=>r.committed)??first):first
+      if(chosen!==first)this.priorityGrants++
+      this.locks.set(node,grant(chosen))
     }
   }
   vehicleClearance(d,horizon){
@@ -485,7 +545,7 @@ export class Traffic {
     return Infinity
   }
   trySteering(d,vehicleFree,pedestrianFree,personBlocked,obstacles){
-    if(d.bus)return false // fixed pavement-checked bus routes; no car-sized swerves
+    if(d.bus||d.sharedJunctions)return false // fixed bus routes and shared swept corridors
     const plan=d.steering
     const permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
     const blocked=vehicleFree<Math.min(permitted,pedestrianFree-.5,3.25)
@@ -572,10 +632,17 @@ export class Traffic {
       d.approachNode=null
     }
     if(!this.solo||this.stops.total){const queues=this.queues();this.junctions(queues)}
-    for(const d of this.drivers){
+    const move=d=>{
       d.step(members,nearby,pets,aircraft,this)
       d.cell=this.grid.set(d.car,d.cell)
     }
+    if(this.crossingPriority){
+      for(const d of this.drivers)if(d.crossingFirst){
+        const before=d.travelled;move(d)
+        if(d.travelled>before)this.priorityMoves++
+      }
+      for(const d of this.drivers)if(!d.crossingFirst)move(d)
+    }else for(const d of this.drivers)move(d)
   }
   advance(members,nearby,pets,aircraft,profile=false){
     if(!this.cars.length||!members.size||++this.ticks<120/trafficHz)return
@@ -607,7 +674,7 @@ export class Traffic {
       pedestrianRefugeVetoes:this.pedestrianRefugeVetoes,pedestrianRefugeRelocations:this.pedestrianRefugeRelocations,pedestrianRefugeFallbacks:this.pedestrianRefugeFallbacks,
       petDetours:this.petDetours,petRejoins:this.petRejoins,petRefuges:this.petRefuges,petQueuePlans:this.petQueuePlans,petQueueProbes:this.petQueueProbes,petForwardRejoins:this.petForwardRejoins,petDirectionChanges:this.petDirectionChanges,
       pedestrianDetours:this.pedestrianDetours,pedestrianRejoins:this.pedestrianRejoins,pedestrianRefuges:this.pedestrianRefuges,pedestrianQueuePlans:this.pedestrianQueuePlans,pedestrianQueueProbes:this.pedestrianQueueProbes,pedestrianForwardRejoins:this.pedestrianForwardRejoins,pedestrianDirectionChanges:this.pedestrianDirectionChanges,requested:this.requested,spawned:this.cars.length-this.busCount,busRequested:this.busService.requested,busSpawned:this.busCount,busRoutes:this.busService.routes.length,busUnserved:this.busService.unserved,busDwelling:this.drivers.filter(d=>d.bus&&d.car.doorOpen).length,busArrivals:this.busArrivals,moving,stopped:this.cars.length-moving,avgSpeed:speed/Math.max(1,this.cars.length),
-      reasons,locks:this.locks.size,grants:this.grants,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
+      reasons,locks:this.locks.size+[...this.locks.values()].filter(l=>l.extra).length,grants:this.grants,queueBypasses:this.queueBypasses,priorityGrants:this.priorityGrants,priorityMoves:this.priorityMoves,crossings,maxWait,longestWait,safetyStops:this.safetyStops,probes:this.probes,
       travelled:this.travelled,turns,visited:this.visited.size,yieldSeconds,
       steeringActive,steeringAttempts:this.steeringAttempts,steeringStarts:this.steeringStarts,steeringRejoins:this.steeringRejoins,
       steeringRejected:this.steeringRejected,steeringCandidates:this.steeringCandidates,steeringProbes:this.steeringProbes,

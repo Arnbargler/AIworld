@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -257,6 +257,20 @@ test('B and G panels toggle independently, retain settings and profile only whil
     carSpeed.onchange();busSpeed.onchange()
     assert.deepEqual(speeds,[['car',20],['bus',1]])
 
+    const bypass=element('safeTurnBypass'),priority=element('crossingPriority')
+    panel.snapshot({npcHz:60,safeTurnBypass:false,crossingPriority:false},true)
+    assert.equal(bypass.disabled,false);assert.equal(priority.disabled,false)
+    assert.equal(bypass.checked,false);assert.equal(priority.checked,false)
+    bypass.checked=true;bypass.onchange()
+    panel.snapshot({npcHz:60,safeTurnBypass:false,crossingPriority:false},true)
+    assert.equal(bypass.checked,true,'pending change survives old snapshot')
+    assert.equal(priority.checked,false)
+    panel.snapshot({npcHz:60,safeTurnBypass:true,crossingPriority:false},true)
+    priority.checked=true;priority.onchange()
+    assert.deepEqual(rules,[['safeTurnBypass',true],['crossingPriority',true]])
+    panel.snapshot({npcHz:60,safeTurnBypass:true,crossingPriority:true},false)
+    assert.equal(priority.disabled,true);assert.equal(bypass.disabled,true)
+    priority.onchange();assert.equal(rules.length,2)
     panel.snapshot({npcHz:60,carSpeedLevel:5,busSpeedLevel:8},true)
     element('npcHz').value='120'
     element('npcHz').onchange({target:element('npcHz')})

@@ -57,7 +57,7 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -181,6 +181,23 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     input.onblur=()=>{editing=false}
     return {reset,update}
   })
+  const trafficRules=['safeTurnBypass','crossingPriority'].map(rule=>{
+    const input=byId(rule)
+    let pending=null
+    const reset=()=>{pending=null}
+    const update=(s,host)=>{
+      const enabled=s?.[rule]
+      input.disabled=!host||typeof enabled!=='boolean'
+      if(input.disabled||enabled===pending)reset()
+      if(pending===null)input.checked=enabled===true
+    }
+    input.onchange=()=>{
+      if(input.disabled)return
+      pending=input.checked
+      if(setTrafficRule(rule,pending)===false){reset();update(info,true)}
+    }
+    return {reset,update}
+  })
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
   return {
@@ -202,7 +219,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       world=w;carInspector.reset();toggle.hidden=settingsToggle.hidden=false;history.length=0;baseline=null;serverProfile=null;previousPath=null;previousAi=null
       byId('comparison').textContent=''
       editingRadius=false;pendingRadius=null
-      for(const slider of speedSliders)slider.reset()
+      for(const control of [...speedSliders,...trafficRules])control.reset()
       byId('extraTrees').value='0'
       resetSamples()
     },
@@ -210,7 +227,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       panel.hidden=toggle.hidden=settingsPanel.hidden=settingsToggle.hidden=true
       toggle.setAttribute('aria-expanded','false');settingsToggle.setAttribute('aria-expanded','false')
       carInspector.reset();serverProfile=null;previousPath=null;previousAi=null;resetSamples()
-      for(const slider of speedSliders){slider.reset();slider.update(null,false)}
+      for(const control of [...speedSliders,...trafficRules]){control.reset();control.update(null,false)}
     },
     snapshot(s,host=false){
       if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents) {
@@ -227,7 +244,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
       else if(radius===pendingRadius)pendingRadius=null
       if(!editingRadius&&pendingRadius===null){radiusInput.value=String(radius);showRadius(radius)}
-      for(const slider of speedSliders)slider.update(s,host)
+      for(const control of [...speedSliders,...trafficRules])control.update(s,host)
       if(s.profile&&!panel.hidden)serverProfile=s.profile
       if(s.trafficInspector&&!panel.hidden)carInspector.update(s.trafficInspector)
     },
@@ -304,6 +321,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Direct Sim / car mutual waits',trafficPair('pedestrianMutualWaits')],
         ['Active junction reservations',trafficPair('locks')],
         ['Granted / completed crossings',trafficPair('grants','crossings')],
+        ['Safe turn queue bypasses',trafficPair('queueBypasses')],
+        ['Crossing priority · grants / moving steps',trafficPair('priorityGrants','priorityMoves')],
         ['Longest current / historical wait (s)',trafficStats?fmt(trafficStats.maxWait,1)+' / '+fmt(trafficStats.longestWait,1):'—'],
         ['Safety vetoes / local overlap probes',trafficPair('safetyStops','probes')],
         ['Car steering · active / starts / rejoins',trafficPair('steeringActive','steeringStarts','steeringRejoins')],

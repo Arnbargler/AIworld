@@ -9,7 +9,7 @@ export function inspectTraffic(traffic,selected){
   if(!traffic.diagnosing)return null
   const drivers=new Map(traffic.drivers.map(d=>[d.id,d]))
   const held=new Map()
-  for(const [node,lock] of traffic.locks){
+  for(const [node,primary] of traffic.locks)for(const lock of primary.extra?[primary,primary.extra]:[primary]){
     if(!held.has(lock.d.id))held.set(lock.d.id,[])
     held.get(lock.d.id).push({node,phase:lock.clearAt==null?'crossing':'rear clearing'})
   }

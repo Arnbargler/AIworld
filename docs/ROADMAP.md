@@ -186,6 +186,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Exclude secure prison yards from nearby-pedestrian closures; B identifies and locates one sampled triggering resident per node, including from wait chains.
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
 - [x] Shift+N opt-in global pink resident/pet beacons and 35–80 m streetlight surface fade with bright, fog-exempt static distant light points placed above the housing; normal streaming and non-street lighting preserved.
+- [x] G Traffic section with independent live safe-turn queue bypass and crossing-priority options (default off); cached nonconflicting car/bus swept movement comparisons, rear-clear release and B counters.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
 - [ ] Phase 3: persistent assigned cars, parking reservations, enter/exit, integrated resident trip choices that favour walking for short trips.
 - [x] Public transport phase 1: Town Shuttle, two buses per actual stop, automatic closed loops and authored directed editor routes; single animated passenger door and visible cabin, mixed traffic and B diagnostics. Shortened and narrowed shuttle to 5.2 × 1.85 m for corner/oncoming clearance, with nine passenger slots (six side seats and a three-seat rear bench) and separate driver seat.

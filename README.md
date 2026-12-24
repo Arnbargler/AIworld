@@ -93,12 +93,12 @@ hatchbacks. **Generate → Shared island → Moving test cars** (0–1,000, defa
 configs without the new field retain the original one-car test. Small networks spawn only as many as
 fit safely. The larger maximum is a stress test, not a guarantee of free-flowing
 traffic or of the normal update budget. Cars drive on the right, follow each other, reserve
-intersections one at a time, avoid entering blocked exits and yield to
+intersections one at a time by default, avoid entering blocked exits and yield to
 people. Cars may gently steer 0.25–1 m sideways around a nearby car when
 their existing route is physically blocked; the original lane/turn remains
 in force and they merge back as soon as the pavement and traffic allow.
 Normal following and junction reservations still apply. Pedestrians and walking cats/dogs locally skirt the actual car rectangle; when their
-next waypoint is occupied, humans can find a bounded local route through or around a stationary queue to a later ordinary route anchor. Walkers finish a collision-checked bypass before resuming their original route, favour a different local direction if a real step is blocked, and approach the original waypoint from the new position rather than turning back toward the old approach line. If no safe route is available they can choose a local waiting refuge outside the next six metres of the blocking car’s committed swept path, preferring sidewalks and reconsidering if neighboring cars or the intended turn change. Real walking collisions still apply and genuine jams remain possible. The existing recovery worker also tries later ordinary anchors when static objects block a waypoint. All approaching cars wait outside intersections with an outdoor on-foot resident within the configured radius (20 m by default) until the last qualifying pedestrian leaves. **G → Pedestrian stop radius** is a live host-only 0–50 m slider (0 disables these area closures, not vehicle collision checks); it survives island regeneration. Residents behind the prison perimeter do not qualify. Only cars already physically entering or crossing the intersection may clear; a prior reservation is not permission to enter. The same network builder works for procedural and manual cities.
+next waypoint is occupied, humans can find a bounded local route through or around a stationary queue to a later ordinary route anchor. Walkers finish a collision-checked bypass before resuming their original route, favour a different local direction if a real step is blocked, and approach the original waypoint from the new position rather than turning back toward the old approach line. If no safe route is available they can choose a local waiting refuge outside the next six metres of the blocking car’s committed swept path, preferring sidewalks and reconsidering if neighboring cars or the intended turn change. Real walking collisions still apply and genuine jams remain possible. The existing recovery worker also tries later ordinary anchors when static objects block a waypoint. All approaching cars wait outside intersections with an outdoor on-foot resident within the configured radius (20 m by default) until the last qualifying pedestrian leaves. **G → Traffic → Pedestrian stop radius** is a live host-only 0–50 m slider (0 disables these area closures, not vehicle collision checks); it survives island regeneration. Residents behind the prison perimeter do not qualify. Only cars already physically entering or crossing the intersection may clear; a prior reservation is not permission to enter. The same network builder works for procedural and manual cities.
 
 **Town Shuttle buses:** Generate → Transport → Bus Stops requests two
 shuttles per actually placed stop, independently of Moving test cars.
@@ -110,7 +110,7 @@ shuttle has nine passenger seats: three along each side of an aisle and a
 three-person bench against the rear wall, plus a separate driver seat. Boarding,
 passenger schedules and player movement inside are a later milestone.
 
-**G → Car speed / Bus speed:** independent, live host-only levels 1–20.
+**G → Traffic → Car speed / Bus speed:** independent, live host-only levels 1–20.
 Both default to 5 (cars 7 m/s, buses 5.5 m/s); level 1 is one fifth of each
 default, and level 20 is the gyrocopter's 32 m/s horizontal limit. The scale
 is linear between those anchors. Hover over the value for the target km/h.
@@ -119,6 +119,18 @@ not forced motion: acceleration, braking, corner limits, junction clearance,
 local collision avoidance and bus dwell remain active. High-speed stress tests
 may cost more CPU because stopping-distance queries and previews grow with speed.
 
+**G → Traffic:** two experimental host-only checkboxes, both off by default.
+**Safe turn queue bypass** permits a second car or bus at a real junction
+only when the two full approach/turn/rear-clearance swept footprints are
+disjoint. The original lane queues, receiving-run space, pedestrian
+closures and live collision guards still apply. **Priority for vehicles
+crossing** puts physically committed vehicles ahead of incoming requests
+and steps entered/rear-clearing reservation holders before other vehicles.
+Both switches apply live, survive Generate until server restart, and can be
+tested independently. Turning bypass off drains existing shared reservations
+normally. The same section contains the cruise sliders, pedestrian stop radius,
+and local traffic-lane/beacon overlay. B counts bypass grants and crossing
+priority grants/moving steps. There are no forced movements or watchdogs.
 
 In Design island, place bus stops from the Buildings catalogue, select
 **Bus routes**, click a stop or the desired side of each street in order,

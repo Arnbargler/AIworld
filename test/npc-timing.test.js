@@ -159,3 +159,27 @@ test('host adjusts car and bus speed independently and levels survive island reg
   assert.equal(island.fleet.traffic.carCruise,32)
   assert.equal(island.fleet.traffic.busCruise,1.1)
 })
+
+test('traffic rule toggles are independent, host-only and persist through generation',t=>{
+  const island=new Island(()=>0)
+  t.after(()=>island.close())
+  island.build('Meadow',config)
+  const host=joinGround(island),guest=island.join()
+  const change=(id,rule,enabled,revision=island.revision)=>island.command(id,{type:'trafficRule',rule,enabled,revision})
+  for(const rule of ['safeTurnBypass','crossingPriority']){
+    assert.equal(island.snapshot()[rule],false)
+    assert.equal(change(guest,rule,true),false)
+    assert.equal(change(host,rule,true,island.revision-1),undefined)
+    assert.equal(change(host,rule,1),false)
+  }
+  assert.equal(change(host,'carSpeedLevel',true),false)
+  assert.equal(change(host,'safeTurnBypass',true),true)
+  assert.equal(island.snapshot().crossingPriority,false)
+  assert.equal(change(host,'crossingPriority',true),true)
+  assert.equal(change(host,'safeTurnBypass',false),true)
+  island.build('Meadow',config)
+  assert.equal(island.snapshot().safeTurnBypass,false)
+  assert.equal(island.snapshot().crossingPriority,true)
+  assert.equal(island.fleet.traffic.safeTurnBypass,false)
+  assert.equal(island.fleet.traffic.crossingPriority,true)
+})
