@@ -1,7 +1,9 @@
 // Shared authoritative car dimensions. Clearance is in metres around the
 // oriented rectangle, not a circle around the middle of the vehicle.
 export const carLength=3.6,carWidth=1.65
-export const busLength=5.8,busWidth=1.85,busDoorAlong=1.95
+export const busLength=5.2,busWidth=1.85
+// These offsets follow the physical body ends when the shuttle is resized.
+export const busDoorAlong=busLength/2-.95,busAxle=busLength/2-1.04
 export const vehicleLength=v=>v?.type==='bus'?busLength:carLength
 export const vehicleWidth=v=>v?.type==='bus'?busWidth:carWidth
 export const roadVehicle=v=>v?.type==='car'||v?.type==='bus'

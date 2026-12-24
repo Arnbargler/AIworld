@@ -708,14 +708,16 @@ each loop, before test cars; insufficient space/unreachable stops are
 reported rather than forced. Turns are bus-compatible where possible
 only in villages with bus stops, without changing road geometry.
 
-Each 5.8 × 1.85 m shuttle follows its immutable lane sequence and dock
+Each 5.2 × 1.85 m shuttle follows its immutable lane sequence and dock
 offsets at the existing 20 Hz traffic cadence; its front door opens for
 six traffic seconds per arrival. Mixed vehicle following, reservations,
 swept clearance and nearby human/pet avoidance reuse the existing traffic
 controller with actual dimensions. A 0.10 m inset from the lane centre leaves
 0.95 m between oncoming shuttles on straight roads before safety padding.
-Two rows of four passenger seats flank the centre aisle, with one driver
-seat. No bus overtaking, watchdog or
+Three single passenger seats on each side flank the centre aisle; the
+rear bench has three separate passenger slots, plus a separate driver seat.
+Wheel support probes, model axles, door/dock offsets and all collision
+checks use the shared dimensions. No bus overtaking, watchdog or
 passenger simulation. Compact bus pose tuples include route/door/stop
 state; one six-draw instance group holds all buses, with animated sliding
 door leaves, visible seats and windows. The B inspector and stats include

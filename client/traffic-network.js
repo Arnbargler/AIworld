@@ -3,7 +3,7 @@
 import { roadWidth } from './settings.js'
 import { roadStrip } from './assets/road-surface.js'
 
-import { carLength,carWidth,busLength,busWidth } from './vehicle-footprint.js'
+import { carLength,carWidth,busLength,busWidth,busAxle } from './vehicle-footprint.js'
 export { carLength,carWidth }
 const offset=roadWidth/4
 const bucketSize=12,bucket=(x,z)=>x+','+z
@@ -17,7 +17,7 @@ const contains=(poly,p)=>poly.every((a,i)=>cross(a,poly[(i+1)%poly.length],p)<=1
 // A bus body can overhang the curb slightly during a turn while both
 // axles stay on the asphalt. Keep the actual full body for all collisions.
 // This is a bounded geometry allowance, not a runtime recovery rule.
-const busOverhang=.45,busAxle=1.86
+const busOverhang=.45
 const nearPoly=(poly,p,margin)=>{
   if(contains(poly,p))return true
   if(!margin)return false

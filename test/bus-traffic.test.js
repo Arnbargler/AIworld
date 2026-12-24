@@ -7,8 +7,8 @@ import { compileCity,emptyBlueprint,snapBuilding,cityBusNetwork } from '../clien
 import { Traffic,trafficHz,carsOverlap } from '../traffic.js'
 import { busFleet,busSeats,busDriverSeat } from '../client/assets/vehicles/bus.js'
 import { packTraffic,unpackTraffic } from '../client/traffic-wire.js'
-import { Box3,Matrix4 } from 'three'
-import { busWidth,busLength } from '../vehicle-footprint.js'
+import { Box3,Matrix4,Vector3 } from 'three'
+import { busWidth,busLength,busAxle,busDoorAlong,carWidth,carContains } from '../vehicle-footprint.js'
 
 const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
 const config={cities:1,citySize:4,spacing:4,smallHouses:20,busStops:5,population:0,trafficCars:0,lakes:0}
@@ -81,13 +81,33 @@ test('compact mixed vehicle snapshots and single animated door set use shared bu
   assert.equal(pose.type,'bus');assert.equal(pose.doorOpen,false);assert.equal(pose.routeId,'loop')
   const fleet=busFleet(2)
   fleet.update([pose],.05)
-  assert.equal(busSeats.length,8)
-  const left=busSeats.filter(([x])=>x<0),right=busSeats.filter(([x])=>x>0)
-  assert.equal(left.length,4);assert.equal(right.length,4)
+  assert.equal(busLength,5.2);assert.equal(busWidth,1.85)
+  assert.equal(busSeats.length,9)
+  const rearZ=Math.max(...busSeats.map(p=>p[2]))
+  const rear=busSeats.filter(p=>p[2]===rearZ),side=busSeats.filter(p=>p[2]!==rearZ)
+  const left=side.filter(([x])=>x<0),right=side.filter(([x])=>x>0)
+  assert.equal(left.length,3);assert.equal(right.length,3);assert.equal(rear.length,3)
   assert.deepEqual(left.map(p=>p[2]),right.map(p=>p[2]))
+  assert.deepEqual(rear.map(p=>p[0]),[-.53,0,.53])
   assert.ok(Math.min(...busSeats.map(p=>p[2]))>busDriverSeat[2])
+  assert.ok(left.every(([x])=>x+.22<=-.35+1e-8)&&right.every(([x])=>x-.22>=.35-1e-8),'clear 70 cm centre aisle')
+  assert.ok(rearZ-.21-(left.at(-1)[2]+.205)>.5,'rear bench legroom')
+  // Verify the actual baked shell contains one continuous rear cushion and
+  // a continuous backrest whose rear edge meets the inside of the end wall.
+  const shell=fleet.root.children[0].geometry,positions=shell.attributes.position
+  const parts=shell.userData.partRanges.map(([start,count])=>{
+    const box=new Box3(),point=new Vector3()
+    for(let i=start;i<start+count;i++)box.expandByPoint(point.fromBufferAttribute(positions,i))
+    return box
+  })
+  const close=(a,b)=>Math.abs(a-b)<.001
+  const benchParts=parts.filter(b=>b.min.x<-.75&&b.max.x>.75)
+  const cushion=benchParts.find(b=>close(b.min.y,.80)&&close(b.max.y,.92)&&close(b.min.z,rearZ-.21)&&close(b.max.z,rearZ+.21))
+  assert.ok(cushion&&rear.every(([x,y,z])=>cushion.containsPoint(new Vector3(x,y,z))),'all three slots share a real bench cushion')
+  const back=benchParts.find(b=>close(b.max.y,1.385)&&close(b.max.z,busLength/2-.095))
+  assert.ok(back,'bench back is flush against the inner rear wall')
   // Render every component at zero yaw, including wheels and both doors.
-  // The visible vehicle must never exceed the authoritative width.
+  // The visible vehicle must remain inside the authoritative footprint.
   const rendered=busFleet(1)
   const widthCheck={...pose,x:0,y:0,z:0,yaw:0}
   const measure=()=>{
@@ -97,10 +117,20 @@ test('compact mixed vehicle snapshots and single animated door set use shared bu
         const matrix=new Matrix4();mesh.getMatrixAt(i,matrix)
         const box=new Box3().copy(mesh.geometry.boundingBox).applyMatrix4(matrix)
         assert.ok(box.min.x>=-busWidth/2-.001&&box.max.x<=busWidth/2+.001,mesh.name||'bus component within physical width')
+        assert.ok(box.min.z>=-busLength/2-.001&&box.max.z<=busLength/2+.001,mesh.name||'bus component within physical length')
       }
     }
   }
   rendered.update([widthCheck],.05);measure()
+  const wheel=rendered.root.children[3],wheelMatrix=new Matrix4()
+  for(let i=0;i<4;i++){
+    wheel.getMatrixAt(i,wheelMatrix)
+    assert.ok(close(wheelMatrix.elements[14],i%2===0?-busAxle:busAxle),'rendered axle matches pavement probe')
+  }
+  const door=rendered.root.children[2],doorMatrix=new Matrix4()
+  door.getMatrixAt(0,doorMatrix);const firstDoorZ=doorMatrix.elements[14]
+  door.getMatrixAt(1,doorMatrix)
+  assert.ok(close((doorMatrix.elements[14]+firstDoorZ)/2,-busDoorAlong),'rendered door matches dock offset')
   rendered.update([{...widthCheck,doorOpen:true}],.5);measure()
   assert.equal(fleet.root.children.length,6)
   const doors=fleet.root.children[2],closed=new Matrix4(),opened=new Matrix4()
@@ -149,4 +179,20 @@ test('opposing shuttles pass on a six-metre road with real clearance even on a s
   const b={...busPose(lanePose(opposite,opposite.length/2)),y:18}
   assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-2.8)<1e-6)
   for(const degree of [-12,0,12])assert.ok(!carsOverlap(a,{...b,yaw:b.yaw+degree*Math.PI/180},.18))
+})
+
+test('shorter bus clears an angled oncoming car without changing safety padding',()=>{
+  const angle=22*Math.PI/180,pad=.18
+  const bus={type:'bus',x:0,y:0,z:0,yaw:angle}
+  const car={type:'car',x:2.9,y:0,z:0,yaw:Math.PI}
+  // At this angle the old 5.8 m bus projected into the car's lane.
+  const reach=length=>length/2*Math.sin(angle)+busWidth/2*Math.cos(angle)+carWidth/2+pad
+  assert.ok(reach(5.8)>car.x&&reach(busLength)<car.x)
+  assert.equal(carsOverlap(bus,car,pad),false)
+  // Still reject a genuine overlap, and use the new body for pedestrian clearance.
+  assert.equal(carsOverlap(bus,{...car,x:2.7},pad),true)
+  const front={x:-Math.sin(angle)*2.55,y:0,z:-Math.cos(angle)*2.55}
+  const beyond={x:-Math.sin(angle)*2.75,y:0,z:-Math.cos(angle)*2.75}
+  assert.ok(carContains(bus,front,0))
+  assert.ok(!carContains(bus,beyond,0))
 })

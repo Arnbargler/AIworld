@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { model } from '../models.js'
 import { part } from '../shapes.js'
-import { busLength,busWidth,busDoorAlong } from '../../vehicle-footprint.js'
+import { busLength,busWidth,busDoorAlong,busAxle } from '../../vehicle-footprint.js'
 
 const box=(...args)=>part('box',...args)
 const cream=0xf0e6c8,teal=0x356e69,trim=0x233a3d,seat=0x38635b,glass=0x547982
@@ -9,12 +9,15 @@ const half=busLength/2,w=busWidth/2
 export const busDoorWidth=1.0
 // Interior coordinates relative to the vehicle, ready for the later
 // boarding milestone. No solid glass-filled cabin or solid body block.
-// Two single-seat rows of four, one along each side of a central aisle.
+// Three forward-facing seats on each side of the central aisle, plus a
+// full-width three-person bench flush with the inner rear wall.
 // The separate driver seat is not a passenger slot.
-export const busDriverSeat=Object.freeze([-.53,.94,-2.08])
-export const busSeats=Object.freeze(
-  [-.57,.57].flatMap(x=>[-.72,.23,1.18,2.13].map(z=>[x,.86,z]))
-)
+export const busDriverSeat=Object.freeze([-.53,.94,-half+.82])
+const sideSeats=[-.57,.57].flatMap(x=>[-.60,.35,1.30].map(z=>[x,.86,z]))
+const rearSeatZ=half-.32
+const rearSeats=[-.53,0,.53].map(x=>[x,.86,rearSeatZ])
+export const busSeats=Object.freeze([...sideSeats,...rearSeats])
+const benchWidth=busWidth-.25,axles=[-busAxle,busAxle]
 const doorZ=-busDoorAlong
 const shellParts=[
   box(trim,busWidth-.12,.24,busLength-.08,0,.45,0),
@@ -32,16 +35,20 @@ const shellParts=[
       box(cream,.09,.16,b-a,side*(w-.05),2.43,(a+b)/2)
     ])
   }),
-  ...[-1,1].flatMap(side=>[-half+.07,doorZ-.55,doorZ+.55,-.2,.85,1.9,half-.07].map(z=>box(cream,.09,1.14,.085,side*(w-.05),1.85,z))),
+  ...[-1,1].flatMap(side=>[-half+.07,doorZ-.55,doorZ+.55,-.24,.76,1.76,half-.07].map(z=>box(cream,.09,1.14,.085,side*(w-.05),1.85,z))),
   box(cream,.075,1.2,.075,0,1.85,-half+.05),
-  box(trim,1.25,.23,.04,0,2.40,-half-.001),
+  box(trim,1.25,.23,.04,0,2.40,-half+.02),
   // Floor is the cabin's actual walk surface; step at the passenger door.
   box(0x697575,busWidth-.19,.08,busLength-.18,0,.60,0),
   box(0x8f9690,.22,.13,.93,w-.16,.44,doorZ),
-  box(trim,.46,.12,.53,...busDriverSeat),box(trim,.46,.59,.09,busDriverSeat[0],1.22,-1.8),
-  box(trim,.46,.18,.36,busDriverSeat[0],1.23,-2.55),
-  ...busSeats.flatMap(([x,y,z])=>[box(seat,.44,.12,.42,x,y,z),box(seat,.44,.53,.09,x,y+.26,z+.16),box(trim,.06,.23,.06,x,y-.17,z)]),
-  ...[-1,1].flatMap(side=>[-1.86,1.78].map(z=>box(trim,.25,.25,.25,side*(w-.15),.38,z)))
+  box(trim,.46,.12,.53,...busDriverSeat),box(trim,.46,.59,.09,busDriverSeat[0],1.22,busDriverSeat[2]+.28),
+  box(trim,.46,.18,.36,busDriverSeat[0],1.23,-half+.35),
+  ...sideSeats.flatMap(([x,y,z])=>[box(seat,.44,.12,.42,x,y,z),box(seat,.44,.53,.09,x,y+.26,z+.16),box(trim,.06,.23,.06,x,y-.17,z)]),
+  // One continuous cushion and backrest, not three separate rear chairs.
+  box(seat,benchWidth,.12,.42,0,.86,rearSeatZ),
+  box(seat,benchWidth,.53,.09,0,1.12,half-.14),
+  ...[-.53,.53].map(x=>box(trim,.06,.23,.06,x,.69,rearSeatZ)),
+  ...[-1,1].flatMap(side=>axles.map(z=>box(trim,.25,.25,.25,side*(w-.15),.38,z)))
 ]
 const glassParts=[
   box(glass,busWidth-.20,1.12,.035,0,1.82,-half+.05),
@@ -53,7 +60,7 @@ const glassParts=[
 // side of the body, rather than swinging into the neighboring lane.
 const doorParts=[box(teal,.075,.56,.48,0,.86,0),box(cream,.075,.09,.48,0,1.18,0),
   box(glass,.075,1.07,.48,0,1.80,0),box(cream,.075,.08,.48,0,2.36,0),
-  ...[-.22,.22].map(z=>box(cream,.075,1.19,.045,0,1.79,z))]
+  ...[-.2175,.2175].map(z=>box(cream,.075,1.19,.045,0,1.79,z))]
 
 export function busFleet(capacity){
   const root=new T.Group();root.name='Town Shuttle fleet'
@@ -96,9 +103,9 @@ export function busFleet(capacity){
         shell.setMatrixAt(i,world);windows.setMatrixAt(i,world);write(shadow,i,0,.01,0)
         for(const [j,side] of [-1,1].entries()){
           write(doors,i*2+j,w-.045,0,doorZ+side*(.25+door*.46))
-          for(const [k,z] of [-1.86,1.78].entries())write(wheels,i*4+j*2+k,side*(w-.14),.34,z,t.spin)
-          write(lamps,i*4+j,side*(w-.27),.82,-half)
-          write(lamps,i*4+2+j,side*(w-.27),.82,half)
+          for(const [k,z] of axles.entries())write(wheels,i*4+j*2+k,side*(w-.14),.34,z,t.spin)
+          write(lamps,i*4+j,side*(w-.27),.82,-half+.0225)
+          write(lamps,i*4+2+j,side*(w-.27),.82,half-.0225)
         }
         dirty=true
       }

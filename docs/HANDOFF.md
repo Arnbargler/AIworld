@@ -2,7 +2,23 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest milestone: low-cost natural walking
+## Latest milestone: shortened Town Shuttle
+
+The bus is now 5.2 × 1.85 m, 0.6 m shorter, with nine passenger anchors:
+three forward-facing chairs along each side of the aisle and a continuous
+three-person bench flush with the inner rear wall. The driver seat, one
+front sliding passenger door set and cream/teal six-draw batch remain.
+Body length, wheel/axle positions, wheel support probes, door docking
+and physical collision bounds use shared geometry constants. Recompile
+routes at generation. Only the physical dimensions and seating changed;
+normal traffic rules, safety padding, reservations, avoidance, speeds
+and dwell time are unchanged. No reverse maneuvers or watchdogs, no
+boarding/passenger simulation yet. Live corner congestion requires
+Colossus testing. Focused traffic, bus, pet/pedestrian clearance and
+manual-road regressions passed 84/84, including the angled mixed-vehicle
+clearance case and actual model bounds with open/closed doors.
+
+## Previous milestone: low-cost natural walking
 
 The shared human rig now has an authored stance/swing cycle with pronounced
 leg travel, knee lift, heel-first contact/toe push-off, more natural counter
@@ -46,7 +62,7 @@ API fallbacks and historical regression fixtures remain unchanged.
 
 ## Previous milestone: narrowed Town Shuttle
 
-The shuttle is now 1.85 m wide rather than 2.2 m, retaining its 5.8 m
+At that checkpoint the shuttle was 1.85 m wide rather than 2.2 m, retaining its 5.8 m
 length and single front passenger door. The authoritative footprint,
 wheel placement, shell, windows, lighting and route clearance use the
 same width. The lateral inset from the lane centre is 0.10 m instead
@@ -61,7 +77,7 @@ with both open and closed doors. Live Colossus testing is still required.
 
 ## Previous milestone: Town Shuttle buses and manual bus routes
 
-Generate two cream/teal 5.8 × 1.85 m Town Shuttles per actual city bus
+Generate two cream/teal Town Shuttles per actual city bus
 stop, independent of the test-car count. Automatic loops use bus-safe
 directed road connections, including streets without stops. The shared
 static compiler validates wheel clearance with up to 0.45 m body overhang
@@ -70,7 +86,7 @@ Unreachable stops and insufficient spawn space remain observable in B.
 The same traffic queues, reservations, 20 Hz movement and human/pet
 avoidance use the correct vehicle footprint. No watchdogs or passenger
 simulation yet. One front sliding door set opens for six seconds at
-each stop; eight passenger seats, a driver seat and aisle are visible inside. The browser uses one
+each stop; passenger seats, a driver seat and aisle are visible inside. The browser uses one
 six-draw bus instance group and compact pose tuples. B includes bus
 counts, routes/unserved stops, dwelling/arrivals and mixed vehicle
 inspector locators; normal dwell is not a jam.
