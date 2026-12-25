@@ -187,7 +187,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Independent G graphics/settings and B statistics panels; side-by-side comparisons and opt-in profiling.
 - [x] Shift+N opt-in global pink resident/pet beacons and 35–80 m streetlight surface fade with bright, fog-exempt static distant light points placed above the housing; normal streaming and non-street lighting preserved.
 - [x] G Traffic section with independent live safe-turn queue bypass and crossing-priority options (default off); cached nonconflicting car/bus swept movement comparisons, rear-clear release and B counters.
-- [x] Fixed-time traffic lights on generated or manually selected intersections; G enable/green duration, phased concurrent nonconflicting grants, stopped right-on-red and clearance-aware all-red, B counters and instanced signal heads.
+- [x] Fixed-time traffic lights on generated or manually selected intersections; G enable/green duration, phased concurrent nonconflicting grants, stopped right-on-red and fixed-time all-red independent of occupancy, B counters and instanced signal heads.
 - [x] Traffic signal poles use actual exterior sidewalk-corner geometry, including irregular chamfers; automatic density is shared across T and other intersections.
 - [x] Human pedestrian signal compliance applies to actual curb entry, with personality-gated occasional violations, existing physical vehicle avoidance and B pedestrian signal counters.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.

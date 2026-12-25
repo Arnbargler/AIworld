@@ -140,7 +140,9 @@ In Design island, select **Traffic lights** and click an actual intersection
 to add/remove its signals; manual designs use only their authored signals.
 G can disable all installed lights or set the green duration (5–60 seconds,
 default 20). Opposing approaches share a green, amber lasts three seconds,
-then all-red holds at least one second and until admitted vehicles clear.
+then all-red lasts one second regardless of intersection occupancy. Existing
+reservations and collision checks still constrain conflicting movements.
+B counts green phases that begin with outstanding reservations.
 Green through/right traffic precedes conflicting green left turns; a fully
 stopped right-on-red may go only when the same swept movement checks and
 receiving-lane checks permit. Clear green approaches request permission before

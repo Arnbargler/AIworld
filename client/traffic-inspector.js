@@ -43,7 +43,7 @@ export function trafficInspectorPanel({onSelect,onMap,onLocateResident}){
     line('Lane '+n.lane+' / run '+n.run+(n.turning?' · turning':'')+' → lane '+n.nextLane+
       ' · junction '+(n.approachNode??'—')+' · held: '+(n.held.map(r=>r.node+' ('+r.phase+')').join(', ')||'none'))
     if(n.route)line('Bus route: '+n.route)
-    if(n.signal)line('Traffic light: '+n.signal.aspect+(n.signal.stage==='allred'?' · all-red clearance':''))
+    if(n.signal)line('Traffic light: '+n.signal.aspect+(n.signal.stage==='allred'?' · all-red interval':''))
     if(n.steering)line('Local steering: '+n.steering.offset.toFixed(2)+' m → '+n.steering.target.toFixed(2)+' m ('+
       (n.steering.target===0?'returning to lane':n.steering.target>0?'right':'left')+')')
     if(n.reason&&n.reason!=='signal')line('Immediate blocker: '+blockerText(n.blocker))

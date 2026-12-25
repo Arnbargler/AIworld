@@ -338,6 +338,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Signal wait (car-seconds)',trafficStats?fmt(trafficStats.signalWaitSeconds,1):'—'],
         ['Signal crossings / right on red',trafficPair('signalCrossings','signalRightOnRed')],
         ['Signal crossings / min (run avg)',trafficStats?fmt(trafficStats.signalThroughput,1):'—'],
+        ['Green phases with held reservations',trafficPair('signalOccupiedGreens')],
         ['Compatible concurrent grants',trafficPair('signalConcurrentGrants')],
         ['Signal clock avg / peak (ms)',trafficStats?fmt(trafficStats.signalAvgMs,3)+' / '+fmt(trafficStats.signalPeakMs,3):'—'],
         ['Signal grants avg / peak (ms)',trafficStats?fmt(trafficStats.signalArbitrationAvgMs,3)+' / '+fmt(trafficStats.signalArbitrationPeakMs,3):'—'],

@@ -107,15 +107,22 @@ test('wonky procedural city places all T and X poles off pavement and shares den
   assertPoleGeometry(w.villages,half)
 })
 
-test('green, amber and all-red clocks; never clear an occupied junction by elapsed time',()=>{
+test('fixed green, amber and all-red clocks advance without erasing held reservations',()=>{
   const s=new TrafficSignals(graph,layout,trafficHz),n=s.nodes.get(node),locks=new Map()
   const group=n.group
   s.advance(20*trafficHz-1,locks,false);assert.equal(n.stage,'green')
   s.advance(20*trafficHz,locks,false);assert.equal(n.stage,'amber')
   s.advance(23*trafficHz,locks,false);assert.equal(n.stage,'allred')
   locks.set(node,{})
-  s.advance(1000*trafficHz,locks,false);assert.equal(n.stage,'allred')
-  locks.clear();s.advance(1000*trafficHz+1,locks,false);assert.equal(n.stage,'green');assert.notEqual(n.group,group)
+  s.advance(24*trafficHz-1,locks,false);assert.equal(n.stage,'allred')
+  s.advance(24*trafficHz,locks,false);assert.equal(n.stage,'green');assert.notEqual(n.group,group)
+  assert.ok(locks.has(node))
+  assert.equal(s.stats().signalOccupiedGreens,1)
+  locks.clear()
+  s.advance(44*trafficHz,locks,false);assert.equal(n.stage,'amber')
+  s.advance(47*trafficHz,locks,false);assert.equal(n.stage,'allred')
+  s.advance(48*trafficHz,locks,false);assert.equal(n.stage,'green')
+  assert.equal(s.stats().signalOccupiedGreens,1)
   s.setEnabled(false,10);assert.equal(s.phases,'-')
   s.setEnabled(true,10);assert.equal(s.phases,'r')
   assert.equal(s.setGreen(4,10),false);assert.equal(s.setGreen(10,10),true)
@@ -240,6 +247,27 @@ test('amber stops a safe-to-brake approach but preserves a committed vehicle',()
   assert.ok(t.lockFor(node,b))
   assert.equal(a.junctionReason,'signal')
   assert.equal(a.sharedJunctions,0);assert.equal(b.sharedJunctions,0)
+})
+test('next green admits compatible traffic while preserving an occupied crossing and blocking conflicting traffic',()=>{
+  for(const kind of ['right','straight']){
+    const {t,incoming,place,n}=fixture(2)
+    const oldLane=incoming.find(l=>t.signals.laneGroups.get(l.id)===n.group)
+    const nextLane=incoming.find(l=>t.signals.laneGroups.get(l.id)!==n.group)
+    const [a,b]=t.drivers
+    place(a,oldLane,kind);place(b,nextLane,kind,30)
+    t.junctions(t.queues())
+    const held=t.lockFor(node,a)
+    assert.ok(held)
+    a.turning=true;a.distance=a.next.length/2;a.publish();a.cell=t.grid.set(a.car,a.cell)
+    place(b,nextLane,kind)
+    n.stage='allred';n.deadline=++t.steps
+    t.junctions(t.queues())
+    assert.equal(n.stage,'green')
+    assert.equal(n.group,t.signals.laneGroups.get(nextLane.id))
+    assert.equal(t.lockFor(node,a),held,'previous crossing remains protected')
+    assert.equal(t.stats().signalOccupiedGreens,1)
+    assert.equal(!!t.lockFor(node,b),kind==='right','only compatible movements share')
+  }
 })
 test('renderer batches every head and updates only changed authoritative colour states',()=>{
   const view=trafficSignalView(layout)

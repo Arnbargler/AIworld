@@ -790,9 +790,10 @@ per-frame geometry queries. Manual blueprint signals are snapped and validated
 against those same endpoints; old designs load without lights. World layout
 includes static opposite-approach groups, replicated once with the world.
 `traffic-signals.js` maps incoming lanes to groups and advances fixed-time
-green (20 s default, 5–60 s adjustable), 3 s amber and at least 1 s all-red
-on the existing 20 Hz clock. All-red waits for actual rear clearance of
-remaining reservations. Amber may release a not-yet-entered reservation
+green (20 s default, 5–60 s adjustable), 3 s amber and exactly 1 s all-red
+on the existing 20 Hz clock. The phase advances even when previous
+reservations remain; B counts these green transitions. Existing reservations
+continue to protect conflicting movements until actual clearance. Amber may release a not-yet-entered reservation
 only if normal braking can still stop its driver before the stop line;
 committed vehicles are never revoked. A stopped right-on-red is considered
 only during another group's green, after green straight/right and left
@@ -805,7 +806,7 @@ look ahead to normal braking distance (capped at 18 m), excluding buses
 with a scheduled stop before the line. Existing pedestrian closures, exit
 space and car/lifeform collision vetoes remain authoritative. G disable
 restores ordinary unsignalized admission and safely drains existing locks;
-enable starts with all-red clearance. Host settings survive regeneration.
+enable starts with the timed all-red interval. Host settings survive regeneration.
 One cached phase string travels in snapshots; `client/assets/traffic-signals.js`
 uses three static instance batches, updating only lens colors on phase
 changes. No extra timers, worker, resident queries, per-head lights,
