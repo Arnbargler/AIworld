@@ -131,7 +131,7 @@ export function connect(server,island) {
   let last = performance.now(), lag = 0, revision=island.revision
   let stepMs = 0, wasRunning=false
   const timing=serverTiming()
-  let profiling=null,profileTick=0,profileNpcHz,profileRestingEvents,profileSeparatedDecisions
+  let profiling=null,profileTick=0,profileNpcHz,profileRestingEvents,profileSeparatedDecisions,profileLightweightStopped
   const clock = setInterval(()=>{
     const now = performance.now()
     const changed=revision!==island.revision
@@ -146,7 +146,7 @@ export function connect(server,island) {
     wasRunning=running
     if(!running) lag=0
     if(running&&profilers.size) {
-      if(!profiling||changed||profileNpcHz!==island.npcHz||profileRestingEvents!==island.restingNpcEvents||profileSeparatedDecisions!==island.separatedNpcDecisions){profiling=serverProfile(now);profileTick=0;profileNpcHz=island.npcHz;profileRestingEvents=island.restingNpcEvents;profileSeparatedDecisions=island.separatedNpcDecisions}
+      if(!profiling||changed||profileNpcHz!==island.npcHz||profileRestingEvents!==island.restingNpcEvents||profileSeparatedDecisions!==island.separatedNpcDecisions||profileLightweightStopped!==island.lightweightStoppedVehicles){profiling=serverProfile(now);profileTick=0;profileNpcHz=island.npcHz;profileRestingEvents=island.restingNpcEvents;profileSeparatedDecisions=island.separatedNpcDecisions;profileLightweightStopped=island.lightweightStoppedVehicles}
     } else profiling=null
     if(profilers.size)island.gpuTelemetry?.sample()
     if(changed||!profiling) {

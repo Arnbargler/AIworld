@@ -864,6 +864,24 @@ steering, stopping-distance and bus-stop constraints still apply. They pause
 on an empty island. No watchdog, reset,
 forced recovery, rigid-body engine or teleport.
 
+The optional lightweight stopped-vehicle controller is a conservative
+branch inside the existing driver step, not a lower-frequency simulation.
+After fresh queue/junction permissions and the unchanged live lifeform
+sweep, exact zero speed and absence of steering allow a skip if a fresh
+queue/junction cap is zero or the lifeform sweep limit is at most 0.5 m.
+The original vehicle sweep always returns a nonnegative limit, so it
+cannot change the zero movement or the existing reason precedence; the
+original steering eligibility is also false. All actual movement,
+including very small positive permissions, still enters the original
+vehicle sweep, steering, braking and final collision checks. Shared
+brake/pose/wait bookkeeping and bus dwell remain unchanged. Reevaluate
+the condition every 20 Hz tick; no stale clearance, watchdog, epsilon or
+timer. The host can disable it live in G, retaining their choice across
+generation. Successful skip counters and exclusive bookkeeping time
+are in B's sampled traffic workload; reset its recent window and the
+server profile on a toggle. The actual overlap-probe counter intentionally
+decreases because redundant probes are no longer executed.
+
 Local car steering in `traffic-steering.js` preserves the immutable lane
 route, following gap and junction reservation. A physical vehicle obstruction,
 not the duration of a wait, triggers a bounded search of 0.25/0.5/0.75/1 m

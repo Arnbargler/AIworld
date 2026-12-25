@@ -281,6 +281,15 @@ test('B and G panels toggle independently, retain settings and profile only whil
     panel.snapshot({npcHz:60,safeTurnBypass:true,crossingPriority:true},false)
     assert.equal(priority.disabled,true);assert.equal(bypass.disabled,true)
     priority.onchange();assert.equal(rules.length,2)
+    const lightweight=element('lightweightStoppedVehicles')
+    panel.snapshot({npcHz:60,lightweightStoppedVehicles:true},true)
+    assert.equal(lightweight.checked,true);assert.equal(lightweight.disabled,false)
+    lightweight.checked=false;lightweight.onchange()
+    assert.deepEqual(rules.at(-1),['lightweightStoppedVehicles',false])
+    panel.snapshot({npcHz:60,lightweightStoppedVehicles:true},true)
+    assert.equal(lightweight.checked,false,'pending fast-path setting survives an old snapshot')
+    panel.snapshot({npcHz:60,lightweightStoppedVehicles:false},false)
+    assert.equal(lightweight.disabled,true)
     const lights=element('trafficLightsEnabled'),green=element('greenPhaseSeconds')
     panel.snapshot({npcHz:60,trafficLightsEnabled:true,greenPhaseSeconds:20},true)
     assert.equal(lights.checked,true);assert.equal(lights.disabled,false)
@@ -312,6 +321,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
     assert.match(downloaded.download,/^AIworld-B-.*\.txt$/)
     assert.match(await (await fetch(downloaded.href)).text(),/AIworld — Performance B export/)
     doc.createElement=create
+    assert.match(element('serverStats').innerHTML,/Lightweight stopped vehicles/)
+    assert.match(element('serverStats').innerHTML,/Stopped fast path · queue\/junction \/ lifeform/)
     assert.match(element('serverStats').innerHTML,/Decision gate overhead/)
     assert.match(element('serverStats').innerHTML,/Decision controller calls saved/)
     assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
@@ -386,7 +397,7 @@ test('performance text export includes every metric section, off-screen values a
     workerStats:{children:[metric('Worker queue','2')]},clientStats:{children:[metric('Rendered scene','1000 triangles')]}
   }
   const report=performanceReport(id=>els[id],{capturedAt:'2026-12-25T12:00:00Z',seed:'Meadow',revision:3,worldTime:1000,
-    settings:{npcHz:60,separatedNpcDecisions:true},serverProfile:{samples:8},trafficWorkload:{hz:20}})
-  for(const expected of ['AIworld','Meadow','npcHz: 60','separatedNpcDecisions: true','60 FPS','Bus #10','Wait chain','Decision selection: 0.01 / 0.04','Last off-screen row: 42','Worker queue: 2','Rendered scene: 1000 triangles','"samples": 8','"hz": 20'])
+    settings:{npcHz:60,separatedNpcDecisions:true,lightweightStoppedVehicles:false},serverProfile:{samples:8},trafficWorkload:{hz:20,counts:{fastQueueStops:5}}})
+  for(const expected of ['AIworld','Meadow','npcHz: 60','separatedNpcDecisions: true','lightweightStoppedVehicles: false','"fastQueueStops": 5','60 FPS','Bus #10','Wait chain','Decision selection: 0.01 / 0.04','Last off-screen row: 42','Worker queue: 2','Rendered scene: 1000 triangles','"samples": 8','"hz": 20'])
     assert.ok(report.includes(expected),expected)
 })

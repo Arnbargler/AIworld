@@ -219,7 +219,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     input.onblur=()=>{editing=false}
     return {reset,update}
   })
-  const trafficRules=['safeTurnBypass','crossingPriority','trafficLightsEnabled'].map(rule=>{
+  const trafficRules=['safeTurnBypass','crossingPriority','trafficLightsEnabled','lightweightStoppedVehicles'].map(rule=>{
     const input=byId(rule)
     let pending=null
     const reset=()=>{pending=null}
@@ -293,7 +293,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       for(const control of [...speedSliders,...trafficRules,greenControl]){control.reset();control.update(null,false)}
     },
     snapshot(s,host=false){
-      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents||info?.separatedNpcDecisions!==s.separatedNpcDecisions) {
+      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents||info?.separatedNpcDecisions!==s.separatedNpcDecisions||info?.lightweightStoppedVehicles!==s.lightweightStoppedVehicles) {
         serverProfile=null;previousPath=null;previousAi=null
         resetSamples()
       }
@@ -350,7 +350,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         capturedAt:new Date().toISOString(),seed:world.seed??'—',revision:world.revision??info.revision,
         worldTime:info.worldTime??'—',settings:Object.fromEntries(
           ['npcHz','restingNpcEvents','separatedNpcDecisions','pedestrianStopRadius','carSpeedLevel','busSpeedLevel',
-            'safeTurnBypass','crossingPriority','trafficLightsEnabled','greenPhaseSeconds'].map(k=>[k,info[k]??'—'])),
+            'safeTurnBypass','crossingPriority','trafficLightsEnabled','lightweightStoppedVehicles','greenPhaseSeconds'].map(k=>[k,info[k]??'—'])),
         serverProfile:p,trafficWorkload:workload}}
       byId('baseline').disabled=false
       byId('rate').textContent=number(1000/avg)+(options.uncapped?' render FPS':' FPS')+' · '+fmt(avg,1)+' / '+fmt(p95,1)+' ms p95'
@@ -398,6 +398,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         trafficPhase('Junction arbitration / grants','junctionGrants'),
         trafficPhase('Lifeform obstacle lookup','lifeformLookup'),
         trafficPhase('Lifeform swept clearance','lifeformSweep'),
+        ['Lightweight stopped vehicles',info.lightweightStoppedVehicles===true?'On':info.lightweightStoppedVehicles===false?'Off':'—'],
+        trafficPhase('Stopped fast path / bookkeeping','stoppedGate'),
         trafficPhase('Car spatial grid query','carGrid'),
         trafficPhase('Car swept clearance','carClearance'),
         trafficPhase('Local vehicle steering','steering'),
@@ -409,6 +411,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Driver step (moving at start)',trafficTime(workload?.drivers?.movingDrivers)],
         ['Driver step (stopped at start)',trafficTime(workload?.drivers?.stoppedDrivers)],
         ['Avg moving / stopped drivers sampled',trafficRate('movingCount','stoppedCount')],
+        ['Stopped fast path · queue/junction / lifeform',trafficRate('fastQueueStops','fastLifeformStops')],
+        ['Stopped full controller / fast path (%)',workload&&workload.counts?.fastQueueStops!=null?fmt(workload.counts.stoppedCount-workload.counts.fastQueueStops-workload.counts.fastLifeformStops,1)+' / '+fmt(100*(workload.counts.fastQueueStops+workload.counts.fastLifeformStops)/Math.max(1,workload.counts.stoppedCount),1)+'%':'—'],
         ['Car / lifeform candidates per tick',trafficRate('carCandidates','lifeformCandidates')],
         ['Overlap / steering probes per tick',trafficRate('overlapProbes','steeringProbes')]
       ])+group('Autonomous traffic · phase 2')+rows([

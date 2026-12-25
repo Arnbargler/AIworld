@@ -172,6 +172,11 @@ test('traffic rule toggles are independent, host-only and persist through genera
     assert.equal(change(host,rule,true,island.revision-1),undefined)
     assert.equal(change(host,rule,1),false)
   }
+  assert.equal(island.snapshot().lightweightStoppedVehicles,true)
+  assert.equal(change(guest,'lightweightStoppedVehicles',false),false)
+  assert.equal(change(host,'lightweightStoppedVehicles','false'),false)
+  assert.equal(change(host,'lightweightStoppedVehicles',false,island.revision-1),undefined)
+  assert.equal(change(host,'lightweightStoppedVehicles',false),true)
   assert.equal(change(host,'carSpeedLevel',true),false)
   assert.equal(change(host,'safeTurnBypass',true),true)
   assert.equal(island.snapshot().crossingPriority,false)
@@ -182,6 +187,10 @@ test('traffic rule toggles are independent, host-only and persist through genera
   assert.equal(island.snapshot().crossingPriority,true)
   assert.equal(island.fleet.traffic.safeTurnBypass,false)
   assert.equal(island.fleet.traffic.crossingPriority,true)
+  assert.equal(island.snapshot().lightweightStoppedVehicles,false)
+  assert.equal(island.fleet.traffic.lightweightStoppedVehicles,false)
+  assert.equal(change(host,'lightweightStoppedVehicles',true),true)
+  assert.equal(island.fleet.traffic.lightweightStoppedVehicles,true)
 })
 
 

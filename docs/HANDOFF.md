@@ -2,7 +2,38 @@
 
 **Reviewed 2026-12-25.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest optimization: separated NPC decisions and B export
+## Latest optimization: lightweight stopped vehicles
+
+G → Traffic has a host-only **Lightweight stopped vehicles** checkbox,
+enabled by default, live and retained across Generate. The full 20 Hz
+queues, junctions, signals, lifeform sweep (humans, pets, players, gyro)
+and bus dwell logic still run. If a driver has exactly zero speed,
+no steering plan and freshly computed zero permitted travel, skip
+the redundant car-grid query, car sweep and steering consideration.
+The common braking, wait/yield reasons, pose and movement code stays in
+place. Active steering, geometric vehicle conflicts without a hard stop
+and any possible movement use the full existing controller on that same
+tick. No cached result, new watchdog or thread.
+B reports the fast-path bookkeeping time, average skipped queue/junction
+and lifeform stops per sampled tick, remaining full stopped drivers and
+the fast-path percentage; export includes them and the current setting.
+The recent traffic and server CPU windows reset when the setting changes.
+A/B tests compare every tick of a mixed fleet for 90 simulated seconds,
+including live humans/pets/players/gyro, signals, closures, changing
+junction rules, waits, lock grants, steering, route choices and bus
+arrivals. Dedicated checks cover exact zero, tiny positive gaps, moving
+vehicles, active steering and immediate release; host permissions,
+generation retention, UI and export tests also pass.
+All 104 targeted traffic, NPC, timing, profiling and UI regression tests
+passed. A local synthetic 1,000-car grid with 59/117 junctions closed
+and about 982 stopped cars measured a median whole-fleet tick of
+3.94 ms off vs 2.63 ms on (33% lower); p95 4.93 vs 3.45 ms.
+About 753 stopped cars per sampled tick qualified, with identical final
+vehicle poses. This is an isolated gridlock benchmark, not a live
+Colossus or whole-server speedup. The full suite was not rerun for this
+change; verify with the user's exported A/B samples.
+
+## Previous optimization: separated NPC decisions and B export
 
 G now has an independent host-only Separated NPC decisions switch (on by
 default, live and retained across Generate). A conservative gate bypasses

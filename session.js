@@ -77,6 +77,7 @@ export class Island {
   busSpeedLevel = defaultTrafficSpeedLevel
   safeTurnBypass = false
   crossingPriority = false
+  lightweightStoppedVehicles = true
   trafficLightsEnabled = true
   greenPhaseSeconds = 20
   npcPendingTicks = 0
@@ -115,6 +116,7 @@ export class Island {
     next.pedestrianStopRadius=this.pedestrianStopRadius
     next.carSpeedLevel=this.carSpeedLevel;next.busSpeedLevel=this.busSpeedLevel
     next.safeTurnBypass=this.safeTurnBypass;next.crossingPriority=this.crossingPriority;next.trafficLightsEnabled=this.trafficLightsEnabled;next.greenPhaseSeconds=this.greenPhaseSeconds
+    next.lightweightStoppedVehicles=this.lightweightStoppedVehicles
     next.world=world
     next.litter=new ResidentLitter(world)
     for(const {site} of buildingSites(world))next.furnitureStats.eligible+=(site.amenities??[]).filter(a=>a.slots?.length>1).length
@@ -154,6 +156,7 @@ export class Island {
     next.fleet.traffic.setSpeedLevel('bus',next.busSpeedLevel)
     next.fleet.traffic.setRule('safeTurnBypass',next.safeTurnBypass)
     next.fleet.traffic.setRule('crossingPriority',next.crossingPriority)
+    next.fleet.traffic.setRule('lightweightStoppedVehicles',next.lightweightStoppedVehicles)
     next.fleet.traffic.setRule('trafficLightsEnabled',next.trafficLightsEnabled)
     next.fleet.traffic.signals.setGreen(next.greenPhaseSeconds,0)
     for(const [id,member] of this.members) next.spawn(id,member.socialId)
@@ -777,7 +780,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,separatedNpcDecisions:this.separatedNpcDecisions,pedestrianStopRadius:this.pedestrianStopRadius,carSpeedLevel:this.carSpeedLevel,busSpeedLevel:this.busSpeedLevel,safeTurnBypass:this.safeTurnBypass,crossingPriority:this.crossingPriority,trafficLightsEnabled:this.trafficLightsEnabled,greenPhaseSeconds:this.greenPhaseSeconds,signalPhases:this.fleet.traffic.signals.phases}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,separatedNpcDecisions:this.separatedNpcDecisions,pedestrianStopRadius:this.pedestrianStopRadius,carSpeedLevel:this.carSpeedLevel,busSpeedLevel:this.busSpeedLevel,safeTurnBypass:this.safeTurnBypass,crossingPriority:this.crossingPriority,lightweightStoppedVehicles:this.lightweightStoppedVehicles,trafficLightsEnabled:this.trafficLightsEnabled,greenPhaseSeconds:this.greenPhaseSeconds,signalPhases:this.fleet.traffic.signals.phases}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

@@ -16,6 +16,7 @@ import { steerPose,steeringPlan,steeringState,steeringOffsets,steeringLimit,stee
 
 export const trafficHz=20
 const dt=1/trafficHz,turnSpeed=3.4,brake=4
+const emptyCars=Object.freeze([])
 export { carContains }
 const personBlocks=(pose,p,clearance,pad)=>{
   const nextGap=gap(pose,p)
@@ -145,17 +146,33 @@ class Driver {
     let free=personClearance()
     if(profile)measured=profile.mark('lifeformSweep',measured)
     const queueFree=this.queueFree??Infinity,junctionFree=this.junctionFree??Infinity
-    let vehicleFree=traffic.vehicleClearance(this,horizon,profile)
-    if(profile)measured=profile.mark('carClearance',measured)
-    const steered=traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)
-    if(profile)measured=profile.mark('steering',measured)
-    if(steered){
-      // Re-evaluate the same braking limits on the newly selected curve.
-      this.personBlocker=this.vehicleBlocker=null
-      free=personClearance()
-      if(profile)measured=profile.mark('lifeformSweep',measured)
+    let vehicleFree=Infinity
+    // Fresh queue/junction bounds and the original live lifeform sweep
+    // already prove zero movement. A nonnegative vehicle-clearance limit
+    // cannot reduce it further, nor can trySteering start a maneuver:
+    // permitted < 2.25 or pedestrianFree - .5 <= 0. Keep the common
+    // braking, reason, wait and pose bookkeeping below. No cached
+    // clearance, epsilon, retry delay or change to a moving driver.
+    if(traffic.lightweightStoppedVehicles&&car.speed===0&&!this.steering&&
+      (queueFree===0||junctionFree===0||free<=.5)){
+      this.nearCars=emptyCars;this.roadBlocked=false
+      if(profile){
+        profile[queueFree===0||junctionFree===0?'fastQueueStops':'fastLifeformStops']++
+        measured=profile.mark('stoppedGate',measured)
+      }
+    }else{
       vehicleFree=traffic.vehicleClearance(this,horizon,profile)
       if(profile)measured=profile.mark('carClearance',measured)
+      const steered=traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)
+      if(profile)measured=profile.mark('steering',measured)
+      if(steered){
+        // Re-evaluate the same braking limits on the newly selected curve.
+        this.personBlocker=this.vehicleBlocker=null
+        free=personClearance()
+        if(profile)measured=profile.mark('lifeformSweep',measured)
+        vehicleFree=traffic.vehicleClearance(this,horizon,profile)
+        if(profile)measured=profile.mark('carClearance',measured)
+      }
     }
     const pedestrianFree=free
     const trafficFree=Math.min(queueFree,junctionFree,vehicleFree)
@@ -267,6 +284,7 @@ export class Traffic {
     this.petRefugeVetoes=0;this.petRefugeRelocations=0;this.petRefugeFallbacks=0;this.refugePreviews=0
     this.petDetours=0;this.petRejoins=0;this.petRefuges=0;this.petQueuePlans=0;this.petQueueProbes=0;this.petForwardRejoins=0;this.petDirectionChanges=0
     this.visited=new Set();this.locks=new Map();this.grants=0;this.safeTurnBypass=false;this.crossingPriority=false;this.queueBypasses=0;this.priorityGrants=0;this.priorityMoves=0;this.safetyStops=0;this.probes=0
+    this.lightweightStoppedVehicles=true
     this.steeringAttempts=0;this.steeringStarts=0;this.steeringRejoins=0;this.steeringRejected=0
     this.steeringCandidates=0;this.steeringProbes=0;this.steeringRoadVetoes=0
     const network=trafficRuns(graph);Object.assign(this,network)
@@ -342,6 +360,11 @@ export class Traffic {
   get car(){return this.cars[0]}
   get travelled(){return this.drivers.reduce((n,d)=>n+d.travelled,0)}
   setRule(rule,enabled){
+    if(rule==='lightweightStoppedVehicles'){
+      if(typeof enabled!=='boolean')return false
+      if(this.lightweightStoppedVehicles!==enabled)this.detailProfile=null
+      this.lightweightStoppedVehicles=enabled;return true
+    }
     if(rule==='trafficLightsEnabled'&&typeof enabled==='boolean'){
       if(enabled&&!this.signals.enabled)for(const d of this.drivers){
         if(!d.turning||!this.external(d.lane,d.next)||!this.signals.nodes.has(d.lane.to)||this.lockFor(d.lane.to,d))continue

@@ -5,10 +5,10 @@ export const trafficProfileStride=4
 export const trafficProfileSamples=20
 export const trafficPhaseKeys=[
   'stopZones','diagnostics','queues','junctionLocks','junctionRequests','junctionGrants',
-  'lifeformLookup','lifeformSweep','carGrid','carClearance','steering','driverControl','finalSafety','pose','gridUpdate','other'
+  'lifeformLookup','lifeformSweep','stoppedGate','carGrid','carClearance','steering','driverControl','finalSafety','pose','gridUpdate','other'
 ]
 const splitKeys=['movingDrivers','stoppedDrivers']
-const countKeys=['movingCount','stoppedCount','carCandidates','lifeformCandidates','overlapProbes','steeringProbes']
+const countKeys=['movingCount','stoppedCount','fastQueueStops','fastLifeformStops','carCandidates','lifeformCandidates','overlapProbes','steeringProbes']
 const round=n=>+n.toFixed(3)
 
 class TrafficSample {

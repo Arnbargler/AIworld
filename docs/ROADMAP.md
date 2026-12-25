@@ -191,6 +191,7 @@ Avoid combat, complex physics, infinite streaming, public hosting and mandatory 
 - [x] Fixed-time traffic lights on generated or manually selected intersections; G enable/green duration, phased concurrent nonconflicting grants, stopped right-on-red and fixed-time all-red independent of occupancy, B counters and instanced signal heads.
 - [x] Traffic signal poles use actual exterior sidewalk-corner geometry, including irregular chamfers; automatic density is shared across T and other intersections.
 - [x] Human pedestrian signal compliance applies to actual curb entry, with personality-gated occasional violations, existing physical vehicle avoidance and B pedestrian signal counters.
+- [x] Optional lightweight zero-motion vehicle controller with fresh live pedestrian/queue/junction bounds; G toggle, B counts and original movement/collision path intact. Measure on Colossus before further traffic optimizations.
 - [x] B-only recent traffic CPU phase breakdown and stopped/moving driver costs, actual tick rate and candidate/probe workload; no driving changes.
 - [x] Vehicle-only 8 m coarse index of existing resident buckets, preserving ordered exact live obstacle results and the fine pedestrian grid; compare B lifeform lookup cost.
 - [ ] Stress-test the 1,000-car limit with full resident load on Colossus.
