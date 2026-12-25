@@ -829,7 +829,14 @@ and legal/violation roadway entries. No extra phase clock or worker.
 A spatial vehicle grid gives local swept rectangle checks and pedestrian
 collision queries, avoiding global car-pair or resident scans. Existing
 nearby-resident grid and small player/pet/aircraft sets provide pedestrian
-yielding. Cars consume six base ticks per 20 Hz step, with 7 m/s default cruise and
+yielding. At each existing 10 Hz resident-grid refresh, `npc-nearby.js`
+also links the occupied 2 m buckets into aligned 8 m tiles. Vehicle queries
+visit only intersecting tiles and eligible original fine buckets, restore
+the original x-major/z-minor bucket order and preserve per-bucket insertion
+order, live eligibility and exact distance/height tests. Actor references
+and the original refresh cadence are shared; the 2 m pedestrian/social
+lookup remains unchanged. No cached collision results, additional
+resident scans, altered avoidance checks or pet/player/aircraft changes. Cars consume six base ticks per 20 Hz step, with 7 m/s default cruise and
 3.4 m/s turn targets (buses 5.5 and 2.7 m/s). G independently sets either
 cruise level (1–20, default 5); the host command is revision-scoped, validated
 and retained through island generation. Snapshots synchronize both levels.

@@ -114,8 +114,9 @@ class Driver {
       if(profile)measured=profile.mark('driverControl',measured)
     }
     const range=car.speed**2/(2*brake)+vehicleLength(car)+3
-    // Reuse the existing spatial grid; there is no extra resident scan.
-    const residents=nearby?.query({p:car},range,1.5)??[]
+    // Coarse tiles index the same fine resident buckets. Keep exact live
+    // obstacle tests and ordering; small pet/player/aircraft scans remain.
+    const residents=nearby?.queryVehicle?.({p:car},range,1.5)??nearby?.query({p:car},range,1.5)??[]
     const obstacles=residents.map(a=>a.p)
     // Diagnostics annotate the very same obstacle probes; no second search.
     const sources=traffic.diagnosing?residents:null

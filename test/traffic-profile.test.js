@@ -38,6 +38,9 @@ test('B-only detailed workload measures a real mixed fleet and does not alter dr
   const plain=new Traffic(graph,50,w.villages,w),detailed=new Traffic(graph,50,w.villages,w)
   const members=new Map([[1,{p:{x:0,y:130,z:0,vehicleId:1}}]])
   const [a,b]=[new NearbyResidents(),new NearbyResidents()]
+  // The baseline uses the original fine-grid query; the profiled fleet
+  // uses the new coarse broad phase. Compare every authoritative tick.
+  a.queryVehicle=undefined
   // One real lifeform near a moving car's initial route. Each simulation
   // sees its own actor/grid so diagnostic references cannot affect the other.
   const target=plain.drivers.find(d=>!d.bus).ahead(7)
