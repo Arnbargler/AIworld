@@ -607,6 +607,26 @@ See [background route authoring](docs/BEHAVIOURS.md#background-pathfinding-v71).
 
 **Event-driven resting Sims (G, on by default)** is an independent host-controlled server optimization. Established home/shelter sleep, home seating, passive leisure seats, hospital waiting/rest and settled desk work skip routine polling until the existing wake, meal, assignment, lunch, shift or rest deadline/event. Commands, conversations, changed poses/activities and other interrupts immediately return to the ordinary controller at the next NPC tick. Active work, exercise, walking, traffic, needs, admissions, lighting, positions, seat claims and snapshot cadence are unchanged. Existing idle gestures/head tracking still run when due. Toggle in an existing island to compare without regeneration; the choice survives Generate until server restart. B resets its profiling window and shows average sleeping/seated/lying controller calls skipped per sampled NPC tick and estimated controller/gesture calls saved per second. For a useful comparison, keep the population, time-of-day workload, NPC Hz, traffic settings and viewing position comparable. No watchdogs or automatic relocation.
 
+**Separated NPC decisions (G, on by default)** independently skips proven
+no-motion waits: idle retry countdowns, unhoused idle deadlines and pending
+routes, pending inspection routes, and initialized standing work posts
+without rounds, clinical tasks or cleaning. Ordinary failed activity-choice
+retries can be staggered in resident-ID slots on a 10 Hz clock (up to about
+100 ms later than the existing retry); newly due schedule minutes, pending
+leisure plans, commands, conversations, admissions, arrivals and active
+actions stay on their previous cadence. NPC Hz, movement/collision/traffic
+rules, action durations, seeded preference draws and the separate resting
+switch remain unchanged. No new worker or watchdog. B splits the existing
+routine/controller measurement into activity/lunch selection, action/routine
+execution excluding walking, and decision-gate overhead; it also shows
+sampled decisions and controller calls deferred/saved. Changing the host
+switch resets the profiling window and survives Generate until restart.
+Use **B → Export** to download a readable timestamped text file with all
+B rows (including those below the scroll area), the latest traffic inspector,
+simulation settings and raw displayed server/traffic CPU samples. No screenshots
+or additional server queries are needed.
+
+
 1. Stand still or hover and wait for loading to settle. Click **Record baseline** and toggle one setting at a time. Compare average and p95 frame times alongside triangles and draw calls.
 2. **Extra trees (local test)** adds temporary pines in this tab only. Select Off to remove them. Closing the panel keeps the test running.
 3. **Uncapped render FPS** (off by default) submits frames independently of display refresh while the tab is visible. Both counters then measure render submissions per second. The browser or GPU may still throttle rendering, and the screen can only show frames at its refresh rate. Turn this off after benchmarking to reduce GPU load.

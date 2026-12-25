@@ -1,3 +1,4 @@
+import { armDecisionWait,profileNpcDecision } from './npc-decisions.js'
 import { armRest } from './npc-resting.js'
 import { recoverWalk,clearRecovery } from './npc-route-recovery.js'
 import { clearRouteTrace,traceRoute,tracePoint } from './npc-route-trace.js'
@@ -669,7 +670,7 @@ export const npcActions = {
         status(station.roundLabels?.base??'At assigned workplace')
         actor.next=null
         if(expired) return island.releaseWork(actor)?'done':'running'
-        if(step.until&&lunchDue(actor,memory,until,minute)&&beginLunch(context,until,minute)) {delete actor.p.workPose;return 'running'}
+        if(step.until&&lunchDue(actor,memory,until,minute)&&profileNpcDecision(island,beginLunch,context,until,minute)) {delete actor.p.workPose;return 'running'}
         if(!station.rounds?.length) {
           // A settled desk position has no round, cleaning or clinical
           // work to advance. Lunch/relief decisions remain authoritative.
@@ -678,6 +679,14 @@ export const npcActions = {
             Number.isFinite(until)&&minute<until&&memory.lunchWindow!==undefined) {
             const next=Math.min(until,memory.lunchDone?Infinity:memory.lunchWindow?.depart??Infinity)
             if(minute<next)armRest(island,actor,next)
+          }
+          // Standing, settled posts have the same lunch/shift deadlines.
+          // Leave clinical, cleaning, rounds, seated work and breaks alone.
+          if(actor.action==='doWork'&&station.pose==='standing'&&!station.clinical&&
+            station.workPose!=='sweep'&&!memory.cleaning&&!actor.work.away&&
+            Number.isFinite(until)&&minute<until&&memory.lunchWindow!==undefined) {
+            const next=Math.min(until,memory.lunchDone?Infinity:memory.lunchWindow?.depart??Infinity)
+            if(minute<next)armDecisionWait(island,actor,next)
           }
           return 'running'
         }

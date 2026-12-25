@@ -1,3 +1,4 @@
+import { skipNpcDecision } from './npc-decisions.js'
 import { skipRest,skipRestGestures } from './npc-resting.js'
 import { defaultPedestrianStopRadius,validPedestrianStopRadius } from './client/settings.js'
 import { defaultTrafficSpeedLevel } from './client/traffic-speed.js'
@@ -69,6 +70,8 @@ export class Island {
   clockStarted = null
   npcHz = 60
   restingNpcEvents = true
+  separatedNpcDecisions = true
+  npcDecisionClock = 0
   pedestrianStopRadius = defaultPedestrianStopRadius
   carSpeedLevel = defaultTrafficSpeedLevel
   busSpeedLevel = defaultTrafficSpeedLevel
@@ -108,6 +111,7 @@ export class Island {
     const next=new Island(this.now,this.workplaceRoles,this.inference)
     next.npcHz=this.npcHz
     next.restingNpcEvents=this.restingNpcEvents
+    next.separatedNpcDecisions=this.separatedNpcDecisions
     next.pedestrianStopRadius=this.pedestrianStopRadius
     next.carSpeedLevel=this.carSpeedLevel;next.busSpeedLevel=this.busSpeedLevel
     next.safeTurnBypass=this.safeTurnBypass;next.crossingPriority=this.crossingPriority;next.trafficLightsEnabled=this.trafficLightsEnabled;next.greenPhaseSeconds=this.greenPhaseSeconds
@@ -297,6 +301,16 @@ export class Island {
     if(this.world&&msg.type==='restingNpcEvents') {
       if(id!==this.host||typeof msg.enabled!=='boolean')return false
       this.restingNpcEvents=msg.enabled
+      return true
+    }
+    if(this.world&&msg.type==='separatedNpcDecisions') {
+      if(id!==this.host||typeof msg.enabled!=='boolean')return false
+      if(this.separatedNpcDecisions!==msg.enabled) {
+        this.separatedNpcDecisions=msg.enabled
+        for(const actor of this.npcActors.values()) {
+          actor.decisionWait=null;actor.decisionRetryMinute=undefined
+        }
+      }
       return true
     }
     if(this.world&&msg.type==='npcHz') {
@@ -680,6 +694,7 @@ export class Island {
     phase('players')
     if(npcTicks) {
       this.npcStepTicks=npcTicks
+      this.npcDecisionClock+=npcTicks
       try {
         const minute=scheduleClock(this.worldTime()).absolute
         if(minute>this.needsMinute) {
@@ -695,7 +710,7 @@ export class Island {
         this.nearbyResidents.advance(this.npcActors,npcTicks)
         phase('neighbors')
         if(profile) {
-          Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0})
+          Object.assign(profile,{controller:0,movement:0,steering:0,gestures:0,lighting:0,moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0,decisionSelection:0,decisionGate:0,decisionCalls:0,decisionDeadline:0,decisionPending:0,decisionStaggered:0})
           this.npcProfile=profile
         }
         const socialStarted=profile?performance.now():0
@@ -706,9 +721,17 @@ export class Island {
           let t=profile?performance.now():0
           const resting=skipRest(this,actor,minute,seconds)
           if(!resting) {
-            beginRecoveryTick(actor)
-            advanceNpc(this,actor)
-            endRecoveryTick(this,actor)
+            const gateStart=profile&&this.separatedNpcDecisions?performance.now():0
+            const deferred=this.separatedNpcDecisions&&skipNpcDecision(this,actor,minute,seconds,this.npcDecisionClock)
+            if(profile&&this.separatedNpcDecisions) {
+              profile.decisionGate+=performance.now()-gateStart
+              if(deferred)profile[deferred==='deadline'?'decisionDeadline':deferred==='pending'?'decisionPending':'decisionStaggered']++
+            }
+            if(!deferred) {
+              beginRecoveryTick(actor)
+              advanceNpc(this,actor)
+              endRecoveryTick(this,actor)
+            }
           } else if(profile)profile[actor.p.lying?.sleeping?'restSleep':actor.p.lying?'restLying':'restSeat']++
           if(profile){const now=performance.now();profile.controller+=now-t;t=now}
           const stationary=x===actor.p.x&&y===actor.p.y&&z===actor.p.z
@@ -754,7 +777,7 @@ export class Island {
       ...(this.generation&&{generation:this.generation.state==='building'?
         {id:this.generation.id,state:'building',stage:this.generation.stage,elapsedMs:Math.round(performance.now()-this.generation.started)}:
         this.generation}),
-      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,pedestrianStopRadius:this.pedestrianStopRadius,carSpeedLevel:this.carSpeedLevel,busSpeedLevel:this.busSpeedLevel,safeTurnBypass:this.safeTurnBypass,crossingPriority:this.crossingPriority,trafficLightsEnabled:this.trafficLightsEnabled,greenPhaseSeconds:this.greenPhaseSeconds,signalPhases:this.fleet.traffic.signals.phases}),
+      ...(this.world && {worldTime:Number(this.worldTime().toFixed(3)),npcHz:this.npcHz,restingNpcEvents:this.restingNpcEvents,separatedNpcDecisions:this.separatedNpcDecisions,pedestrianStopRadius:this.pedestrianStopRadius,carSpeedLevel:this.carSpeedLevel,busSpeedLevel:this.busSpeedLevel,safeTurnBypass:this.safeTurnBypass,crossingPriority:this.crossingPriority,trafficLightsEnabled:this.trafficLightsEnabled,greenPhaseSeconds:this.greenPhaseSeconds,signalPhases:this.fleet.traffic.signals.phases}),
       ...((this.world?.houses.length || this.world?.houses2?.length || this.world?.houses3?.length || this.world?.houses4?.length || smallHouseKeys.some(key=>this.world?.[key]?.length) || this.world?.mediumHouses1?.length || mediumHouseKeys.some(key=>this.world?.[key]?.length) || restaurantTypes.some(type=>this.world?.[type]?.length) || this.world?.burgerWorlds?.length || this.world?.pubs?.length || this.world?.schools?.length || this.world?.highSchools?.length || this.world?.homelessShelters?.length || this.world?.hospitals?.length || this.world?.policeStations?.length || this.world?.fireStations?.length || this.world?.furnitureStores?.length || this.world?.pocketParks?.length || this.world?.gyms?.length || this.world?.churches?.length || this.world?.officeBuildings1?.length || this.world?.officeBuildings2?.length || this.world?.officeBuildings3?.length || this.world?.prisons.length || this.world?.bungalows.length || this.world?.apartments.length || this.world?.apartments2?.length || apartmentVariantTypes.some(type=>this.world?.[type]?.length)) && {openDoors:[...this.openDoors]}),
       ...(this.fleet && {vehicles:this.fleet.vehicles,fixtureVersion:this.fixtureVersion,furnitureVersion:this.furnitureVersion,furniture:this.furnitureSnapshot,openFridges:[...this.openFridges],televisions:[...this.televisions],litterVersion:this.litter?.version,litter:this.litter?.snapshot(),lockedEntrances:[...this.lockedEntrances],curtainVersion:this.curtainVersion,curtainMasks:[...this.curtainMasks],offLights:[...this.offLights],npcs:[...npcSnapshots(this.npcActors),...npcSnapshots(this.petActors)],npcReservedOverrides:[...this.overrideReservations.keys()]})}
   }

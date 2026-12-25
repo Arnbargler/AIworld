@@ -1,3 +1,4 @@
+import { profileNpcDecision } from './npc-decisions.js'
 import { armRest } from './npc-resting.js'
 // Temporary sleep reservations, intentionally separate from residential beds.
 // All destination searches use the existing bounded route worker.
@@ -240,6 +241,10 @@ export function advanceUnhoused(island,actor,actions) {
     return
   }
   if(now<u.next||now<(u.queueRetryAt??0))return
+  return profileNpcDecision(island,chooseUnhousedActivity,island,actor,now,minute,due)
+}
+function chooseUnhousedActivity(island,actor,now,minute,due) {
+  const u=actor.unhoused
   u.count++
   if(due&&now>=(u.workRetry??0)&&request(island,actor,now,'work',u.station.point))return
   if(now<(u.queueRetryAt??0))return

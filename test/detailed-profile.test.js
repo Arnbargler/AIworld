@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { WebSocket } from 'ws'
 import { serverProfile,profileLocalSearch,stepProfileKeys } from '../server-profile.js'
-import { workerRates,workerBreakdown,performancePanel } from '../client/performance.js'
+import { workerRates,workerBreakdown,performancePanel,performanceReport } from '../client/performance.js'
 import { optimizationKeys } from '../client/graphics.js'
 import { connect } from '../network.js'
 import { Island } from '../session.js'
@@ -125,7 +125,7 @@ test('WebSocket profiling is opt-in, sent only to requesting viewers, and stops 
   assert.ok(all>ticks,'normal simulation must continue')
 })
 
-test('B and G panels toggle independently, retain settings and profile only while B is open',()=>{
+test('B and G panels toggle independently, retain settings and profile only while B is open',async()=>{
   const original=globalThis.document
   const ids=new Map(),listeners=new Map()
   function element(id) {
@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],signals=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]),seconds=>signals.push(seconds))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],signals=[],decisions=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]),seconds=>signals.push(seconds),enabled=>decisions.push(enabled))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -215,6 +215,16 @@ test('B and G panels toggle independently, retain settings and profile only whil
     assert.deepEqual(resting,[false])
     panel.snapshot({npcHz:60,restingNpcEvents:false},true)
     assert.equal(rest.checked,false)
+    const decision=element('separatedNpcDecisions')
+    panel.snapshot({npcHz:60,separatedNpcDecisions:true},false)
+    assert.equal(decision.disabled,true);decision.onchange({target:decision})
+    assert.deepEqual(decisions,[])
+    panel.snapshot({npcHz:60,separatedNpcDecisions:true},true)
+    assert.equal(decision.disabled,false);assert.equal(decision.checked,true)
+    decision.checked=false;decision.onchange({target:decision})
+    assert.deepEqual(decisions,[false])
+    panel.snapshot({npcHz:60,separatedNpcDecisions:false},true)
+    assert.equal(decision.checked,false)
     const radius=element('pedestrianStopRadius')
     panel.snapshot({npcHz:60,pedestrianStopRadius:20},true)
     assert.equal(radius.disabled,false)
@@ -294,6 +304,16 @@ test('B and G panels toggle independently, retain settings and profile only whil
     panel.frame(1000,{info:{render:{triangles:123,calls:4},memory:{textures:3}},domElement:{width:1280,height:720}},
       {stats:()=>({npcCounts:{visible:4,offscreen:2,occluded:1,updated:3,reused:1,tagsVisible:2,tagTextures:2},meshes:1,instances:2,bytes:0,shadow:0})},
       {up:1,down:2},p)
+    assert.equal(element('exportPerf').disabled,false)
+    const create=doc.createElement
+    let downloaded
+    doc.createElement=tag=>tag==='a'?{click(){downloaded=this}}:create(tag)
+    element('exportPerf').click()
+    assert.match(downloaded.download,/^AIworld-B-.*\.txt$/)
+    assert.match(await (await fetch(downloaded.href)).text(),/AIworld — Performance B export/)
+    doc.createElement=create
+    assert.match(element('serverStats').innerHTML,/Decision gate overhead/)
+    assert.match(element('serverStats').innerHTML,/Decision controller calls saved/)
     assert.match(element('serverStats').innerHTML,/NPC routine\/controller/)
     assert.match(element('serverStats').innerHTML,/Controller skips · sleeping \/ seated \/ lying/)
     assert.match(element('serverStats').innerHTML,/Rest controller \/ gesture calls saved per sec/)
@@ -354,4 +374,19 @@ test('worker breakdown ranks completed search costs by kind, not cumulative hist
     {kind:'unhousedTrip',searches:3,ms:800,noRoute:1,rejected:2},
     {kind:'inspectionTour',searches:1,ms:100,noRoute:0,rejected:0}])
   assert.deepEqual(workerBreakdown(b,a),[])
+})
+
+test('performance text export includes every metric section, off-screen values and raw samples',()=>{
+  const metric=(label,value)=>({firstChild:{textContent:label},querySelector:()=>({textContent:value})})
+  const heading=textContent=>({textContent,querySelector:()=>null})
+  const els={
+    rate:{textContent:'60 FPS'},gpuRate:{textContent:'2.3 ms'},serverRate:{textContent:'33 ms'},populationRate:{textContent:'1002 active'},
+    comparison:{textContent:'Baseline comparison'},'traffic-waiters':{children:[{textContent:'Bus #10 · 83 s'}]},
+    'traffic-detail':{children:[{textContent:'Wait chain'}]},serverStats:{children:[heading('Per physics tick'),metric('Decision selection','0.01 / 0.04'),heading('Autonomous traffic'),metric('Last off-screen row','42')]},
+    workerStats:{children:[metric('Worker queue','2')]},clientStats:{children:[metric('Rendered scene','1000 triangles')]}
+  }
+  const report=performanceReport(id=>els[id],{capturedAt:'2026-12-25T12:00:00Z',seed:'Meadow',revision:3,worldTime:1000,
+    settings:{npcHz:60,separatedNpcDecisions:true},serverProfile:{samples:8},trafficWorkload:{hz:20}})
+  for(const expected of ['AIworld','Meadow','npcHz: 60','separatedNpcDecisions: true','60 FPS','Bus #10','Wait chain','Decision selection: 0.01 / 0.04','Last off-screen row: 42','Worker queue: 2','Rendered scene: 1000 triangles','"samples": 8','"hz": 20'])
+    assert.ok(report.includes(expected),expected)
 })

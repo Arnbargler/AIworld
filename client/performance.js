@@ -57,7 +57,41 @@ export function inferenceRates(previous,current) {
     tokens:(current.outputTokens-previous.outputTokens)*1000/ms}
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{},setSignalTiming=()=>{}) {
+// Read the already rendered DOM, not the viewport or a screenshot. This
+// includes every off-screen metric even when the B panel is scrolled.
+export function performanceReport(get,context) {
+  const lines=['AIworld — Performance B export','Last panel refresh: '+context.capturedAt,
+    'Island: '+context.seed+' · revision '+context.revision,'World seconds: '+context.worldTime,
+    '', 'Simulation settings']
+  for(const [key,value] of Object.entries(context.settings??{}))lines.push(key+': '+value)
+  lines.push('', 'Summary')
+  for(const [name,id] of [['Browser','rate'],['GPU','gpuRate'],['Server','serverRate'],['Residents','populationRate']])
+    lines.push(name+': '+get(id).textContent)
+  if(get('comparison').textContent)lines.push(get('comparison').textContent)
+  lines.push('', 'Traffic inspector (latest available sample)')
+  for(const id of ['traffic-waiters','traffic-detail']) {
+    const el=get(id)
+    if(el.hidden)continue
+    if(el.children.length)for(const child of el.children) {
+      if(child.tagName!=='BUTTON'||id==='traffic-waiters')lines.push(child.textContent)
+    }
+    else if(el.textContent)lines.push(el.textContent)
+  }
+  for(const [title,id] of [['Server simulation','serverStats'],['Routes & network','workerStats'],['Browser CPU & scene','clientStats']]) {
+    lines.push('', '=== '+title+' ===')
+    for(const child of get(id).children) {
+      const value=child.querySelector('span')
+      if(value)lines.push(child.firstChild.textContent.trim()+': '+value.textContent)
+      else lines.push('',child.textContent)
+    }
+  }
+  lines.push('', 'Timing notes: 1 s windows; rotating 1 in 8 physics ticks; avg / peak in ms; decision rows are subsets of NPC routine/controller. Worker busy is time in flight; GPU time is separate.')
+  if(context.serverProfile)lines.push('', 'Raw server profile (same displayed sample)',JSON.stringify(context.serverProfile,null,2))
+  if(context.trafficWorkload)lines.push('', 'Raw recent traffic workload (same displayed sample)',JSON.stringify(context.trafficWorkload,null,2))
+  return lines.join('\n')+'\n'
+}
+
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{},setSignalTiming=()=>{},setSeparatedDecisions=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -82,6 +116,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
     clearWindow()
     latest=null
     byId('baseline').disabled=true
+    byId('exportPerf').disabled=true
   }
   function toggleSettings() {
     settingsPanel.hidden=!settingsPanel.hidden
@@ -130,6 +165,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   }
   byId('restingNpcEvents').onchange=event=>{
     if(!event.target.disabled)setRestingEvents(event.target.checked)
+  }
+  byId('separatedNpcDecisions').onchange=event=>{
+    if(!event.target.disabled)setSeparatedDecisions(event.target.checked)
   }
   const radiusInput=byId('pedestrianStopRadius'),radiusLabel=byId('pedestrianStopRadiusValue')
   radiusInput.max=String(maxPedestrianStopRadius)
@@ -215,6 +253,16 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   greenInput.onblur=()=>{greenEditing=false}
   byId('extraTrees').onchange=event=>{apply(Number(event.target.value));resetSamples()}
   byId('baseline').onclick=()=>{baseline=latest}
+  byId('exportPerf').onclick=()=>{
+    if(!latest||byId('exportPerf').disabled)return
+    const report=performanceReport(byId,latest.report)
+    const url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}))
+    const link=document.createElement('a')
+    link.href=url;link.download='AIworld-B-'+latest.report.capturedAt.replace(/[:.]/g,'-')+'.txt'
+    link.click()
+    // Let the browser finish initiating the download before releasing it.
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
   return {
     options,
     profiling:()=>!panel.hidden,
@@ -245,7 +293,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       for(const control of [...speedSliders,...trafficRules,greenControl]){control.reset();control.update(null,false)}
     },
     snapshot(s,host=false){
-      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents) {
+      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents||info?.separatedNpcDecisions!==s.separatedNpcDecisions) {
         serverProfile=null;previousPath=null;previousAi=null
         resetSamples()
       }
@@ -254,6 +302,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       byId('npcHz').value=String(s.npcHz??60)
       byId('restingNpcEvents').disabled=!host||typeof s.restingNpcEvents!=='boolean'
       byId('restingNpcEvents').checked=s.restingNpcEvents===true
+      byId('separatedNpcDecisions').disabled=!host||typeof s.separatedNpcDecisions!=='boolean'
+      byId('separatedNpcDecisions').checked=s.separatedNpcDecisions===true
       radiusInput.disabled=!host||s.pedestrianStopRadius===undefined
       const radius=s.pedestrianStopRadius??defaultPedestrianStopRadius
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
@@ -296,7 +346,12 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const leisure=info.leisure
       const leisurePair=(...keys)=>leisure?keys.map(key=>number(leisure[key]??0)).join(' / '):'—'
       const nc=stats.npcCounts
-      latest={avg,triangles,calls,spacing:world.config.spacing}
+      latest={avg,triangles,calls,spacing:world.config.spacing,report:{
+        capturedAt:new Date().toISOString(),seed:world.seed??'—',revision:world.revision??info.revision,
+        worldTime:info.worldTime??'—',settings:Object.fromEntries(
+          ['npcHz','restingNpcEvents','separatedNpcDecisions','pedestrianStopRadius','carSpeedLevel','busSpeedLevel',
+            'safeTurnBypass','crossingPriority','trafficLightsEnabled','greenPhaseSeconds'].map(k=>[k,info[k]??'—'])),
+        serverProfile:p,trafficWorkload:workload}}
       byId('baseline').disabled=false
       byId('rate').textContent=number(1000/avg)+(options.uncapped?' render FPS':' FPS')+' · '+fmt(avg,1)+' / '+fmt(p95,1)+' ms p95'
       byId('gpuRate').textContent=options.gpu?.read()??'—'
@@ -313,7 +368,15 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Event-driven resting Sims',info.restingNpcEvents===true?'On':info.restingNpcEvents===false?'Off':'—'],
         ['Controller skips · sleeping / seated / lying',p?.npcSamples?[p.counts.restSleep,p.counts.restSeat,p.counts.restLying].map(n=>number(n??0)).join(' / '):'—'],
         ['Rest controller / gesture calls saved per sec',p?.npcSamples?number(Math.round(((p.counts.restSleep??0)+(p.counts.restSeat??0)+(p.counts.restLying??0))*p.npcStepsPerSecond))+' / '+number(Math.round((p.counts.restGestures??0)*p.npcStepsPerSecond)):'—'],
-        step('NPC routine/controller','routine'),step('NPC walk / collision','walking'),
+        step('NPC routine/controller','routine'),
+        ['Separated NPC decisions',info.separatedNpcDecisions===true?'On · 10 Hz retry slots':info.separatedNpcDecisions===false?'Off':'—'],
+        ['↳ Decision selection',p?.npcDecision?.selection?.map(n=>fmt(n,3)).join(' / ')??'—'],
+        ['↳ Action / routine execution (excl. walk)',p?.npcDecision?.action?.map(n=>fmt(n,3)).join(' / ')??'—'],
+        ['↳ Decision gate overhead',p?.npcDecision?.gate?.map(n=>fmt(n,3)).join(' / ')??'—'],
+        ['Decision selections / sec',p?.npcSamples?number((p.counts.decisionCalls??0)*p.npcStepsPerSecond):'—'],
+        ['Decision skips · deadline / pending / staggered',p?.npcSamples?['decisionDeadline','decisionPending','decisionStaggered'].map(k=>number(p.counts[k]??0)).join(' / '):'—'],
+        ['Decision controller calls saved / sec',p?.npcSamples?number(['decisionDeadline','decisionPending','decisionStaggered'].reduce((n,k)=>n+(p.counts[k]??0),0)*p.npcStepsPerSecond):'—'],
+        step('NPC walk / collision','walking'),
         step('Pedestrian steering','steering'),step('Nearby resident grid','neighbors'),
         step('Gestures','gestures'),step('Occupancy lighting','lighting'),step('Needs / doors','needs'),
         step('Admissions','admissions'),step('Players / vehicles','players'),step('Pets','pets'),step('Other / sampling overhead','other')
@@ -521,6 +584,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       ctx.fillStyle='#fff'
       ctx.fillRect(0,Math.round(h-33.33*scale),w,1)
       refreshCost=performance.now()-refreshStart
+      byId('exportPerf').disabled=false
       clearWindow()
     }
   }

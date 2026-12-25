@@ -16,11 +16,11 @@ function report(bucket,count) {
   return Object.fromEntries(Object.entries(bucket).map(([k,v])=>[k,[round(v.sum/Math.max(1,count)),round(v.peak)]]))
 }
 export function serverProfile(now) {
-  let start,steps,npcSteps,stepTotal,samples,npcSamples,updates,updateTotal,stepRows,updateRows,local,counts
+  let start,steps,npcSteps,stepTotal,samples,npcSamples,updates,updateTotal,stepRows,updateRows,decisionRows,local,counts
   const reset=time=>{
     start=time;steps=npcSteps=stepTotal=samples=npcSamples=updates=updateTotal=0
-    stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys)
-    local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0}
+    stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys);decisionRows=rows(['selection','action','gate'])
+    local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0,decisionCalls:0,decisionDeadline:0,decisionPending:0,decisionStaggered:0}
   }
   reset(now)
   return {
@@ -34,6 +34,11 @@ export function serverProfile(now) {
         for(const key of Object.keys(counts))counts[key]+=p[key]??0
       }
       const routine=Math.max(0,(p.controller??0)-(p.movement??0)),walking=Math.max(0,(p.movement??0)-(p.steering??0))
+      // These are mutually exclusive subsets of the existing routine row,
+      // not extra simulation work or additional movement samples.
+      const selection=Math.min(routine,p.decisionSelection??0)
+      const gate=Math.min(routine-selection,p.decisionGate??0)
+      add(decisionRows,{selection,gate,action:Math.max(0,routine-selection-gate)})
       const values={...p,routine,walking}
       values.other=Math.max(0,ms-stepProfileKeys.filter(k=>k!=='other').reduce((sum,k)=>sum+(values[k]??0),0))
       add(stepRows,values)
@@ -50,7 +55,7 @@ export function serverProfile(now) {
       const result={windowMs:round(duration),updates,steps,samples,npcSteps,npcSamples,
         stepAvgMs:round(stepTotal/Math.max(1,steps)),updateAvgMs:round(updateTotal/Math.max(1,updates)),
         mainBusyPercent:round(updateTotal/duration*100),stepsPerSecond:round(steps/duration*1000),npcStepsPerSecond:round(npcSteps/duration*1000),
-        step:report(stepRows,samples),update:report(updateRows,updates),
+        step:report(stepRows,samples),update:report(updateRows,updates),npcDecision:report(decisionRows,samples),
         counts:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,round(value/Math.max(1,npcSamples))])),
         local:{msPerUpdate:round(local.ms/Math.max(1,updates)),callsPerSecond:round(local.calls/duration*1000),peakMs:round(local.peak)}}
       reset(now)

@@ -1,3 +1,4 @@
+import { decisionPhase,profileNpcDecision } from './npc-decisions.js'
 import { finishFurnitureMove } from './furniture-moves.js'
 import { conversationActivity } from './npc-conversations.js'
 import { advanceUnhoused } from './npc-unhoused.js'
@@ -22,7 +23,7 @@ import { scheduleClock,scheduleWindow,recurringWindow,secondsAtMinute } from './
 // the controller. Opportunities are supplied by world-specific providers.
 export function createNpcActor(record,pose,opportunities,seed) {
   const {x,y,z,yaw=0}=pose
-  return {id:record.id,record,seed,opportunities,
+  return {id:record.id,record,seed,opportunities,decisionPhase:decisionPhase(record.id),
     walkingSpeed:npcSpeed*(record.walkingSpeedPercent??100)/100,
     ...(record.species==='human'?{needs:initialNeeds(seed,record.id)}:{}),
     p:{x,y,z,yaw,pitch:0,grounded:true,vy:0,supportY:y},keys:new Set(),jump:false,
@@ -225,6 +226,11 @@ export function beginOnDuty(island,actor,seconds) {
   return true
 }
 
+function selectNextActivity(island,actor,catalogue,actions,scheduled) {
+  return selectRoutineOverride(actor)??(scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):
+    chooseActivity(actor,catalogue,actions))
+}
+
 export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActions) {
   if(actor.elevatorTrip&&!['waiting','complete'].includes(actor.elevatorTrip.phase))return
   clearRouteTrace(actor)
@@ -235,9 +241,13 @@ export function advanceNpc(island,actor,catalogue=npcActivities,actions=npcActio
   if(actor.cooldown>0) {actor.cooldown=Math.max(0,actor.cooldown-npcStepTicks(island));return}
   if(!actor.activity) {
     const scheduled=actor.record.schedule&&actor.opportunities.some(option=>option.scheduled)
-    actor.activity=selectRoutineOverride(actor)??(scheduled?chooseScheduledActivity(actor,island.worldTime(),catalogue,actions):
-      chooseActivity(actor,catalogue,actions))
-    if(!actor.activity) {actor.state=scheduled?'At home':'Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks;return}
+    actor.activity=profileNpcDecision(island,selectNextActivity,island,actor,catalogue,actions,scheduled)
+    if(!actor.activity) {
+      actor.state=scheduled?'At home':'Idle';actor.activityId=null;actor.activityLabel=null;actor.cooldown=retryTicks
+      if(island.separatedNpcDecisions)actor.decisionRetryMinute=scheduleClock(island.worldTime()).absolute
+      return
+    }
+    actor.decisionRetryMinute=undefined
     cancelLeisurePlanning(actor)
     actor.activityId=actor.activity.option.activity
     actor.activityLabel=actor.activity.activity.label??actor.activityId

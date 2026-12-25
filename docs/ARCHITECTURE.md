@@ -298,6 +298,23 @@ prison staff reuse the same physical workstations.
 The authoritative physics loop remains 120 Hz; human NPC and pet routines run every second physics tick by default (60 Hz). The host may switch to 120 Hz live in G. The session accumulates elapsed base ticks so changing cadence does not discard a half-step; NPC walking, relative waits, retries and point/patrol counters consume those ticks. Manual player actions and elevator door/travel/transfer timing remain at 120 Hz; NPC elevator walking uses the NPC cadence, while vehicle passenger poses remain attached to physics. The nearby resident spatial grid still rebuilds at 10 Hz. No render-distance simulation LOD is applied.
 
 The independent host setting `restingNpcEvents` (G, default on) optimizes passive human routines without lowering the NPC cadence. Only initialized waiting branches in `npc-actions.js`, `npc-leisure.js` and `npc-unhoused.js` arm `npc-resting.js` with their existing absolute world-minute/second deadline or hospital assignment event. The actor remains in the ordinary loop: a cheap identity/deadline gate bypasses the routine/recovery dispatch only while the exact action, position, pose and claims remain current. Commands, conversations, outings, point gestures, pending recovery, changed activity/override/work or assignment/hunger events bypass dormancy. Due actions always execute their existing completion/stand-up, meals and work-release logic; blocked exits retain normal retries. Seated idle gestures are evaluated on their existing encounter/hour/overlay events; active gestures never pause. Needs, admissions, nearby-resident index, conversation service, lighting occupancy, movement, pet/traffic physics and snapshotting stay live. No per-resident timers, watchdogs, wall-clock relocation or schema changes. B counts skipped routines by sleeping/seated/other lying pose and skipped no-op gesture calls, sampled per NPC tick; toggling resets profiling.
+
+The separate host setting `separatedNpcDecisions` (G, default on) retains
+the same ordered actor iteration and 60/120 Hz action dispatch for all
+movement and interruptions. `npc-decisions.js` skips only known stationary
+waits (canonical cooldown decrement, unhoused idle/pending-route state,
+pending inspection route, and an explicit initialized standing-work deadline
+with pose/action/claim validation). Failed ordinary activity selections
+may retry in stable resident-ID slots on a canonical 12-tick/10 Hz period;
+a new civil minute, due schedule or pending leisure result bypasses that
+staggering. Existing first choices and action transitions run immediately.
+The separate resting-Sim optimization and all movement/avoidance handlers
+remain independent. B samples decision selection, gate overhead and
+remaining routine execution as exclusive subdivisions of the existing
+non-walking controller row; the sampling window resets upon toggle.
+B Export serializes displayed DOM rows and small matching sampled metrics
+to a client-side text download, only on click, without further network work.
+
 The controller binds absolute world-minute deadlines; scheduling pauses with
 the island and requires no per-resident timers. Worker-planned home/work/leisure/admission routes are implemented. Follow commands use a bounded direct-movement/worker-route approach and validated return-home paths; comprehensive arbitrary indoor destinations and continuous replanning remain future work. Unhoused residents use bounded worker trips to shelter beds, parks and jobs, with no permanent residence assignment.
 The human population is generated independently of the avatar catalogue, with
