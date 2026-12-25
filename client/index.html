@@ -114,6 +114,7 @@
     <div id="simulation-settings"><strong>Simulation &amp; render tests</strong>
       <label title="Host-controlled NPC simulation rate (player and gyro remain at 120 Hz; test traffic at 20 Hz)">NPC Hz <select id="npcHz" disabled><option value="60">60</option><option value="120">120</option></select></label>
       <label title="Host-controlled: skip established resting routines until their next event; movement, needs and traffic are unchanged">Event-driven resting Sims <input id="restingNpcEvents" type="checkbox" checked disabled></label>
+      <label title="Host-controlled: process snapshot filtering, deltas and JSON on a dedicated worker; physics and collision remain on the main thread">Dedicated snapshot worker <input id="snapshotWorkerEnabled" type="checkbox" disabled></label>
       <label title="Host-controlled: stagger non-urgent retry decisions at 10 Hz and skip known waits; movement and collision checks retain NPC Hz">Separated NPC decisions <input id="separatedNpcDecisions" type="checkbox" checked disabled></label>
       <label title="Local render-only test; NPC simulation and streaming continue">Hide NPC models <input id="hideNpcModels" type="checkbox"></label>
     </div>

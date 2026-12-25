@@ -91,7 +91,7 @@ export function performanceReport(get,context) {
   return lines.join('\n')+'\n'
 }
 
-export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{},setSignalTiming=()=>{},setSeparatedDecisions=()=>{}) {
+export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServer=()=>{},setNpcHz=()=>{},inspectTraffic=()=>{},showTrafficMap=()=>{},locateResident=()=>false,setStopRadius=()=>{},setRestingEvents=()=>{},setTrafficSpeed=()=>{},setTrafficRule=()=>{},setSignalTiming=()=>{},setSeparatedDecisions=()=>{},setSnapshotWorker=()=>{}) {
   const panel=byId('perf'),toggle=byId('devToggle'),settingsPanel=byId('settings-panel'),settingsToggle=byId('settingsToggle')
   const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
   let elapsed=0,baseline,latest,samples=[],world,info,serverProfile,previousPath,previousAi,refreshCost
@@ -168,6 +168,9 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
   }
   byId('separatedNpcDecisions').onchange=event=>{
     if(!event.target.disabled)setSeparatedDecisions(event.target.checked)
+  }
+  byId('snapshotWorkerEnabled').onchange=event=>{
+    if(!event.target.disabled)setSnapshotWorker(event.target.checked)
   }
   const radiusInput=byId('pedestrianStopRadius'),radiusLabel=byId('pedestrianStopRadiusValue')
   radiusInput.max=String(maxPedestrianStopRadius)
@@ -293,7 +296,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       for(const control of [...speedSliders,...trafficRules,greenControl]){control.reset();control.update(null,false)}
     },
     snapshot(s,host=false){
-      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents||info?.separatedNpcDecisions!==s.separatedNpcDecisions||info?.lightweightStoppedVehicles!==s.lightweightStoppedVehicles) {
+      if(info?.npcHz!==s.npcHz||info?.restingNpcEvents!==s.restingNpcEvents||info?.separatedNpcDecisions!==s.separatedNpcDecisions||info?.lightweightStoppedVehicles!==s.lightweightStoppedVehicles||info?.snapshotWorkerEnabled!==s.snapshotWorkerEnabled||info?.snapshotWorkerStatus!==s.snapshotWorkerStatus) {
         serverProfile=null;previousPath=null;previousAi=null
         resetSamples()
       }
@@ -304,6 +307,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       byId('restingNpcEvents').checked=s.restingNpcEvents===true
       byId('separatedNpcDecisions').disabled=!host||typeof s.separatedNpcDecisions!=='boolean'
       byId('separatedNpcDecisions').checked=s.separatedNpcDecisions===true
+      byId('snapshotWorkerEnabled').disabled=!host||typeof s.snapshotWorkerEnabled!=='boolean'
+      byId('snapshotWorkerEnabled').checked=s.snapshotWorkerEnabled===true
       radiusInput.disabled=!host||s.pedestrianStopRadius===undefined
       const radius=s.pedestrianStopRadius??defaultPedestrianStopRadius
       if(radiusInput.disabled){editingRadius=false;pendingRadius=null}
@@ -349,7 +354,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       latest={avg,triangles,calls,spacing:world.config.spacing,report:{
         capturedAt:new Date().toISOString(),seed:world.seed??'—',revision:world.revision??info.revision,
         worldTime:info.worldTime??'—',settings:Object.fromEntries(
-          ['npcHz','restingNpcEvents','separatedNpcDecisions','pedestrianStopRadius','carSpeedLevel','busSpeedLevel',
+          ['npcHz','restingNpcEvents','separatedNpcDecisions','snapshotWorkerEnabled','snapshotWorkerStatus','pedestrianStopRadius','carSpeedLevel','busSpeedLevel',
             'safeTurnBypass','crossingPriority','trafficLightsEnabled','lightweightStoppedVehicles','greenPhaseSeconds'].map(k=>[k,info[k]??'—'])),
         serverProfile:p,trafficWorkload:workload}}
       byId('baseline').disabled=false
@@ -360,6 +365,8 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
 
       const step=(name,key)=>[name,pair(p?.samples?p.step[key]:null)]
       const update=(name,key)=>[name,pair(p?.updates?p.update[key]:null)]
+      const worker=p?.snapshotWorker
+      const workerTime=(name,key)=>[name,pair((key==='handoff'?worker?.submitted:worker?.completed)?worker[key]:null)]
       byId('serverStats').innerHTML=group('Per physics tick · avg / sampled peak (ms)')+rows([
         ['Step avg / 10s peak',fmt(p?.stepAvgMs??info.stepMs,3)+' / '+fmt(timing?.stepPeakMs)],
         ['Detailed sample count',p?p.samples+' / '+p.steps+' · '+p.npcSamples+' NPC':'—'],
@@ -386,6 +393,18 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Update avg / peak (10s)',fmt(p?.updateAvgMs)+' / '+fmt(timing?.updatePeakMs)],
         ['Update gap / map peak',fmt(timing?.gapPeakMs)+' / '+fmt(timing?.mapPeakMs)],
         ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
+      ])+group('Snapshot worker · last profile window')+rows([
+        ['Dedicated snapshot worker',info.snapshotWorkerStatus??'—'],
+        ['Frames submitted / completed / skipped (busy)',worker?[worker.submitted,worker.completed,worker.skipped].map(number).join(' / '):'—'],
+        ['Peer packets sent / discarded',worker?[worker.sent,worker.discarded].map(number).join(' / '):'—'],
+        workerTime('Main binary handoff (ms)','handoff'),
+        workerTime('Worker binary unpack (ms)','unpack'),
+        workerTime('Worker shared context (ms)','context'),
+        workerTime('Worker interest / deltas (ms)','interest'),
+        workerTime('Worker JSON encoding (ms)','encode'),
+        workerTime('Worker total (ms)','total'),
+        workerTime('Round trip incl. scheduling (ms)','roundTrip'),
+        workerTime('Main delivery / sends (ms)','delivery')
       ])+group('Traffic CPU · recent sampled tick · avg / peak (ms)')+rows([
         ['Detailed samples / span',workload?workload.samples+' / '+fmt(workload.spanMs/1000,1)+' s (1 in '+workload.stride+' ticks)':'—'],
         ['Actual traffic Hz / est. main-thread duty',workload?fmt(workload.hz,1)+' Hz / '+fmt(workload.estimatedBusyPercent,1)+'%':'—'],

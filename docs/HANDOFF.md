@@ -2,7 +2,50 @@
 
 **Reviewed 2026-12-25.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest optimization: lightweight stopped vehicles
+## Latest experiment: dedicated snapshot worker
+
+G → Simulation & render tests has a live host-only **Dedicated snapshot
+worker** checkbox, off by default and retained across Generate. Node's
+built-in worker threads process the same captured snapshot using the
+shared `snapshot-codec.js` interest, NPC delta, curtain/fixture/furniture
+and litter encoding. Physics, decision-making, avoidance, traffic, the
+authoritative snapshot capture and WebSocket ownership remain on the main
+thread. A V8-serialized buffer is transferred to the worker; only the
+small static staff/debug context is refreshed on revision changes.
+The worker returns per-peer JSON; the main thread adds chat and opt-in
+diagnostics immediately before accepted sends. One frame maximum is in
+flight: if busy, skip that outbound sample, not a simulation tick.
+No pending queue, new timers, watchdogs or third-party dependencies.
+A failed worker falls back to the synchronous path; toggle off/on to retry.
+A new epoch forces a full keyframe after a discarded result, switch or
+connection preference change, and stale revisions are rejected.
+The worker is terminated when disabled or the island has no players.
+
+B has a **Snapshot worker** section with current state, submitted/completed/
+busy-skipped frames, sent/discarded peer packets, main binary handoff,
+worker unpack/context/interest/delta/JSON/total, end-to-end round trip
+(including scheduling) and main delivery. The usual main duty/update
+average includes asynchronous delivery but excludes worker CPU time.
+The existing B export includes the settings and all these measurements.
+Timing windows reset on mode/status change. Capture/packing remains in the
+main snapshot row; the main delivery cost is amortized in JSON/sends.
+Update peak is the largest individual main callback, not worker elapsed
+time. Compare both modes at the same population, traffic and time of day.
+
+A synthetic 1,000-resident / 1,000-car codec-only benchmark showed ordinary
+structured cloning cost more than the single-client synchronous encoding.
+Transferring a V8-serialized buffer reduced median main handoff to about
+1.4 ms vs 1.9 ms synchronous encoding for one client; four clients about
+1.3 ms vs 5.5 ms. Round trips were roughly 7.6 and 9.7 ms respectively.
+These are isolated local measurements, excluding authoritative capture,
+actual socket send and competing simulation work, not Colossus speedups.
+The checkbox defaults off pending the live A/B. Dedicated tests cover
+byte-equivalent decoded frames, changed cloned furniture, new revisions,
+live switching, independent stream/delta preferences, in-flight
+backpressure/keyframe recovery, permissions and profiling. UI/export
+regressions also pass.
+
+## Previous optimization: lightweight stopped vehicles
 
 G → Traffic has a host-only **Lightweight stopped vehicles** checkbox,
 enabled by default, live and retained across Generate. The full 20 Hz

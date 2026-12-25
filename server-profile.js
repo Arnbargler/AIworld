@@ -16,10 +16,13 @@ function report(bucket,count) {
   return Object.fromEntries(Object.entries(bucket).map(([k,v])=>[k,[round(v.sum/Math.max(1,count)),round(v.peak)]]))
 }
 export function serverProfile(now) {
-  let start,steps,npcSteps,stepTotal,samples,npcSamples,updates,updateTotal,stepRows,updateRows,decisionRows,local,counts
+  let start,steps,npcSteps,stepTotal,samples,npcSamples,updates,updateTotal,stepRows,updateRows,decisionRows,local,counts,snapshotRows,handoffRows,snapshotCounts
   const reset=time=>{
     start=time;steps=npcSteps=stepTotal=samples=npcSamples=updates=updateTotal=0
     stepRows=rows(stepProfileKeys);updateRows=rows(updateKeys);decisionRows=rows(['selection','action','gate'])
+    snapshotRows=rows(['unpack','context','interest','encode','total','roundTrip','delivery'])
+    handoffRows=rows(['handoff'])
+    snapshotCounts={submitted:0,completed:0,skipped:0,sent:0,discarded:0}
     local={ms:0,calls:0,peak:0};counts={moved:0,stationary:0,sleeping:0,seated:0,restSleep:0,restSeat:0,restLying:0,restGestures:0,decisionCalls:0,decisionDeadline:0,decisionPending:0,decisionStaggered:0}
   }
   reset(now)
@@ -49,6 +52,17 @@ export function serverProfile(now) {
       add(updateRows,p)
       local.ms+=search.ms;local.calls+=search.calls;local.peak=Math.max(local.peak,search.peak)
     },
+    recordSnapshotSubmit(ms) {
+      snapshotCounts.submitted++;add(handoffRows,{handoff:ms})
+    },
+    recordSnapshotSkip() {snapshotCounts.skipped++},
+    recordSnapshotResult(worker,{delivery,roundTrip,sent,discarded}) {
+      snapshotCounts.completed++;snapshotCounts.sent+=sent;snapshotCounts.discarded+=discarded
+      add(snapshotRows,{...worker,delivery,roundTrip})
+      // Delivery runs outside the simulation timer, but still occupies the
+      // same main thread. Include it in duty and amortized update cost.
+      updateTotal+=delivery;add(updateRows,{encode:delivery})
+    },
     take(now) {
       const duration=now-start
       if(duration<1000)return
@@ -56,6 +70,7 @@ export function serverProfile(now) {
         stepAvgMs:round(stepTotal/Math.max(1,steps)),updateAvgMs:round(updateTotal/Math.max(1,updates)),
         mainBusyPercent:round(updateTotal/duration*100),stepsPerSecond:round(steps/duration*1000),npcStepsPerSecond:round(npcSteps/duration*1000),
         step:report(stepRows,samples),update:report(updateRows,updates),npcDecision:report(decisionRows,samples),
+        snapshotWorker:{...snapshotCounts,...report(handoffRows,snapshotCounts.submitted),...report(snapshotRows,snapshotCounts.completed)},
         counts:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,round(value/Math.max(1,npcSamples))])),
         local:{msPerUpdate:round(local.ms/Math.max(1,updates)),callsPerSecond:round(local.calls/duration*1000),peakMs:round(local.peak)}}
       reset(now)

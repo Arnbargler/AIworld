@@ -267,6 +267,26 @@ Begin with primitive/generated low-poly assets (including irregular boulders rat
 
 ## Networking and future persistence
 
+**Experimental dedicated snapshot worker** (G, host-only, default off).
+The main thread still captures authoritative state and packs traffic poses.
+It transfers a V8-serialized snapshot buffer, plus compact staff/debug
+context on revision change, to one persistent Node worker. The worker
+reuses the same interest filter, delta encoder and fixture/curtain packet
+codec as the original synchronous path. It compares furniture by content
+on version changes because cloned records lack stable object identity.
+It returns encoded peer JSON; the main thread retains socket, chat cursor
+and diagnostic ownership. There is no new wire protocol for the browser.
+At most one frame is outstanding: a busy worker skips an outbound sample
+without delaying simulation. Per-peer epochs and revision checks reject
+obsolete frames and force keyframes after a discarded result or mode switch;
+a worker error falls back to synchronous encoding. Startup is synchronous
+until the worker is ready, and no worker runs with the option off/no players.
+B measures binary handoff, worker deserialize/context/deltas/JSON, total
+and round trip, delivery and skipped/discarded frames separately. Main duty
+includes delivery outside the update timer, not worker processing.
+No changes to movement, collision, AI, fixed tick rates or interpolation.
+
+
 - WebSocket messages carry input, authoritative state and events. Local speech events and explicit player-to-resident chat are implemented; private player-to-player chat is not. Validate message schema, identity, rate, and allowed actions; clients must not directly set authoritative state.
 - Use reliable world initialization, bounded snapshots, interpolation, reconnect handling and version negotiation. Start with a small LAN test (~2–8 players, not a capacity guarantee).
 - Run simulation at a fixed configurable tick rate, separate from browser rendering, and measure before optimizing.

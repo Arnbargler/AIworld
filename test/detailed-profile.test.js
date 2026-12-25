@@ -137,8 +137,8 @@ test('B and G panels toggle independently, retain settings and profile only whil
   const doc={getElementById:element,createElement:()=>({setAttribute(){},textContent:''}),addEventListener:(name,fn)=>listeners.set(name,fn),pointerLockElement:null,exitPointerLock(){this.pointerLockElement=null}}
   globalThis.document=doc
   try {
-    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],signals=[],decisions=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
-    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]),seconds=>signals.push(seconds),enabled=>decisions.push(enabled))
+    const toggles=[],network=[],rates=[],selected=[],maps=[],radii=[],resting=[],speeds=[],rules=[],signals=[],decisions=[],snapshotWorkers=[],gl={canvas:{addEventListener(){}},getExtension:()=>null}
+    const panel=performancePanel(()=>{},gl,enabled=>network.push(enabled),enabled=>network.push(enabled),enabled=>toggles.push(enabled),hz=>rates.push(hz),id=>selected.push(id),()=>maps.push(true),()=>false,radius=>radii.push(radius),enabled=>resting.push(enabled),(vehicle,level)=>speeds.push([vehicle,level]),(rule,enabled)=>rules.push([rule,enabled]),seconds=>signals.push(seconds),enabled=>decisions.push(enabled),enabled=>snapshotWorkers.push(enabled))
     panel.enter({revision:1,config:{spacing:4}})
     assert.equal(panel.beginFrame(),null)
     assert.equal(element('devToggle').hidden,false)
@@ -225,6 +225,16 @@ test('B and G panels toggle independently, retain settings and profile only whil
     assert.deepEqual(decisions,[false])
     panel.snapshot({npcHz:60,separatedNpcDecisions:false},true)
     assert.equal(decision.checked,false)
+    const snapshotWorker=element('snapshotWorkerEnabled')
+    panel.snapshot({npcHz:60,snapshotWorkerEnabled:false},false)
+    assert.equal(snapshotWorker.disabled,true);snapshotWorker.onchange({target:snapshotWorker})
+    assert.deepEqual(snapshotWorkers,[])
+    panel.snapshot({npcHz:60,snapshotWorkerEnabled:false},true)
+    assert.equal(snapshotWorker.checked,false);assert.equal(snapshotWorker.disabled,false)
+    snapshotWorker.checked=true;snapshotWorker.onchange({target:snapshotWorker})
+    assert.deepEqual(snapshotWorkers,[true])
+    panel.snapshot({npcHz:60,snapshotWorkerEnabled:true,snapshotWorkerStatus:'ready'},true)
+    assert.equal(snapshotWorker.checked,true)
     const radius=element('pedestrianStopRadius')
     panel.snapshot({npcHz:60,pedestrianStopRadius:20},true)
     assert.equal(radius.disabled,false)
@@ -322,6 +332,9 @@ test('B and G panels toggle independently, retain settings and profile only whil
     assert.match(await (await fetch(downloaded.href)).text(),/AIworld — Performance B export/)
     doc.createElement=create
     assert.match(element('serverStats').innerHTML,/Lightweight stopped vehicles/)
+    assert.match(element('serverStats').innerHTML,/Snapshot worker · last profile window/)
+    assert.match(element('serverStats').innerHTML,/Frames submitted \/ completed \/ skipped/)
+    assert.match(element('serverStats').innerHTML,/Main delivery \/ sends/)
     assert.match(element('serverStats').innerHTML,/Stopped fast path · queue\/junction \/ lifeform/)
     assert.match(element('serverStats').innerHTML,/Decision gate overhead/)
     assert.match(element('serverStats').innerHTML,/Decision controller calls saved/)
@@ -397,7 +410,7 @@ test('performance text export includes every metric section, off-screen values a
     workerStats:{children:[metric('Worker queue','2')]},clientStats:{children:[metric('Rendered scene','1000 triangles')]}
   }
   const report=performanceReport(id=>els[id],{capturedAt:'2026-12-25T12:00:00Z',seed:'Meadow',revision:3,worldTime:1000,
-    settings:{npcHz:60,separatedNpcDecisions:true,lightweightStoppedVehicles:false},serverProfile:{samples:8},trafficWorkload:{hz:20,counts:{fastQueueStops:5}}})
-  for(const expected of ['AIworld','Meadow','npcHz: 60','separatedNpcDecisions: true','lightweightStoppedVehicles: false','"fastQueueStops": 5','60 FPS','Bus #10','Wait chain','Decision selection: 0.01 / 0.04','Last off-screen row: 42','Worker queue: 2','Rendered scene: 1000 triangles','"samples": 8','"hz": 20'])
+    settings:{npcHz:60,separatedNpcDecisions:true,lightweightStoppedVehicles:false,snapshotWorkerEnabled:true,snapshotWorkerStatus:'ready'},serverProfile:{samples:8,snapshotWorker:{submitted:29,completed:28,skipped:1}},trafficWorkload:{hz:20,counts:{fastQueueStops:5}}})
+  for(const expected of ['AIworld','Meadow','npcHz: 60','separatedNpcDecisions: true','lightweightStoppedVehicles: false','snapshotWorkerEnabled: true','snapshotWorkerStatus: ready','"submitted": 29','"fastQueueStops": 5','60 FPS','Bus #10','Wait chain','Decision selection: 0.01 / 0.04','Last off-screen row: 42','Worker queue: 2','Rendered scene: 1000 triangles','"samples": 8','"hz": 20'])
     assert.ok(report.includes(expected),expected)
 })
