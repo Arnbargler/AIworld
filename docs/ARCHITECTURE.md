@@ -889,6 +889,23 @@ visited, yield car-seconds, compact pose bytes, and profiled tick
 average/peak. Timing is accumulated only during B profiling; counters
 are since generation. Dense unusual topology can still produce real
 traffic jams; they remain observable rather than being hidden by resets.
+The B-only `traffic-profile.js` workload sampler measures one complete
+fleet tick in four, including all moving and stationary drivers. A
+bounded 20-sample recent window reports average/peak milliseconds per
+tick of stop-zone scans, diagnostic reference reset, lane queues, junction
+lock/clock upkeep, entry/exit requests and arbitration, lifeform queries
+and swept clearance, car grid queries and swept clearance (exclusive),
+local steering, braking/bus stop control, final collision/pavement vetoes,
+pose/bookkeeping, and spatial grid updates. Remaining unclassified
+time is reported separately. Moving/stopped-at-start driver step totals
+overlap the phase breakdown and are not additive. Candidate and existing
+overlap/steering probe counts are averaged per sampled fleet tick;
+actual tick frequency and estimated traffic wall-time duty use the
+sample timestamps, not the target Hz. These are server elapsed time
+estimates including sampling overhead, not OS CPU utilization. Cached
+reports travel only in existing B traffic stats; the window is dropped
+when profiling stops, with no new timers, actor queries or traffic rules.
+
 The B traffic inspector is observational. While any viewer profiles,
 the existing queue, exit-space, pedestrian and local car overlap probes
 retain their actual blocking references for the last step. A selected

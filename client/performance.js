@@ -286,6 +286,10 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
       const ai=info.ai,gpu=info.serverGpu,aiRates=inferenceRates(previousAi,ai)
       previousAi=ai
       const trafficStats=info.trafficStats
+      const workload=trafficStats?.workload
+      const trafficTime=values=>values?values.map(n=>fmt(n,3)).join(' / '):'—'
+      const trafficPhase=(name,key)=>[name,trafficTime(workload?.phases?.[key])]
+      const trafficRate=(...keys)=>workload?keys.map(key=>fmt(workload.counts?.[key],1)).join(' / '):'—'
       const trafficPair=(...keys)=>trafficStats?keys.map(k=>number(trafficStats[k]??0)).join(' / '):'—'
       const trafficWait=(...keys)=>trafficStats?keys.map(k=>number(trafficStats.reasons?.[k]??0)).join(' / '):'—'
       const recovery=info.recovery,recoveryJobs=path?.kinds?.recoverRoute
@@ -319,6 +323,31 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['Update avg / peak (10s)',fmt(p?.updateAvgMs)+' / '+fmt(timing?.updatePeakMs)],
         ['Update gap / map peak',fmt(timing?.gapPeakMs)+' / '+fmt(timing?.mapPeakMs)],
         ['Main update duty (wall time)',p?fmt(p.mainBusyPercent,1)+'%':'—']
+      ])+group('Traffic CPU · recent sampled tick · avg / peak (ms)')+rows([
+        ['Detailed samples / span',workload?workload.samples+' / '+fmt(workload.spanMs/1000,1)+' s (1 in '+workload.stride+' ticks)':'—'],
+        ['Actual traffic Hz / est. main-thread duty',workload?fmt(workload.hz,1)+' Hz / '+fmt(workload.estimatedBusyPercent,1)+'%':'—'],
+        ['Total fleet tick',trafficTime(workload?.total)],
+        trafficPhase('Pedestrian stop-zone scan','stopZones'),
+        trafficPhase('Inspector reference reset','diagnostics'),
+        trafficPhase('Lane queue build / sort','queues'),
+        trafficPhase('Junction lock upkeep / signal clock','junctionLocks'),
+        trafficPhase('Junction requests / exit-space checks','junctionRequests'),
+        trafficPhase('Junction arbitration / grants','junctionGrants'),
+        trafficPhase('Lifeform obstacle lookup','lifeformLookup'),
+        trafficPhase('Lifeform swept clearance','lifeformSweep'),
+        trafficPhase('Car spatial grid query','carGrid'),
+        trafficPhase('Car swept clearance','carClearance'),
+        trafficPhase('Local vehicle steering','steering'),
+        trafficPhase('Speed / braking / bus stop control','driverControl'),
+        trafficPhase('Final collision / pavement checks','finalSafety'),
+        trafficPhase('Movement / pose update','pose'),
+        trafficPhase('Car spatial grid update','gridUpdate'),
+        trafficPhase('Other / bookkeeping / timing overhead','other'),
+        ['Driver step (moving at start)',trafficTime(workload?.drivers?.movingDrivers)],
+        ['Driver step (stopped at start)',trafficTime(workload?.drivers?.stoppedDrivers)],
+        ['Avg moving / stopped drivers sampled',trafficRate('movingCount','stoppedCount')],
+        ['Car / lifeform candidates per tick',trafficRate('carCandidates','lifeformCandidates')],
+        ['Overlap / steering probes per tick',trafficRate('overlapProbes','steeringProbes')]
       ])+group('Autonomous traffic · phase 2')+rows([
         ['Spawned / requested test cars',trafficPair('spawned','requested')],
         ['Buses spawned / requested',trafficPair('busSpawned','busRequested')],
@@ -371,7 +400,7 @@ export function performancePanel(apply,gl,stream=()=>{},delta=()=>{},profileServ
         ['On-demand car refuge previews',trafficPair('refugePreviews')],
         ['Road vehicle pose payload / snapshot (bytes)',trafficPair('poseBytes')],
         ['Traffic target Hz / steps',trafficStats?trafficStats.hz+' Hz / '+number(trafficStats.steps):'—'],
-        ['Profiled fleet tick avg / peak (ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']
+        ['Fleet tick avg / peak (B lifetime, ms)',trafficStats?fmt(trafficStats.avgMs,3)+' / '+fmt(trafficStats.peakMs,3):'—']
       ])+group('Resident free time · global')+rows([
         ['Walking / scenery pauses',leisurePair('walking','scenery')],
         ['Leisure visits / at venue',leisurePair('visits','atVenue')],

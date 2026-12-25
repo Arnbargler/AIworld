@@ -4,6 +4,7 @@ import { lanePose,trafficPreview,pavedCarPose,busPose } from './traffic-network.
 import { inspectTraffic } from './traffic-inspector.js'
 import { trafficRuns } from './traffic-runs.js'
 import { TrafficSignals,lockMembers } from './traffic-signals.js'
+import { TrafficProfile } from './traffic-profile.js'
 import { PedestrianSignals } from './npc-traffic-signals.js'
 import { JunctionMovements } from './traffic-movements.js'
 import { carGap as gap,carContains,vehicleLength,vehicleWidth,busLength,busWidth,carLength,carWidth } from './vehicle-footprint.js'
@@ -92,12 +93,13 @@ class Driver {
   ahead(s,plan=this.steering){return steerPose(this.centerAhead(s),plan,this.travelled+s)}
   publish(){const pose={...lanePose(this.path,this.distance),y:this.lane.y};Object.assign(this.car,this.bus?busPose(pose):steerPose(pose,this.steering,this.travelled))}
 
-  step(members,nearby,pets,aircraft,traffic){
+  step(members,nearby,pets,aircraft,traffic,profile){
+    let measured=profile?performance.now():0
     const car=this.car
     let stopFree=Infinity
     if(this.bus){
       if(car.doorOpen){
-        if(traffic.steps<this.departAt){car.speed=0;car.braking=true;return}
+        if(traffic.steps<this.departAt){car.speed=0;car.braking=true;if(profile)profile.mark('driverControl',measured);return}
         car.doorOpen=false;car.stopId=null
         this.nextStopIndex++
         if(this.nextStopIndex===this.busStops.length){this.nextStopIndex=0;this.stopCycle++}
@@ -107,8 +109,9 @@ class Driver {
         car.speed=0;car.braking=true;car.doorOpen=true
         car.stopId=this.busStops[this.nextStopIndex].stop
         this.departAt=traffic.steps+6*trafficHz;traffic.busArrivals++
-        this.reason=null;this.wait=0;return
+        this.reason=null;this.wait=0;if(profile)profile.mark('driverControl',measured);return
       }
+      if(profile)measured=profile.mark('driverControl',measured)
     }
     const range=car.speed**2/(2*brake)+vehicleLength(car)+3
     // Reuse the existing spatial grid; there is no extra resident scan.
@@ -137,14 +140,21 @@ class Driver {
         if(personBlocked(this.ahead(s),true))return s
       return Infinity
     }
+    if(profile){profile.lifeformCandidates+=obstacles.length;measured=profile.mark('lifeformLookup',measured)}
     let free=personClearance()
+    if(profile)measured=profile.mark('lifeformSweep',measured)
     const queueFree=this.queueFree??Infinity,junctionFree=this.junctionFree??Infinity
-    let vehicleFree=traffic.vehicleClearance(this,horizon)
-    if(traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)){
+    let vehicleFree=traffic.vehicleClearance(this,horizon,profile)
+    if(profile)measured=profile.mark('carClearance',measured)
+    const steered=traffic.trySteering(this,vehicleFree,free,personBlocked,obstacles)
+    if(profile)measured=profile.mark('steering',measured)
+    if(steered){
       // Re-evaluate the same braking limits on the newly selected curve.
       this.personBlocker=this.vehicleBlocker=null
       free=personClearance()
-      vehicleFree=traffic.vehicleClearance(this,horizon)
+      if(profile)measured=profile.mark('lifeformSweep',measured)
+      vehicleFree=traffic.vehicleClearance(this,horizon,profile)
+      if(profile)measured=profile.mark('carClearance',measured)
     }
     const pedestrianFree=free
     const trafficFree=Math.min(queueFree,junctionFree,vehicleFree)
@@ -162,7 +172,9 @@ class Driver {
         movement=Math.min(movement,remaining+Math.max(0,receiving.length-(this.bus?receiving.busStopMargin:receiving.stopMargin)))
     }
     this.steeringPersonVeto=false
+    if(profile)measured=profile.mark('driverControl',measured)
     movement=traffic.safeMovement(this,movement,personBlocked)
+    if(profile)measured=profile.mark('finalSafety',measured)
     car.braking=speed<car.speed||movement<speed*dt||Number.isFinite(free)&&speed<.05
     car.speed=movement/dt
     this.yielding=Number.isFinite(pedestrianFree)
@@ -195,6 +207,7 @@ class Driver {
     if(this.steering?.to===0&&this.travelled>=this.steering.start+this.steering.span){
       this.steering=null;traffic.steeringRejoins++
     }
+    if(profile)profile.mark('pose',measured)
   }
 }
 
@@ -426,7 +439,8 @@ export class Traffic {
     return lock.d!==d&&lock.signal&&!lock.rightOnRed&&lock.run===run&&lock.turn===turn&&
       lock.d.car.speed>=.05&&(lock.clearAt!=null||lock.d.turning&&this.external(lock.d.lane,lock.d.next))
   }
-  junctions(queues){
+  junctions(queues,profile){
+    let measured=profile?performance.now():0
     const requests=new Map()
     const done=l=>l.clearAt!=null&&l.d.travelled>=l.clearAt
     for(const [node,lock] of this.locks){
@@ -467,6 +481,7 @@ export class Traffic {
       }
     }
     this.signals.advance(this.steps,this.locks,this.diagnosing)
+    if(profile)measured=profile.mark('junctionLocks',measured)
     for(const d of this.drivers){
       if(d.turning&&this.external(d.lane,d.next))continue
       const pos=this.position(d)
@@ -550,6 +565,7 @@ export class Traffic {
       if(!requests.has(node))requests.set(node,[])
       requests.get(node).push({d,run:pos.run,turn,committed,signalPriority})
     }
+    if(profile)measured=profile.mark('junctionRequests',measured)
     const fifo=(a,b)=>a.d.waitSince-b.d.waitSince||a.d.car.id-b.d.car.id
     const grant=request=>{
       const {d,run,turn,committed}=request
@@ -613,12 +629,15 @@ export class Traffic {
       this.locks.set(node,grant(chosen))
     }
     if(this.diagnosing&&this.signals.enabled&&this.signals.nodes.size)this.signals.profileArbitration(signalArbitrationMs)
+    if(profile)profile.mark('junctionGrants',measured)
   }
-  vehicleClearance(d,horizon){
+  vehicleClearance(d,horizon,profile){
+    const gridStart=profile?performance.now():0
     const car=d.car,permitted=Math.min(d.junctionFree??Infinity,d.queueFree??Infinity)
     const lookahead=car.speed<=3.5&&permitted>=2.25?Math.max(horizon,3.5):horizon
     const range=lookahead+(this.busCount?7:5)
     d.nearCars=[...this.grid.near(car.x,car.z,range)].filter(c=>c!==car&&Math.abs(c.y-car.y)<1.5&&Math.hypot(c.x-car.x,c.z-car.z)<range)
+    if(profile){profile.mark('carGrid',gridStart);profile.carCandidates+=d.nearCars.length}
     d.roadBlocked=false
     if(!d.nearCars.length&&!d.steering)return Infinity
     // Limit previews to the actual permitted approach; an unreserved turn
@@ -714,9 +733,11 @@ export class Traffic {
     if(safe(s/2)&&safe(s))return s
     this.safetyStops++;return 0
   }
-  step(members,nearby,pets,aircraft,diagnose=false){
+  step(members,nearby,pets,aircraft,diagnose=false,profile=null){
+    let measured=profile?performance.now():0
     this.steps++
     this.stops.refresh(nearby,diagnose)
+    if(profile)measured=profile.mark('stopZones',measured)
     const wasDiagnosing=this.diagnosing
     this.diagnosing=diagnose
     // References are tick-local; never retained as stale blockers.
@@ -724,10 +745,22 @@ export class Traffic {
       d.personBlocker=d.queueBlocker=d.vehicleBlocker=d.exitBlocker=d.safetyBlocker=null
       d.approachNode=null
     }
-    if(!this.solo||this.stops.total||this.signals.nodes.size){const queues=this.queues();this.junctions(queues)}
+    if(profile)measured=profile.mark('diagnostics',measured)
+    if(!this.solo||this.stops.total||this.signals.nodes.size){
+      const queues=this.queues()
+      if(profile)profile.mark('queues',measured)
+      this.junctions(queues,profile)
+    }
     const move=d=>{
-      d.step(members,nearby,pets,aircraft,this)
+      const moving=profile&&d.car.speed>=.05
+      let start=profile?performance.now():0
+      d.step(members,nearby,pets,aircraft,this,profile)
+      if(profile){
+        start=profile.mark(moving?'movingDrivers':'stoppedDrivers',start)
+        profile[moving?'movingCount':'stoppedCount']++
+      }
       d.cell=this.grid.set(d.car,d.cell)
+      if(profile)profile.mark('gridUpdate',start)
     }
     if(this.crossingPriority){
       for(const d of this.drivers)if(d.crossingFirst){
@@ -738,11 +771,21 @@ export class Traffic {
     }else for(const d of this.drivers)move(d)
   }
   advance(members,nearby,pets,aircraft,profile=false){
+    if(!profile&&this.detailProfile)this.detailProfile=null
     if((!this.cars.length&&!this.signals.nodes.size)||!members.size||++this.ticks<120/trafficHz)return
     this.ticks=0
     const start=profile?performance.now():0
-    this.step(members,nearby,pets,aircraft,profile)
-    if(profile){const elapsed=performance.now()-start;this.ms+=elapsed;this.samples=(this.samples??0)+1;this.peakMs=Math.max(this.peakMs,elapsed)}
+    const detail=profile?(this.detailProfile??=new TrafficProfile()).begin(this.steps+1,start):null
+    if(detail){detail.overlapProbes=-this.probes;detail.steeringProbes=-this.steeringProbes}
+    this.step(members,nearby,pets,aircraft,profile,detail)
+    if(profile){
+      const elapsed=performance.now()-start
+      this.ms+=elapsed;this.samples=(this.samples??0)+1;this.peakMs=Math.max(this.peakMs,elapsed)
+      if(detail){
+        detail.overlapProbes+=this.probes;detail.steeringProbes+=this.steeringProbes
+        this.detailProfile.end(detail,elapsed)
+      }
+    }
   }
   inspector(selected){return inspectTraffic(this,selected)}
   debugJSON(){return this.previewJSON??=JSON.stringify(trafficPreview(this.graph))}
@@ -772,6 +815,7 @@ export class Traffic {
       steeringActive,steeringAttempts:this.steeringAttempts,steeringStarts:this.steeringStarts,steeringRejoins:this.steeringRejoins,
       steeringRejected:this.steeringRejected,steeringCandidates:this.steeringCandidates,steeringProbes:this.steeringProbes,
       steeringRoadVetoes:this.steeringRoadVetoes,
+      ...(this.detailProfile?.latest?{workload:this.detailProfile.latest}:{}),
       steps:this.steps,hz:trafficHz,avgMs:this.samples?this.ms/this.samples:0,peakMs:this.peakMs}
   }
 }

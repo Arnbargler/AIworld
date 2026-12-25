@@ -2,7 +2,22 @@
 
 **Reviewed 2026-12-24.** This is the authoritative starting summary for a new AI/Codex session, not a chronological changelog. The current implementation includes the NPC Follow me / Stop following milestone (including tight jamb/bench detour recovery), mouse-input and curtain/name-tag fixes, prison access permissions, nearby shared-post shift handovers, local pedestrian avoidance, two optional higher-detail avatar templates, Office Buildings 1–3 (including shared virtual elevator cars and real emergency stairs), independent park-to-park pet routines, the all-resident N roster with selected live route visualization, fixed-pixel map/3D locator and distant 3D beacon, the opt-in B CPU/worker/network breakdown and wide screenshot-ready diagnostics dashboard, the red-brick High School and 24-bed Art Deco shelter with active unhoused residents, and the revised professional Female11 with swept blonde ponytail and head-only detail geometry (world schema 78, package 0.1.0), following the overhead locator checkpoint `76a88ab96d8582115b8c38bbb91ec198de60296b`. The full previous [milestone history (v40–v108 and latest clinical changes)](https://github.com/Arnbargler/AIworld/blob/64e97546f5659f7938312b768b4a5b0fceda1801/docs/HANDOFF.md) is preserved in Git; its older notes may be superseded.
 
-## Latest experiment: fixed-time traffic signal phases
+## Latest diagnostic: detailed traffic CPU profiling
+
+For the 1,000-car stress test, B now displays recent whole-fleet
+tick cost by phase, sampled one in four traffic ticks with a bounded
+20-sample window. The separate moving/stopped-at-start rows classify
+driver step time, not additional phase work. Actual Hz and estimated
+main-thread duty are derived from sample timestamps. Existing candidate
+and probe workload is reported per sampled tick. Close B on all clients
+to stop the detailed measurements and reset the window. No changes to
+driving, collision checks, speeds, signals, scheduling or routing.
+The deterministic mixed-fleet regression compares every tick's
+vehicle poses, locks and signal phase with profiling on and off.
+All 60 targeted traffic and profiling tests pass. Colossus jitter and
+actual workload still need to be measured.
+
+## Previous experiment: fixed-time traffic signal phases
 
 The signal clock now advances from the three-second amber through a
 fixed one-second all-red interval to the next green regardless of held
